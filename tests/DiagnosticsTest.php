@@ -53,7 +53,7 @@ final class DiagnosticsTest extends TestCase
         yield 'interface member not implemented' => ["interface IRun { void Run(); }\nclass A : IRun { }\nclass P { static void Main() {} }", 'SP0535', "'A' does not implement interface member 'IRun.Run()'", 2, 1];
         yield 'inherited interface member not implemented' => ["interface IA { void A(); }\ninterface IB : IA { }\nabstract class Base : IB { public void A() {} }\nclass C : Base { }\nclass D : IB { }\nclass P { static void Main() {} }", 'SP0535', "'D' does not implement interface member 'IA.A()'", 5, 1];
         yield 'IComparable without CompareTo' => ["class A : IComparable<A> { }\nclass P { static void Main() {} }", 'SP0535', "'A' does not implement interface member 'System.IComparable<T>.CompareTo(T)'", 1, 1];
-        yield 'tuple' => [$main('var t = (1, 2);'), 'SP1010', 'Tuples are not supported; use a record or a class instead', 6, 17];
+        yield 'tuple of one element' => [$main('var t = (a: 1);'), 'SP8124', 'Tuple must contain at least two elements.', 6, 17];
         yield 'string to int' => [$main('int a = "hello";'), 'SP0029', "Cannot implicitly convert type 'string' to 'int'", 6, 17];
         yield 'int condition' => [$main('int n = 1; if (n) { }'), 'SP0029', "Cannot implicitly convert type 'int' to 'bool'", 6, 24];
         yield 'double to int' => [$main('int a = 2.5;'), 'SP0266', "Cannot implicitly convert type 'double' to 'int'. An explicit conversion exists (are you missing a cast?)", 6, 17];

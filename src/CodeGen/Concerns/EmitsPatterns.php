@@ -63,7 +63,8 @@ trait EmitsPatterns
             'discard' => 0,
             'not' => $this->patternSubjectUses($pattern->operands[0]),
             'and', 'or' => $this->patternSubjectUses($pattern->operands[0]) + $this->patternSubjectUses($pattern->operands[1]),
-            'property' => 1 + count($pattern->operands),
+            'property', 'positional' => 1 + count($pattern->operands),
+            'list' => 2 + count($pattern->operands),
             default => 1,
         };
     }
@@ -112,6 +113,15 @@ trait EmitsPatterns
             case 'property':
                 return $this->propertyPatternTest($p, $subject);
 
+            case 'positional':
+                return $this->positionalPatternTest($p, $subject);
+
+            case 'list':
+                return $this->listPatternTest($p, $subject);
+
+            case 'slice':
+                throw $this->error('SP8980', 'Slice patterns may only be used once and directly inside a list pattern.', $p);
+
             case 'constant':
                 if ($this->patternExprIsType($p->expr)) {
                     return $this->typeTest($this->target($p->expression())->type, $subject(), null);
@@ -155,6 +165,104 @@ trait EmitsPatterns
             $access = (new MemberAccessExpr(new NameExpr('_', []), $p->members[$i], false, []))->at($p->memberNodes[$i] ?? $subpattern);
             $member = $this->valueOf($this->instanceMember($receiver, $access), $access);
             $test = $this->infix('&&', $test, $this->patternCondition($subpattern, $member, $subpattern), Prec::AND, Type::bool());
+        }
+
+        return $test;
+    }
+
+    /**
+     * "(0, var y)" and "Point(0, _) p": the elements of a tuple, the positional properties of a record, or what
+     * Deconstruct() gives, each matched against its subpattern.
+     *
+     * @param callable(): Emitted $subject
+     */
+    private function positionalPatternTest(Pattern $p, callable $subject): Emitted
+    {
+        $first = $subject();
+        if ($p->type !== null) {
+            $type = $this->resolveType($p->type);
+            $test = $this->typeTest($type, $first, $p->designation);
+        } else {
+            $type = $first->type->withNullable(false);
+            if ($p->designation !== null && $p->designation !== '_') {
+                $this->scope->declare($p->designation, $type);
+                $test = Emitted::value("(\${$p->designation} = {$first->code}) !== null", Type::bool(), Prec::EQ);
+            } else {
+                $test = $this->infix('!==', $first, Emitted::value('null', Type::null()), Prec::EQ, Type::bool());
+            }
+        }
+        if ($type->isUnknown()) {
+            // An object: a tuple of that many elements.
+            $tuple = $this->classRef(Type::TUPLE_CLASS);
+            $code = $subject()->code;
+            $test = Emitted::value("$code instanceof $tuple && \\count({$code}->items) === " . count($p->operands), Type::bool(), Prec::AND);
+            $type = Type::tuple(array_fill(0, count($p->operands), Type::mixed()));
+        }
+        $receiver = Emitted::value($subject()->code, $type);
+        [$setup, $members] = $this->parts($receiver, $p->members, $p);
+        if ($setup !== null) {
+            $test = $this->infix('&&', $test, Emitted::value("($setup ?? true)", Type::bool()), Prec::AND, Type::bool());
+        }
+        foreach ($p->operands as $i => $subpattern) {
+            $test = $this->infix('&&', $test, $this->patternCondition($subpattern, $members[$i], $subpattern), Prec::AND, Type::bool());
+        }
+
+        return $test;
+    }
+
+    /**
+     * "[1, _, .., var last]" of an array, a list or a string: its length, then its elements; a slice ("..rest") is what
+     * the others leave.
+     *
+     * @param callable(): Emitted $subject
+     */
+    private function listPatternTest(Pattern $p, callable $subject): Emitted
+    {
+        $first = $subject();
+        $type = $first->type->withNullable(false);
+        $symbol = $this->symbolForType($type);
+        $isText = $type->isString();
+        if (!$isText && $type->kind !== 'array' && !$this->isList($type) && ($symbol === null || $this->indexersOf($symbol) === [])) {
+            throw $this->error('SP8985', "List patterns may not be used for a value of type '{$type->describe()}'. No suitable 'Length' or 'Count' property was found.", $p);
+        }
+        $test = $this->infix('!==', $first, Emitted::value('null', Type::null()), Prec::EQ, Type::bool());
+        if ($p->designation !== null && $p->designation !== '_') {
+            $this->scope->declare($p->designation, $type);
+            $test = Emitted::value("(\${$p->designation} = {$first->code}) !== null", Type::bool(), Prec::EQ);
+        }
+        $code = $subject()->code;
+        $items = $type->isArray() ? "{$code}->items" : $code;
+        $length = $isText ? "\\mb_strlen($code)" : "\\count($items)";
+        $slice = null;
+        foreach ($p->operands as $i => $operand) {
+            $slice = $operand->kind === 'slice' ? $i : $slice;
+        }
+        $fixed = count($p->operands) - ($slice === null ? 0 : 1);
+        $test = $this->infix('&&', $test, Emitted::value("$length " . ($slice === null ? '===' : '>=') . " $fixed", Type::bool(), $slice === null ? Prec::EQ : Prec::REL), Prec::AND, Type::bool());
+        $element = $isText ? Type::char() : ($type->kind === 'array' || $symbol === null ? $type->element() : $this->elementTypeOf($type));
+        foreach ($p->operands as $i => $operand) {
+            if ($i === $slice) {
+                if ($operand->operands === []) {
+                    continue;
+                }
+                $after = $fixed - $i;
+                $rest = $this->runtime('Op') . "::slice($items, $i, false, $after, true)";
+                $part = match (true) {
+                    $isText => Emitted::value($rest, Type::string()),
+                    $type->isArray() => $this->newArray($rest, $element),
+                    $this->isList($type) && $symbol !== null => Emitted::value("{$code}->getRange($i, $length - $fixed)", $type),
+                    default => Emitted::value($rest, $type),
+                };
+                $test = $this->infix('&&', $test, $this->patternCondition($operand->operands[0], $part, $operand), Prec::AND, Type::bool());
+                continue;
+            }
+            $fromEnd = $slice !== null && $i > $slice ? count($p->operands) - $i : null;
+            $index = $fromEnd === null ? (string) $i : "$length - $fromEnd";
+            $member = match (true) {
+                $isText => $this->runtime('System\\String_') . "::at($code, $index)",
+                default => "{$items}[$index]",
+            };
+            $test = $this->infix('&&', $test, $this->patternCondition($operand, Emitted::value($member, $element), $operand), Prec::AND, Type::bool());
         }
 
         return $test;

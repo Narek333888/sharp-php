@@ -51,7 +51,7 @@ final class Interop
     /** An element of a collection given to PHP: a collection inside becomes an array too. */
     private static function nested(mixed $value): mixed
     {
-        return $value instanceof System\Array_ || $value instanceof Dictionary || $value instanceof List_ || $value instanceof HashSet
+        return $value instanceof System\Array_ || $value instanceof System\ValueTuple || $value instanceof Dictionary || $value instanceof List_ || $value instanceof HashSet
             || $value instanceof Queue || $value instanceof Stack || $value instanceof Sequence
             || $value instanceof System\Linq\IOrderedEnumerable ? self::toArray($value) : $value;
     }

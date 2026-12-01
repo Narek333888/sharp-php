@@ -155,7 +155,46 @@ final class Type
     /** The class of C#'s arrays (int[], int[,]). */
     public const string ARRAY_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Array_';
 
+    public const string TUPLE_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\ValueTuple';
+
     public const string ENUMERATOR_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\IEnumerator';
+
+    /**
+     * (int x, string): the types of a tuple's elements, and their names.
+     *
+     * @param list<Type> $elements
+     * @param list<?string> $names
+     */
+    public static function tuple(array $elements, array $names = []): self
+    {
+        return new self('class', self::TUPLE_CLASS, $elements, false, array_filter($names) === [] ? null : implode(',', array_map(strval(...), $names)));
+    }
+
+    public function isTuple(): bool
+    {
+        return $this->kind === 'class' && $this->class === self::TUPLE_CLASS;
+    }
+
+    /** @return list<?string> the names of a tuple's elements */
+    public function tupleNames(): array
+    {
+        if ($this->param === null) {
+            return array_fill(0, count($this->args), null);
+        }
+
+        return array_map(static fn (string $n): ?string => $n === '' ? null : $n, explode(',', $this->param));
+    }
+
+    /** Where the element called $name (x, or Item2) of a tuple is. */
+    public function tupleIndex(string $name): ?int
+    {
+        $index = array_search($name, $this->tupleNames(), true);
+        if ($index !== false) {
+            return $index;
+        }
+
+        return preg_match('/^Item([1-9]\d*)$/', $name, $m) === 1 && (int) $m[1] <= count($this->args) ? (int) $m[1] - 1 : null;
+    }
 
     /** int[,]: an array of several dimensions. */
     public static function multiArray(self $element, int $rank): self
@@ -385,7 +424,13 @@ final class Type
 
     public function equals(Type $other): bool
     {
-        return $this->describe() === $other->describe();
+        return $this->describe() === $other->describe() || (str_contains($this->describe(), '(') && $this->withoutNames()->describe() === $other->withoutNames()->describe());
+    }
+
+    /** The type without the names of tuple elements, which make no difference to what it is. */
+    private function withoutNames(): self
+    {
+        return new self($this->kind, $this->class, array_map(static fn (Type $t): Type => $t->withoutNames(), $this->args), $this->nullable, $this->isTuple() ? null : $this->param);
     }
 
     /** Func<int, string> / Action<int> for a closure type; "delegate" when its signature is unknown. */
@@ -402,6 +447,13 @@ final class Type
         $base = $return->kind === 'void' ? 'Action' : 'Func';
 
         return $args === [] ? $base : $base . '<' . implode(', ', array_map(static fn (Type $t): string => $t->describe(), $args)) . '>';
+    }
+
+    private function describeTuple(): string
+    {
+        $names = $this->tupleNames();
+
+        return '(' . implode(', ', array_map(static fn (Type $t, ?string $n): string => $t->describe() . ($n !== null ? " $n" : ''), $this->args, $names)) . ')';
     }
 
     /** int[][,] is an array of int[,]: the outermost brackets come first. */
@@ -430,7 +482,7 @@ final class Type
             'iterable' => $this->collectionInterface() . '<' . $this->element()->describe() . '>',
             'closure' => $this->delegateName(),
             'typeparam' => (string) $this->param,
-            'class' => Names::csharpName((string) $this->class) . ($this->args !== []
+            'class' => $this->isTuple() ? $this->describeTuple() : Names::csharpName((string) $this->class) . ($this->args !== []
                 ? '<' . implode(', ', array_map(static fn (Type $t): string => $t->describe(), $this->args)) . '>'
                 : ''),
             default => $this->kind,

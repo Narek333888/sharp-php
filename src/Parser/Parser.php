@@ -76,6 +76,7 @@ use SharpPhp\Syntax\ThrowStmt;
 use SharpPhp\Syntax\TryStmt;
 use SharpPhp\Syntax\TypeDecl;
 use SharpPhp\Syntax\TypeOfExpr;
+use SharpPhp\Syntax\TupleExpr;
 use SharpPhp\Syntax\TypeRef;
 use SharpPhp\Syntax\UnaryExpr;
 use SharpPhp\Syntax\UsingDirective;
@@ -665,6 +666,96 @@ final class Parser
         return (new MethodDecl([], null, '~' . $typeName, [], [], $body, $exprBody, 'finalizer', null, [], []))->at($tilde);
     }
 
+    /** An element of a tuple: an expression, "name: expression", or a variable declared by a deconstruction ("int x"). */
+    private function parseTupleElement(): Argument
+    {
+        $token = $this->current();
+        if ($token->isIdentifier() && $this->peek(1)->is(':') && !$this->peek(2)->is(':')) {
+            $this->advance();
+            $this->advance();
+
+            return (new Argument($token->text(), null, $this->parseExpression()))->at($token);
+        }
+        if ($token->isIdentifier('var') && $this->peek(1)->isIdentifier() && ($this->peek(2)->is(',') || $this->peek(2)->is(')'))) {
+            $this->advance();
+
+            return (new Argument(null, null, (new DeclarationExpr(null, $this->advance()->text()))->at($token)))->at($token);
+        }
+        if ($token->isIdentifier('var') && $this->peek(1)->is('(')) {
+            $this->advance();
+
+            return (new Argument(null, null, $this->parseDeclaredTuple()))->at($token);
+        }
+        if ($token->isIdentifier() || $token->type === TokenType::Keyword || $token->is('(')) {
+            $start = $this->pos;
+            $type = $this->tryParseType();
+            if ($type !== null && $this->current()->isIdentifier() && ($this->peek(1)->is(',') || $this->peek(1)->is(')'))) {
+                return (new Argument(null, null, (new DeclarationExpr($type, $this->advance()->text()))->at($token)))->at($token);
+            }
+            $this->pos = $start;
+        }
+
+        return (new Argument(null, null, $this->parseExpression()))->at($token);
+    }
+
+    private function parseTuple(Argument $first, Token $at): Expr
+    {
+        $elements = [$first];
+        while ($this->accept(',')) {
+            $elements[] = $this->parseTupleElement();
+        }
+        $this->expect(')');
+        if (count($elements) === 1) {
+            throw $this->error('Tuple must contain at least two elements.', $at, 'SP8124');
+        }
+
+        return (new TupleExpr($elements))->at($at);
+    }
+
+    /** (a, (b, c)) after var: the variables a deconstruction declares. */
+    private function isDeclaredTuple(): bool
+    {
+        $depth = 0;
+        for ($i = 1; ; $i++) {
+            $next = $this->peek($i);
+            $depth += ($next->is('(') ? 1 : 0) - ($next->is(')') ? 1 : 0);
+            if ($depth === 0) {
+                return $this->peek($i + 1)->is('=') || $this->peek($i + 1)->is('in') || $this->peek($i + 1)->is(',') || $this->peek($i + 1)->is(')');
+            }
+            if (!$next->is('(') && !$next->is(')') && !$next->is(',') && !$next->isIdentifier()) {
+                return false;
+            }
+        }
+    }
+
+    private function parseDeclaredTuple(): TupleExpr
+    {
+        $at = $this->expect('(');
+        $elements = [];
+        do {
+            $token = $this->current();
+            $value = $this->check('(') ? $this->parseDeclaredTuple() : (new DeclarationExpr(null, $this->expectIdentifier('variable name')->text()))->at($token);
+            $elements[] = (new Argument(null, null, $value))->at($token);
+        } while ($this->accept(','));
+        $this->expect(')');
+
+        return (new TupleExpr($elements))->at($at);
+    }
+
+    /** (int a, var b) in a foreach; null, with the position restored, when it is the type of one variable. */
+    private function tryParseForeachTuple(): ?TupleExpr
+    {
+        $start = $this->pos;
+        $at = $this->advance();
+        $tuple = $this->parseTuple($this->parseTupleElement(), $at);
+        if ($tuple instanceof TupleExpr && $this->check('in')) {
+            return $tuple;
+        }
+        $this->pos = $start;
+
+        return null;
+    }
+
     /** "IShape." or "IEnumerable<int>." before the name of a member: the interface it implements explicitly. */
     private function parseExplicitInterface(): ?TypeRef
     {
@@ -1204,6 +1295,13 @@ final class Parser
                 $args = $this->tryParseTypeArgumentList() ?? [];
             }
             $type = (new TypeRef($name, $args, false))->at($token);
+        } elseif ($token->is('(')) {
+            $type = $this->tryParseTupleType();
+            if ($type === null) {
+                $this->pos = $start;
+
+                return null;
+            }
         } else {
             $this->pos = $start;
 
@@ -1213,7 +1311,7 @@ final class Parser
         while (true) {
             if ($allowNullable && $this->check('?') && $this->nullableMarkerFollows()) {
                 $this->advance();
-                $type = (new TypeRef($type->name, $type->args, true))->at($token);
+                $type = (new TypeRef($type->name, $type->args, true, $type->names))->at($token);
                 continue;
             }
             if ($this->check('[') && ($this->peek(1)->is(']') || $this->peek(1)->is(','))) {
@@ -1224,6 +1322,27 @@ final class Parser
         }
 
         return $type;
+    }
+
+    /** (int x, string y): null when the parentheses hold something else. */
+    private function tryParseTupleType(): ?TypeRef
+    {
+        $at = $this->advance();
+        $types = [];
+        $names = [];
+        do {
+            $type = $this->tryParseType();
+            if ($type === null) {
+                return null;
+            }
+            $types[] = $type;
+            $names[] = $this->current()->isIdentifier() ? $this->advance()->text() : null;
+        } while ($this->accept(','));
+        if (count($types) < 2 || !$this->accept(')')) {
+            return null;
+        }
+
+        return (new TypeRef('()', $types, false, $names))->at($at);
     }
 
     /**
@@ -1600,17 +1719,13 @@ final class Parser
         $this->expect('(');
         $type = null;
         $variable = null;
-        $deconstruction = [];
+        $deconstruction = null;
 
         if ($this->current()->isIdentifier('var') && $this->peek(1)->is('(')) {
             $this->advance();
-            $this->advance();
-            do {
-                $deconstruction[] = $this->expectIdentifier('variable name')->text();
-            } while ($this->accept(','));
-            $this->expect(')');
-        } elseif ($this->check('(')) {
-            throw $this->error('Use "foreach (var (a, b) in ...)" for deconstruction', $this->current(), 'SP1010');
+            $deconstruction = $this->parseDeclaredTuple();
+        } elseif ($this->check('(') && ($deconstruction = $this->tryParseForeachTuple()) !== null) {
+            // foreach ((int a, string b) in pairs)
         } else {
             if ($this->current()->isIdentifier('var') && $this->peek(1)->isIdentifier()) {
                 $this->advance();
@@ -1635,9 +1750,15 @@ final class Parser
     private function parseSwitchStatement(): SwitchStmt
     {
         $token = $this->advance();
-        $this->expect('(');
-        $subject = $this->parseExpression();
-        $this->expect(')');
+        $open = $this->expect('(');
+        // switch (a, b) { ... }: a tuple.
+        $element = $this->parseTupleElement();
+        if ($element->name !== null || $this->check(',')) {
+            $subject = $this->parseTuple($element, $open);
+        } else {
+            $subject = $element->value;
+            $this->expect(')');
+        }
         $this->expect('{');
 
         $sections = [];
@@ -1734,7 +1855,7 @@ final class Parser
             return (new LocalDecl(null, $this->parseDeclarators(), false))->at($token);
         }
         if ($token->isIdentifier('var') && $this->peek(1)->is('(')) {
-            throw $this->error('Deconstructing declarations are not supported', $token, 'SP1010');
+            return null; // var (a, b) = ...: an assignment
         }
 
         $start = $this->pos;
@@ -2296,6 +2417,11 @@ final class Parser
 
                     return (new NameOfExpr($expr))->at($token);
                 }
+                if ($token->value === 'var' && $this->peek(1)->is('(') && $this->isDeclaredTuple()) {
+                    $this->advance();
+
+                    return $this->parseDeclaredTuple();
+                }
                 $this->advance();
 
                 return (new NameExpr($token->text(), $this->tryParseGenericArgumentsInExpression()))->at($token);
@@ -2304,10 +2430,11 @@ final class Parser
             case TokenType::Punct:
                 if ($token->value === '(') {
                     $this->advance();
-                    $expr = $this->parseExpression();
-                    if ($this->check(',')) {
-                        throw $this->error('Tuples are not supported; use a record or a class instead', $token, 'SP1010');
+                    $element = $this->parseTupleElement();
+                    if ($element->name !== null || $element->value instanceof DeclarationExpr || $this->check(',')) {
+                        return $this->parseTuple($element, $token);
                     }
+                    $expr = $element->value;
                     $this->expect(')');
                     $expr->parenthesized = true;
 
@@ -2571,7 +2698,11 @@ final class Parser
             return (new ArrayCreationExpr(null, [], $this->parseArrayInitializer(), $ranks[0] ?? 1))->at($token);
         }
 
-        if ($this->check('(')) {
+        // new (int, int)[3]: an array of tuples, not new(...).
+        $start = $this->pos;
+        $isTupleArray = $this->check('(') && $this->tryParseType() !== null && ($this->check('[') || str_starts_with($this->tokens[$this->pos - 1]->describe(), "']"));
+        $this->pos = $start;
+        if ($this->check('(') && !$isTupleArray) {
             $open = $this->current();
             $args = $this->parseArgumentList();
             $init = $this->check('{') ? $this->parseObjectOrCollectionInitializer() : null;
@@ -2788,11 +2919,17 @@ final class Parser
         }
 
         if ($token->is('(')) {
-            $this->advance();
-            $pattern = $this->parsePattern();
-            $this->expect(')');
+            return $this->parsePositionalPattern(null, $token);
+        }
 
-            return $pattern;
+        if ($token->is('[')) {
+            return $this->parseListPattern($token);
+        }
+
+        if ($token->isIdentifier('var') && $this->peek(1)->is('(')) {
+            $this->advance();
+
+            return $this->variablesPattern($this->parseDeclaredTuple());
         }
 
         if ($token->type === TokenType::Punct && in_array($token->value, ['<', '<=', '>', '>='], true)) {
@@ -2821,11 +2958,14 @@ final class Parser
             if ($type !== null && $this->check('{')) {
                 return $this->parsePropertyPattern($type, $token);
             }
+            if ($type !== null && $this->check('(')) {
+                return $this->parsePositionalPattern($type, $token);
+            }
             if ($type !== null) {
                 $next = $this->current();
                 $hasDesignation = $next->isIdentifier() && !in_array($next->value, ['and', 'or', 'when'], true);
                 // A generic or array type (x is IList<int>, x is Point[]) cannot be a constant.
-                $onlyAType = $type->args !== [] || $type->name === '[]';
+                $onlyAType = $type->args !== [] || str_starts_with($type->name, '[');
                 if ($hasDesignation || $isKeywordType || $onlyAType) {
                     $designation = $hasDesignation ? $this->advance()->text() : null;
 
@@ -2839,6 +2979,79 @@ final class Parser
     }
 
     /** "{ Name: pattern, Address.City: pattern } designation" after an optional type. */
+    /** (pattern, name: pattern) { ... } designation; with one pattern and nothing else, a parenthesized pattern. */
+    private function parsePositionalPattern(?TypeRef $type, Token $start): Pattern
+    {
+        $this->expect('(');
+        $patterns = [];
+        $names = [];
+        while (!$this->check(')')) {
+            $named = $this->current()->isIdentifier() && $this->peek(1)->is(':');
+            $names[] = $named ? $this->advance()->text() : '';
+            if ($named) {
+                $this->expect(':');
+            }
+            $patterns[] = $this->parsePattern();
+            if (!$this->accept(',')) {
+                break;
+            }
+        }
+        $this->expect(')');
+        $properties = $this->check('{') ? $this->parsePropertyPattern(null, $this->current()) : null;
+        $designation = $properties === null ? $this->patternDesignation() : null;
+        if ($type === null && count($patterns) === 1 && $names === [''] && $properties === null && $designation === null) {
+            return $patterns[0];
+        }
+        $pattern = (new Pattern('positional', null, $type, $designation, null, $patterns, $names))->at($start);
+
+        return $properties === null ? $pattern : (new Pattern('and', null, null, null, null, [$pattern, $properties]))->at($start);
+    }
+
+    /** [1, .., var last] designation */
+    private function parseListPattern(Token $start): Pattern
+    {
+        $this->expect('[');
+        $patterns = [];
+        while (!$this->check(']')) {
+            $token = $this->current();
+            if ($token->is('..')) {
+                $this->advance();
+                $slice = $this->check(',') || $this->check(']') ? [] : [$this->parsePattern()];
+                $patterns[] = (new Pattern('slice', null, null, null, null, $slice))->at($token);
+            } else {
+                $patterns[] = $this->parsePattern();
+            }
+            if (!$this->accept(',')) {
+                break;
+            }
+        }
+        $this->expect(']');
+        if (count(array_filter($patterns, static fn (Pattern $p): bool => $p->kind === 'slice')) > 1) {
+            throw $this->error('Slice patterns may only be used once and directly inside a list pattern.', $start, 'SP8980');
+        }
+
+        return (new Pattern('list', null, null, $this->patternDesignation(), null, $patterns))->at($start);
+    }
+
+    private function patternDesignation(): ?string
+    {
+        $next = $this->current();
+
+        return $next->isIdentifier() && !in_array($next->value, ['and', 'or', 'when'], true) ? $this->advance()->text() : null;
+    }
+
+    /** var (x, (y, _)) */
+    private function variablesPattern(TupleExpr $tuple): Pattern
+    {
+        $patterns = array_map(fn (Argument $e): Pattern => match (true) {
+            $e->value instanceof TupleExpr => $this->variablesPattern($e->value),
+            $e->value instanceof DeclarationExpr && $e->value->name === '_' => (new Pattern('discard', null, null, null, null, []))->at($e),
+            default => (new Pattern('var', null, null, $e->value instanceof DeclarationExpr ? $e->value->name : '_', null, []))->at($e),
+        }, $tuple->elements);
+
+        return (new Pattern('positional', null, null, null, null, $patterns, array_fill(0, count($patterns), '')))->at($tuple);
+    }
+
     private function parsePropertyPattern(?TypeRef $type, Token $start): Pattern
     {
         $this->expect('{');

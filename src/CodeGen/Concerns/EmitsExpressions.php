@@ -49,6 +49,7 @@ use SharpPhp\Syntax\SwitchExpr;
 use SharpPhp\Syntax\ThisExpr;
 use SharpPhp\Syntax\ThrowExpr;
 use SharpPhp\Syntax\TypeOfExpr;
+use SharpPhp\Syntax\TupleExpr;
 use SharpPhp\Syntax\TypeRef;
 use SharpPhp\Syntax\UnaryExpr;
 use SharpPhp\Syntax\WithExpr;
@@ -105,6 +106,7 @@ trait EmitsExpressions
             $e instanceof AnonymousObjectExpr => $this->anonymousObject($e),
             $e instanceof AwaitExpr => $this->awaitExpr($e),
             $e instanceof ArrayCreationExpr => $this->arrayCreation($e, $expected),
+            $e instanceof TupleExpr => $this->tuple($e, $expected),
             $e instanceof CollectionExpr => $this->collectionExpr($e, $expected),
             $e instanceof LambdaExpr => $this->lambda($e, $expected),
             $e instanceof ThisExpr => $this->thisExpr($e),
@@ -344,6 +346,9 @@ trait EmitsExpressions
      */
     private function checkBinaryOperands(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): void
     {
+        if (($op === '==' || $op === '!=') && $l->type->isTuple() && $r->type->isTuple() && count($l->type->args) === count($r->type->args)) {
+            return;
+        }
         $a = $this->operandKind($l->type);
         $b = $this->operandKind($r->type);
         if ($op === '??') {
@@ -1323,7 +1328,7 @@ trait EmitsExpressions
     {
         $lt = $l->type;
         $rt = $r->type;
-        if ($this->isRecordType($lt) || $this->isRecordType($rt)) {
+        if ($this->isRecordType($lt) || $this->isRecordType($rt) || $lt->isTuple() || $rt->isTuple()) {
             $equals = $this->runtime('Op') . "::equals({$l->code}, {$r->code})";
 
             return $l->type->isNull() || $r->type->isNull()
@@ -1366,6 +1371,13 @@ trait EmitsExpressions
             if ($update !== null) {
                 return $update;
             }
+        }
+        if ($e->target instanceof TupleExpr) {
+            if ($e->operator !== '=') {
+                throw $this->error('SP0131', 'The left-hand side of an assignment must be a variable, property or indexer', $e->target);
+            }
+
+            return $this->deconstruction($e->target, $e->value, $e);
         }
         // this = new Point { X = 1 }: every field of the struct is assigned.
         if ($e->target instanceof ThisExpr && $e->operator === '=' && $this->class?->isStruct === true) {
@@ -1584,6 +1596,10 @@ trait EmitsExpressions
             throw $reference
                 ? $this->error('SP1657', "Cannot use '$name' as a ref or out value because it is a '$what'", $e)
                 : $this->error('SP1656', "Cannot assign to '$name' because it is a '$what'", $e);
+        }
+        $tuple = $e instanceof MemberAccessExpr && !$e->nullConditional ? $this->tuplePlace($e) : null;
+        if ($tuple !== null) {
+            return $tuple;
         }
         $result = match (true) {
             $e instanceof NameExpr => $this->valueOf($this->name($e, 'assign'), $e),
@@ -1854,7 +1870,7 @@ trait EmitsExpressions
     {
         $type = $this->resolveType($e->type);
         $typeClass = $this->runtime('System\\Type');
-        $code = $type->isClass()
+        $code = $type->isClass() && !$type->isTuple()
             ? "$typeClass::ofClass(" . $this->classRef((string) $type->class) . '::class)'
             : "$typeClass::named(" . self::phpString($this->dotNetName($e->type, $type)) . ')';
 
@@ -1865,6 +1881,7 @@ trait EmitsExpressions
     private function dotNetName(TypeRef $ref, Type $type): string
     {
         return match (true) {
+            $type->isTuple() => 'System.ValueTuple`' . count($type->args) . '[' . implode(',', array_map($this->netTypeName(...), $type->args)) . ']',
             str_starts_with($ref->name, '[') => $this->dotNetName($ref->args[0], $type->element()) . $ref->name,
             isset(self::KEYWORD_TYPE_NAMES[$ref->name]) => 'System.' . self::KEYWORD_TYPE_NAMES[$ref->name],
             $type->kind === 'typeparam' => (string) $type->param,
@@ -1882,6 +1899,9 @@ trait EmitsExpressions
     private function withExpr(WithExpr $e): Emitted
     {
         $target = $this->expr($e->target);
+        if ($target->type->isTuple()) {
+            return $this->tupleWith($target, $e);
+        }
         $symbol = $this->symbolForType($target->type);
         $anonymous = $target->type->isAnonymous();
         if ($symbol === null && !$target->type->isUnknown() || $symbol !== null && !$symbol->isRecord && !$symbol->isStruct && !$anonymous) {
@@ -1940,6 +1960,9 @@ trait EmitsExpressions
         $symbol = $type !== null && $type->isClass() ? $this->symbolForType($type) : null;
         if ($type !== null && $symbol !== null && $symbol->isEnum() && $this->isIntBackedEnum($symbol)) {
             return Emitted::value($this->classRef($symbol->fqn) . '::tryFrom(0)', $type);
+        }
+        if ($type !== null && $type->isTuple()) {
+            return $this->newTuple('[' . implode(', ', array_map(fn (Type $t): string => $this->defaultValue($t)->code, $type->args)) . ']', $type);
         }
         if ($type !== null && $symbol !== null && $symbol->isStruct && $symbol->external) {
             // A runtime struct's default value: Guid.Empty, TimeSpan.Zero, DateTime.MinValue.

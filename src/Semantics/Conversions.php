@@ -231,6 +231,10 @@ final class Conversions
         if (($from->isInt() && $this->isEnum($to)) || ($this->isEnum($from) && $to->isInt())) {
             return true;
         }
+        if ($from->isTuple() && $to->isTuple()) {
+            return count($from->args) === count($to->args)
+                && array_filter($from->args, fn (Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]) && !$this->isExplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
+        }
         // (List<int>)query, (IList<int>)sequence, (IList<int>)set: checked when the program runs.
         if (($from->kind === 'iterable' && ($to->kind === 'iterable' || $to->kind === 'array' || $to->isClass()))
             || ($from->isClass() && $to->kind === 'iterable')) {
@@ -408,6 +412,10 @@ final class Conversions
      */
     private function isImplicitFromClass(Type $from, Type $to): bool
     {
+        if ($from->isTuple() && $to->isTuple()) {
+            return count($from->args) === count($to->args)
+                && array_filter($from->args, fn (Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
+        }
         $fromSymbol = $this->symbols->symbolForType($from);
         if ($to->isClass()) {
             $toSymbol = $this->symbols->symbolForType($to);

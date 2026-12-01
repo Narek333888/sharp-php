@@ -42,6 +42,7 @@ final class Emitter
     use EmitsMembers;
     use EmitsPatterns;
     use ChecksTypes;
+    use Concerns\EmitsTuples;
     use Concerns\ResolvesOverloads;
 
     /** System.Threading.Tasks.Task, which async methods return. */
@@ -334,7 +335,7 @@ final class Emitter
     /** Analysis mode: the classes named in a type ("List<Person>": List and Person), for hover and go to definition. */
     private function recordTypeRef(TypeRef $ref, Type $type): void
     {
-        if ($ref->name === '[]') {
+        if (str_starts_with($ref->name, '[')) {
             if (isset($ref->args[0])) {
                 $this->recordTypeRef($ref->args[0], $type->element());
             }
@@ -342,7 +343,7 @@ final class Emitter
             return;
         }
         $symbol = $type->kind === 'class' ? $this->symbolForType($type) : null;
-        if ($symbol !== null) {
+        if ($symbol !== null && $ref->name !== '()') {
             $this->model?->reference($this->file, $ref, $ref->name, 'type', $type, symbol: $symbol);
         }
         foreach ($ref->args as $i => $arg) {

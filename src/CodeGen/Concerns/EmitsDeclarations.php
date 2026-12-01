@@ -36,6 +36,7 @@ use SharpPhp\Syntax\NodeFinder;
 use SharpPhp\Syntax\Parameter;
 use SharpPhp\Syntax\PropertyDecl;
 use SharpPhp\Syntax\ReturnStmt;
+use SharpPhp\Syntax\TupleExpr;
 use SharpPhp\Syntax\TypeDecl;
 use SharpPhp\Syntax\TypeOfExpr;
 use SharpPhp\Syntax\UnaryExpr;
@@ -1864,6 +1865,12 @@ trait EmitsDeclarations
             };
             if ($target instanceof NameExpr) {
                 $reassigned[$target->name] = true;
+            }
+            if ($target instanceof TupleExpr) {
+                foreach (NodeFinder::all([$target], static fn (Node $n): bool => $n instanceof NameExpr) as $name) {
+                    \assert($name instanceof NameExpr);
+                    $reassigned[$name->name] = true;
+                }
             }
             if ($node instanceof LambdaExpr) {
                 foreach (NodeFinder::all([$node->body], static fn (Node $n): bool => $n instanceof NameExpr) as $name) {

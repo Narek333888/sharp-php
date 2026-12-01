@@ -80,6 +80,7 @@ final class Declarator
                 $symbol = new TypeSymbol($kind, $fqn, false);
                 $symbol->isRecord = $decl->kind === 'record';
                 $this->recordParamNames[$symbol->fqn] = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => $p->name, $decl->recordParams);
+                $symbol->positional = $this->recordParamNames[$symbol->fqn];
                 $symbol->isStruct = $decl->kind === 'struct';
                 $symbol->isAbstract = in_array('abstract', $decl->modifiers, true);
                 $symbol->isSealed = in_array('sealed', $decl->modifiers, true) || $decl->kind === 'struct';

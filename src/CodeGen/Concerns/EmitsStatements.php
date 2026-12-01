@@ -421,12 +421,20 @@ trait EmitsStatements
             : ($collection->type->isArray() ? $this->itemsOf($collection) : $this->wrap($collection, \SharpPhp\CodeGen\Prec::ASSIGN));
 
         $this->inScope(function () use ($s, $source, $elementType): void {
-            if ($s->deconstruction !== []) {
-                $types = $elementType->isClass() && $elementType->args !== [] ? $elementType->args : [];
-                foreach ($s->deconstruction as $i => $name) {
-                    $this->declareLocal($name, $types[$i] ?? Type::mixed(), $s, kind: 'foreach');
+            if ($s->deconstruction !== null) {
+                $target = $this->currentFunction()->temp('item');
+                $this->w->line("foreach ($source as $target) {");
+                $this->w->indent();
+                foreach ($this->deconstructed($s->deconstruction, Emitted::value($target, $elementType), $s, 'foreach') as $code) {
+                    $this->w->line($code . ';');
                 }
-                $target = '[' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $s->deconstruction)) . ']';
+                $this->w->outdent();
+                $empty = $this->flow->save();
+                $jumps = $this->loopBody($s->body);
+                $this->flow->merge([$empty, ...$jumps['breaks']]);
+                $this->w->line('}');
+
+                return;
             } else {
                 $type = $s->type !== null ? $this->resolveType($s->type) : $elementType;
                 $this->declareLocal((string) $s->variable, $type, $s, kind: 'foreach');
@@ -435,12 +443,12 @@ trait EmitsStatements
 
             $this->w->line("foreach ($source as $target) {");
             // foreach (int x in doubles): each element is cast to the declared type.
-            if ($s->deconstruction === [] && $s->type !== null) {
+            if ($s->type !== null) {
                 $element = $this->castValue(Emitted::value($target, $elementType), $this->resolveType($s->type), $s->type);
             } else {
                 $element = Emitted::value($target, $elementType);
             }
-            $element = $s->deconstruction === [] ? $this->copied($element) : $element;
+            $element = $this->copied($element);
             if ($element->code !== $target) {
                 $this->w->indent();
                 $this->w->line("$target = {$element->code};");

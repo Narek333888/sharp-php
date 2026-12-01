@@ -12,8 +12,8 @@ final class ForeachStmt extends Stmt
     public function __construct(
         public readonly ?TypeRef $type,
         public readonly ?string $variable,
-        /** @var list<string> */
-        public readonly array $deconstruction,
+        /** foreach (var (a, b) in pairs): the variables. */
+        public readonly ?TupleExpr $deconstruction,
         public readonly Expr $collection,
         public readonly Stmt $body,
     ) {

@@ -77,6 +77,7 @@ final class TypeName
             is_bool($value) => 'System.Boolean',
             is_array($value) => 'System.Object[]',
             $value instanceof System\Array_ => self::ofSpec($value->of ?? 'mixed') . '[' . str_repeat(',', $value->Rank - 1) . ']',
+            $value instanceof System\ValueTuple => 'System.ValueTuple`' . count($value->items) . '[' . implode(',', array_map(self::of(...), $value->items)) . ']',
             $value instanceof \Closure => 'System.Delegate',
             $value instanceof \Error && ErrorHandler::isNullAccess($value->getMessage()) => 'System.NullReferenceException',
             is_object($value) => self::ofClass($value::class),

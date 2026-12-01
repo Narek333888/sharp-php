@@ -63,6 +63,9 @@ final class TypeResolver
         }
 
         $args = array_map(fn (TypeRef $a): Type => $this->resolve($a, $ctx, $typeParams), $ref->args);
+        if ($ref->name === '()') {
+            return Type::tuple($args, $ref->names)->withNullable($ref->nullable);
+        }
 
         if (isset(self::KEYWORDS[$ref->name])) {
             if (isset(Type::INTEGRAL_RANGES[$ref->name])) {

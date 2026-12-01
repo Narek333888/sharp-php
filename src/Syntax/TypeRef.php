@@ -14,6 +14,8 @@ final class TypeRef extends Node
         /** @var list<TypeRef> */
         public readonly array $args,
         public readonly bool $nullable,
+        /** @var list<?string> the element names of a tuple type, whose name is "()" */
+        public readonly array $names = [],
     ) {
     }
 }

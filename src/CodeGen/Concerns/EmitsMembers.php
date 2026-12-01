@@ -647,6 +647,15 @@ trait EmitsMembers
                 ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
         }
 
+        if ($t->isTuple() && ($index = $t->tupleIndex($name)) !== null && !$t->nullable) {
+            return $this->nullSafe($target, $nc, fn (string $c): string => ($c === $target->code ? $this->tupleItems($target) : "{$c}->items") . "[$index]", $t->args[$index]);
+        }
+        if ($t->isTuple() && $nc && ($index = $t->tupleIndex($name)) !== null) {
+            return $this->nullSafe($target, true, static fn (string $c): string => "{$c}->items[$index]", $t->args[$index]);
+        }
+        if ($t->isTuple() && !in_array($name, ['HasValue', 'Value'], true) && $this->extensionPropertyAccess($target, $e) === null) {
+            throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$t->describe()}' could be found", $e);
+        }
         $symbol = $this->symbolForType($t);
         if ($symbol !== null) {
             if (isset(self::THROWABLE_GETTERS[$name]) && $this->symbols->isThrowable($symbol->fqn)) {

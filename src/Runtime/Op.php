@@ -626,6 +626,7 @@ final class Op
                 ? 'i:' . (int) $value
                 : 'f:' . (is_nan($value) ? 'NaN' : sprintf('%.17g', $value)),
             $value instanceof \UnitEnum => 'e:' . $value::class . '::' . $value->name,
+            $value instanceof System\ValueTuple => self::tupleKey($value),
             is_object($value) => !$value instanceof \Closure && method_exists($value, 'GetHashCode') ? null : 'o:' . spl_object_id($value),
             is_array($value) => 'a:' . self::arrayKey($value),
             default => 'x:' . get_debug_type($value),
@@ -734,6 +735,21 @@ final class Op
         $value &= 0xFFFFFFFF;
 
         return $value > 0x7FFFFFFF ? $value - 0x100000000 : $value;
+    }
+
+    /** Equal tuples have the same key; null when an element has none of its own. */
+    private static function tupleKey(System\ValueTuple $tuple): ?string
+    {
+        $key = 't:';
+        foreach ($tuple->items as $item) {
+            $part = self::key($item);
+            if ($part === null) {
+                return null;
+            }
+            $key .= strlen($part) . ':' . $part;
+        }
+
+        return $key;
     }
 
     /** @param array<mixed> $value */

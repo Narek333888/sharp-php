@@ -20,7 +20,7 @@ final class Type
 
     /** "App.Models.Person" */
     public string $Name {
-        get => substr((string) strrchr('.' . $this->FullName, '.'), 1);
+        get => substr((string) strrchr('.' . preg_replace('/(`\d+)\[.*$/', '$1', $this->FullName), '.'), 1);
     }
 
     /** "App.Models", or null for the global namespace */
@@ -89,7 +89,7 @@ final class Type
             throw new NullReferenceException();
         }
 
-        return is_object($value) && !$value instanceof \Closure && !$value instanceof Array_ ? self::ofClass($value::class) : self::named(TypeName::of($value));
+        return is_object($value) && !$value instanceof \Closure && !$value instanceof Array_ && !$value instanceof ValueTuple ? self::ofClass($value::class) : self::named(TypeName::of($value));
     }
 
     /** type.Equals(other): true for the same type; there is one Type per name, so this compares identity. */
