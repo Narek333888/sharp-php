@@ -198,6 +198,9 @@ trait EmitsDeclarations
         $staticConstructor = null;
         $finalizer = null;
         foreach ($decl->members as $member) {
+            if ($this->declarator->isLeftOut($member)) {
+                continue;
+            }
             match (true) {
                 $member instanceof FieldDecl => $member->isConst ? $consts[] = $member : $fields[] = $member,
                 $member instanceof PropertyDecl => $properties[] = $member,
@@ -254,6 +257,22 @@ trait EmitsDeclarations
             $this->tolerating(fn () => $this->emitMethod($method, false));
         }
 
+        $this->emitDefaults($symbol, $sections);
+        $getEnumerator = $this->ownGetEnumerator($symbol);
+        if ($getEnumerator !== null) {
+            $this->w->blank();
+            $this->w->line('public function getIterator(): \\Iterator');
+            $this->w->line('{');
+            $this->w->line('    return ' . $this->runtime('Enumerator') . '::iterate($this->' . $getEnumerator->emittedName() . '());');
+            $this->w->line('}');
+        }
+        if (isset($symbol->members['Count']) && $symbol->members['Count']->isValue() && array_filter($this->symbols->sequencesOf($symbol), static fn (Type $t): bool => $t->collectionInterface() !== 'IEnumerable') !== []) {
+            $this->w->blank();
+            $this->w->line('public function count(): int');
+            $this->w->line('{');
+            $this->w->line('    return $this->Count;');
+            $this->w->line('}');
+        }
         if ($finalizer !== null) {
             if ($sections++ > 0) {
                 $this->w->blank();
@@ -529,11 +548,11 @@ trait EmitsDeclarations
     private function emitProperty(PropertyDecl $property, array &$instanceInits, array &$staticInits): void
     {
         $this->w->sourceLine = $property->line;
-        $member = $this->currentClass()->members[$property->name];
+        $member = $this->declarator->propertyOf($property) ?? $this->currentClass()->members[$property->name];
         $this->emitDoc($property);
         $this->recordDeclaration($property, $property->name, $member);
         $type = $member->type;
-        $visibility = Declarator::visibility($property->modifiers);
+        $visibility = $property->explicitInterface !== null || $member->default !== null ? 'public' : Declarator::visibility($property->modifiers);
         $static = in_array('static', $property->modifiers, true);
         $abstract = in_array('abstract', $property->modifiers, true);
         $name = $property->name;
@@ -748,6 +767,60 @@ trait EmitsDeclarations
                 $this->w->line('    ' . $line);
             }
             $this->w->line('}');
+        }
+    }
+
+    /** The GetEnumerator() that a class implementing IEnumerable<T> declares. */
+    private function ownGetEnumerator(TypeSymbol $symbol): ?MemberSymbol
+    {
+        $method = $symbol->members['GetEnumerator'] ?? $symbol->members['IEnumerable::GetEnumerator'] ?? null;
+
+        return $method !== null && $method->kind === 'method' && !$method->isStatic && $method->params === [] && $this->symbols->sequencesOf($symbol) !== [] ? $method : null;
+    }
+
+    /**
+     * The default implementations of interface members that neither the class nor its bases implement: PHP's
+     * interfaces have no bodies, so the class gets them.
+     */
+    private function emitDefaults(TypeSymbol $symbol, int &$sections): void
+    {
+        $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
+        foreach ($this->symbols->interfacesOf($symbol) as $interface) {
+            if ($interface->external || ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn))) {
+                continue;
+            }
+            foreach ($interface->allMembers() as $member) {
+                $decl = $member->default;
+                if ($decl === null || $member->defaultContext === null) {
+                    continue;
+                }
+                $implemented = $member->kind === 'method' ? $this->signatures->implementation($symbol, $member) !== null : isset($symbol->members[$member->name]) || isset($symbol->members[$interface->fqn . '::' . $member->name]);
+                if ($implemented) {
+                    continue;
+                }
+                if ($sections++ > 0) {
+                    $this->w->blank();
+                }
+                [$ctx, $file] = [$this->ctx, $this->file];
+                [$this->ctx, $this->file] = [$member->defaultContext, $member->defaultContext->file];
+                $added = !isset($symbol->members[$member->name]);
+                try {
+                    if ($decl instanceof MethodDecl) {
+                        $this->tolerating(fn () => $this->emitMethod($decl, false));
+                    } else {
+                        $symbol->members[$member->name] ??= $member;
+                        $none = [];
+                        $this->tolerating(function () use ($decl, &$none): void {
+                            $this->emitProperty($decl, $none, $none);
+                        });
+                    }
+                } finally {
+                    if ($added) {
+                        unset($symbol->members[$member->name]);
+                    }
+                    [$this->ctx, $this->file] = [$ctx, $file];
+                }
+            }
         }
     }
 
@@ -994,7 +1067,10 @@ trait EmitsDeclarations
         $isGenerator = $method->body !== null && NodeFinder::contains($method->body, static fn (Node $n): bool => $n instanceof YieldStmt);
 
         if ($inInterface && ($method->body !== null || $method->exprBody !== null)) {
-            throw $this->error('SP8701', 'Default interface methods are not supported', $method);
+            // Its body goes to the classes that do not implement it (see emitDefaults()).
+            $method = (new MethodDecl($method->modifiers, $method->returnType, $method->name, $method->typeParams, $method->params, null, null, 'method', null, [], $method->constraints))->at($method);
+            $isGenerator = false;
+            $modifiers = array_values(array_diff($modifiers, ['async']));
         }
         if (!$inInterface && !$abstract && $method->body === null && $method->exprBody === null) {
             throw $this->error('SP0501', "'{$method->name}' must declare a body because it is not marked abstract", $method);
@@ -1039,7 +1115,7 @@ trait EmitsDeclarations
             }
             // An iterator returns IEnumerable<T> or IEnumerator<T> (CS1624), not a List<T> or an int.
             $returns = $member->type;
-            if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable')) {
+            if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS)) {
                 throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}()' cannot be an iterator block because '{$returns->describe()}' is not an iterator interface type", $method);
             }
         }
@@ -1058,13 +1134,13 @@ trait EmitsDeclarations
                 $visibility = $inInterface ? 'public' : $member->visibility;
                 $prefix = ($abstract && !$inInterface ? 'abstract ' : '')
                     . (in_array('sealed', $modifiers, true) ? 'final ' : '')
-                    . $visibility . ($static ? ' static' : '');
+                    . ($member->explicitOf !== null || $method->explicitInterface !== null ? 'public' : $visibility) . ($static ? ' static' : '');
                 $inherited = $inInterface ? null : $this->inheritedMethod($member);
                 $params = $this->parameters($method->params, $inherited);
                 // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's
                 // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
                 $returnNullable = ($inherited === null || !$inherited->owner->external) && $method->name !== 'ToString';
-                $return = $isGenerator ? 'iterable' : ($member->phpArrayOf !== null ? ($member->type->nullable ? '?array' : 'array') : ($returnNullable ? $this->signatureTypeDecl($member->type) : $this->typeDecl($member->type)));
+                $return = $isGenerator && $member->type->kind === 'iterable' ? 'iterable' : ($member->phpArrayOf !== null ? ($member->type->nullable ? '?array' : 'array') : ($returnNullable ? $this->signatureTypeDecl($member->type) : $this->typeDecl($member->type)));
                 if (ucfirst($member->emittedName()) !== $method->name) {
                     $this->methodNames[$member->owner->fqn . '::' . $member->emittedName()] = $method->name;
                 }
@@ -1083,7 +1159,7 @@ trait EmitsDeclarations
                 if ($async) {
                     $this->asyncBody($member->type, $static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType));
                 } elseif ($isGenerator) {
-                    $this->iteratorBody($static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType));
+                    $this->iteratorBody($static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType), $member->type->isClass());
                 } else {
                     $this->methodBody($method, $bodyType);
                 }
@@ -1225,14 +1301,14 @@ trait EmitsDeclarations
      *
      * @param list<string> $captures the parameter names
      */
-    private function iteratorBody(bool $static, array $captures, callable $emitBody): void
+    private function iteratorBody(bool $static, array $captures, callable $emitBody, bool $enumerator = false): void
     {
         $use = $captures === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $captures)) . ')';
-        $this->w->line('return new ' . $this->runtime('Sequence') . '(' . ($static ? 'static ' : '') . "function ()$use: \\Generator {");
+        $this->w->line('return ' . ($enumerator ? $this->runtime('Enumerator') . '::of(' : '') . 'new ' . $this->runtime('Sequence') . '(' . ($static ? 'static ' : '') . "function ()$use: \\Generator {");
         $this->w->indent();
         $emitBody();
         $this->w->outdent();
-        $this->w->line('});');
+        $this->w->line($enumerator ? '}));' : '});');
     }
 
     /** The base class or interface method that $name overrides or implements, if any. */
@@ -1460,14 +1536,15 @@ trait EmitsDeclarations
                 }
                 $this->emitMethod($member, true);
             } elseif ($member instanceof PropertyDecl) {
-                if ($member->exprBody !== null || $member->init !== null) {
-                    throw $this->error('SP8701', 'Interface properties cannot have bodies or initializers', $member);
+                if ($member->init !== null) {
+                    throw $this->error('SP8053', 'Instance properties in interfaces cannot have initializers', $member);
                 }
                 $type = $symbol->members[$member->name]->type;
                 $hooks = '';
                 foreach ($member->accessors as $accessor) {
                     $hooks .= ' ' . ($accessor->kind === 'get' ? 'get' : 'set') . ';';
                 }
+                $hooks = $member->exprBody !== null ? ' get;' : $hooks;
                 $this->w->line('public ' . $this->typeDecl($type) . " \${$member->name} {{$hooks} }");
             }
         }

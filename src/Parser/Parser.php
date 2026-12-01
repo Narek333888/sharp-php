@@ -665,6 +665,27 @@ final class Parser
         return (new MethodDecl([], null, '~' . $typeName, [], [], $body, $exprBody, 'finalizer', null, [], []))->at($tilde);
     }
 
+    /** "IShape." or "IEnumerable<int>." before the name of a member: the interface it implements explicitly. */
+    private function parseExplicitInterface(): ?TypeRef
+    {
+        $at = $this->current();
+        $name = '';
+        $args = [];
+        while ($this->current()->isIdentifier()) {
+            $start = $this->pos;
+            $segment = $this->advance()->text();
+            $segmentArgs = $this->check('<') ? $this->tryParseTypeArgumentList() ?? [] : [];
+            if (!$this->accept('.')) {
+                $this->pos = $start;
+                break;
+            }
+            $name .= ($name === '' ? '' : '.') . $segment;
+            $args = $segmentArgs;
+        }
+
+        return $name === '' ? null : (new TypeRef($name, $args, false))->at($at);
+    }
+
     /**
      * T this[int i] { get { ... } set { ... } }: the methods it stands for, get_Item(int i) and set_Item(int i, T value).
      *
@@ -967,10 +988,16 @@ final class Parser
             return $this->parseIndexer($start, $modifiers, $type, $typeKind);
         }
 
-        $nameToken = $this->expectIdentifier('member name');
-        if ($this->check('.')) {
-            throw $this->error('Explicit interface implementations are not supported', $this->current(), 'SP1010');
+        $explicit = $this->parseExplicitInterface();
+        if ($explicit !== null && $this->check('this')) {
+            $indexer = $this->parseIndexer($start, $modifiers, $type, $typeKind);
+            foreach ($indexer->members as $accessor) {
+                $accessor->explicitInterface = $explicit;
+            }
+
+            return $indexer;
         }
+        $nameToken = $this->expectIdentifier('member name');
 
         // Method
         if ($this->check('(') || $this->check('<')) {
@@ -983,11 +1010,8 @@ final class Parser
             } finally {
                 $this->enclosingTypeParams = [];
             }
-            if ($typeKind === 'interface' && ($body !== null || $exprBody !== null)) {
-                throw $this->error('Default interface methods are not supported; use an abstract base class', $nameToken, 'SP8701');
-            }
 
-            return (new MethodDecl($modifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints))->at($start)->named($nameToken);
+            return (new MethodDecl($modifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints))->at($start)->named($nameToken)->implementing($explicit);
         }
 
         // Property with accessors
@@ -999,7 +1023,7 @@ final class Parser
                 $this->expect(';');
             }
 
-            return (new PropertyDecl($modifiers, $type, $nameToken->text(), $accessors, null, $init))->at($start)->named($nameToken);
+            return (new PropertyDecl($modifiers, $type, $nameToken->text(), $accessors, null, $init))->at($start)->named($nameToken)->implementing($explicit);
         }
 
         // Expression-bodied property
@@ -1007,7 +1031,7 @@ final class Parser
             $expr = $this->parseExpression();
             $this->expect(';');
 
-            return (new PropertyDecl($modifiers, $type, $nameToken->text(), [], $expr, null))->at($start)->named($nameToken);
+            return (new PropertyDecl($modifiers, $type, $nameToken->text(), [], $expr, null))->at($start)->named($nameToken)->implementing($explicit);
         }
 
         // Field(s)

@@ -229,6 +229,47 @@ final class SymbolTable
     /** Finds a member on the type, its base classes and its interfaces. */
     public function findMember(TypeSymbol $type, string $name): ?MemberSymbol
     {
+        return $this->lookupMember($type, $name);
+    }
+
+    /** The element type of a collection type: int for a List<int> and for a class that implements IEnumerable<int>. */
+    public function elementType(Type $type): ?Type
+    {
+        $symbol = $type->isClass() ? $this->symbolForType($type) : null;
+        if ($symbol === null) {
+            return null;
+        }
+        $subst = $symbol->substitutionFor($type);
+        if ($symbol->elementType !== null) {
+            return $symbol->elementType->substitute($subst);
+        }
+        foreach ([$symbol->baseClass, ...$symbol->interfaces] as $super) {
+            $args = $super !== null ? $symbol->supertypeArgs[strtolower($super)] ?? [] : [];
+            $element = $super !== null && !$symbol->external ? $this->elementType(Type::class($super, array_map(static fn (Type $t): Type => $t->substitute($subst), $args))) : null;
+            if ($element !== null) {
+                return $element;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<Type> the collection interfaces a type of the project implements, inherited ones too */
+    public function sequencesOf(TypeSymbol $type): array
+    {
+        $result = [];
+        for ($current = $type; $current !== null && !$current->external; $current = $current->baseClass !== null ? $this->find($current->baseClass) : null) {
+            array_push($result, ...$current->sequences);
+        }
+        foreach ($this->interfacesOf($type) as $interface) {
+            array_push($result, ...$interface->sequences);
+        }
+
+        return $result;
+    }
+
+    private function lookupMember(TypeSymbol $type, string $name): ?MemberSymbol
+    {
         $seen = [];
         $queue = [$type];
         while ($queue !== []) {

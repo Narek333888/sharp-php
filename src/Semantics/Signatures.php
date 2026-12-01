@@ -88,6 +88,13 @@ final class Signatures
     public function implementation(TypeSymbol $type, MemberSymbol $member, bool $inherited = true): ?MemberSymbol
     {
         $wanted = $this->of($member, $this->substitution($type, $member->owner));
+        for ($current = $type; $current !== null; $current = $inherited && $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            foreach ($current->allMembers() as $explicit) {
+                if ($explicit->explicitOf === $member->owner && $explicit->name === $member->name && $this->of($explicit, $this->substitution($type, $current)) === $wanted) {
+                    return $explicit;
+                }
+            }
+        }
         foreach ($inherited ? $this->classes($type) : [$type] as $symbol) {
             $subst = $this->substitution($type, $symbol);
             foreach (self::own($symbol, $member->name) as $method) {
@@ -178,6 +185,9 @@ final class Signatures
                 if ($member->kind !== 'method' || $member->visibility === 'private' || $member->isLocalFunction) {
                     continue;
                 }
+                if ($parent->isInterface() && $this->isExplicit($type, $parent, $member)) {
+                    continue; // named with the explicit implementations
+                }
                 if ($parent->external) {
                     $php[strtolower($member->name)] ??= $member;
                 } else {
@@ -192,9 +202,10 @@ final class Signatures
             }
         }
         $own = [];
+        $explicit = [];
         foreach ($type->allMembers() as $member) {
             if ($member->kind === 'method') {
-                $own[strtolower($member->name)][] = $member;
+                $member->explicitOf !== null ? $explicit[] = $member : $own[strtolower($member->name)][] = $member;
             }
         }
 
@@ -228,6 +239,59 @@ final class Signatures
                 $taken[strtolower($name)] = true;
                 $method->phpName = $name === $method->emittedName() ? null : $name;
             }
+        }
+        $this->nameExplicit($type, $explicit, array_merge(...array_values($own)));
+    }
+
+    private function isExplicit(TypeSymbol $type, TypeSymbol $interface, MemberSymbol $member): bool
+    {
+        foreach ($type->allMembers() as $candidate) {
+            if ($candidate->explicitOf === $interface && $candidate->name === $member->name && ($interface->external || $this->of($candidate) === $this->of($member, $this->substitution($type, $interface)))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * An explicit implementation has the PHP name of the interface's method. When the class has another method of that
+     * name (its own Draw(), or another interface's), the interface's is renamed: drawOfIShape().
+     *
+     * @param list<MemberSymbol> $explicit
+     * @param list<MemberSymbol> $own
+     */
+    private function nameExplicit(TypeSymbol $type, array $explicit, array $own): void
+    {
+        $taken = [];
+        foreach ($own as $method) {
+            $taken[strtolower($method->emittedName())] = $method;
+        }
+        foreach ($explicit as $method) {
+            $interface = $method->explicitOf;
+            if ($interface === null) {
+                continue;
+            }
+            $declared = null;
+            $wanted = $this->of($method);
+            foreach (self::own($interface, $method->name) as $candidate) {
+                if ($interface->external || $this->of($candidate, $this->substitution($type, $interface)) === $wanted) {
+                    $declared = $candidate;
+                }
+            }
+            if ($declared === null) {
+                continue;
+            }
+            $name = $declared->emittedName();
+            if (isset($taken[strtolower($name)])) {
+                if ($interface->external) {
+                    $taken[strtolower($name)]->phpName = $name . 'Of' . $type->shortName();
+                } else {
+                    $this->forced[spl_object_id($declared)] = $name . 'Of' . $interface->shortName();
+                }
+            }
+            $taken[strtolower($name)] = $method;
+            $method->phpName = $name;
         }
     }
 

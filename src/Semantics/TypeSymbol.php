@@ -119,6 +119,9 @@ final class TypeSymbol
     /** The documentation as written (see DocComment::parse()). */
     public ?string $doc = null;
 
+    /** @var list<Type> the collection interfaces a type of the project implements: IEnumerable<int>, IList<T> */
+    public array $sequences = [];
+
     /** @var list<MemberSymbol> the constructors, when the class declares more than one */
     public array $constructors = [];
 

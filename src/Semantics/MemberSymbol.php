@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SharpPhp\Semantics;
 
+use SharpPhp\Syntax\MethodDecl;
+use SharpPhp\Syntax\PropertyDecl;
+
 /**
  * A member of a type: field, property, method, const, enum case or constructor.
  */
@@ -27,6 +30,13 @@ final class MemberSymbol
 
     /** @var list<MemberSymbol> the other methods of this name in the class; the first one declared holds them */
     public array $overloads = [];
+
+    /** The interface whose member it implements explicitly (void IShape.Draw()): called through that interface only. */
+    public ?TypeSymbol $explicitOf = null;
+
+    /** A member of an interface with a body (a default implementation), and where that was written. */
+    public MethodDecl|PropertyDecl|null $default = null;
+    public ?ResolutionContext $defaultContext = null;
 
     /** A runtime method that returns a PHP array for a C# array. */
     public bool $rawArray = false;
@@ -124,7 +134,7 @@ final class MemberSymbol
         public readonly TypeSymbol $owner,
         public array $params = [],
         public array $typeParams = [],
-        public readonly string $visibility = 'public',
+        public string $visibility = 'public',
     ) {
     }
 

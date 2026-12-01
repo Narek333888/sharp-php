@@ -26,6 +26,15 @@ use SharpPhp\Syntax\TypeDecl;
 final class ImplementationVerifier
 {
     /** Runtime interfaces that do not declare their method in PHP (see IComparable), with the method C# requires. */
+    /** What C#'s collection interfaces ask for. */
+    private const SEQUENCE_MEMBERS = [
+        'IEnumerable' => ['GetEnumerator'],
+        'IReadOnlyCollection' => ['GetEnumerator', 'Count'],
+        'IReadOnlyList' => ['GetEnumerator', 'Count', 'get_Item'],
+        'ICollection' => ['GetEnumerator', 'Count', 'IsReadOnly', 'Add', 'Clear', 'Contains', 'CopyTo', 'Remove'],
+        'IList' => ['GetEnumerator', 'Count', 'IsReadOnly', 'Add', 'Clear', 'Contains', 'CopyTo', 'Remove', 'IndexOf', 'Insert', 'RemoveAt', 'get_Item', 'set_Item'],
+    ];
+
     private const IMPLIED_INTERFACE_METHODS = [
         Names::RUNTIME_NAMESPACE . '\\System\\IComparable' => 'CompareTo',
         Names::RUNTIME_NAMESPACE . '\\System\\IEquatable' => 'Equals',
@@ -85,7 +94,7 @@ final class ImplementationVerifier
             }
         }
         foreach ($symbol->allMembers() as $member) {
-            if ($member->kind !== 'method' || $member->isStatic || $member->isLocalFunction || $member->name === '__construct') {
+            if ($member->kind !== 'method' || $member->explicitOf !== null || $member->isStatic || $member->isLocalFunction || $member->name === '__construct') {
                 continue;
             }
             $hidden = $this->signatures->inherited($symbol, $member);
@@ -134,6 +143,18 @@ final class ImplementationVerifier
             }
         }
 
+        foreach ($this->symbols->sequencesOf($symbol) as $sequence) {
+            foreach (self::SEQUENCE_MEMBERS[$sequence->collectionInterface()] ?? [] as $required) {
+                if ($this->mostDerived($symbol, $required) === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null) {
+                    $shown = match ($required) {
+                        'get_Item' => 'this[int]',
+                        'Count', 'IsReadOnly' => $required,
+                        default => $required . '()',
+                    };
+                    throw $this->error('SP0535', "'$name' does not implement interface member '{$sequence->describe()}.$shown'", $file, $decl);
+                }
+            }
+        }
         foreach ($this->symbols->interfacesOf($symbol) as $interface) {
             $implied = self::IMPLIED_INTERFACE_METHODS[$interface->fqn] ?? null;
             // object.Equals(object) is not IEquatable<T>.Equals(T): the class (not a record) declares it.
@@ -144,10 +165,13 @@ final class ImplementationVerifier
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
                 }
-                if ($this->isGenerated($symbol, $member->name)) {
+                if ($this->isGenerated($symbol, $member->name) || $member->default !== null || $member->explicitOf !== null) {
                     continue;
                 }
-                $implementation = $interface->external ? $this->mostDerived($symbol, $member->name, caseInsensitive: true) : $this->implementationOf($symbol, $member);
+                if (in_array($interface->fqn, ['IteratorAggregate', 'Traversable', 'Countable', 'ArrayAccess'], true) && $this->symbols->sequencesOf($symbol) !== []) {
+                    continue; // what the compiler adds for IEnumerable<T>
+                }
+                $implementation = $interface->external ? $this->explicitOf($symbol, $interface, $member) ?? $this->mostDerived($symbol, $member->name, caseInsensitive: true) : $this->implementationOf($symbol, $member);
                 if ($implementation !== null && $implementation->isStatic) {
                     throw $this->error('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$member->displayName()}' because it is static", $file, $decl);
                 }
@@ -322,10 +346,26 @@ final class ImplementationVerifier
         return $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
     }
 
+    private function explicitOf(TypeSymbol $symbol, TypeSymbol $interface, MemberSymbol $member): ?MemberSymbol
+    {
+        if ($member->kind === 'method' && !$interface->external) {
+            return null; // by its parameters: Signatures::implementation()
+        }
+        for ($current = $symbol; $current !== null; $current = $this->baseOf($current)) {
+            foreach ($current->allMembers() as $candidate) {
+                if ($candidate->explicitOf === $interface && strcasecmp($candidate->name, $member->name) === 0) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /** The member of $symbol that stands for $member of its base or interface: a method with the same parameters, if it has one. */
     private function implementationOf(TypeSymbol $symbol, MemberSymbol $member): ?MemberSymbol
     {
-        return ($member->kind === 'method' ? $this->signatures->implementation($symbol, $member) : null) ?? $this->mostDerived($symbol, $member->name);
+        return $this->explicitOf($symbol, $member->owner, $member) ?? ($member->kind === 'method' ? $this->signatures->implementation($symbol, $member) : null) ?? $this->mostDerived($symbol, $member->name);
     }
 
     /**

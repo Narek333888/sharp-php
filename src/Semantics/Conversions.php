@@ -426,7 +426,18 @@ final class Conversions
                 return false;
             }
             $interface = $to->collectionInterface();
-            if ($fromSymbol !== null && $interface !== 'IEnumerable') {
+            $declared = $fromSymbol !== null ? $this->symbols->sequencesOf($fromSymbol) : [];
+            if ($declared !== [] && !$to->element()->isUnknown()) {
+                foreach ($declared as $sequence) {
+                    if ($sequence->isCollection($interface) && $this->argumentConverts($sequence->substitute($fromSymbol !== null ? $fromSymbol->substitutionFor($from) : [])->element(), $to->element(), self::collectionVariance($to))) {
+                        return true;
+                    }
+                }
+                $element = $this->symbols->elementType($from);
+
+                return $interface === 'IEnumerable' && $element !== null && $this->argumentConverts($element, $to->element(), 'out');
+            }
+            if ($fromSymbol !== null && $interface !== 'IEnumerable' && $declared === []) {
                 // The runtime collections implement what their .NET types do; a PHP class, what its PHP
                 // interfaces allow (a count: Countable, an indexer: ArrayAccess too).
                 $implements = $this->collectionInterfacesOf($fromSymbol);
@@ -438,7 +449,7 @@ final class Conversions
                     return false;
                 }
             }
-            $element = $fromSymbol?->elementType !== null ? $fromSymbol->elementType->substitute($fromSymbol->substitutionFor($from)) : null;
+            $element = $this->symbols->elementType($from);
 
             return $element === null || $this->argumentConverts($element, $to->element(), self::collectionVariance($to));
         }

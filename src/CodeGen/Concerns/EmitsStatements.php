@@ -384,11 +384,38 @@ trait EmitsStatements
      * has the declared type or the element type and cannot be assigned (SP1656); `var (k, v)` deconstructs into
      * `[$k, $v]` with the element type's arguments. SP1579 when the type cannot be enumerated.
      */
+    /**
+     * foreach of a class with GetEnumerator(), MoveNext() and Current that is not an IEnumerable<T>.
+     *
+     * @return array{0: Emitted, 1: Type}|null
+     */
+    private function enumeratorPattern(Emitted $collection, ForeachStmt $s): ?array
+    {
+        $symbol = $collection->type->isClass() ? $this->symbolForType($collection->type) : null;
+        $get = $symbol !== null && !$symbol->external && !$this->symbols->isSubtypeOf($symbol->fqn, \Traversable::class) ? $this->findMethod($symbol, 'GetEnumerator') : null;
+        if ($symbol === null || $get === null || $get->isStatic || $get->params !== []) {
+            return null;
+        }
+        $enumerator = $get->type->substitute($get->owner->substitutionFor($collection->type));
+        $enumeratorSymbol = $enumerator->isClass() ? $this->symbolForType($enumerator) : null;
+        $current = $enumeratorSymbol !== null ? $this->symbols->findMember($enumeratorSymbol, 'Current') : null;
+        if ($enumeratorSymbol === null || $current === null || $this->findMethod($enumeratorSymbol, 'MoveNext') === null) {
+            throw $this->error('SP0202', "foreach requires that the return type '{$enumerator->describe()}' of '{$symbol->csharpName()}.GetEnumerator()' must have a suitable public 'MoveNext' method and public 'Current' property", $s->collection);
+        }
+        $element = $current->type->substitute($current->owner->substitutionFor($enumerator));
+
+        return [Emitted::value($this->runtime('Enumerator') . '::iterate(' . $this->wrap($collection, \SharpPhp\CodeGen\Prec::ATOM) . '->' . $get->emittedName() . '())', Type::iterable($element)), $element];
+    }
+
     private function foreachStatement(ForeachStmt $s): void
     {
         $collection = $this->expr($s->collection);
         $this->requireEnumerable($collection, $s->collection);
         $elementType = $this->elementTypeOf($collection->type);
+        $byPattern = $this->enumeratorPattern($collection, $s);
+        if ($byPattern !== null) {
+            [$collection, $elementType] = $byPattern;
+        }
         $source = $collection->type->isString()
             ? '\\mb_str_split(' . $collection->code . ')'
             : ($collection->type->isArray() ? $this->itemsOf($collection) : $this->wrap($collection, \SharpPhp\CodeGen\Prec::ASSIGN));
@@ -520,12 +547,7 @@ trait EmitsStatements
         if (in_array($type->kind, ['array', 'iterable', 'string'], true)) {
             return $type->element();
         }
-        $symbol = $this->symbolForType($type);
-        if ($symbol !== null && $symbol->elementType !== null) {
-            return $symbol->elementType->substitute($symbol->substitutionFor($type));
-        }
-
-        return Type::mixed();
+        return $this->symbols->elementType($type) ?? Type::mixed();
     }
 
     /**
@@ -627,7 +649,9 @@ trait EmitsStatements
 
             return;
         }
-        $this->w->line('yield ' . $this->copied($this->expr($s->value))->code . ';');
+        $returns = $this->currentFunction()->returnType;
+        $element = $returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS ? $returns->args[0] ?? Type::mixed() : $returns->element();
+        $this->w->line('yield ' . $this->convert($s->value, $element)->code . ';');
     }
 
     /**

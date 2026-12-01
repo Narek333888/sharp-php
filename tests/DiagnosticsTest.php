@@ -168,7 +168,8 @@ class P { static void Main() { "x".Size = 2; } }', 'SP0200', 'Property or indexe
         yield 'long to int' => [$main('long l = 5; int i = l;'), 'SP0266', "Cannot implicitly convert type 'long' to 'int'. An explicit conversion exists (are you missing a cast?)", 6, 29];
         yield 'constant cast out of range' => [$main('var s = (short)70000;'), 'SP0221', "Constant value '70000' cannot be converted to a 'short' (use 'unchecked' syntax to override)", 6, 17];
         yield 'byte += an int' => [$main('byte b = 1; int i = 5; b += i;'), 'SP0266', "Cannot implicitly convert type 'int' to 'byte'. An explicit conversion exists (are you missing a cast?)", 6, 37];
-        yield 'default interface method' => ["interface I { string Name() => \"d\"; }\nclass A : I { }", 'SP8701', 'Default interface methods are not supported; use an abstract base class', 1, 22];
+        yield 'default interface method of a class' => ["interface I { void Hi() { } }
+class C : I { static void Main() { new C().Hi(); } }", 'SP1061', "'C' does not contain a definition for 'Hi' and no accessible extension method 'Hi' accepting a first argument of type 'C' could be found", 2, 44];
     }
 
     #[DataProvider('errors')]

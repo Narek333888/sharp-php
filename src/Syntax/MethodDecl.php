@@ -42,4 +42,14 @@ final class MethodDecl extends Node
      * @var list<string>
      */
     public array $enclosingLocals = [];
+
+    /** void IShape.Draw(): the interface whose member it implements explicitly. */
+    public ?TypeRef $explicitInterface = null;
+
+    public function implementing(?TypeRef $interface): self
+    {
+        $this->explicitInterface = $interface;
+
+        return $this;
+    }
 }

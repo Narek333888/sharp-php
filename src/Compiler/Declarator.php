@@ -33,6 +33,18 @@ final class Declarator
     /** @var array<int, TypeSymbol> spl_object_id(TypeDecl) => symbol */
     private array $symbolsByDecl = [];
 
+    /** @var array<int, MemberSymbol> */
+    private array $propertiesByDecl = [];
+
+    /** @var array<int, true> */
+    private array $leftOut = [];
+
+    /** @var array<string, TypeDecl> */
+    private array $declarationOf = [];
+
+    /** @var array<string, list<MemberSymbol>> the explicit implementations of collection interfaces met so far */
+    private array $pendingExplicit = [];
+
     /** @var array<int, MemberSymbol> methods and constructors by their declaration */
     private array $membersByDecl = [];
 
@@ -277,6 +289,17 @@ final class Declarator
         return $this->symbolsByDecl[spl_object_id($decl)];
     }
 
+    /** An explicit implementation that repeats another member (see addExplicit()). */
+    public function isLeftOut(\SharpPhp\Syntax\Node $decl): bool
+    {
+        return isset($this->leftOut[spl_object_id($decl)]);
+    }
+
+    public function propertyOf(PropertyDecl $decl): ?MemberSymbol
+    {
+        return $this->propertiesByDecl[spl_object_id($decl)] ?? null;
+    }
+
     /** The symbol of a method or constructor of the project. */
     public function memberOf(MethodDecl $decl): ?MemberSymbol
     {
@@ -350,6 +373,7 @@ final class Declarator
     private function defineType(TypeDecl $decl, TypeSymbol $symbol, ResolutionContext $ctx): void
     {
         $file = $ctx->file;
+        $this->declarationOf[$symbol->fqn] = $decl;
         $typeParams = $this->typeParamsOf($decl, $ctx);
         $symbol->typeParamTypes = $typeParams;
         $symbol->constraints = $this->constraintsOf($decl, $ctx, $typeParams);
@@ -357,6 +381,19 @@ final class Declarator
         if ($decl->kind !== 'enum') {
             foreach ($decl->baseTypes as $ref) {
                 $type = $this->resolver->resolve($ref, $ctx, $typeParams);
+                if ($type->kind === 'iterable') {
+                    // IEnumerable<T>: PHP's IteratorAggregate, so that foreach and PHP code can go through it.
+                    $symbol->sequences[] = $type;
+                    if ($symbol->elementType === null || $symbol->elementType->isUnknown()) {
+                        $symbol->elementType = $type->element();
+                    }
+                    foreach (['IteratorAggregate', ...($type->collectionInterface() !== 'IEnumerable' ? ['Countable'] : [])] as $php) {
+                        if (!in_array($php, $symbol->interfaces, true)) {
+                            $symbol->interfaces[] = $php;
+                        }
+                    }
+                    continue;
+                }
                 $base = $type->isClass() ? $this->symbols->find((string) $type->class) : null;
                 if ($base === null) {
                     throw $this->error('SP0527', "Type '{$type->describe()}' in the base list is not a class or interface", $file, $ref);
@@ -366,6 +403,10 @@ final class Declarator
                     throw $base->isInterface()
                         ? $this->error('SP0529', "Inherited interface '{$base->csharpName()}' causes a cycle in the interface hierarchy of '{$symbol->csharpName()}'", $file, $decl)
                         : $this->error('SP0146', "Circular base type dependency involving '{$base->csharpName()}' and '{$symbol->csharpName()}'", $file, $decl);
+                }
+                $previous = $symbol->supertypeArgs[strtolower($base->fqn)] ?? null;
+                if ($previous !== null && $base->typeParams !== [] && array_map($this->signatures->identity(...), $previous) !== array_map($this->signatures->identity(...), $type->args)) {
+                    throw $this->error('SP1010', "'{$symbol->csharpName()}' implements '{$base->csharpName()}' with different type arguments, which PHP has no way to tell apart", $file, $ref);
                 }
                 $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args;
                 if ($base->isInterface()) {
@@ -460,6 +501,11 @@ final class Declarator
                     visibility: self::visibility($member->modifiers, $defaultVisibility),
                 );
                 $property->doc = $member->doc;
+                $this->propertiesByDecl[spl_object_id($member)] = $property;
+                if ($decl->kind === 'interface' && ($member->exprBody !== null || array_filter($member->accessors, static fn (\SharpPhp\Syntax\Accessor $a): bool => $a->body !== null || $a->exprBody !== null) !== [])) {
+                    $property->default = $member;
+                    $property->defaultContext = $ctx;
+                }
                 $property->isAbstract = in_array('abstract', $member->modifiers, true);
                 $property->isInternal = self::isInternal($member->modifiers);
                 $property->isAutoProperty = $member->exprBody === null;
@@ -472,6 +518,10 @@ final class Declarator
                     }
                 }
                 $property->isStaticAccessor = $property->isStatic && !$property->isAutoProperty;
+                if ($member->explicitInterface !== null) {
+                    $this->addExplicit($symbol, $property, $member->explicitInterface, $ctx, $typeParams, $member);
+                    continue;
+                }
                 $this->add($symbol, $property, $file, $member);
             } elseif ($member instanceof MethodDecl) {
                 if ($member->kind === 'static_constructor') {
@@ -558,6 +608,14 @@ final class Declarator
                     $this->symbols->addStaticExtension($method);
                 }
                 $this->membersByDecl[spl_object_id($member)] = $method;
+                if ($decl->kind === 'interface' && ($member->body !== null || $member->exprBody !== null)) {
+                    $method->default = $member;
+                    $method->defaultContext = $ctx;
+                }
+                if ($member->explicitInterface !== null) {
+                    $this->addExplicit($symbol, $method, $member->explicitInterface, $ctx, $typeParams, $member);
+                    continue;
+                }
                 $first = $symbol->members[$member->name] ?? null;
                 if ($first !== null && $first->kind === 'method') {
                     foreach ([$first, ...$first->overloads] as $other) {
@@ -603,6 +661,75 @@ final class Declarator
                 }
             }
         }
+    }
+
+    /**
+     * void IShape.Draw(): a member of the class that only the interface shows. The members of .NET's non-generic
+     * interfaces (IEnumerable.GetEnumerator, IEnumerator.Current) repeat a member the class has, and are left out.
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function addExplicit(TypeSymbol $symbol, MemberSymbol $member, \SharpPhp\Syntax\TypeRef $ref, ResolutionContext $ctx, array $typeParams, MethodDecl|PropertyDecl $decl): void
+    {
+        $type = $this->resolver->resolve($ref, $ctx, $typeParams);
+        $member->location = [$ctx->file->path, $decl->nameLine ?: $decl->line, $decl->nameColumn ?: $decl->column];
+        $member->visibility = 'public';
+        if ($member->setter !== null && $member->setter !== 'init') {
+            $member->setter = 'public';
+        }
+        if ($type->kind === 'iterable') {
+            $implemented = array_filter($this->symbols->sequencesOf($symbol), static fn (Type $s): bool => $s->isCollection($type->collectionInterface())) !== [];
+            if (!$implemented) {
+                throw $this->error('SP0540', "'{$symbol->csharpName()}.{$type->describe()}.{$member->name}': containing type does not implement interface '{$type->describe()}'", $ctx->file, $decl);
+            }
+            // The public one, or the generic one, is declared.
+            $declared = array_filter([...$this->pendingExplicit[$symbol->fqn] ?? [], ...array_values($symbol->members)], static fn (MemberSymbol $m): bool => $m->name === $member->name) !== [];
+            $this->pendingExplicit[$symbol->fqn][] = $member;
+            if ($declared || $this->declares($symbol, $member->name)) {
+                $this->leftOut[spl_object_id($decl)] = true;
+
+                return;
+            }
+            $symbol->members['IEnumerable::' . $member->name] = $member;
+
+            return;
+        }
+        $interface = $type->isClass() ? $this->symbols->find((string) $type->class) : null;
+        if ($interface === null || !$interface->isInterface()) {
+            throw $this->error('SP0538', "'{$type->describe()}' in explicit interface declaration is not an interface", $ctx->file, $decl);
+        }
+        if (!$this->symbols->isSubtypeOf($symbol->fqn, $interface->fqn)) {
+            throw $this->error('SP0540', "'{$symbol->csharpName()}.{$interface->csharpName()}.{$member->name}': containing type does not implement interface '{$interface->csharpName()}'", $ctx->file, $decl);
+        }
+        // object IEnumerator.Current next to int Current, int IComparable.CompareTo(object) next to CompareTo(T).
+        $isRuntime = str_starts_with($interface->fqn, Names::RUNTIME_NAMESPACE . '\\');
+        if ($isRuntime && $this->declares($symbol, $member->name)) {
+            $this->leftOut[spl_object_id($decl)] = true;
+
+            return;
+        }
+        if (!$interface->external && !isset($interface->members[$member->name])) {
+            throw $this->error('SP0539', "'{$symbol->csharpName()}.{$interface->csharpName()}.{$member->name}' in explicit interface declaration is not found among members of the interface that can be implemented", $ctx->file, $decl);
+        }
+        $member->explicitOf = $interface;
+        $key = $interface->fqn . '::' . $member->name;
+        if (isset($symbol->members[$key])) {
+            $symbol->members[$key]->overloads[] = $member;
+        } else {
+            $symbol->members[$key] = $member;
+        }
+    }
+
+    /** Whether the type's declaration has a member of that name of its own (not an explicit implementation). */
+    private function declares(TypeSymbol $symbol, string $name): bool
+    {
+        foreach ($this->declarationOf[$symbol->fqn]->members ?? [] as $member) {
+            if (($member instanceof MethodDecl || $member instanceof PropertyDecl) && $member->name === $name && $member->explicitInterface === null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Operators that come in pairs (CS0216), and one conversion for each pair of types (CS0557). */

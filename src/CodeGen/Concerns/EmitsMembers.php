@@ -658,6 +658,9 @@ trait EmitsMembers
 
             $this->requireNotNullableStruct($t, $symbol, $name, $nc, $e);
             $member = $this->symbols->findMember($symbol, $name);
+            if ($member !== null && $this->onlyInInterface($member, $symbol, $t)) {
+                throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $e);
+            }
             if ($member !== null && $member->isValue()) {
                 if ($member->isStatic) {
                     throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
@@ -1146,6 +1149,9 @@ trait EmitsMembers
             $args = [(new Argument(null, null, $separators))->at($callee)];
             $call = (new InvocationExpr($callee, $args))->at($call);
         }
+        if ($name === 'GetEnumerator' && $args === [] && ($t->isString() || $t->kind === 'array' || $t->kind === 'iterable')) {
+            return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]));
+        }
         if ($t->isString()) {
             $linq = $this->stringAsSequence($target, $callee, $call);
             if ($linq !== null) {
@@ -1253,6 +1259,9 @@ trait EmitsMembers
             }
             if ($member !== null) {
                 $member = $this->anyOverload($member, static: false);
+                if ($this->onlyInInterface($member, $symbol, $t)) {
+                    throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $callee);
+                }
                 if ($member->isStatic) {
                     throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
                 }
@@ -1269,6 +1278,15 @@ trait EmitsMembers
             $fallback = $this->objectMethod($target, $name, $args) ?? $this->callExtension($target, $callee, $call);
             if ($fallback !== null) {
                 return $fallback;
+            }
+            // A collection of the program or the library: its enumerator, and LINQ.
+            $element = $this->symbols->elementType($t);
+            if ($name === 'GetEnumerator' && $args === [] && $element !== null) {
+                return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$element]));
+            }
+            $linq = $element !== null && !$symbol->external ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
+            if ($linq !== null && $this->findMethod($linq, $name) !== null) {
+                return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
             }
             // SharpPHP's own library is known in full: list.Foo() is an error, as in C#, not a PHP call.
             if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__call')) {
@@ -1992,6 +2010,12 @@ trait EmitsMembers
         }
 
         return array_values($indexers);
+    }
+
+    /** A member of an interface that the class implements explicitly, or not at all (a default implementation): CS1061. */
+    private function onlyInInterface(MemberSymbol $member, TypeSymbol $symbol, Type $type): bool
+    {
+        return $member->owner->isInterface() && !$member->owner->external && !$symbol->isInterface() && $type->kind !== 'typeparam' && !$symbol->external;
     }
 
     private function arrayMethod(string $name): ?MemberSymbol

@@ -155,6 +155,8 @@ final class Type
     /** The class of C#'s arrays (int[], int[,]). */
     public const string ARRAY_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Array_';
 
+    public const string ENUMERATOR_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\IEnumerator';
+
     /** int[,]: an array of several dimensions. */
     public static function multiArray(self $element, int $rank): self
     {

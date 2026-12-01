@@ -45,7 +45,7 @@ final class TypeResolver
     private const DELEGATES = ['Func', 'Action', 'Predicate', 'Comparison', 'Converter', 'EventHandler'];
 
     private const SEQUENCE_INTERFACES = [
-        'IEnumerable', 'IEnumerator', 'ICollection', 'IList', 'IReadOnlyList', 'IReadOnlyCollection',
+        'IEnumerable', 'ICollection', 'IList', 'IReadOnlyList', 'IReadOnlyCollection',
     ];
 
     public function __construct(private readonly SymbolTable $symbols)
@@ -102,9 +102,15 @@ final class TypeResolver
         }
         $collectionSimple = str_starts_with($simple, 'Collections.Generic.') ? substr($simple, 20) : $simple;
         if (in_array($collectionSimple, self::SEQUENCE_INTERFACES, true)) {
-            $interface = isset(Type::COLLECTION_INTERFACES[$collectionSimple]) ? $collectionSimple : 'IEnumerable';
+            return Type::iterable($args[0] ?? Type::mixed(), $collectionSimple)->withNullable($ref->nullable);
+        }
 
-            return Type::iterable($args[0] ?? Type::mixed(), $interface)->withNullable($ref->nullable);
+        // IEnumerator and IEnumerator<T> are one interface.
+        if ($args === [] && in_array($collectionSimple, ['IEnumerator', 'Collections.IEnumerator'], true)) {
+            return Type::class(Type::ENUMERATOR_CLASS, [Type::mixed()], $ref->nullable);
+        }
+        if (str_starts_with($simple, 'Collections.') && in_array(substr($simple, 12), ['IEnumerable', 'ICollection', 'IList'], true)) {
+            return Type::iterable($args[0] ?? Type::mixed(), substr($simple, 12))->withNullable($ref->nullable);
         }
 
         $symbol = $this->findClass($ref->name, $ctx, $ref);

@@ -20,4 +20,14 @@ final class PropertyDecl extends Node
         public readonly ?Expr $init,
     ) {
     }
+
+    /** void IShape.Draw(): the interface whose member it implements explicitly. */
+    public ?TypeRef $explicitInterface = null;
+
+    public function implementing(?TypeRef $interface): self
+    {
+        $this->explicitInterface = $interface;
+
+        return $this;
+    }
 }
