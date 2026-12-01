@@ -534,7 +534,21 @@ final class Declarator
                 $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
                 continue;
             }
+            // record P(int X) { public int X { get; init; } = X; }: the property is the declared one.
+            $declared = array_filter($decl->members, static fn (Node $m): bool => ($m instanceof PropertyDecl && $m->name === $param->name && $m->explicitInterface === null)
+                || ($m instanceof FieldDecl && array_filter($m->declarators, static fn ($d): bool => $d->name === $param->name) !== []));
+            $declared = reset($declared);
+            if ($declared instanceof PropertyDecl || $declared instanceof FieldDecl) {
+                $its = $this->resolver->resolve($declared->type, $this->originContext($declared, $decl) ?? $ctx, $typeParams);
+                if (!$its->equals($type) || in_array('static', $declared->modifiers, true)) {
+                    throw $this->error('SP8866', "Record member '{$symbol->csharpName()}.{$param->name}' must be a readable instance property or field of type '{$type->describe()}' to match positional parameter '{$param->name}'.", $file, $declared);
+                }
+                $symbol->hasConstructor = true;
+                $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
+                continue;
+            }
             $property = new MemberSymbol('property', $param->name, false, $type, $symbol, visibility: 'public');
+            $property->isPositional = true;
             // The properties of a record struct can be set, unless it is readonly.
             $property->setter = $decl->isRecordStruct && !in_array('readonly', $decl->modifiers, true) ? 'public' : 'init';
             $property->isAutoProperty = true;

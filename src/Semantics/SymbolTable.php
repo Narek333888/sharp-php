@@ -515,7 +515,7 @@ final class SymbolTable
         }
 
         $class = new ReflectionClass($fqn);
-        $kind = $class->isInterface() ? 'interface' : ($class->isEnum() ? 'enum' : 'class');
+        $kind = $class->isInterface() ? 'interface' : ($class->isEnum() || is_subclass_of($class->getName(), \SharpPhp\Runtime\FlagsValue::class) ? 'enum' : 'class');
         $symbol = new TypeSymbol($kind, $class->getName(), true);
         $this->external[strtolower($fqn)] = $symbol; // guard against recursion
         if ($class->getFileName() !== false) {
@@ -528,6 +528,7 @@ final class SymbolTable
         $symbol->hasConstructor = $class->getConstructor() !== null;
 
         $this->docFile = $class->getFileName() ?: null;
+        $symbol->isFlags = is_subclass_of($class->getName(), \SharpPhp\Runtime\FlagsValue::class);
         $doc = (string) $class->getDocComment();
         $symbol->doc = $doc !== '' ? $doc : null;
         if (preg_match_all('/@(?:sharp-)?template\s+(\w+)/', $doc, $m)) {
@@ -553,7 +554,8 @@ final class SymbolTable
             if (!$constant->isPublic()) {
                 continue;
             }
-            $isCase = $constant->isEnumCase();
+            $isFlag = $symbol->isFlags && is_int($constant->getValue());
+            $isCase = $constant->isEnumCase() || $isFlag;
             if ($isCase && str_contains((string) $constant->getDocComment(), '@internal')) {
                 continue; // a combination of a flags enum's cases (StringSplitOptions: A | B)
             }

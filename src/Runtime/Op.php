@@ -757,6 +757,9 @@ final class Op
         if ($value instanceof \DateTimeInterface) {
             return $value->format(self::dateFormat($format));
         }
+        if ($value instanceof \BackedEnum || $value instanceof FlagsValue) {
+            return self::enumText($value, $format);
+        }
         // $"{date:yyyy-MM-dd}", {0:c}: a value whose ToString takes a format (DateTime, TimeSpan) gets it.
         if (is_object($value) && method_exists($value, 'ToString')) {
             $first = (new \ReflectionMethod($value, 'ToString'))->getParameters()[0] ?? null;
@@ -770,6 +773,24 @@ final class Op
         }
 
         return NumberFormat::format($value, $format);
+    }
+
+    /**
+     * value.ToString("D") of an enum: its number, or its name.
+     *
+     * @internal
+     */
+    public static function enumText(mixed $value, string $format): string
+    {
+        $number = $value instanceof \BackedEnum || $value instanceof FlagsValue ? $value->value : null;
+
+        return match (true) {
+            $value === null => throw new System\NullReferenceException(),
+            !is_int($number) || in_array($format, ['', 'G', 'g', 'F', 'f'], true) => self::str($value),
+            in_array($format, ['D', 'd'], true) => (string) $number,
+            in_array($format, ['X', 'x'], true) => sprintf('%08X', $number & 0xFFFFFFFF),
+            default => throw new System\FormatException('Format string can be only "G", "g", "X", "x", "F", "f", "D" or "d".'),
+        };
     }
 
     private static function dateFormat(string $format): string

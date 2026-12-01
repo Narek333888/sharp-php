@@ -1227,6 +1227,7 @@ trait EmitsDeclarations
                     $params = [];
                     foreach ($decl->recordParams as $param) {
                         $own = $symbol->members[$param->name] ?? null;
+                        $own = $own?->isPositional === true ? $own : null;
                         $type = $own !== null ? $own->type : $this->resolveType($param->type ?? throw new \LogicException('Record parameters are typed'));
                         $default = $param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '';
                         $property = $own !== null ? ($own->setter === 'public' ? 'public ' : 'public readonly ') : '';

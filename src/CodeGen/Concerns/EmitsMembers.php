@@ -1492,6 +1492,20 @@ trait EmitsMembers
             if ($symbol->isEnum() && $name === 'ToString' && $args === []) {
                 return Emitted::value("$recv{$arrow}name", Type::string());
             }
+            if ($symbol->isEnum() && $name === 'ToString') {
+                return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Op') . "::enumText($c, " . $this->convert($args[0]->value, Type::string())->code . ')', Type::string());
+            }
+            if ($symbol->isEnum() && in_array($name, ['CompareTo', 'Equals', 'GetHashCode'], true)) {
+                if ($name === 'CompareTo' && count($args) === 1) {
+                    $other = $this->convert($args[0]->value, $t->withNullable(false));
+
+                    return $this->nullSafe($target, $nc, fn (string $c): string => "({$c}->value <=> " . $this->wrap($other, Prec::ATOM) . '->value)', Type::int());
+                }
+                $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
+                if ($method !== null && !$nc) {
+                    return $method;
+                }
+            }
             if ($symbol->isEnum() && $name === 'HasFlag' && count($args) === 1) {
                 $flag = $this->convert($args[0]->value, $t->withNullable(false));
 

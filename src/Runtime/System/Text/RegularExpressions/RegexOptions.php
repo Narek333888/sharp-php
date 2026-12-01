@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Text\RegularExpressions;
 
+use SharpPhp\Runtime\FlagsValue;
+
 /**
- * System.Text.RegularExpressions.RegexOptions. To combine options, combine their numbers:
- * (int)RegexOptions.IgnoreCase | (int)RegexOptions.Multiline (SharpPHP's enums have no combined values).
+ * System.Text.RegularExpressions.RegexOptions: RegexOptions.IgnoreCase | RegexOptions.Multiline.
  */
-enum RegexOptions: int
+final class RegexOptions extends FlagsValue
 {
-    case None = 0;
-    case IgnoreCase = 1;
+    public const int None = 0;
+    public const int IgnoreCase = 1;
     /** ^ and $ match at the start and end of every line. */
-    case Multiline = 2;
+    public const int Multiline = 2;
     /** (...) groups do not capture; only named (?<name>...) groups do. */
-    case ExplicitCapture = 4;
+    public const int ExplicitCapture = 4;
     /** Accepted and ignored: PHP caches compiled patterns anyway. */
-    case Compiled = 8;
+    public const int Compiled = 8;
     /** . matches \n too. */
-    case Singleline = 16;
+    public const int Singleline = 16;
     /** Whitespace in the pattern is ignored and # starts a comment. */
-    case IgnorePatternWhitespace = 32;
-    case CultureInvariant = 512;
+    public const int IgnorePatternWhitespace = 32;
+    public const int CultureInvariant = 512;
 }

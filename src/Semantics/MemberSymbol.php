@@ -104,6 +104,9 @@ final class MemberSymbol
      */
     public ?Type $phpArrayOf = null;
 
+    /** A positional record's property that the compiler makes of a parameter. */
+    public bool $isPositional = false;
+
     /** Declared required: an object initializer must set it, unless the constructor does ([SetsRequiredMembers]). */
     public bool $isRequired = false;
 
