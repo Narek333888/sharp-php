@@ -440,6 +440,16 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
 
     private function hash(mixed $key): string
     {
+        // The common keys first, without another call (see EqualityKeys).
+        if ($this->comparer === null) {
+            if (is_int($key)) {
+                return 'i:' . $key;
+            }
+            if (is_string($key)) {
+                return 's:' . $key;
+            }
+        }
+
         return $key === null ? throw new ArgumentNullException('key') : $this->keyOf($key);
     }
 

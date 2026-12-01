@@ -43,7 +43,7 @@ trait EnumerableMethods
      */
     public function minBy(\Closure $keySelector, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::minBy($this, $keySelector, $comparer);
+        return Enumerable::minBy($this->sequence(), $keySelector, $comparer);
     }
 
     /**
@@ -52,7 +52,7 @@ trait EnumerableMethods
      */
     public function maxBy(\Closure $keySelector, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::maxBy($this, $keySelector, $comparer);
+        return Enumerable::maxBy($this->sequence(), $keySelector, $comparer);
     }
 
     /**
@@ -85,13 +85,13 @@ trait EnumerableMethods
     /** source.Any() or source.Any(x => ...): whether there is an element (one that matches); stops at the first. */
     public function any(?\Closure $predicate = null): bool
     {
-        return Enumerable::any($this, $predicate);
+        return Enumerable::any($this->sequence(), $predicate);
     }
 
     /** source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements. */
     public function all(\Closure $predicate): bool
     {
-        return Enumerable::all($this, $predicate);
+        return Enumerable::all($this->sequence(), $predicate);
     }
 
     // No Count() here: PHP method names ignore case, so it would clash with Countable's count();
@@ -100,37 +100,37 @@ trait EnumerableMethods
     /** @return T */
     public function first(?\Closure $predicate = null): mixed
     {
-        return Enumerable::first($this, $predicate);
+        return Enumerable::first($this->sequence(), $predicate);
     }
 
     /** @return T|null */
     public function firstOrDefault(mixed $predicate = null, mixed $defaultValue = null): mixed
     {
-        return Enumerable::firstOrDefault($this, $predicate, $defaultValue);
+        return Enumerable::firstOrDefault($this->sequence(), $predicate, $defaultValue);
     }
 
     /** @return T */
     public function last(?\Closure $predicate = null): mixed
     {
-        return Enumerable::last($this, $predicate);
+        return Enumerable::last($this->sequence(), $predicate);
     }
 
     /** @return T|null */
     public function lastOrDefault(mixed $predicate = null, mixed $defaultValue = null): mixed
     {
-        return Enumerable::lastOrDefault($this, $predicate, $defaultValue);
+        return Enumerable::lastOrDefault($this->sequence(), $predicate, $defaultValue);
     }
 
     /** @return T */
     public function single(?\Closure $predicate = null): mixed
     {
-        return Enumerable::single($this, $predicate);
+        return Enumerable::single($this->sequence(), $predicate);
     }
 
     /** @return T */
     public function elementAt(int $index, bool $fromEnd = false): mixed
     {
-        return Enumerable::elementAt($this, $index, $fromEnd);
+        return Enumerable::elementAt($this->sequence(), $index, $fromEnd);
     }
 
     /**
@@ -139,7 +139,7 @@ trait EnumerableMethods
      */
     public function sum(?\Closure $selector = null): int|float
     {
-        return Enumerable::sum($this, $selector);
+        return Enumerable::sum($this->sequence(), $selector);
     }
 
     /**
@@ -148,7 +148,7 @@ trait EnumerableMethods
      */
     public function average(?\Closure $selector = null): ?float
     {
-        return Enumerable::average($this, $selector);
+        return Enumerable::average($this->sequence(), $selector);
     }
 
     /**
@@ -160,7 +160,7 @@ trait EnumerableMethods
      */
     public function min(\Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::min($this, $selector, $comparer);
+        return Enumerable::min($this->sequence(), $selector, $comparer);
     }
 
     /**
@@ -172,7 +172,7 @@ trait EnumerableMethods
      */
     public function max(\Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::max($this, $selector, $comparer);
+        return Enumerable::max($this->sequence(), $selector, $comparer);
     }
 
     /**
@@ -250,13 +250,13 @@ trait EnumerableMethods
     /** @return List_<T> */
     public function toList(): List_
     {
-        return Enumerable::toList($this);
+        return Enumerable::toList($this->sequence());
     }
 
     /** @return T[] */
     public function toArray(): array
     {
-        return Enumerable::toArray($this);
+        return Enumerable::toArray($this->sequence());
     }
 
     /**
@@ -267,7 +267,7 @@ trait EnumerableMethods
      */
     public function toDictionary(\Closure|IEqualityComparer|null $keySelector = null, \Closure|IEqualityComparer|null $elementSelector = null, ?IEqualityComparer $comparer = null): Dictionary
     {
-        return Enumerable::toDictionary($this, $keySelector, $elementSelector, $comparer);
+        return Enumerable::toDictionary($this->sequence(), $keySelector, $elementSelector, $comparer);
     }
 
     /**
@@ -285,7 +285,7 @@ trait EnumerableMethods
      */
     public function aggregate(mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
     {
-        return Enumerable::aggregate($this, $seedOrFunc, $func, $resultSelector);
+        return Enumerable::aggregate($this->sequence(), $seedOrFunc, $func, $resultSelector);
     }
 
     /**

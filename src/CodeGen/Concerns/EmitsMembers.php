@@ -1888,6 +1888,13 @@ trait EmitsMembers
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
                     $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
                 } elseif ($expected !== null) {
+                    $declared = $param->modifier === 'params' ? $param->type->element() : $param->type;
+                    if ($infer !== [] && $declared->args !== [] && $declared->kind !== 'closure') {
+                        // IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says.
+                        $known = $subst;
+                        $this->inferTypeArguments($declared, $value->type, $infer, $known);
+                        $expected = $declared->substitute($known);
+                    }
                     $value = $this->converted($value, $expected, $arg->value, $i + 1, $runtime);
                 }
                 if ($param?->numeric) {

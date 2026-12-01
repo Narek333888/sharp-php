@@ -89,7 +89,7 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
      */
     public function add(mixed $item): bool
     {
-        $key = $this->keyOf($item);
+        $key = is_int($item) && $this->comparer === null ? 'i:' . $item : $this->keyOf($item);
         if (array_key_exists($key, $this->items)) {
             return false;
         }
@@ -156,7 +156,7 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
      */
     public function contains(mixed $item): bool
     {
-        return array_key_exists($this->keyOf($item), $this->items);
+        return array_key_exists(is_int($item) && $this->comparer === null ? 'i:' . $item : $this->keyOf($item), $this->items);
     }
 
     /**

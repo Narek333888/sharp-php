@@ -61,18 +61,15 @@ final class Ordering
             return $items;
         }
         $compare = self::by($comparer);
-        $ties = false;
         $sorted = $items;
         try {
-            usort($sorted, static function (mixed $a, mixed $b) use ($compare, &$ties): int {
-                $order = $compare($a, $b);
-                if ($order === 0 && $a !== $b) {
-                    $ties = true;
+            usort($sorted, $compare);
+            for ($i = count($sorted) - 1; $i > 0; $i--) {
+                if ($sorted[$i - 1] !== $sorted[$i] && $compare($sorted[$i - 1], $sorted[$i]) === 0) {
+                    break;
                 }
-
-                return $order;
-            });
-            if (!$ties) {
+            }
+            if ($i === 0) {
                 return $sorted;
             }
             self::introSort($items, 0, count($items), 2 * strlen(decbin(count($items))), $compare);

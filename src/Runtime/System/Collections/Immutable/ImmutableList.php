@@ -209,7 +209,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
         self::requirePosition($index, $this->items->count);
         $new = array_values(Enumerable::toArray($items ?? throw new ArgumentNullException('items')));
 
-        return $new === [] ? $this : $this->with(static function (SortedItems $list) use ($index, $new): void {
+        return $this->with(static function (SortedItems $list) use ($index, $new): void {
             foreach ($new as $i => $item) {
                 $list->insertAt($index + $i, $item, null);
             }

@@ -421,7 +421,7 @@ final class Conversions
                 return false;
             }
             $interface = $to->collectionInterface();
-            $declared = $fromSymbol !== null ? $this->symbols->sequencesOf($fromSymbol) : [];
+            $declared = $fromSymbol !== null && !$fromSymbol->external ? $this->symbols->sequencesOf($fromSymbol) : [];
             if ($declared !== [] && !$to->element()->isUnknown()) {
                 foreach ($declared as $sequence) {
                     if ($sequence->isCollection($interface) && $this->argumentConverts($sequence->substitute($fromSymbol->substitutionFor($from))->element(), $to->element(), self::collectionVariance($to))) {

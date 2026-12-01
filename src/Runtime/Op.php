@@ -810,6 +810,7 @@ final class Op
     {
         return match (true) {
             $a === $b => 0,
+            is_float($a) && is_float($b) && !is_nan($a) && !is_nan($b) => $a <=> $b,
             $a === null => -1,
             $b === null => 1,
             $a instanceof \BackedEnum && $b instanceof \BackedEnum => $a->value <=> $b->value,

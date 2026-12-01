@@ -45,15 +45,23 @@ final class Enumerable
         $source ??= throw new ArgumentNullException('source');
 
         return new Sequence(static function () use ($source, $predicate): \Generator {
-            $list = $source instanceof List_ ? $source : null;
-            $version = $list?->version;
             $i = 0;
+            if ($source instanceof List_) {
+                $version = $source->version;
+                foreach ($source->sequence() as $item) {
+                    if ($predicate($item, $i++)) {
+                        yield $item;
+                        if ($source->version !== $version) {
+                            throw self::modified();
+                        }
+                    }
+                }
+
+                return;
+            }
             foreach (self::elements($source) as $item) {
                 if ($predicate($item, $i++)) {
                     yield $item;
-                    if ($list !== null && $list->version !== $version) {
-                        throw self::modified();
-                    }
                 }
             }
         });
@@ -75,14 +83,20 @@ final class Enumerable
         $source ??= throw new ArgumentNullException('source');
 
         return new Sequence(static function () use ($source, $selector): \Generator {
-            $list = $source instanceof List_ ? $source : null;
-            $version = $list?->version;
             $i = 0;
+            if ($source instanceof List_) {
+                $version = $source->version;
+                foreach ($source->sequence() as $item) {
+                    yield $selector($item, $i++);
+                    if ($source->version !== $version) {
+                        throw self::modified();
+                    }
+                }
+
+                return;
+            }
             foreach (self::elements($source) as $item) {
                 yield $selector($item, $i++);
-                if ($list !== null && $list->version !== $version) {
-                    throw self::modified();
-                }
             }
         });
     }
@@ -619,8 +633,18 @@ final class Enumerable
     private static function part(List_ $list, int $start, int $count): iterable
     {
         return new Sequence(static function () use ($list, $start, $count): \Generator {
-            for ($i = $start, $taken = 0; $taken < $count && $i < $list->Count; $i++, $taken++) {
-                yield $list[$i];
+            $items = $list->sequence();
+            $version = $list->version;
+            $end = $count > PHP_INT_MAX - $start ? PHP_INT_MAX : $start + $count;
+            for ($i = $start; $i < $end; $i++) {
+                if ($list->version !== $version) {
+                    $items = $list->sequence();
+                    $version = $list->version;
+                }
+                if ($i >= count($items)) {
+                    return;
+                }
+                yield $items[$i];
             }
         });
     }
@@ -1209,7 +1233,7 @@ final class Enumerable
 
         /** @var iterable<IGrouping<TKey, TElement>> */
         return new Sequence(static function () use ($source, $keySelector, $elementSelector, $comparer): \Generator {
-            yield from new Lookup(self::read($source), $keySelector, $elementSelector, $comparer);
+            yield from new Lookup(self::elements($source), $keySelector, $elementSelector, $comparer);
         });
     }
 
@@ -1277,7 +1301,7 @@ final class Enumerable
         $inner ??= throw new ArgumentNullException('inner');
 
         return new Sequence(static function () use ($outer, $inner, $outerKeySelector, $innerKeySelector, $resultSelector, $comparer): \Generator {
-            $lookup = new Lookup(self::read($inner), $innerKeySelector, null, $comparer, true);
+            $lookup = new Lookup(self::elements($inner), $innerKeySelector, null, $comparer, true);
             foreach (self::read($outer) as $item) {
                 foreach ($lookup->group($outerKeySelector($item)) ?? [] as $other) {
                     yield $resultSelector($item, $other);
@@ -1309,7 +1333,7 @@ final class Enumerable
         $inner ??= throw new ArgumentNullException('inner');
 
         return new Sequence(static function () use ($outer, $inner, $outerKeySelector, $innerKeySelector, $resultSelector, $comparer, $default): \Generator {
-            $lookup = new Lookup(self::read($inner), $innerKeySelector, null, $comparer, true);
+            $lookup = new Lookup(self::elements($inner), $innerKeySelector, null, $comparer, true);
             foreach (self::read($outer) as $item) {
                 foreach ($lookup->group($outerKeySelector($item)) ?? [$default] as $other) {
                     yield $resultSelector($item, $other);
@@ -1369,7 +1393,7 @@ final class Enumerable
         $inner ??= throw new ArgumentNullException('inner');
 
         return new Sequence(static function () use ($outer, $inner, $outerKeySelector, $innerKeySelector, $resultSelector, $comparer): \Generator {
-            $lookup = new Lookup(self::read($inner), $innerKeySelector, null, $comparer, true);
+            $lookup = new Lookup(self::elements($inner), $innerKeySelector, null, $comparer, true);
             foreach (self::read($outer) as $item) {
                 yield $resultSelector($item, $lookup->group($outerKeySelector($item)) ?? new Array_([]));
             }
@@ -1795,9 +1819,13 @@ final class Enumerable
             if ($value === null) {
                 continue;
             }
-            if (!$found || ($compare === null ? Op::compare($value, $best) : $compare($value, $best)) * $direction > 0) {
+            if (!$found) {
                 $best = $value;
                 $found = true;
+            } elseif ($compare === null && is_int($value) && is_int($best)) {
+                $best = $direction > 0 ? max($best, $value) : min($best, $value);
+            } elseif (($compare === null ? Op::compare($value, $best) : $compare($value, $best)) * $direction > 0) {
+                $best = $value;
             }
         }
 

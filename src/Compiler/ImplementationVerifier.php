@@ -143,7 +143,8 @@ final class ImplementationVerifier
             }
         }
 
-        foreach ($this->symbols->sequencesOf($symbol) as $sequence) {
+        $base = $this->externalBase($symbol);
+        foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, 'Traversable') ? [] : $this->symbols->sequencesOf($symbol) as $sequence) {
             foreach (self::SEQUENCE_MEMBERS[$sequence->collectionInterface()] ?? [] as $required) {
                 if ($this->mostDerived($symbol, $required) === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null) {
                     $shown = match ($required) {
@@ -161,7 +162,6 @@ final class ImplementationVerifier
             if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null) {
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
-            $base = $this->externalBase($symbol);
             foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
