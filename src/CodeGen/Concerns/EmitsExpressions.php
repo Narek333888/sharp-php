@@ -2033,7 +2033,7 @@ trait EmitsExpressions
             $ctorParams = $overload[0]->params;
         }
         if ($ctorParams !== null) {
-            $this->recordCall($e->argumentsLine, $e->argumentsColumn, $e->args, $symbol->shortName(), $ctorParams, null, $symbol->substitutionFor($type));
+            $this->recordCall($e->argumentsLine, $e->argumentsColumn, $e->args, $symbol->shortName(), $ctorParams, null, $symbol->substitutionFor($type), $overload[0] ?? $symbol->constructors[0] ?? null, $symbol->constructors);
         }
         if ($symbol->isStruct && $e->args === [] && $ctorParams !== null && $ctorParams !== [] && !$ctorParams[0]->optional) {
             // A struct always has new P(): every field at its default, whatever constructors it declares.

@@ -8,6 +8,8 @@ use SharpPhp\Compiler\CompilationFailed;
 use SharpPhp\Compiler\Compiler;
 use SharpPhp\Compiler\Diagnostic;
 use SharpPhp\Compiler\SemanticModel;
+use SharpPhp\Semantics\DocComment;
+use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
 
 /**
@@ -60,9 +62,28 @@ final class LanguageService
         }
 
         return [
-            'contents' => ['kind' => 'markdown', 'value' => "```csharp\n" . self::describe($ref) . "\n```"],
+            'contents' => ['kind' => 'markdown', 'value' => "```csharp\n" . self::describe($ref) . self::moreOverloads($ref['member']) . "\n```" . self::documentation($ref['doc'])],
             'range' => self::range($ref['line'], $ref['column'], $ref['length']),
         ];
+    }
+
+    private static function documentation(?string $doc): string
+    {
+        $markdown = $doc !== null ? DocComment::parse($doc)->markdown() : '';
+
+        return $markdown !== '' ? "\n\n" . $markdown : '';
+    }
+
+    /** " (+ 2 overloads)", as C# editors show it. */
+    private static function moreOverloads(?MemberSymbol $member): string
+    {
+        if ($member === null || $member->kind !== 'method' || $member->owner->external) {
+            return '';
+        }
+        $first = $member->owner->members[$member->name] ?? $member;
+        $more = count($first->overloads);
+
+        return $more > 0 ? " (+ $more overload" . ($more > 1 ? 's' : '') . ')' : '';
     }
 
     /** @return array<string, mixed>|null LSP Location */
@@ -81,7 +102,8 @@ final class LanguageService
     /** @return list<array<string, mixed>> LSP CompletionItems */
     public function completion(string $path, int $line, int $character): array
     {
-        return (new Completion($this->workspace))->complete($path, $line, $character);
+        return (new DocCompletion($this->workspace))->complete($path, $line, $character)
+            ?? (new Completion($this->workspace))->complete($path, $line, $character);
     }
 
     /** @return array<string, mixed>|null LSP SignatureHelp: the signature of the call whose arguments the cursor is in */
@@ -153,6 +175,7 @@ final class LanguageService
         }
 
         return match ($ref['kind']) {
+            'parameter' => '(parameter) ' . $ref['type']->describe() . ' ' . $ref['name'],
             'local' => '(local variable) ' . $ref['type']->describe() . ' ' . $ref['name'],
             'namespace' => 'namespace ' . $ref['name'],
             default => $ref['type']->describe() . ' ' . $ref['name'],

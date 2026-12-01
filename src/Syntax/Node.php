@@ -12,6 +12,21 @@ abstract class Node
     public int $line = 0;
     public int $column = 0;
 
+    /** The documentation comment (/// <summary>) of a declaration. */
+    public ?string $doc = null;
+
+    /** Where a declaration's name is, when the declaration starts before it (its modifiers, its type). */
+    public int $nameLine = 0;
+    public int $nameColumn = 0;
+
+    public function named(\SharpPhp\Lexer\Token $name): static
+    {
+        $this->nameLine = $name->line;
+        $this->nameColumn = $name->column;
+
+        return $this;
+    }
+
     /**
      * Copies the source position from a token or another node.
      */

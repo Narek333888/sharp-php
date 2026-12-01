@@ -19,11 +19,12 @@ use SharpPhp\Syntax\Node;
  * Positions are 1-based line and column, as in diagnostics.
  *
  * @phpstan-type Location array{0: string, 1: int, 2: int}
- * @phpstan-type Reference array{line: int, column: int, length: int, kind: string, name: string, type: Type, member: ?MemberSymbol, symbol: ?TypeSymbol, declaration: Location|null}
+ * @phpstan-type Reference array{line: int, column: int, length: int, kind: string, name: string, type: Type, member: ?MemberSymbol, symbol: ?TypeSymbol, declaration: Location|null, doc: ?string}
  * @phpstan-type Receiver array{line: int, column: int, kind: string, type: Type, symbol: ?TypeSymbol, namespace: ?string, class: ?TypeSymbol, context: ResolutionContext}
  * @phpstan-type ScopeAt array{line: int, column: int, locals: array<string, Type>, class: ?TypeSymbol, static: bool, context: ResolutionContext}
+ * @phpstan-type Overload array{params: list<ParameterSymbol>, returns: ?Type, doc: ?string}
  * @phpstan-type CallArgument array{line: int, column: int, name: ?string}
- * @phpstan-type Call array{line: int, column: int, name: string, params: list<ParameterSymbol>, returns: ?Type, arguments: list<CallArgument>}
+ * @phpstan-type Call array{line: int, column: int, name: string, params: list<ParameterSymbol>, returns: ?Type, arguments: list<CallArgument>, doc: ?string, overloads: list<Overload>, active: int}
  */
 final class SemanticModel
 {
@@ -83,7 +84,7 @@ final class SemanticModel
     }
 
     /** @param Location|null $declaration */
-    public function reference(SourceFile $file, Node $at, string $name, string $kind, Type $type, ?MemberSymbol $member = null, ?TypeSymbol $symbol = null, ?array $declaration = null): void
+    public function reference(SourceFile $file, Node $at, string $name, string $kind, Type $type, ?MemberSymbol $member = null, ?TypeSymbol $symbol = null, ?array $declaration = null, ?string $doc = null): void
     {
         if ($at->line === 0 || $name === self::PLACEHOLDER) {
             return;
@@ -92,6 +93,7 @@ final class SemanticModel
             'line' => $at->line, 'column' => $at->column, 'length' => mb_strlen($name), 'kind' => $kind, 'name' => $name,
             'type' => $type, 'member' => $member, 'symbol' => $symbol,
             'declaration' => $declaration ?? ($member !== null ? $member->location : $symbol?->location),
+            'doc' => $doc ?? ($member !== null ? $member->doc : $symbol?->doc),
         ];
     }
 
@@ -121,14 +123,17 @@ final class SemanticModel
      * @param list<ParameterSymbol> $params the parameters, with the type arguments known at the call
      * @param ?Type $returns the result type; null for a constructor
      * @param list<CallArgument> $arguments where each argument starts, and its name if it is a named one
+     * @param list<Overload> $overloads all the methods of that name, when there are several
+     * @param int $active the one called
      */
-    public function call(SourceFile $file, int $line, int $column, string $name, array $params, ?Type $returns, array $arguments): void
+    public function call(SourceFile $file, int $line, int $column, string $name, array $params, ?Type $returns, array $arguments, ?string $doc = null, array $overloads = [], int $active = 0): void
     {
         if ($line === 0) {
             return;
         }
         $this->calls[$file->path][] = [
             'line' => $line, 'column' => $column, 'name' => $name, 'params' => $params, 'returns' => $returns, 'arguments' => $arguments,
+            'doc' => $doc, 'overloads' => $overloads, 'active' => $active,
         ];
     }
 

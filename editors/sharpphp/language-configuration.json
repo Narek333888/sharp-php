@@ -24,6 +24,12 @@
         ["'", "'"],
         ["<", ">"]
     ],
+    "onEnterRules": [
+        {
+            "beforeText": "^\\s*///.*$",
+            "action": { "indent": "none", "appendText": "/// " }
+        }
+    ],
     "folding": {
         "markers": {
             "start": "^\\s*#region\\b",

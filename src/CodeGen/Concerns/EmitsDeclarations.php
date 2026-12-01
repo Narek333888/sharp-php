@@ -7,6 +7,7 @@ namespace SharpPhp\CodeGen\Concerns;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\Compiler\Declarator;
+use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
@@ -54,6 +55,11 @@ trait EmitsDeclarations
         $this->classDecl = $decl;
         $this->w->sourceLine = $decl->line;
 
+        if ($this->model !== null && $decl->nameLine > 0) {
+            $at = new \SharpPhp\Syntax\EmptyStmt();
+            [$at->line, $at->column] = [$decl->nameLine, $decl->nameColumn];
+            $this->model->reference($this->file, $at, $decl->name, 'type', Type::class($this->class->fqn), symbol: $this->class);
+        }
         try {
             match ($decl->kind) {
                 'enum' => $this->emitEnum($decl, $this->class),
@@ -66,17 +72,88 @@ trait EmitsDeclarations
         }
     }
 
-    /** @param list<string> $typeParams */
-    private function emitTemplateDoc(array $typeParams): void
+    /**
+     * The docblock of a declaration: what its XML comment says (PHPDoc, as PSR-5 and PSR-19 have it), and its type
+     * parameters.
+     *
+     * @param list<string> $typeParams
+     * @param list<ParameterSymbol> $params
+     */
+    private function emitDoc(?Node $node, array $typeParams = [], array $params = [], ?Type $returns = null): void
     {
-        if ($typeParams === []) {
+        $doc = $node?->doc !== null ? DocComment::parse($node->doc) : new DocComment();
+        $lines = [];
+        foreach ([$doc->summary, $doc->remarks, $doc->example] as $text) {
+            if ($text !== '') {
+                array_push($lines, ...($lines !== [] ? [''] : []), ...explode("\n", $text));
+            }
+        }
+        $tags = [];
+        foreach ($typeParams as $name) {
+            $tags[] = rtrim("@template $name " . self::oneLine($doc->typeParams[$name] ?? ''));
+        }
+        foreach ($params as $param) {
+            $description = $doc->params[$param->name] ?? '';
+            if ($description !== '') {
+                $tags[] = '@param ' . $this->docType($param->type) . ($param->modifier === 'params' ? ' ...' : ' ') . '$' . $param->name . ' ' . self::oneLine($description);
+            }
+        }
+        if ($doc->returns !== '' && $returns !== null && $returns->kind !== 'void') {
+            $tags[] = '@return ' . $this->docType($returns) . ' ' . self::oneLine($doc->returns);
+        }
+        foreach ($doc->exceptions as $type => $description) {
+            $symbol = $this->resolver->findClass($type, $this->ctx);
+            $tags[] = rtrim('@throws ' . ($symbol !== null ? $this->classRef($symbol->fqn) : $type) . ' ' . self::oneLine($description));
+        }
+        if ($lines !== [] && $tags !== []) {
+            $lines[] = '';
+        }
+        $lines = array_map(static fn (string $line): string => str_replace(['*/', '@sharp-', '@internal'], ['* /', '@ sharp-', '@ internal'], $line), [...$lines, ...$tags]);
+        if ($lines === []) {
+            return;
+        }
+        if (count($lines) === 1 && !str_starts_with($lines[0], '@')) {
+            $this->w->line("/** {$lines[0]} */");
+
             return;
         }
         $this->w->line('/**');
-        foreach ($typeParams as $name) {
-            $this->w->line(" * @template $name");
+        foreach ($lines as $line) {
+            $this->w->line(rtrim(" * $line"));
         }
         $this->w->line(' */');
+    }
+
+    private static function oneLine(string $text): string
+    {
+        return trim((string) preg_replace('/\s+/', ' ', $text));
+    }
+
+    /** A type as PHPDoc writes it: int, list<string>, array<string, int>, ?Person. */
+    private function docType(Type $type): string
+    {
+        $code = match ($type->kind) {
+            'int', 'float', 'bool', 'string', 'mixed', 'void' => $type->kind,
+            'char' => 'string',
+            'typeparam' => (string) $type->param,
+            'array' => 'array<' . $this->docType($type->element()) . '>',
+            'iterable' => 'iterable<' . $this->docType($type->element()) . '>',
+            'closure' => '\\Closure',
+            'class' => $type->isAnonymous() ? 'object' : $this->classRef((string) $type->class) . ($type->args !== [] ? '<' . implode(', ', array_map($this->docType(...), $type->args)) . '>' : ''),
+            default => 'mixed',
+        };
+
+        return $type->nullable && $code !== 'mixed' ? $code . '|null' : $code;
+    }
+
+    /** Hovering a declaration's own name shows it, as hovering its uses does. */
+    private function recordDeclaration(Node $node, string $name, MemberSymbol $member): void
+    {
+        if ($this->model !== null && $node->nameLine > 0) {
+            $at = new \SharpPhp\Syntax\EmptyStmt();
+            [$at->line, $at->column] = [$node->nameLine, $node->nameColumn];
+            $this->model->reference($this->file, $at, $name, $member->kind, $member->type, $member);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -110,7 +187,7 @@ trait EmitsDeclarations
             $header .= ' implements ' . implode(', ', $implements);
         }
 
-        $this->emitTemplateDoc($decl->typeParams);
+        $this->emitDoc($decl, $decl->typeParams);
         $this->w->line($header);
         $this->w->line('{');
         $this->w->indent();
@@ -286,6 +363,8 @@ trait EmitsDeclarations
         foreach ($field->declarators as $declarator) {
             $this->w->sourceLine = $declarator->line;
             $member = $this->currentClass()->members[$declarator->name];
+            $this->emitDoc($field);
+            $this->model?->reference($this->file, $declarator, $declarator->name, $member->kind, $member->type, $member);
             $type = $member->type;
 
             if ($field->isConst) {
@@ -446,6 +525,8 @@ trait EmitsDeclarations
     {
         $this->w->sourceLine = $property->line;
         $member = $this->currentClass()->members[$property->name];
+        $this->emitDoc($property);
+        $this->recordDeclaration($property, $property->name, $member);
         $type = $member->type;
         $visibility = Declarator::visibility($property->modifiers);
         $static = in_array('static', $property->modifiers, true);
@@ -725,6 +806,7 @@ trait EmitsDeclarations
         $this->w->sourceLine = $constructor->line ?? $decl->line;
         $context = new FunctionContext(false, Type::void(), $symbol->typeParamTypes, isConstructor: true);
         $context->memberName = '.ctor';
+        $context->doc = $constructor->doc ?? $decl->doc;
         self::analyzeCaptures($context, [$constructor]);
 
         $this->inFunction($context, function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
@@ -755,6 +837,7 @@ trait EmitsDeclarations
                     }
                     $this->w->line($signature !== null ? '): void {' : ') {');
                 } else {
+                    $this->emitDoc($constructor, [], $constructor !== null ? $this->declarator->memberOf($constructor)->params ?? [] : []);
                     $this->w->line(($signature ?? "$visibility function __construct") . '(' . $this->parameters($constructor->params ?? []) . ')' . ($signature !== null ? ': void' : ''));
                     $this->w->line('{');
                 }
@@ -912,7 +995,7 @@ trait EmitsDeclarations
             throw $this->error('SP0501', "'{$method->name}' must declare a body because it is not marked abstract", $method);
         }
 
-        $this->emitTemplateDoc($method->typeParams);
+        $this->emitDoc($method, $method->typeParams, $member->params, $member->type);
         if (in_array('override', $modifiers, true)) {
             $base = $this->currentClass()->baseClass !== null ? $this->symbols->find($this->currentClass()->baseClass) : null;
             $overridden = $base !== null ? $this->signatures->inherited($this->currentClass(), $member) : null;
@@ -959,6 +1042,8 @@ trait EmitsDeclarations
         $context = new FunctionContext($static, $bodyType, $typeParams);
         $context->isAsync = $async;
         $context->memberName = $method->name;
+        $context->doc = $member->doc;
+        $this->recordDeclaration($method, $method->name, $member);
         $context->toPhpArray = $member->phpArrayOf !== null;
         $context->localFunction = $method->isLocalFunction ? $method : null;
         self::analyzeCaptures($context, [$method]);
@@ -1351,7 +1436,7 @@ trait EmitsDeclarations
         if ($symbol->interfaces !== []) {
             $header .= ' extends ' . implode(', ', array_map(fn (string $i): string => $this->classRef($i), $symbol->interfaces));
         }
-        $this->emitTemplateDoc($decl->typeParams);
+        $this->emitDoc($decl, $decl->typeParams);
         $this->w->line($header);
         $this->w->line('{');
         $this->w->indent();
@@ -1390,6 +1475,7 @@ trait EmitsDeclarations
      */
     private function emitEnum(TypeDecl $decl, TypeSymbol $symbol): void
     {
+        $this->emitDoc($decl);
         $this->w->line('enum ' . Names::shortName($symbol->fqn) . ': int');
         $this->w->line('{');
         $this->w->indent();
@@ -1398,6 +1484,9 @@ trait EmitsDeclarations
         try {
             foreach ($decl->enumMembers as $member) {
                 $this->w->sourceLine = $member->line;
+                $this->emitDoc($member);
+                $case = $symbol->members[$member->name];
+                $this->model?->reference($this->file, $member, $member->name, 'case', $case->type, $case);
                 if ($member->value !== null) {
                     $value = $member->value instanceof LiteralExpr && $member->value->kind === 'char'
                         ? mb_ord($member->value->stringValue(), 'UTF-8')

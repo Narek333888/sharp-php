@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Compiler;
 
+use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
@@ -73,7 +74,8 @@ final class Declarator
                 $symbol->isStatic = in_array('static', $decl->modifiers, true);
                 $symbol->typeParams = $decl->typeParams;
                 $symbol->variance = $decl->variance;
-                $symbol->location = [$unit->file->path, $decl->line, $decl->column];
+                $symbol->location = [$unit->file->path, $decl->nameLine ?: $decl->line, $decl->nameColumn ?: $decl->column];
+                $symbol->doc = $decl->doc;
                 if ($decl->kind === 'delegate') {
                     // Resolved where it is used (TypeResolver), maybe before phase 2 reaches it.
                     $symbol->delegateDecl = $decl;
@@ -395,6 +397,7 @@ final class Declarator
         $defaultVisibility = $decl->kind === 'interface' ? 'public' : 'private';
         $methodNames = [];
 
+        $recordDoc = $decl->recordParams !== [] && $decl->doc !== null ? DocComment::parse($decl->doc) : null;
         foreach ($decl->recordParams as $param) {
             $type = $this->resolver->resolve($param->type ?? throw new \LogicException('Record parameters are typed'), $ctx, $typeParams);
             if ($this->inheritsRecordProperty($symbol, $param->name)) {
@@ -406,13 +409,17 @@ final class Declarator
             $property = new MemberSymbol('property', $param->name, false, $type, $symbol, visibility: 'public');
             $property->setter = 'init';
             $property->isAutoProperty = true;
+            $description = $recordDoc?->params[$param->name] ?? '';
+            $property->doc = $description !== '' ? $description : null;
             $this->add($symbol, $property, $file, $param);
             $symbol->hasConstructor = true;
             $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
         }
 
         foreach ($decl->enumMembers as $member) {
-            $this->add($symbol, new MemberSymbol('case', $member->name, true, Type::class($symbol->fqn), $symbol), $file, $member);
+            $case = new MemberSymbol('case', $member->name, true, Type::class($symbol->fqn), $symbol);
+            $case->doc = $member->doc;
+            $this->add($symbol, $case, $file, $member);
         }
 
         foreach ($decl->members as $member) {
@@ -428,6 +435,7 @@ final class Declarator
                         $symbol,
                         visibility: self::visibility($member->modifiers, $defaultVisibility),
                     );
+                    $field->doc = $member->doc;
                     $field->isReadonly = in_array('readonly', $member->modifiers, true);
                     $field->isEvent = in_array('event', $member->modifiers, true);
                     if ($field->isEvent && $type->kind !== 'closure') {
@@ -451,6 +459,7 @@ final class Declarator
                     $symbol,
                     visibility: self::visibility($member->modifiers, $defaultVisibility),
                 );
+                $property->doc = $member->doc;
                 $property->isAbstract = in_array('abstract', $member->modifiers, true);
                 $property->isInternal = self::isInternal($member->modifiers);
                 $property->isAutoProperty = $member->exprBody === null;
@@ -488,7 +497,8 @@ final class Declarator
                         }
                     }
                     $constructor = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $this->parameterSymbols($member, $ctx, $typeParams), [], self::visibility($member->modifiers));
-                    $constructor->location = [$file->path, $member->line, $member->column];
+                    $constructor->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
+                    $constructor->doc = $member->doc ?? ($member->line === $decl->line && $member->column === $decl->column ? $decl->doc : null);
                     $this->membersByDecl[spl_object_id($member)] = $constructor;
                     foreach ($symbol->constructors as $other) {
                         if ($this->signatures->of($other) === $this->signatures->of($constructor)) {
@@ -525,6 +535,7 @@ final class Declarator
                     $member->typeParams,
                     self::visibility($member->modifiers, $defaultVisibility),
                 );
+                $method->doc = $member->doc;
                 $method->isAbstract = in_array('abstract', $member->modifiers, true);
                 $method->isInternal = self::isInternal($member->modifiers);
                 $method->constraints = $this->constraintsOf($member, $ctx, $methodTypeParams);
@@ -555,7 +566,7 @@ final class Declarator
                             throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$member->name}' with the same parameter types", $file, $member);
                         }
                     }
-                    $method->location = [$file->path, $member->line, $member->column];
+                    $method->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
                     $first->overloads[] = $method;
                 } else {
                     $this->add($symbol, $method, $file, $member);
@@ -567,6 +578,31 @@ final class Declarator
             }
         }
         $this->checkOperators($decl, $symbol, $file);
+    }
+
+    /** A member without documentation (or with <inheritdoc/>) has that of the member it overrides or implements. */
+    private function inheritDocumentation(): void
+    {
+        foreach ($this->symbols->projectTypes() as $type) {
+            foreach ($type->allMembers() as $member) {
+                if ($member->doc !== null && !str_contains($member->doc, 'inheritdoc')) {
+                    continue;
+                }
+                $bases = $this->symbols->interfacesOf($type);
+                for ($base = $type->baseClass !== null ? $this->symbols->find($type->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+                    $bases[] = $base;
+                }
+                foreach ($bases as $base) {
+                    $inherited = $member->kind === 'method'
+                        ? (array_values(array_filter(Signatures::own($base, $member->name), fn (MemberSymbol $m): bool => count($m->params) === count($member->params)))[0] ?? null)
+                        : ($base->members[$member->name] ?? null);
+                    if ($inherited?->doc !== null && !str_contains($inherited->doc, 'inheritdoc')) {
+                        $member->doc = $inherited->doc;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     /** Operators that come in pairs (CS0216), and one conversion for each pair of types (CS0557). */
@@ -672,7 +708,7 @@ final class Declarator
         if (isset($symbol->members[$member->name])) {
             throw $this->error('SP0102', "The type '{$symbol->csharpName()}' already contains a definition for '{$member->name}'", $file, $at);
         }
-        $member->location = [$file->path, $at->line, $at->column];
+        $member->location = [$file->path, $at->nameLine ?: $at->line, $at->nameColumn ?: $at->column];
         $symbol->addMember($member);
     }
 
@@ -741,6 +777,7 @@ final class Declarator
     public function resolvePhpNames(): void
     {
         $this->signatures->assignAllNames($this->symbols->projectTypes());
+        $this->inheritDocumentation();
         $methods = [];
         $accessors = [];
         foreach ($this->symbols->projectTypes() as $type) {

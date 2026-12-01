@@ -9,6 +9,7 @@ use SharpPhp\Compiler\SemanticModel;
 use SharpPhp\Paths;
 use SharpPhp\Semantics\Conversions;
 use SharpPhp\Semantics\ExtensionMethods;
+use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
@@ -25,7 +26,7 @@ use SharpPhp\Semantics\TypeSymbol;
  * copy of the document with a placeholder name at the cursor, and the compiler records what the
  * placeholder's receiver is, or what is in scope.
  *
- * @phpstan-type Item array{label: string, kind: int, sortText: string, detail?: string}
+ * @phpstan-type Item array{label: string, kind: int, sortText: string, detail?: string, documentation?: array{kind: string, value: string}}
  * @phpstan-import-type Receiver from SemanticModel
  * @phpstan-import-type ScopeAt from SemanticModel
  */
@@ -513,7 +514,9 @@ final class Completion
             default => [self::PROPERTY, $member->type->describe() . " $owner.{$member->name}"],
         };
 
-        return self::item($name, $kind, $detail);
+        $more = $member->kind === 'method' ? count($member->overloads) : 0;
+
+        return self::item($name, $kind, $detail . ($more > 0 ? " (+ $more overload" . ($more > 1 ? 's' : '') . ')' : ''), doc: $member->doc);
     }
 
     /** @return Item */
@@ -526,7 +529,7 @@ final class Completion
             default => self::CLASS_,
         };
 
-        return self::item($type->shortName(), $kind, $type->csharpName(), '2');
+        return self::item($type->shortName(), $kind, $type->csharpName(), '2', $type->doc);
     }
 
     /** @param list<ParameterSymbol> $params */
@@ -539,11 +542,15 @@ final class Completion
     }
 
     /** @return Item */
-    private static function item(string $label, int $kind, ?string $detail = null, string $sortGroup = '1'): array
+    private static function item(string $label, int $kind, ?string $detail = null, string $sortGroup = '1', ?string $doc = null): array
     {
         $item = ['label' => $label, 'kind' => $kind, 'sortText' => $sortGroup . $label];
         if ($detail !== null) {
             $item['detail'] = $detail;
+        }
+        $markdown = $doc !== null ? DocComment::parse($doc)->markdown() : '';
+        if ($markdown !== '') {
+            $item['documentation'] = ['kind' => 'markdown', 'value' => $markdown];
         }
 
         return $item;

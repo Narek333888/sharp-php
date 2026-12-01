@@ -95,7 +95,7 @@ final class Server
                 return [
                     'capabilities' => [
                         'textDocumentSync' => ['openClose' => true, 'change' => 1, 'save' => ['includeText' => false]],
-                        'completionProvider' => ['triggerCharacters' => ['.'], 'resolveProvider' => false],
+                        'completionProvider' => ['triggerCharacters' => ['.', '/', '<'], 'resolveProvider' => false],
                         'hoverProvider' => true,
                         'definitionProvider' => true,
                         // Shown when "(" opens the arguments and updated at each ",".

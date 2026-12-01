@@ -9,6 +9,7 @@ use SharpPhp\CodeGen\Prec;
 use SharpPhp\Compiler\CompileError;
 use SharpPhp\Compiler\SemanticModel;
 use SharpPhp\Semantics\ExtensionMethods;
+use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
@@ -80,7 +81,16 @@ trait EmitsMembers
             [$type, $crossed] = $local;
             if ($this->model !== null) {
                 $declaring = $this->scope->declaringScope($name);
-                $this->model->reference($this->file, $e, $name, 'local', $type, declaration: $declaring !== null ? $this->model->localDeclaration($this->file, $declaring->id, $name) : null);
+                $isParameter = $this->scope->kindOf($name) === 'parameter';
+                $this->model->reference(
+                    $this->file,
+                    $e,
+                    $name,
+                    $isParameter ? 'parameter' : 'local',
+                    $type,
+                    declaration: $declaring !== null ? $this->model->localDeclaration($this->file, $declaring->id, $name) : null,
+                    doc: $isParameter ? $this->parameterDoc($name) : null,
+                );
             }
             if ($mode !== 'assign' && $mode !== 'nameof') {
                 $this->requireAssigned($name, $e);
@@ -193,6 +203,23 @@ trait EmitsMembers
         $this->requireInstance($member, $at);
 
         return new Emitted('$this->' . $member->name, $member->type, member: $member);
+    }
+
+    /** What the documentation of the method being compiled says about its parameter. */
+    private function parameterDoc(string $name): ?string
+    {
+        $doc = $this->fn?->root()->doc;
+        $description = $doc !== null ? DocComment::parse($doc)->params[$name] ?? '' : '';
+
+        return $description !== '' ? $description : null;
+    }
+
+    /** @return list<MemberSymbol> the methods of $member's name, for the editor */
+    private function overloadsOf(MemberSymbol $member, ?TypeSymbol $in): array
+    {
+        return $this->model === null || $member->owner->external
+            ? []
+            : $this->signatures->methods($in !== null && $this->symbols->isSubtypeOf($in->fqn, $member->owner->fqn) ? $in : $member->owner, $member->name);
     }
 
     /** The value of an integral constant (byte b = Max; needs it), when it is written with literals. */
@@ -864,7 +891,15 @@ trait EmitsMembers
         if ($prefix === 'parent::' && $in?->baseClass !== null) {
             $in = $this->symbols->find($in->baseClass);
         }
-        $chosen = $this->overload($member, $args, $in, $typeArgs, $subst, $at);
+        try {
+            $chosen = $this->overload($member, $args, $in, $typeArgs, $subst, $at);
+        } catch (CompileError $error) {
+            // Arguments being typed: the editor still shows the signatures.
+            $overloads = $this->overloadsOf($member, $in);
+            $likely = array_values(array_filter($overloads, static fn (MemberSymbol $m): bool => count($m->params) >= count($args)))[0] ?? $member;
+            $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $likely->params, $likely->type, $subst, $likely, $overloads);
+            throw $error;
+        }
         if ($chosen !== $member) {
             $this->requireAccessible($chosen, $at);
             if ($chosen->isStatic !== $member->isStatic && !in_array($prefix, ['self::', '$this->', 'parent::'], true)) {
@@ -883,7 +918,7 @@ trait EmitsMembers
         }
         $this->model?->reference($this->file, $at, $member->name, 'method', $member->type, $member);
         $runtime = $member->owner->external;
-        $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $member->params, $member->type, $subst);
+        $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $member->params, $member->type, $subst, $member, $this->overloadsOf($member, $in));
         // The note about missing .NET overloads is for the SharpPHP runtime library, not for other PHP code.
         $this->checkArguments($args, $member->params, $member->name, $member->displayName(), $at, runtime: self::isRuntimeLibrary($member->owner));
         foreach ($member->typeParams as $i => $param) {
@@ -1412,7 +1447,7 @@ trait EmitsMembers
                 }
             }
         }
-        $this->recordCall($call->line, $call->column, $args, "$what.$name", $params, $member->type, $subst);
+        $this->recordCall($call->line, $call->column, $args, "$what.$name", $params, $member->type, $subst, $member);
         $this->checkArguments($args, $params, $name, $this->signature("$what.$name", $params), $callee, runtime: $runtime);
         $elementType = $this->elementTypeOf($target->type);
         [$code, $values] = $this->arguments($args, $params, $subst, $elementType, runtime: $runtime);
@@ -1491,18 +1526,31 @@ trait EmitsMembers
      * @param list<ParameterSymbol> $params
      * @param ?Type $returns the result type; null for a constructor
      * @param array<string, Type> $subst type arguments known at the call (T is int for a List<int>)
+     * @param list<MemberSymbol> $overloads
      */
-    private function recordCall(int $line, int $column, array $args, string $name, array $params, ?Type $returns, array $subst = []): void
+    private function recordCall(int $line, int $column, array $args, string $name, array $params, ?Type $returns, array $subst = [], ?MemberSymbol $member = null, array $overloads = []): void
     {
         if ($this->model === null) {
             return;
         }
-        $params = array_map(
+        $known = static fn (array $params): array => array_map(
             static fn (ParameterSymbol $p): ParameterSymbol => new ParameterSymbol($p->name, $p->type->substitute($subst), $p->modifier, $p->optional, $p->numeric, $p->callerInfo, $p->typedNumbers),
-            $params,
+            array_values($params),
         );
         $arguments = array_map(static fn (Argument $a): array => ['line' => $a->line, 'column' => $a->column, 'name' => $a->name], $args);
-        $this->model->call($this->file, $line, $column, $name, $params, $returns?->substitute($subst), $arguments);
+        $active = $member !== null ? array_search($member, $overloads, true) : false;
+        $this->model->call(
+            $this->file,
+            $line,
+            $column,
+            $name,
+            $known($params),
+            $returns?->substitute($subst),
+            $arguments,
+            $member?->doc,
+            array_map(static fn (MemberSymbol $m): array => ['params' => $known($m->params), 'returns' => $returns === null ? null : $m->type->substitute($subst), 'doc' => $m->doc], count($overloads) > 1 ? $overloads : []),
+            $active === false ? 0 : (int) $active,
+        );
     }
 
     private static function isRuntimeLibrary(TypeSymbol $symbol): bool

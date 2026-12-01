@@ -23,6 +23,9 @@ final class FunctionContext
     /** @var list<string> out parameters, which must be assigned before the method returns */
     public array $outParams = [];
 
+    /** The documentation of the member being compiled. */
+    public ?string $doc = null;
+
     private int $temp = 0;
 
     /** An async method or lambda: await may be used, returnType is the T of Task<T> (void for Task). */

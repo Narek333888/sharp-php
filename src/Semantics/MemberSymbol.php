@@ -28,6 +28,9 @@ final class MemberSymbol
     /** @var list<MemberSymbol> the other methods of this name in the class; the first one declared holds them */
     public array $overloads = [];
 
+    /** The documentation as written (see DocComment::parse()): an XML comment, or the docblock of PHP code. */
+    public ?string $doc = null;
+
     /** An accessor (static or extension property) whose getName() or setName() is a method of some class of the project. */
     public bool $accessorNameTaken = false;
 

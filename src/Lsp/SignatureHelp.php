@@ -9,6 +9,7 @@ use SharpPhp\Compiler\SemanticModel;
 use SharpPhp\Compiler\SourceFile;
 use SharpPhp\Lexer\Lexer;
 use SharpPhp\Lexer\TokenType;
+use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\ParameterSymbol;
 
 /**
@@ -26,6 +27,7 @@ use SharpPhp\Semantics\ParameterSymbol;
  * it (DraftAnalyzer): as it is when it parses, otherwise with a placeholder argument at the cursor.
  *
  * @phpstan-import-type Call from SemanticModel
+ * @phpstan-import-type Overload from SemanticModel
  * @phpstan-import-type Analysis from DraftAnalyzer
  */
 final class SignatureHelp
@@ -181,31 +183,59 @@ final class SignatureHelp
     }
 
     /**
-     * The LSP answer: one signature, as C# writes it ("string string.PadLeft(int totalWidth, ...)"),
-     * whose parameters are given as their [start, end) offsets in that label.
+     * The LSP answer: the signatures of the method's overloads, as C# writes them ("string string.PadLeft(int
+     * totalWidth, ...)"), with their documentation; parameters are given as their [start, end) offsets in the label.
      *
      * @param Call $call
      * @return array<string, mixed> LSP SignatureHelp
      */
     private static function signatureHelp(array $call, int $active): array
     {
-        $label = ($call['returns'] !== null ? $call['returns']->describe() . ' ' : '') . $call['name'] . '(';
+        $overloads = $call['overloads'] !== [] ? $call['overloads'] : [['params' => $call['params'], 'returns' => $call['returns'], 'doc' => $call['doc']]];
+        $signatures = array_map(static fn (array $o): array => self::signature($call['name'], $o, $active), $overloads);
+        $chosen = $call['overloads'] !== [] ? $call['active'] : 0;
+        // More arguments than the chosen overload takes: the first that takes them.
+        if ($active >= count($overloads[$chosen]['params']) && $active > 0) {
+            foreach ($overloads as $i => $overload) {
+                if ($active < count($overload['params'])) {
+                    $chosen = $i;
+                    break;
+                }
+            }
+        }
+
+        return ['signatures' => $signatures, 'activeSignature' => $chosen, 'activeParameter' => $active];
+    }
+
+    /**
+     * @param Overload $overload
+     * @return array<string, mixed> LSP SignatureInformation
+     */
+    private static function signature(string $name, array $overload, int $active): array
+    {
+        $doc = $overload['doc'] !== null ? DocComment::parse($overload['doc']) : null;
+        $label = ($overload['returns'] !== null ? $overload['returns']->describe() . ' ' : '') . $name . '(';
         $parameters = [];
-        foreach ($call['params'] as $i => $param) {
+        foreach ($overload['params'] as $i => $param) {
             if ($i > 0) {
                 $label .= ', ';
             }
             $start = self::utf16Length($label);
             $label .= self::describe($param);
-            $parameters[] = ['label' => [$start, self::utf16Length($label)]];
+            $parameter = ['label' => [$start, self::utf16Length($label)]];
+            $description = $doc->params[$param->name] ?? '';
+            if ($description !== '') {
+                $parameter['documentation'] = ['kind' => 'markdown', 'value' => "**{$param->name}**: $description"];
+            }
+            $parameters[] = $parameter;
         }
-        $label .= ')';
+        $signature = ['label' => $label . ')', 'parameters' => $parameters, 'activeParameter' => $active];
+        $markdown = $doc?->markdown(withParams: false) ?? '';
+        if ($markdown !== '') {
+            $signature['documentation'] = ['kind' => 'markdown', 'value' => $markdown];
+        }
 
-        return [
-            'signatures' => [['label' => $label, 'parameters' => $parameters, 'activeParameter' => $active]],
-            'activeSignature' => 0,
-            'activeParameter' => $active,
-        ];
+        return $signature;
     }
 
     /** "int count", "out int result", "int count = ..." for an optional one, "params object[] args". */

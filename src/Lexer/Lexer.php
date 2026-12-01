@@ -44,6 +44,9 @@ final class Lexer
     private const DEFINED = ['SHARPPHP' => true];
 
     private int $pos = 0;
+
+    /** @var list<string> the lines of the documentation comment before the next token */
+    private array $doc = [];
     private int $line;
     private int $column;
 
@@ -192,8 +195,14 @@ final class Lexer
             }
 
             if ($c === '/' && $this->peekChar(1) === '/') {
+                $start = $this->pos;
                 while ($this->pos < $this->length && $this->text[$this->pos] !== "\n") {
                     $this->advance(1);
+                }
+                $comment = rtrim(substr($this->text, $start, $this->pos - $start));
+                if (str_starts_with($comment, '///') && !str_starts_with($comment, '////')) {
+                    $line = substr($comment, 3);
+                    $this->doc[] = str_starts_with($line, ' ') ? substr($line, 1) : $line;
                 }
                 continue;
             }
@@ -204,6 +213,12 @@ final class Lexer
                 $end = strpos($this->text, '*/', $this->pos + 2);
                 if ($end === false) {
                     throw $this->error('End-of-file found, \'*/\' expected', $line, $column);
+                }
+                $comment = substr($this->text, $this->pos, $end + 2 - $this->pos);
+                if (preg_match('/^\/\*\*(?![*\/])/', $comment) === 1) {
+                    foreach (explode("\n", substr($comment, 3, -2)) as $docLine) {
+                        $this->doc[] = rtrim((string) preg_replace('/^\s*\* ?/', '', $docLine));
+                    }
                 }
                 $this->advance($end + 2 - $this->pos);
                 continue;
@@ -882,7 +897,13 @@ final class Lexer
 
     private function token(TokenType $type, mixed $value, int $start, int $line, int $column): Token
     {
-        return new Token($type, $value, $line, $column, $this->baseOffset + $start, $this->pos - $start);
+        $token = new Token($type, $value, $line, $column, $this->baseOffset + $start, $this->pos - $start);
+        if ($this->doc !== []) {
+            $token->doc = implode("\n", $this->doc);
+            $this->doc = [];
+        }
+
+        return $token;
     }
 
     private function error(string $message, int $line, int $column, string $code = 'SP1001'): CompileError

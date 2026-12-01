@@ -412,7 +412,10 @@ final class Parser
         $this->expect(';');
         $invoke = (new MethodDecl(['public'], $returnType, 'Invoke', [], $params, null, null, 'method', null, [], []))->at($name);
 
-        return (new TypeDecl('delegate', $name->text(), $modifiers, $typeParams, [], [$invoke], [], [], $constraints, $variance))->at($start);
+        $type = (new TypeDecl('delegate', $name->text(), $modifiers, $typeParams, [], [$invoke], [], [], $constraints, $variance))->at($start)->named($name);
+        $type->doc = $start->doc;
+
+        return $type;
     }
 
     /**
@@ -469,8 +472,10 @@ final class Parser
      */
     private function parseTypeDecl(): TypeDecl
     {
+        $doc = $this->current()->doc;
         $this->skipAttributes();
         $start = $this->current();
+        $start->doc ??= $doc;
         $modifiers = $this->parseModifiers();
         $kindToken = $this->current();
 
@@ -491,7 +496,8 @@ final class Parser
             throw $this->error('Type declaration expected (class, interface, enum, struct or record)', $kindToken);
         }
 
-        $name = $this->expectIdentifier('type name')->text();
+        $nameToken = $this->expectIdentifier('type name');
+        $name = $nameToken->text();
         $variance = [];
         $typeParams = $this->check('<') ? $this->parseTypeParameterList($kind === 'interface', $variance) : [];
         $recordParams = $kind === 'record' && $this->check('(') ? $this->parseParameterList() : [];
@@ -535,7 +541,10 @@ final class Parser
             $members = [...$this->primaryConstructor($name, $primary, $baseArgs, $members, $start), ...$members];
         }
 
-        return (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance, $kind === 'record' ? $baseArgs : null))->at($start);
+        $type = (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance, $kind === 'record' ? $baseArgs : null))->at($start)->named($nameToken);
+        $type->doc = $start->doc;
+
+        return $type;
     }
 
     /**
@@ -611,10 +620,13 @@ final class Parser
         $this->expect('{');
         $members = [];
         while (!$this->check('}')) {
+            $memberDoc = $this->current()->doc;
             $this->skipAttributes();
             $token = $this->expectIdentifier('enum member name');
             $value = $this->accept('=') ? $this->parseExpression() : null;
-            $members[] = (new EnumMember($token->text(), $value))->at($token);
+            $member = (new EnumMember($token->text(), $value))->at($token);
+            $member->doc = $memberDoc;
+            $members[] = $member;
             if (!$this->accept(',')) {
                 break;
             }
@@ -668,14 +680,11 @@ final class Parser
         if (in_array('static', $modifiers, true)) {
             throw $this->error("The modifier 'static' is not valid for this item", $start, 'SP0106');
         }
-        $method =
-            /** @param list<string> $modifiers */
-            static fn (array $modifiers, ?Block $body, ?Expr $expression, Token|Node $at): MethodDecl => (new MethodDecl($modifiers, $type, 'get_Item', [], $params, $body, $expression, 'method', null, [], []))->at($at);
         if ($this->accept('=>')) {
             $expression = $this->parseExpression();
             $this->expect(';');
 
-            return (new ExtensionBlock([$method($modifiers, null, $expression, $start)]))->at($start);
+            return (new ExtensionBlock([$this->indexerGetter($modifiers, $type, $params, null, $expression, $start)]))->at($start);
         }
         $methods = [];
         foreach ($this->parseAccessors() as $accessor) {
@@ -685,11 +694,20 @@ final class Parser
                 throw $this->error("'this[].{$accessor->kind}' must declare a body because it is not marked abstract, extern, or partial", $start, 'SP0501');
             }
             $methods[] = $accessor->kind === 'get'
-                ? $method($own, $accessor->body, $accessor->exprBody, $accessor)
+                ? $this->indexerGetter($own, $type, $params, $accessor->body, $accessor->exprBody, $accessor)
                 : (new MethodDecl($own, (new TypeRef('void', [], false))->at($accessor), 'set_Item', [], [...$params, (new Parameter('value', $type, null, null))->at($accessor)], $accessor->body, $accessor->exprBody, 'method', null, [], []))->at($accessor);
         }
 
         return (new ExtensionBlock($methods))->at($start);
+    }
+
+    /**
+     * @param list<string> $modifiers
+     * @param list<Parameter> $params
+     */
+    private function indexerGetter(array $modifiers, TypeRef $type, array $params, ?Block $body, ?Expr $expression, Token|Node $at): MethodDecl
+    {
+        return (new MethodDecl($modifiers, $type, 'get_Item', [], $params, $body, $expression, 'method', null, [], []))->at($at);
     }
 
     /** Operators by their number of operands and token => the method C# compiles them to. */
@@ -832,6 +850,26 @@ final class Parser
      */
     private function parseMember(string $typeName, string $typeKind): Node
     {
+        $doc = $this->current()->doc;
+        $hoisted = count($this->hoistedTypes);
+        $member = $this->parseMemberDeclaration($typeName, $typeKind);
+        if ($doc !== null) {
+            $member->doc ??= $doc;
+            if ($member instanceof ExtensionBlock) {
+                foreach ($member->members as $lowered) {
+                    $lowered->doc ??= $doc;
+                }
+                if (count($this->hoistedTypes) > $hoisted) {
+                    $this->hoistedTypes[count($this->hoistedTypes) - 1]->doc ??= $doc;
+                }
+            }
+        }
+
+        return $member;
+    }
+
+    private function parseMemberDeclaration(string $typeName, string $typeKind): Node
+    {
         $this->skipAttributes();
         $start = $this->current();
         $modifiers = $this->parseModifiers();
@@ -910,7 +948,7 @@ final class Parser
             [$body, $exprBody] = $this->parseMethodBody();
             $kind = in_array('static', $modifiers, true) ? 'static_constructor' : 'constructor';
 
-            return (new MethodDecl($modifiers, null, $typeName, [], $params, $body, $exprBody, $kind, $initializer, $initializerArgs, []))->at($start);
+            return (new MethodDecl($modifiers, null, $typeName, [], $params, $body, $exprBody, $kind, $initializer, $initializerArgs, []))->at($start)->named($token);
         }
 
         if ($token->is('void')) {
@@ -949,7 +987,7 @@ final class Parser
                 throw $this->error('Default interface methods are not supported; use an abstract base class', $nameToken, 'SP8701');
             }
 
-            return (new MethodDecl($modifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints))->at($start);
+            return (new MethodDecl($modifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints))->at($start)->named($nameToken);
         }
 
         // Property with accessors
@@ -961,7 +999,7 @@ final class Parser
                 $this->expect(';');
             }
 
-            return (new PropertyDecl($modifiers, $type, $nameToken->text(), $accessors, null, $init))->at($start);
+            return (new PropertyDecl($modifiers, $type, $nameToken->text(), $accessors, null, $init))->at($start)->named($nameToken);
         }
 
         // Expression-bodied property
@@ -969,7 +1007,7 @@ final class Parser
             $expr = $this->parseExpression();
             $this->expect(';');
 
-            return (new PropertyDecl($modifiers, $type, $nameToken->text(), [], $expr, null))->at($start);
+            return (new PropertyDecl($modifiers, $type, $nameToken->text(), [], $expr, null))->at($start)->named($nameToken);
         }
 
         // Field(s)
@@ -1056,7 +1094,7 @@ final class Parser
             $type = $this->parseType();
             $name = $this->expectIdentifier('parameter name');
             $default = $this->accept('=') ? $this->parseExpression() : null;
-            $params[] = (new Parameter($name->text(), $type, $default, $modifier, $callerInfo))->at($start);
+            $params[] = (new Parameter($name->text(), $type, $default, $modifier, $callerInfo))->at($start)->named($name);
             if (!$this->accept(',')) {
                 break;
             }
@@ -1714,7 +1752,8 @@ final class Parser
             throw $this->error("'{$nameToken->text()}' must declare a body", $nameToken, 'SP0501');
         }
         $methodModifiers = ['private', ...($static ? ['static'] : []), ...(in_array('async', $modifiers, true) ? ['async'] : [])];
-        $this->localFunctions[] = (new MethodDecl($methodModifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints, isLocalFunction: true))->at($nameToken);
+        $this->localFunctions[] = (new MethodDecl($methodModifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints, isLocalFunction: true))->at($nameToken)->named($nameToken);
+        $this->localFunctions[count($this->localFunctions) - 1]->doc = $token->doc;
 
         return (new EmptyStmt())->at($token);
     }

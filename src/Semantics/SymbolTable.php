@@ -473,6 +473,7 @@ final class SymbolTable
 
         $this->docFile = $class->getFileName() ?: null;
         $doc = (string) $class->getDocComment();
+        $symbol->doc = $doc !== '' ? $doc : null;
         if (preg_match_all('/@(?:sharp-)?template\s+(\w+)/', $doc, $m)) {
             $symbol->typeParams = $m[1];
             foreach ($m[1] as $name) {
@@ -511,14 +512,18 @@ final class SymbolTable
             if ($floating !== null && $type->isFloat()) {
                 $type = Type::floating($floating);
             }
-            $symbol->addMember(new MemberSymbol($isCase ? 'case' : 'const', $constant->getName(), true, $type, $symbol));
+            $member = new MemberSymbol($isCase ? 'case' : 'const', $constant->getName(), true, $type, $symbol);
+            $member->doc = $constant->getDocComment() ?: null;
+            $symbol->addMember($member);
         }
 
         foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
             $this->docFile = $property->getDeclaringClass()->getFileName() ?: null;
             $type = $this->docTag((string) $property->getDocComment(), 'var', $symbol)
                 ?? $this->reflectionType($property->getType(), $symbol);
-            $symbol->addMember(new MemberSymbol('property', $property->getName(), $property->isStatic(), $type, $symbol));
+            $member = new MemberSymbol('property', $property->getName(), $property->isStatic(), $type, $symbol);
+            $member->doc = $property->getDocComment() ?: null;
+            $symbol->addMember($member);
         }
 
         $instanceVariants = [];
@@ -547,6 +552,7 @@ final class SymbolTable
             $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
             $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates);
             $member->phpName = $method->getName();
+            $member->doc = $doc !== '' ? $doc : null;
             $member->reified = $reified;
             if ($method->getFileName() !== false) {
                 $member->location = [$method->getFileName(), (int) $method->getStartLine(), 1];

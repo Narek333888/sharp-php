@@ -116,6 +116,9 @@ final class TypeSymbol
         return $dot === false ? '' : substr($name, 0, $dot);
     }
 
+    /** The documentation as written (see DocComment::parse()). */
+    public ?string $doc = null;
+
     /** @var list<MemberSymbol> the constructors, when the class declares more than one */
     public array $constructors = [];
 

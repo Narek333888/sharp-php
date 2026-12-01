@@ -157,6 +157,130 @@ final class LspTest extends TestCase
         $this->assertNull($this->signature('        names.ForEach(n => { '), 'in a lambda body');
     }
 
+    private const DOCUMENTED = <<<'CS'
+        using System;
+        using App.Models;
+
+        namespace App;
+
+        /// <summary>A shape on a <c>grid</c>.</summary>
+        /// <remarks>Immutable.</remarks>
+        public class Shape
+        {
+            /// <summary>Its name.</summary>
+            public string Name { get; set; } = "";
+
+            /// <summary>
+            /// Moves the shape by <paramref name="dx"/>.
+            /// </summary>
+            /// <param name="dx">How far to the right.</param>
+            /// <param name="dy">How far down, see <see cref="Shape.Name"/>.</param>
+            /// <returns>The distance &gt; 0.</returns>
+            /// <exception cref="ArgumentException">When both are 0.</exception>
+            public int Move(int dx, int dy) => dx + dy;
+
+            /// <summary>Moves it by text.</summary>
+            public int Move(string by) => by.Length;
+
+            /** <summary>Creates one.</summary> <param name="name">The name.</param> */
+            public Shape(string name) { Name = name; }
+        }
+
+        public class Square : Shape
+        {
+            public Square() : base("square") { }
+        }
+
+        public class Program
+        {
+            public static void Main(string[] args)
+            {
+                var shape = new Shape("a");
+                shape.Move(1, 2);
+                Console.WriteLine(shape.Name);
+            }
+        }
+        CS;
+
+    public function testDocumentationComments(): void
+    {
+        $this->workspace->open($this->program, self::DOCUMENTED);
+        $lines = explode("\n", self::DOCUMENTED);
+        $hover = function (string $text, string $word) use ($lines): string {
+            foreach ($lines as $number => $line) {
+                if (str_contains($line, $text)) {
+                    $hover = $this->service->hover($this->program, $number, (int) strpos($line, $word, (int) strpos($line, $text)) + 1);
+
+                    return (string) ($hover['contents']['value'] ?? '');
+                }
+            }
+
+            return '';
+        };
+
+        $move = "```csharp\n(method) int Shape.Move(int dx, int dy) (+ 1 overload)\n```\n\nMoves the shape by `dx`.\n\n- `dx` — How far to the right.\n- `dy` — How far down, see `Name`.\n\n"
+            . "**Returns:** The distance > 0.\n\n**Throws:**\n- `ArgumentException` — When both are 0.";
+        $this->assertSame($move, $hover('shape.Move', 'Move'));
+        $this->assertSame($move, $hover('public int Move(int dx', 'Move'), 'at its declaration');
+        $this->assertStringContainsString("\n\nA shape on a `grid`.\n\nImmutable.", $hover('public class Shape', 'Shape'));
+        $this->assertStringContainsString("\n\nA shape on a `grid`.", $hover('new Shape("a")', 'Shape'));
+        $this->assertStringContainsString("\n\nIts name.", $hover('Console.WriteLine(shape', 'Name'));
+        $this->assertStringContainsString("(parameter) int dx\n```\n\nHow far to the right.", $hover('=> dx + dy', 'dx'));
+        $this->assertStringContainsString('```', $hover('Console.WriteLine(shape', 'WriteLine'));
+    }
+
+    public function testDocumentationInParameterInfo(): void
+    {
+        $help = function (string $call, string $rest = ''): array {
+            $text = str_replace('shape.Move(1, 2);', $call . $rest, self::DOCUMENTED);
+            $this->workspace->open($this->program, $text);
+            foreach (explode("\n", $text) as $number => $line) {
+                if (str_contains($line, $call)) {
+                    return $this->service->signatureHelp($this->program, $number, (int) strpos($line, $call) + strlen($call)) ?? [];
+                }
+            }
+
+            return [];
+        };
+
+        $first = $help('shape.Move(');
+        $this->assertSame(['int Shape.Move(int dx, int dy)', 'int Shape.Move(string by)'], array_column($first['signatures'], 'label'));
+
+        $second = $help('shape.Move(1, ');
+        $this->assertSame([0, 1], [$second['activeSignature'], $second['activeParameter']], 'after the comma');
+        $this->assertSame('**dy**: How far down, see `Name`.', $second['signatures'][0]['parameters'][1]['documentation']['value']);
+        $this->assertStringStartsWith('Moves the shape by `dx`.', $second['signatures'][0]['documentation']['value']);
+
+        $text = $help('shape.Move("a"', ');');
+        $this->assertSame(1, $text['activeSignature'], 'the overload that takes a string');
+
+        $constructor = $help('new Shape(', '"z");');
+        $this->assertSame('**name**: The name.', $constructor['signatures'][0]['parameters'][0]['documentation']['value']);
+    }
+
+    public function testDocumentationInCompletion(): void
+    {
+        $text = str_replace('shape.Move(1, 2);', 'shape.', self::DOCUMENTED);
+        $this->workspace->open($this->program, $text);
+        $lines = explode("\n", $text);
+        $number = (int) array_search('        shape.', $lines, true);
+        $items = array_column($this->service->completion($this->program, $number, strlen('        shape.')), null, 'label');
+        $this->assertSame('Its name.', $items['Name']['documentation']['value'] ?? null);
+        $this->assertStringContainsString('(+ 1 overload)', (string) $items['Move']['detail']);
+
+        // "///" above a declaration: its comment.
+        $this->workspace->open($this->program, "public class A\n{\n    ///\n    public int Add<T>(int a, List<int, T> b = null)\n    {\n    }\n}\n");
+        $items = $this->service->completion($this->program, 2, 7);
+        $this->assertSame(
+            " <summary>\n/// \$1\n/// </summary>\n/// <typeparam name=\"T\">\$2</typeparam>\n/// <param name=\"a\">\$3</param>\n/// <param name=\"b\">\$4</param>\n/// <returns>\$5</returns>",
+            $items[0]['insertText'],
+        );
+        $this->workspace->open($this->program, "    /// <\n");
+        $this->assertContains('param', array_column($this->service->completion($this->program, 0, 9), 'label'));
+        $this->workspace->open($this->program, "var x = 4 /\n");
+        $this->assertSame([], $this->service->completion($this->program, 0, 11), 'a division opens no list');
+    }
+
     public function testExtensionMethods(): void
     {
         $this->assertContains('Shout', $this->complete('        title.'), 'an extension method of string');
@@ -214,7 +338,7 @@ final class LspTest extends TestCase
         $uri = Workspace::pathToUri(Workspace::normalize($this->program));
 
         $initialize = $this->request($in, $out, 1, 'initialize', ['rootUri' => Workspace::pathToUri($root), 'capabilities' => new \stdClass()]);
-        $this->assertSame(['.'], $initialize['result']['capabilities']['completionProvider']['triggerCharacters']);
+        $this->assertSame(['.', '/', '<'], $initialize['result']['capabilities']['completionProvider']['triggerCharacters']);
 
         $this->send($in, ['jsonrpc' => '2.0', 'method' => 'initialized', 'params' => new \stdClass()]);
         $this->send($in, ['jsonrpc' => '2.0', 'method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'sharpphp', 'version' => 1, 'text' => str_replace('Console.WriteLine(person.Name);', 'person.', self::PROGRAM)]]]);

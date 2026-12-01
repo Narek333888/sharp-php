@@ -9,6 +9,9 @@ namespace SharpPhp\Lexer;
  */
 final class Token
 {
+    /** The documentation comment (///) written before the token. */
+    public ?string $doc = null;
+
     public function __construct(
         public readonly TokenType $type,
         /** Raw text for identifiers/keywords/punctuation, decoded value for literals. */
