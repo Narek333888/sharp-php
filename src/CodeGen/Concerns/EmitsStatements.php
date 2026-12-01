@@ -485,6 +485,39 @@ trait EmitsStatements
      * (SP0818). The body goes to a writer of its own first, so that the iterators, which run after it, are analysed
      * after it (definite assignment); without a condition or with a constant true one, only break leaves the loop.
      */
+    /**
+     * for (int i = 0; i < a.Length; i++): in its body, a[i] is inside the array, so that writing it needs no check.
+     * "$a[$i]", or null when the loop is another one.
+     */
+    private function safeIndex(ForStmt $s): ?string
+    {
+        $declarator = $s->declaration !== null && count($s->declaration->declarators) === 1 ? $s->declaration->declarators[0] : null;
+        $condition = $s->condition;
+        $step = count($s->iterators) === 1 ? $s->iterators[0] : null;
+        if ($declarator === null || !$declarator->init instanceof LiteralExpr || $declarator->init->kind !== 'int' || !$condition instanceof BinaryExpr || $condition->operator !== '<'
+            || !$condition->left instanceof NameExpr || $condition->left->name !== $declarator->name
+            || !$condition->right instanceof MemberAccessExpr || $condition->right->name !== 'Length' || !$condition->right->target instanceof NameExpr
+            || !$step instanceof UnaryExpr || $step->operator !== '++' || !$step->operand instanceof NameExpr || $step->operand->name !== $declarator->name) {
+            return null;
+        }
+        $index = $declarator->name;
+        $array = $condition->right->target->name;
+        $local = $this->scope->lookup($array);
+        $changesIndex = static fn (\SharpPhp\Syntax\Node $n): bool => match (true) {
+            $n instanceof AssignExpr => ($n->target instanceof NameExpr && $n->target->name === $index) || $n->target instanceof \SharpPhp\Syntax\TupleExpr,
+            $n instanceof UnaryExpr => in_array($n->operator, ['++', '--'], true) && $n->operand instanceof NameExpr && $n->operand->name === $index,
+            $n instanceof \SharpPhp\Syntax\Argument => $n->modifier !== null && $n->value instanceof NameExpr && $n->value->name === $index,
+            $n instanceof RefExpr => true,
+            default => false,
+        };
+        if ($local === null || !$local[0]->isArray() || $local[0]->rank() > 1 || isset($this->currentFunction()->root()->reassigned[$array])
+            || $this->currentFunction()->root()->reassigned === null || NodeFinder::contains($s->body, $changesIndex, true)) {
+            return null;
+        }
+
+        return "\$$array" . "[\$$index]";
+    }
+
     private function forStatement(ForStmt $s): void
     {
         $this->inScope(function () use ($s): void {
@@ -510,13 +543,20 @@ trait EmitsStatements
             $outer = $this->w;
             $this->w = new \SharpPhp\CodeGen\CodeWriter();
             $this->w->sourceLine = $outer->sourceLine;
+            $safe = $this->safeIndex($s);
             try {
+                if ($safe !== null) {
+                    $this->safeIndexes[$safe] = true;
+                }
                 $jumps = $this->loopBody($s->body);
                 $this->flow->merge([$this->flow->save(), ...$jumps['continues']]);
                 $iterators = array_map(fn (Expr $e): string => $this->effect($e), $s->iterators);
                 $body = $this->w;
             } finally {
                 $this->w = $outer;
+                if ($safe !== null) {
+                    unset($this->safeIndexes[$safe]);
+                }
             }
             $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
 

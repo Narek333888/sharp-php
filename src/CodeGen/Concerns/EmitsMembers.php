@@ -2253,7 +2253,7 @@ trait EmitsMembers
         if ($e->nullConditional) {
             return $this->nullSafe($target, true, fn (string $c): string => $multi ? "{$c}->items[{$c}->at($codes)]" : "{$c}->items[$codes]", $type);
         }
-        if (!$multi && !$write) {
+        if (!$multi && (!$write || isset($this->safeIndexes[$target->code . "[$codes]"]))) {
             return Emitted::value($this->itemsOf($target) . "[$codes]", $type);
         }
         $array = $this->wrap($target, Prec::ATOM);

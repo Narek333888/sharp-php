@@ -70,6 +70,9 @@ final class Emitter
 
     private readonly \SharpPhp\Semantics\Signatures $signatures;
 
+    /** @var array<string, true> "$a[$i]": elements that are inside their array here (see safeIndex()) */
+    private array $safeIndexes = [];
+
     /** Integer arithmetic is being emitted in checked (true) or unchecked (false) code; null in neither. */
     private ?bool $overflow = null;
 

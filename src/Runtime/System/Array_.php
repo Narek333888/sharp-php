@@ -297,6 +297,11 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
 
             return;
         }
+        if ($comparison === null && in_array($array->of, ['int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ushort'], true)) {
+            sort($array->items); // PHP's own order is the same for integers, and much faster
+
+            return;
+        }
         usort($array->items, self::comparison($comparison));
     }
 
