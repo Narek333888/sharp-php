@@ -18,6 +18,9 @@ final class Scope
     /** @var array<string, 'parameter'|'const'|'foreach'|'using'> what a variable is, when it is not a plain local */
     private array $kinds = [];
 
+    /** @var array<string, \SharpPhp\Semantics\MemberSymbol> the local functions that are closures */
+    private array $functions = [];
+
     /** @var array<string, int> the values of const int locals */
     private array $constants = [];
 
@@ -59,6 +62,17 @@ final class Scope
         if ($kind !== null) {
             $this->kinds[$name] = $kind;
         }
+    }
+
+    public function declareFunction(string $name, \SharpPhp\Semantics\MemberSymbol $function): void
+    {
+        $this->functions[$name] = $function;
+    }
+
+    /** The local function $name visible here, when it is a closure. */
+    public function function(string $name): ?\SharpPhp\Semantics\MemberSymbol
+    {
+        return $this->declaringScope($name)->functions[$name] ?? null;
     }
 
     public function setConstant(string $name, int $value): void

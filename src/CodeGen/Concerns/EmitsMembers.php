@@ -102,6 +102,10 @@ trait EmitsMembers
                 }
             }
 
+            $function = $mode === 'invoke' ? $this->scope->function($name) : null;
+            if ($function !== null) {
+                return new Emitted('', $function->type, Prec::ATOM, 'method', member: $function);
+            }
             $constant = $this->scope->constant($name);
             if ($constant !== null && $type->isInt()) {
                 return new Emitted('$' . $name, $type, Prec::ATOM, intValue: $constant);
@@ -155,7 +159,7 @@ trait EmitsMembers
         }
         $function = $this->fn?->root()->localFunction;
         if ($function !== null && in_array($name, $function->enclosingLocals, true)) {
-            throw $this->error('SP8421', "The local function '{$function->name}' cannot use the variable '$name' of the code around it: SharpPHP compiles local functions to methods. Pass '$name' as a parameter, or use a lambda", $e);
+            throw $this->error('SP8421', "A static local function cannot contain a reference to '$name'.", $e);
         }
 
         throw $this->error('SP0103', "The name '$name' does not exist in the current context", $e);

@@ -20,7 +20,7 @@ final class NodeFinder
         if ($predicate($root)) {
             return true;
         }
-        if (!$enterLambdas && $root instanceof LambdaExpr) {
+        if (!$enterLambdas && ($root instanceof LambdaExpr || $root instanceof LocalFunctionStmt)) {
             return false;
         }
         foreach (get_object_vars($root) as $value) {

@@ -46,6 +46,21 @@ final class CodeWriter
         }
     }
 
+    /** A place to insert lines later (see insert()). */
+    public function mark(): int
+    {
+        return count($this->lines);
+    }
+
+    /** Inserts the lines of another writer at a mark; returns how many they were. */
+    public function insert(int $mark, CodeWriter $other): int
+    {
+        $lines = array_map(fn (array $l): array => [$l[0] === '' ? '' : str_repeat(self::INDENT, $this->indent) . $l[0], $l[1]], $other->lines);
+        array_splice($this->lines, $mark, 0, $lines);
+
+        return count($lines);
+    }
+
     public function indent(): void
     {
         $this->indent++;

@@ -10,6 +10,12 @@ use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\AwaitExpr;
+use SharpPhp\CodeGen\FunctionContext;
+use SharpPhp\CodeGen\LambdaContext;
+use SharpPhp\CodeGen\CodeWriter;
+use SharpPhp\Semantics\ParameterSymbol;
+use SharpPhp\Syntax\MethodDecl;
+use SharpPhp\Syntax\LocalFunctionStmt;
 use SharpPhp\Syntax\BinaryExpr;
 use SharpPhp\Syntax\Block;
 use SharpPhp\Syntax\BreakStmt;
@@ -63,9 +69,129 @@ trait EmitsStatements
                 }
             }
         }
+        $functions = [];
+        foreach ($statements as $statement) {
+            if ($statement instanceof LocalFunctionStmt && $statement->closure !== null) {
+                $functions[] = [$statement->closure, $this->declareLocalFunction($statement->closure)];
+            }
+        }
+        $mark = $this->w->mark();
+        $writer = $this->w;
         foreach ($statements as $statement) {
             $this->tolerating(fn () => $this->statement($statement));
         }
+        if ($functions !== []) {
+            // Now that the variables of the block are known. The closures come first, as they may be called anywhere.
+            $writer->insert($mark, $this->localFunctions($functions));
+        }
+    }
+
+    /** A local function that is a closure: a variable with the name and the signature of a method. */
+    private function declareLocalFunction(MethodDecl $function): MemberSymbol
+    {
+        $outer = $this->currentFunction();
+        $typeParams = $this->declarator->typeParamsOf($function, $this->ctx, $outer->typeParams);
+        $member = new MemberSymbol(
+            'method',
+            $function->name,
+            true,
+            $this->resolver->resolve($function->returnType ?? throw new \LogicException('Local functions have a return type'), $this->ctx, $typeParams),
+            $this->currentClass(),
+            $this->declarator->parametersOf($function, $this->ctx, $typeParams),
+            $function->typeParams,
+            'public',
+        );
+        $member->isLocalFunction = true;
+        $member->doc = $function->doc;
+        $member->phpName = '$' . $function->name;
+        $member->location = [$this->file->path, $function->line, $function->column];
+        $this->declareLocal($function->name, Type::closure([...array_map(static fn (ParameterSymbol $p): Type => $p->type, $member->params), $member->type]), $function);
+        $this->scope->declarations()->declareFunction($function->name, $member);
+        // A closure refers to itself and to the others through their variables.
+        if ($outer->root()->reassigned !== null) {
+            $outer->root()->reassigned[$function->name] = true;
+        }
+
+        return $member;
+    }
+
+    /** @param list<array{0: MethodDecl, 1: MemberSymbol}> $functions */
+    private function localFunctions(array $functions): CodeWriter
+    {
+        $out = new CodeWriter();
+        $flow = $this->flow->save();
+        foreach ($functions as [$function, $member]) {
+            $this->flow->restore([]);
+            [$code, $captured] = $this->localFunction($function, $member);
+            $out->sourceLine = $function->line;
+            $own = array_intersect($captured, array_diff($this->scope->ownNames(), array_map(static fn (array $f): string => $f[0]->name, $functions)));
+            if ($own !== [] && in_array('loop', $this->currentFunction()->breakables, true)) {
+                // Each iteration has variables of its own.
+                $out->line('unset(' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $own)) . ');');
+            }
+            $out->line("\${$function->name} = $code;");
+        }
+        $this->flow->restore($flow);
+
+        return $out;
+    }
+
+    /** @return array{0: string, 1: list<string>} the closure, and the variables it captures */
+    private function localFunction(MethodDecl $function, MemberSymbol $member): array
+    {
+        $outer = $this->currentFunction();
+        $async = in_array('async', $function->modifiers, true);
+        $isGenerator = $function->body !== null && NodeFinder::contains($function->body, static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof YieldStmt);
+        $bodyType = $async ? $this->asyncResultType($member->type) ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task or Task<T>', $function) : $member->type;
+        $context = new LambdaContext();
+        $typeParams = $this->declarator->typeParamsOf($function, $this->ctx, $outer->typeParams);
+        $inner = new FunctionContext($outer->isStatic, $bodyType, $typeParams, $outer);
+        $inner->isAsync = $async;
+        $inner->doc = $function->doc;
+
+        return $this->inScope(function () use ($function, $member, $inner, $async, $isGenerator, $bodyType, $context): array {
+            $outerWriter = $this->w;
+            $phpCallable = $this->phpCallable;
+            $this->phpCallable = false;
+            $this->w = new CodeWriter();
+            $this->w->sourceLine = $function->line;
+            $this->w->indent();
+            if ($async || $isGenerator) {
+                $this->w->indent();
+            }
+            try {
+                $params = $this->inFunction($inner, function () use ($function, $bodyType): string {
+                    $params = $this->parameters($function->params);
+                    $this->emitParamConversions();
+                    $this->methodBody($function, $bodyType);
+                    $this->requireOutParamsAssigned($function);
+                    if ($function->body !== null && $bodyType->kind !== 'void') {
+                        $this->requireReturnOnAllPaths($function->body, "'{$function->name}'", $function);
+                    }
+
+                    return $params;
+                });
+                $body = $this->w->embedded();
+            } finally {
+                $this->w = $outerWriter;
+                $this->phpCallable = $phpCallable;
+            }
+            $captured = array_keys($context->captures);
+            $use = $captured === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '&$' . $n, $captured)) . ')';
+            $static = $inner->isStatic ? 'static ' : '';
+            $names = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => ($p->modifier === 'ref' || $p->modifier === 'out' ? '&$' : '$') . $p->name, $function->params);
+            $innerUse = [...$names, ...array_map(static fn (string $n): string => '&$' . $n, $captured)];
+            $innerUse = $innerUse === [] ? '' : ' use (' . implode(', ', $innerUse) . ')';
+            if ($async) {
+                $body = '    ' . ($member->type->kind === 'void' ? '' : 'return ') . $this->classRef(self::TASK_CLASS) . "::async({$static}function ()$innerUse {\n$body\n    });";
+            } elseif ($isGenerator) {
+                $sequence = 'new ' . $this->runtime('Sequence') . "({$static}function ()$innerUse: \\Generator {\n$body\n    })";
+                $body = '    return ' . ($member->type->isClass() ? $this->runtime('Enumerator') . "::of($sequence)" : $sequence) . ';';
+            }
+            $return = $isGenerator && $member->type->kind === 'iterable' ? 'iterable' : $this->signatureTypeDecl($member->type);
+
+            return ["{$static}function ($params)$use" . ($return !== null ? ": $return" : '') . " {\n$body\n}", $captured];
+        }, $context);
     }
 
     /**
@@ -95,7 +221,7 @@ trait EmitsStatements
             $s instanceof UsingStmt => $this->usingStatement($s),
             $s instanceof LockStmt => $this->lockStatement($s),
             $s instanceof EmitStep => ($s->emit)(),
-            $s instanceof EmptyStmt => null,
+            $s instanceof EmptyStmt, $s instanceof LocalFunctionStmt => null,
             default => throw $this->error('SP1010', 'Unsupported statement', $s),
         };
     }

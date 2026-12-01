@@ -326,6 +326,15 @@ final class Declarator
         return $this->propertiesByDecl[spl_object_id($decl)] ?? null;
     }
 
+    /**
+     * @param array<string, Type> $typeParams
+     * @return list<ParameterSymbol>
+     */
+    public function parametersOf(MethodDecl $method, ResolutionContext $ctx, array $typeParams): array
+    {
+        return $this->parameterSymbols($method, $ctx, $typeParams);
+    }
+
     /** The symbol of a method or constructor of the project. */
     public function memberOf(MethodDecl $decl): ?MemberSymbol
     {

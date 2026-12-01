@@ -43,6 +43,9 @@ final class MethodDecl extends Node
      */
     public array $enclosingLocals = [];
 
+    /** A static local function, which cannot use the variables around it. */
+    public bool $isDeclaredStatic = false;
+
     /** void IShape.Draw(): the interface whose member it implements explicitly. */
     public ?TypeRef $explicitInterface = null;
 

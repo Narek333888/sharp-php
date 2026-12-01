@@ -50,6 +50,7 @@ use SharpPhp\Syntax\LiteralExpr;
 use SharpPhp\Syntax\LocalDecl;
 use SharpPhp\Syntax\LockStmt;
 use SharpPhp\Syntax\MemberAccessExpr;
+use SharpPhp\Syntax\LocalFunctionStmt;
 use SharpPhp\Syntax\MethodDecl;
 use SharpPhp\Syntax\NameExpr;
 use SharpPhp\Syntax\NameOfExpr;
@@ -200,7 +201,8 @@ final class Parser
             $this->inStaticMember = true;
             $statement = $this->inAsyncContext(true, fn (): Stmt => $this->parseStatement());
             $topLevel[] = $statement;
-            $topLevelFunctions = [...$topLevelFunctions, ...$this->takeLocalFunctions([$statement])];
+            $topLevelFunctions = [...$topLevelFunctions, ...$this->localFunctions];
+            $this->localFunctions = [];
         }
 
         if ($globalTypes !== []) {
@@ -208,9 +210,8 @@ final class Parser
         }
 
         $statements = $this->withUsingDeclarations($topLevel);
-        foreach ($topLevelFunctions as $function) {
-            $function->enclosingLocals = self::declaredNames($statements);
-        }
+        $this->localFunctions = $topLevelFunctions;
+        $topLevelFunctions = $this->takeLocalFunctions([...$statements, new VarDeclarator('args', null)]);
 
         return (new CompilationUnit($this->file, $usings, $namespaces, $statements, $topLevelFunctions))->at($start);
     }
@@ -226,14 +227,99 @@ final class Parser
     {
         $functions = $this->localFunctions;
         $this->localFunctions = [];
-        if ($functions !== []) {
-            $names = self::declaredNames($enclosing);
-            foreach ($functions as $function) {
-                $function->enclosingLocals = $names;
+        if ($functions === []) {
+            return [];
+        }
+        $names = self::declaredNames($enclosing);
+        foreach ($functions as $function) {
+            $function->enclosingLocals = $names;
+        }
+        $closures = self::closures($functions, $enclosing, $names);
+
+        return array_values(array_filter($functions, static fn (MethodDecl $f): bool => !isset($closures[spl_object_id($f)])));
+    }
+
+    /**
+     * The local functions that use variables of the code around them (or other such functions): they become closures
+     * where they are declared, while the others become methods.
+     *
+     * @param list<MethodDecl> $functions
+     * @param list<Node> $enclosing
+     * @param list<string> $outerNames
+     * @return array<int, true> by object id
+     */
+    private static function closures(array $functions, array $enclosing, array $outerNames): array
+    {
+        $bodyOf = static fn (MethodDecl $f): array => [$f->body, $f->exprBody, ...$f->params];
+        $statements = [];
+        $inside = [];
+        foreach ($functions as $f) {
+            $inside[spl_object_id($f)] = [];
+            foreach (NodeFinder::all($bodyOf($f), static fn (Node $n): bool => $n instanceof LocalFunctionStmt) as $stmt) {
+                \assert($stmt instanceof LocalFunctionStmt);
+                $inside[spl_object_id($f)][] = $stmt->function();
+                $statements[spl_object_id($stmt->function())] = $stmt;
+            }
+        }
+        foreach (NodeFinder::all($enclosing, static fn (Node $n): bool => $n instanceof LocalFunctionStmt) as $stmt) {
+            \assert($stmt instanceof LocalFunctionStmt);
+            $statements[spl_object_id($stmt->function())] = $stmt;
+        }
+        $own = [];
+        $visible = [];
+        foreach ($functions as $f) {
+            $own[spl_object_id($f)] = self::declaredNames(array_values(array_filter($bodyOf($f))));
+            $visible[spl_object_id($f)] = $outerNames;
+        }
+        $see = static function (MethodDecl $f) use (&$see, &$visible, $inside, $own): void {
+            foreach ($inside[spl_object_id($f)] as $inner) {
+                $visible[spl_object_id($inner)] = [...$visible[spl_object_id($f)], ...$own[spl_object_id($f)]];
+                $see($inner);
+            }
+        };
+        $isInner = array_merge(...array_values($inside));
+        foreach ($functions as $f) {
+            if (!in_array($f, $isInner, true)) {
+                $see($f);
+            }
+        }
+        $captured = [];
+        $used = [];
+        foreach ($functions as $f) {
+            $id = spl_object_id($f);
+            $used[$id] = array_map(static fn (Node $n): string => $n instanceof NameExpr ? $n->name : '', NodeFinder::all($bodyOf($f), static fn (Node $n): bool => $n instanceof NameExpr));
+            $captured[$id] = array_values(array_diff(array_intersect($visible[$id], $used[$id]), $own[$id]));
+            $f->enclosingLocals = array_values(array_unique($visible[$id]));
+        }
+        do {
+            $changed = false;
+            foreach ($functions as $f) {
+                $id = spl_object_id($f);
+                foreach ($functions as $other) {
+                    $otherId = spl_object_id($other);
+                    // What a function inside it captures, unless it is its own; another function that is a closure.
+                    $more = in_array($other, $inside[$id], true) ? array_diff($captured[$otherId], $own[$id]) : [];
+                    if ($other !== $f && $captured[$otherId] !== [] && in_array($other->name, $used[$id], true) && !in_array($other, $inside[$id], true)) {
+                        $more[] = $other->name;
+                    }
+                    foreach (array_diff($more, $captured[$id]) as $name) {
+                        $captured[$id][] = $name;
+                        $changed = true;
+                    }
+                }
+            }
+        } while ($changed);
+
+        $closures = [];
+        foreach ($functions as $f) {
+            $id = spl_object_id($f);
+            if ($captured[$id] !== [] && !$f->isDeclaredStatic && isset($statements[$id])) {
+                $statements[$id]->closure = $f;
+                $closures[$id] = true;
             }
         }
 
-        return $functions;
+        return $closures;
     }
 
     /**
@@ -1952,9 +2038,11 @@ final class Parser
         }
         $methodModifiers = ['private', ...($static ? ['static'] : []), ...(in_array('async', $modifiers, true) ? ['async'] : [])];
         $this->localFunctions[] = (new MethodDecl($methodModifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints, isLocalFunction: true))->at($nameToken)->named($nameToken);
-        $this->localFunctions[count($this->localFunctions) - 1]->doc = $token->doc;
+        $function = $this->localFunctions[count($this->localFunctions) - 1];
+        $function->doc = $token->doc;
+        $function->isDeclaredStatic = in_array('static', $modifiers, true);
 
-        return (new EmptyStmt())->at($token);
+        return (new LocalFunctionStmt($function))->at($token);
     }
 
     /** @return list<VarDeclarator> */
