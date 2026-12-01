@@ -103,6 +103,7 @@ final class PsrTest extends TestCase
         $this->assertSame([3.5, 3.5, 't5', 'order'], [$order->getTotal(), $order->GetTotal(), $order->urlValue(), (string) $order]);
         $this->assertSame(5, constant("$class::MAX_ITEMS"));
         $this->assertSame('method', $order->GetTitle(), 'a method called like the accessor of a static property');
+        $this->assertSame('t', $class::getTitleProperty());
 
         $map = [];
         foreach ($manifest['sourcemap'] as $file => $entry) {

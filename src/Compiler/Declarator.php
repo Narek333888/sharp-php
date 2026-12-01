@@ -627,6 +627,51 @@ final class Declarator
         return false;
     }
 
+    /**
+     * PHP names that depend on other classes, once all are known: an accessor called like a method (static string
+     * Title { get ... } and GetTitle() in some class) is getTitleProperty, a constant that redeclares one of a PHP base
+     * class or interface keeps its name.
+     */
+    public function resolvePhpNames(): void
+    {
+        $methods = [];
+        $accessors = [];
+        foreach ($this->symbols->projectTypes() as $type) {
+            foreach ($type->members as $member) {
+                if ($member->isStaticAccessor || $member->extensionProperty !== null) {
+                    $accessors[] = $member;
+                } elseif ($member->kind === 'method') {
+                    $methods[strtolower($member->name)] = true;
+                } elseif ($member->kind === 'const' && $this->redeclaresPhpConstant($type, $member->name)) {
+                    $member->phpName = $member->name;
+                }
+            }
+        }
+        foreach ($accessors as $accessor) {
+            $property = strtolower($accessor->extensionProperty ?? $accessor->name);
+            $accessor->accessorNameTaken = isset($methods['get' . $property]) || isset($methods['set' . $property]);
+        }
+    }
+
+    private function redeclaresPhpConstant(TypeSymbol $type, string $name): bool
+    {
+        foreach ([$type->baseClass, ...$type->interfaces] as $parent) {
+            $symbol = $parent !== null ? $this->symbols->find($parent) : null;
+            if ($symbol === null) {
+                continue;
+            }
+            if (!$symbol->external) {
+                if ($this->redeclaresPhpConstant($symbol, $name)) {
+                    return true;
+                }
+            } elseif ((class_exists($symbol->fqn) || interface_exists($symbol->fqn)) && (new \ReflectionClass($symbol->fqn))->hasConstant($name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** @param list<string> $modifiers internal or protected internal, not public */
     private static function isInternal(array $modifiers): bool
     {

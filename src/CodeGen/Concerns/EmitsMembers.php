@@ -472,7 +472,7 @@ trait EmitsMembers
         $type = $getter->type->substitute($subst);
         $class = $this->classRef($getter->owner->fqn);
         $this->model?->reference($this->file, $e, $e->name, 'property', $type, $getter);
-        $value = $this->nullSafe($target, $e->nullConditional, static fn (string $c): string => "$class::{$getter->name}($c)", $type);
+        $value = $this->nullSafe($target, $e->nullConditional, static fn (string $c): string => "$class::{$getter->emittedName()}($c)", $type);
 
         return new Emitted($value->code, $value->type, $value->prec, member: $getter);
     }
@@ -530,7 +530,7 @@ trait EmitsMembers
             if ($getter !== null) {
                 $this->model?->reference($this->file, $e, $name, 'property', $getter->type, $getter);
 
-                return new Emitted($this->classRef($getter->owner->fqn) . "::{$getter->name}()", $getter->type, Prec::ATOM, member: $getter);
+                return new Emitted($this->classRef($getter->owner->fqn) . "::{$getter->emittedName()}()", $getter->type, Prec::ATOM, member: $getter);
             }
             throw $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '$name'", $e);
         }
@@ -1130,7 +1130,7 @@ trait EmitsMembers
             if ($name === 'GetInvocationList' && $args === []) {
                 $delegate = $this->runtime('System\\Delegate');
 
-                return $this->nullSafe($target, $nc, static fn (string $c): string => "$delegate::GetInvocationList($c)", Type::array($t->withNullable(false)));
+                return $this->nullSafe($target, $nc, static fn (string $c): string => "$delegate::getInvocationList($c)", Type::array($t->withNullable(false)));
             }
 
             return $this->callExtension($target, $callee, $call)
@@ -1238,7 +1238,7 @@ trait EmitsMembers
 
     /**
      * A method of a string, an array or a sequence, which the runtime library implements as a static
-     * helper taking the receiver first: text.ToUpper() => String_::ToUpper($text). Without such a
+     * helper taking the receiver first: text.ToUpper() => String_::toUpper($text). Without such a
      * helper, an extension method in scope is called. $call is the whole call, $callee its
      * "text.ToUpper" part; $what names the receiver's type in messages ("string").
      */

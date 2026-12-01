@@ -869,7 +869,7 @@ trait EmitsExpressions
 
     /**
      * A binary operator with C#'s rules, on operands already emitted (also for compound assignments and lifted
-     * operators): chars as numbers, operators a class defines, delegate + and - (Delegate::Combine() and Remove()),
+     * operators): chars as numbers, operators a class defines, delegate + and - (Delegate::combine() and remove()),
      * enum arithmetic, lifted operators of nullable operands, numeric promotion; + with a string concatenates
      * (asString()), / is \intdiv() for integers and \fdiv() otherwise, a float result is rounded to single precision,
      * == is strict but for an int with a double and for records. SP0019 (not defined), SP0020 (division by zero).
@@ -900,7 +900,7 @@ trait EmitsExpressions
             $delegate = $this->runtime('System\\Delegate');
             $type = $l->type->kind === 'closure' ? $l->type : $r->type;
 
-            return Emitted::value("$delegate::" . ($op === '+' ? 'Combine' : 'Remove') . "({$l->code}, {$r->code})", $type->withNullable());
+            return Emitted::value("$delegate::" . ($op === '+' ? 'combine' : 'remove') . "({$l->code}, {$r->code})", $type->withNullable());
         }
         $this->checkBinaryOperands($op, $operands[0], $operands[1], $at);
         if (($op === '/' || $op === '%') && $r->type->isInt() && $r->intValue === 0 && $l->type->isInt() && $l->intValue !== null) {
@@ -1108,7 +1108,7 @@ trait EmitsExpressions
         foreach ($symbol->members as $member) {
             $hasOperators = $hasOperators || $member->operator !== null;
             if ($member->operator === '-' && count($member->params) === 1) {
-                $method = $this->classRef($member->owner->fqn) . '::' . $member->name;
+                $method = $this->classRef($member->owner->fqn) . '::' . $member->emittedName();
 
                 return $operand->type->nullable
                     ? Emitted::value($this->runtime('Op') . "::lifted($method(...), {$operand->code})", $member->type->withNullable())
@@ -1155,7 +1155,7 @@ trait EmitsExpressions
     /**
      * =, ??= and compound assignments, giving the assigned value. C# 14's `a?.B = 5` assigns only when a is not null;
      * dict[k] += v goes through Op::update(), a static property through its setter, a delegate's += through
-     * Delegate::Combine(). A compound assignment keeps the target's type: a char through \mb_chr(), a byte or short
+     * Delegate::combine(). A compound assignment keeps the target's type: a char through \mb_chr(), a byte or short
      * wraps (Op::narrow()), the value must convert to it implicitly (SP0266), a nullable target is lifted; PHP's own
      * operator (+=, .=, %=) is used where it means the same, else `$x = $x op value`.
      */

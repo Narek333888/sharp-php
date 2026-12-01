@@ -25,7 +25,7 @@ final class MemberSymbol
      */
     public ?string $phpName = null;
 
-    /** A static property with accessors whose getName()/setName() some class of the project has as a method already. */
+    /** An accessor (static or extension property) whose getName() or setName() is a method of some class of the project. */
     public bool $accessorNameTaken = false;
 
     /** Project properties: visibility of the set accessor, 'init', or null when there is none. */
@@ -142,7 +142,10 @@ final class MemberSymbol
             return $this->phpName ?? $this->name;
         }
         if ($this->kind === 'method') {
-            return Names::phpMethod($this->name);
+            // The getter of an extension property (get_Name) is getName.
+            return $this->extensionProperty !== null && str_starts_with($this->name, 'get_')
+                ? $this->accessorNamed('get', $this->extensionProperty)
+                : Names::phpMethod($this->name);
         }
         if ($this->kind === 'const' && !$this->owner->isEnum()) {
             $name = Names::phpConstant($this->name);
@@ -157,11 +160,13 @@ final class MemberSymbol
     /** The PHP method of a static property's accessor: getTitle, or getTitleProperty when a method is called that. */
     public function accessorName(string $kind): string
     {
-        $name = $kind . ucfirst($this->name);
-        if ($this->owner->external) {
-            return $name;
-        }
+        return $this->accessorNamed($kind, $this->name);
+    }
 
-        return isset(array_change_key_case($this->owner->members)[strtolower($name)]) || $this->accessorNameTaken ? $name . 'Property' : $name;
+    private function accessorNamed(string $kind, string $property): string
+    {
+        $name = $kind . ucfirst($property);
+
+        return $this->accessorNameTaken && !$this->owner->external ? $name . 'Property' : $name;
     }
 }

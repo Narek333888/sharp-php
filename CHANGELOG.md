@@ -1,5 +1,60 @@
 # Changelog
 
+## Unreleased
+
+**Breaking: the generated PHP follows PSR-1, PSR-4 and PSR-12.** Methods are camelCase (`GetTotal()` compiles to
+`getTotal()`), constants are upper case (`MaxItems` is `MAX_ITEMS`), static properties with accessors are `getTitle()` and
+`setTitle()` (they were `get_Title()`), and every class has a file of its own: `classes/App/Shop/Order.php`. The runtime
+library's methods are camelCase too (`Console::writeLine()`, `$list->where()`).
+
+- C# code does not change, and stack traces keep the C# names
+- PHP code goes on calling methods by either name (PHP's method names are case-insensitive); PHP code that reads a
+  constant (`Config::MaxItems`) or an accessor (`Config::get_Title()`) must use the new name
+- Properties, parameters and enum cases keep their names
+
+**Breaking: structs are values.** They were classes with reference semantics. A struct is copied when it is assigned,
+passed, returned, stored in a collection or boxed, as in C#:
+
+- `var b = a; b.X = 5;` leaves `a` alone; the elements of `new Point[3]` are separate; `list[0].X = 5` and
+  `order.Position.X = 5` (a property) are CS1612 (SP1612), a foreach variable's members CS1654
+- `new P()` of a struct with constructors, `this = value`, and fields of struct types that start at their default
+  (`DateTime` at 0001-01-01), not at null
+- A struct that cannot change (`readonly` fields, get-only properties) is not copied: it costs nothing
+
+**Breaking: code that C# rejects** and that compiled before:
+
+- Circular bases (SP0146, SP0529; the compiler did not finish), `class A : IEquatable<A>` without `Equals` (SP0535),
+  `R` for `R<T>` (SP0305), type arguments of a type without type parameters (SP0308), constraints in nested type
+  arguments (`List<Box<int>>`, SP0452)
+- Casts between `bool` and numbers and from `string` to numbers (SP0030), `int n = array.LongLength` (SP0266), a static
+  event assigned from outside (SP0070), leaving a `finally` block (SP0157), explicit and implicit lambda parameters mixed
+  (SP0748), a name declared in two sections of a switch (SP0128)
+- Number and character literals: `0x`, integers out of range (SP1013, SP1021), `\U` with other than 8 digits (SP1009)
+- `foreach (int x in values)` converts every element to the declared type, as C#'s cast does: text in a PHP array is an
+  `InvalidCastException` where it went on as text
+
+C# that compiles now: `#if`/`#elif`/`#else`/`#define`/`#error` (every branch was compiled; `SHARPPHP` is defined),
+`await` inside `$"{...}"`, `x is int ? a : b`, enum members computed from others (`All = Read | Write`) and second names
+of a value, properties initialized with `typeof`, an enum's default or text with constants, `string s = $"{n}";`,
+`(a?.B).C`, locals of a switch section used in the next one, `TimeSpan * 2`, `/ 2` and `span / span`, `==` of
+`CancellationToken`, `Aggregate` with a result selector, `text.Split(',', ';')` (failed at run time), `text.Trim('a', 'b')`,
+`array.Clone()` and `GetLength(0)`, `JsonException`, `ObjectDisposedException.ThrowIf`.
+
+Different results, now as .NET's:
+
+- `default(T)`, a field or a property of type `T` in a generic class used as a value type is 0, false or the struct's
+  default, not null; `public string Name = "x";` may be assigned null
+- `match` arms that assign variables around a switch expression; `case 'a':` for an int; `c ? 1.5f : n` is a float
+- `text[i]` out of range is an `IndexOutOfRangeException`; `Trim` and `IsNullOrWhiteSpace` use .NET's white space;
+  `PadLeft(-1)`, `Insert` and `Remove` out of range throw
+- `Math.Abs(int.MinValue)`, `Math.Cbrt`, `Math.Log` with a base; `DateTime.AddSeconds` and `TimeSpan.FromSeconds` cut to
+  ticks; `object.Equals(1, 1.0)` and `ReferenceEquals(1, 1)` are false; `Convert` of chars and objects
+- `Exception.ToString()` has the inner exceptions; readers, writers, `HttpClient` and `CancellationTokenSource` throw
+  `ObjectDisposedException` after `Dispose()`; `Regex` numbers unnamed groups first, and a failed match has group 0;
+  equal anonymous objects have equal hash codes; `Path.ChangeExtension`, `Directory.GetParent` and `GetLastWriteTime`
+
+126 programs and 36 compile errors checked against .NET 10 are in `tests/Fixtures`.
+
 ## 0.12.1
 
 Doc comments; nothing else changes (the generated PHP, and the compiler's view of the runtime library, which reads

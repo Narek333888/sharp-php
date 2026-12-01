@@ -368,7 +368,9 @@ trait EmitsStatements
             }
             $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
 
-            $this->w->line('for (' . implode(', ', $init) . '; ' . $condition . '; ' . implode(', ', $iterators) . ') {');
+            // PSR-12: for ($i = 0; $i < 3; $i++), and for (;;) without spaces around what is left out.
+            $parts = [implode(', ', $init), $condition, implode(', ', $iterators)];
+            $this->w->line('for (' . $parts[0] . ';' . ($parts[1] !== '' ? ' ' . $parts[1] : '') . ';' . ($parts[2] !== '' ? ' ' . $parts[2] : '') . ') {');
             $this->w->append($body);
             $this->w->line('}');
         });

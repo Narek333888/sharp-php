@@ -57,6 +57,7 @@ final class Compiler
 
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));
+        $declarator->resolvePhpNames();
         $verifier = new ImplementationVerifier($symbols, $declarator);
         $units = $this->each($units, $diagnostics, $verifier->verify(...));
 
@@ -108,6 +109,7 @@ final class Compiler
         }
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));
+        $declarator->resolvePhpNames();
         foreach ($units as $unit) {
             try {
                 (new Emitter($symbols, $resolver, $declarator, $model))->emit($unit);

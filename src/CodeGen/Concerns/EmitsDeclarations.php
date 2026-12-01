@@ -1228,7 +1228,7 @@ trait EmitsDeclarations
                     $next = $value;
                 }
                 // A second name for a value (A = 1, B = 1) is a constant: PHP's enum cases have distinct values.
-                $this->w->line(isset($cases[$next]) ? "const {$member->name} = self::{$cases[$next]};" : "case {$member->name} = $next;");
+                $this->w->line(isset($cases[$next]) ? "public const {$member->name} = self::{$cases[$next]};" : "case {$member->name} = $next;");
                 $cases[$next] ??= $member->name;
                 $this->enumValues[$member->name] = $next++; // B = A * 2 may name the members before it
             }

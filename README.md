@@ -383,6 +383,36 @@ Optional, in the project's `composer.json`:
 
 The output directory contains the generated PHP (`classes/`) and `manifest.php` (class map, entry point, source map). Add it to `.gitignore`.
 
+### The generated PHP follows the PSR standards
+
+| C# | PHP | |
+|---|---|---|
+| `public double GetTotal()` | `public function getTotal(): float` | PSR-1: camelCase methods (`URLValue` is `urlValue`) |
+| `const int MaxItems = 5;` | `const int MAX_ITEMS = 5;` | PSR-1: upper case constants |
+| `static string Title { get ... set ... }` | `getTitle()`, `setTitle()` | static properties with accessors |
+| `class App.Shop.Order` | `classes/App/Shop/Order.php` | PSR-1 and PSR-4: a file per class, where PSR-4 looks for it |
+| layout, braces, imports | | PSR-12 |
+
+PHP's method names are case-insensitive, so PHP code may call `$order->getTotal()` or `$order->GetTotal()`. Properties,
+parameters and enum cases keep their C# names (PSR-1 leaves property names to the project, and PHP code, Blade and JSON
+depend on them: `$order->Size`). Stack traces name methods as the source does (`App.Shop.Order.GetTotal()`). A constant
+that redeclares one of a PHP class keeps its name.
+
+### Conditional compilation
+
+`#if`, `#elif`, `#else`, `#endif`, `#define`, `#undef` and `#error` work as in C#. SharpPHP defines the symbol
+`SHARPPHP`, so one file can be compiled by .NET and by SharpPHP:
+
+```csharp
+using System;
+
+#if SHARPPHP
+Console.WriteLine("compiled to PHP");
+#else
+Console.WriteLine("compiled by .NET");
+#endif
+```
+
 ## Language guide
 
 ### Program structure
@@ -394,7 +424,7 @@ The output directory contains the generated PHP (`classes/`) and `manifest.php` 
 
 ### Types
 
-- `class`, `abstract`, `sealed`, `static class`, `interface`, `enum`, `record`, `struct` (compiled as a final class, so it has reference semantics)
+- `class`, `abstract`, `sealed`, `static class`, `interface`, `enum`, `record`, `struct` (a value, as in C#: copied when it is assigned, passed or returned)
 - Single inheritance plus interfaces: `class Book : Product, IComparable<Book>`
 - Constructors with `: base(...)`, expression-bodied constructors, static constructors (run at the class's first use, as in C#)
 - Inheritance as in C#: `override` overrides a `virtual` or `abstract` method (else CS0506), and a method that has the name of a base method without `override` (or with `new`) hides it: a call picks by the static type, `((Base)obj).M()` calls `Base.M`
@@ -411,7 +441,7 @@ The output directory contains the generated PHP (`classes/`) and `manifest.php` 
   returns the last result), `GetInvocationList()`
 - Events: `public event Action<string>? Changed;` and `event EventHandler<T>`; code outside the class can only
   `+=` and `-=` them (CS0070), the class raises them with `Changed?.Invoke("x")`
-- Properties: auto (`{ get; set; }`, `{ get; private set; }`, `{ get; init; }`, get-only), with initializers, expression-bodied (`=> ...`), full `get { } set { }` with `value`, abstract and interface properties, static properties (with accessor bodies they become `get_Name()`/`set_Name()` methods)
+- Properties: auto (`{ get; set; }`, `{ get; private set; }`, `{ get; init; }`, get-only), with initializers, expression-bodied (`=> ...`), full `get { } set { }` with `value`, abstract and interface properties, static properties (with accessor bodies they become `getName()`/`setName()` methods)
 - Methods: `virtual` / `override` / `abstract` (an override may return a more derived type), expression bodies, default and named arguments, `params`, `ref`, `out` (incl. `out var x` and the discard `out _`), `in`
 - Extension methods and C# 14 extension blocks (`extension(string s) { ... }`, with extension properties and static extension members such as `string.Repeat(...)`), see [Extension methods](#extension-methods)
 - Local functions: `static int Square(int x) => x * x;` inside a method or in top-level statements, callable before their declaration, recursive, generic, iterators or `async`. They are compiled to private methods of the class, so they cannot use the local variables of the code around them (SP8421: pass them as parameters, or use a lambda); in an instance method they may use `this` and the class's members
@@ -449,14 +479,14 @@ public static class SequenceExtensions
 ```csharp
 using App.Extensions;
 
-"hi".Shout();                              // "HI!": compiled to StringExtensions::Shout('hi')
+"hi".Shout();                              // "HI!": compiled to StringExtensions::shout('hi')
 new List<string> { "a", "b" }.Second();    // "b", a string: T comes from the receiver
 ```
 
 - Found as in C#: in the file's namespace, the namespaces around it, and the imported ones (`using App.Extensions;`)
 - A method of the receiver's own type wins over an extension method of the same name. Among extension methods the most specific `this` type wins (`this string` before `this object`); two equally specific ones make the call ambiguous (SP0121)
 - Strings, numbers, arrays, collections, classes, interfaces and type parameters can be extended. A `null` receiver is passed to the method (which can check it); `text?.Shout()` skips the call
-- The static form works too: `StringExtensions.Shout("hi")`, and PHP code calls `StringExtensions::Shout('hi')`
+- The static form works too: `StringExtensions.Shout("hi")`, and PHP code calls `StringExtensions::shout('hi')`
 - Only in a non-generic `static class`, as a `static` method, with `this` on the first parameter (SP1106, SP1105, SP1100)
 - Completion after a dot lists the extension methods that apply; parameter info and hover show them as C# does
 
@@ -536,7 +566,7 @@ only methods and properties can be declared in a block.
 | `(char)66`, `c++` | `\mb_chr(66)`, `$c = \mb_chr(\mb_ord($c) + 1)` |
 | `obj.Name` when `obj` is null | `NullReferenceException` |
 | `end - start`, `date + span` (`DateTime`, `TimeSpan`) | `DateTime::op_Subtraction($end, $start)` (a `TimeSpan`), `DateTime::op_Addition($date, $span)` |
-| `a < b`, `a == b` (dates, spans) | `DateTime::Compare($a, $b) < 0`, `DateTime::Compare($a, $b) == 0` (by value) |
+| `a < b`, `a == b` (dates, spans) | `DateTime::compare($a, $b) < 0`, `DateTime::compare($a, $b) == 0` (by value) |
 | `n.HasValue`, `n.Value` (`int? n`) | `$n !== null`, `$n ?? throw new InvalidOperationException(...)` |
 | changing a `List<T>` in a `foreach` over it | `InvalidOperationException` ("Collection was modified") at the next step of the loop |
 | `list.Foo()`, `list.Lenght` (not a member) | a compile error (SP1061), also for the runtime library's types |
@@ -688,7 +718,7 @@ Compiled classes are regular PHP classes. Make them loadable with one line:
 require 'vendor/autoload.php';
 SharpPhp\Project::fromDirectory(__DIR__)->autoload(); // builds if needed
 
-echo App\Pricing::Total([new App\Item('Book', 12.5, 2)], 'AM');
+echo App\Pricing::total([new App\Item('Book', 12.5, 2)], 'AM');
 ```
 
 **Collections and PHP arrays** are converted where the two sides meet:
@@ -697,7 +727,7 @@ echo App\Pricing::Total([new App\Item('Book', 12.5, 2)], 'AM');
 |---|---|
 | A `List`, `Dictionary`, `HashSet` or a LINQ query passed to PHP code that takes an `array` | it becomes a PHP array (a dictionary becomes `key => value`): `implode(", ", names)`, `implode(", ", names.Where(n => n != ""))`, `Store.save(names)`; PHP's `count()` and `json_encode()` take a query as they take a list |
 | A PHP array assigned to (or passed as) a `List<T>`, `Dictionary<K, V>`, `HashSet<T>` | it becomes that collection, with C#'s element type checks: `Dictionary<string, int> stock = Store.stock();` |
-| PHP code passing an array to a SharpPHP method with a `List<T>` / `Dictionary<K, V>` / `HashSet<T>` parameter | the method converts it on entry: `Pricing::Total([$item1, $item2])` |
+| PHP code passing an array to a SharpPHP method with a `List<T>` / `Dictionary<K, V>` / `HashSet<T>` parameter | the method converts it on entry: `Pricing::total([$item1, $item2])` |
 | `json_encode()` (and Laravel's JSON responses) of a SharpPHP collection | a JSON array, or a JSON object for a dictionary |
 
 A PHP array kept as it is (`var stock = Store.stock();`) can be indexed (`stock["apple"]`), iterated over
@@ -926,7 +956,7 @@ SharpPHP is a C# *subset* on top of PHP's runtime. Notable differences:
 - `object` stands for any value, also as a generic argument: `IEnumerable<object> xs = new List<int>()` compiles (C# rejects it, `int` being a value type)
 - Finalizers run when the object is freed, at a known point (see [Memory](#memory)), not when a garbage collection happens to run
 - Arrays (`int[]`) are PHP arrays and are copied on assignment and when passed to a method (value semantics): a method that changes an element of an array parameter does not change the caller's array (pass a `List<T>` for that); a lambda that writes an element of a captured array changes it, as in C#
-- A `struct` is compiled to a class, so it has reference semantics: after `var b = a; b.X = 5;` `a.X` is 5 too (C# copies the struct). Prefer structs whose values do not change (`readonly struct`, get-only properties) or records with `with` expressions (`record struct` is not supported)
+- `record struct` is not supported (use a `struct`, or a `record` with `with` expressions)
 - `ulong` is limited to `long.MaxValue` (there is no `ulong.MaxValue`)
 - `decimal` is a PHP float (a 64-bit double) to the runtime: the compiler checks it as C#'s decimal (no implicit conversion from or to double, `1.5m` literals, CS0664), and it prints with up to 15 significant digits and rounds half away from zero in formats, but its arithmetic has double's precision (`0.1m + 0.2m == 0.3m` is false; compare money in cents, or round), `10m / 3` is `3.33333333333333` and `1.50m` prints `1.5`. JSON writes a decimal as a double (`0.30000000000000004` for `0.1m + 0.2m`). `float` is computed in single precision, as in C#
 - A number in a variable of type `object` (or of a generic type parameter `T`) has lost its C# type: it prints with up to 15 significant digits (`object o = 0.1 + 0.2;` prints `0.3`, `0.30000000000000004` in C#)
@@ -936,7 +966,6 @@ SharpPHP is a C# *subset* on top of PHP's runtime. Notable differences:
 - A value only knows its PHP type at run time: `GetType()` of an `object` holding a long is `System.Int32` (of a `long` variable it is `System.Int64`, which the compiler knows), and a `char` is a one-character string, so `object o = 'c'; o is string` is true; two boxed values are equal by value (`(object)1 == (object)1` is true, false in C#); a string's `Length` counts characters, not UTF-16 code units (`"😀".Length` is 1, 2 in C#); generic code erases its type arguments: `default(T)` is null for every `T`
 - The runtime library implements the common .NET APIs, not all of them (no `DateTimeOffset`, `TimeZoneInfo`, `DateOnly`, `TimeOnly`, `Zip` without a result selector, which returns tuples, ...); `MinBy` and `MaxBy` of an empty sequence give `null` (.NET throws for value types)
 - There are no cultures: numbers, `DateTime` and `TimeSpan` format and parse as .NET's en-US culture does (`1/15/2024 9:30:00 AM`, `$1,234.50`, `25.6%`, English names; `N`, `F` and `P` without a precision have 2 decimals and the time has a plain space before AM/PM, as with Windows' en-US settings; .NET on macOS and Linux reads ICU's en-US data instead, with 3 decimals and U+202F before AM/PM), strings sort by their lower-case characters, lower case first on a tie (`"apple"` before `"Banana"`, `"a"` before `"A"`), not by .NET's culture rules (where `"_"` sorts before `"1"` and `"ä"` next to `"a"`), and local time is PHP's default time zone (`date_default_timezone_get()`). `DateTime.Parse` reads what PHP's date parser reads (ISO 8601, `1/15/2024 4:30 PM`, `January 15, 2024`), except relative dates such as `tomorrow`
-- A field of a struct type without an initializer (`public DateTime Due;`) is null until it is set; C# starts it at `DateTime.MinValue`. `default`, new arrays and `GetValueOrDefault()` give C#'s defaults
 - A named argument for a `params` parameter (`string.Join(separator: ",", values: words)`) is not supported; pass it positionally
 - `async`/`await` runs on one thread (Fibers and an event loop): waiting overlaps, CPU work does not; there is no `ConfigureAwait`, `ValueTask` or `IAsyncEnumerable`
 - Threads take turns on that one thread: a `Thread` is a fiber that runs while the program waits (`Join`, `Thread.Sleep`, `await`), so code written for threads works, but CPU work is not spread over cores; `Parallel.For`/`ForEach` run the bodies one after another (`ForEachAsync` overlaps their waiting), `lock` and `Interlocked` never have to wait
