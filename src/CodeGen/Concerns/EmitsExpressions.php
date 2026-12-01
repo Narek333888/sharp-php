@@ -11,6 +11,8 @@ use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\CodeGen\LambdaContext;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\MemberSymbol;
+use SharpPhp\Semantics\ParameterSymbol;
+use SharpPhp\Syntax\Argument;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
@@ -689,12 +691,21 @@ trait EmitsExpressions
             if ($update !== null) {
                 return $update;
             }
-            $target = $this->place($e->operand);
+            $this->compoundPlace = true;
+            try {
+                $target = $this->place($e->operand);
+            } finally {
+                $this->compoundPlace = false;
+            }
             if ($e->operand instanceof NameExpr) {
                 $this->requireAssigned($e->operand->name, $e->operand);
             }
+            $stepped = $this->userStep($op, $target, $e);
+            if ($stepped !== null) {
+                return $stepped;
+            }
             $this->checkUnaryOperand($op, $target, $e);
-            if ($this->conversions->isEnum($target->type) && !$target->type->nullable && !$target->member?->isStaticAccessor) {
+            if ($this->conversions->isEnum($target->type) && !$target->type->nullable && $target->setter === null) {
                 // e++: the next value of the enum (PHP's enums have no operators).
                 $enum = $this->classRef((string) $target->type->class);
                 $step = $op === '++' ? '+' : '-';
@@ -706,16 +717,16 @@ trait EmitsExpressions
 
                 return Emitted::value("$enum::from(($assign)->value $back 1)", $target->type);
             }
-            if ($target->member?->isStaticAccessor) {
+            if ($target->setter !== null) {
                 $step = $op === '++' ? '+' : '-';
-                $setter = $target->receiver . $target->member->accessorName('set');
+                $setter = $target->setter;
                 $char = $target->type->isChar();
                 if ($e->postfix && $this->discarded !== $e) {
                     // The old value: (set_X(($t = get_X()) + 1) ?? $t)
                     $temp = $this->temp($e);
                     $next = $char ? "\\mb_chr(\\mb_ord($temp = {$target->code}) $step 1)" : "($temp = {$target->code}) $step 1";
 
-                    return Emitted::value("($setter($next) ?? $temp)", $target->type);
+                    return Emitted::value("($setter$next) ?? $temp)", $target->type);
                 }
                 $next = $char ? "\\mb_chr(\\mb_ord({$target->code}) $step 1)" : "{$target->code} $step 1";
 
@@ -767,11 +778,16 @@ trait EmitsExpressions
         }
 
         $operand = $this->expr($e->operand, $op === '!' ? Type::bool() : null);
+        $defined = $this->userOperator(self::UNARY_OPERATORS[$op] ?? '', [$operand], $e);
+        if ($defined !== null) {
+            return $defined;
+        }
         if ($op === '-' && $operand->type->withNullable(false)->isClass() && ($negation = $this->negationMethod($operand, $e)) !== null) {
             return $negation; // -span: an operator the class defines
         }
+        $operand = $this->asPrimitive($operand, Type::bool(), $e);
         $this->checkUnaryOperand($op, $operand, $e);
-        $operand = $op === '!' ? $this->converted($operand, Type::bool(), $e->operand) : $this->charToInt($operand);
+        $operand = $op === '!' ? $this->converted($operand, Type::bool()->withNullable($operand->type->nullable), $e->operand) : $this->charToInt($operand);
 
         // -5 is a constant too (array sizes, CS0248).
         // -x of a byte or short is an int; of a uint a long (C#'s unary promotion).
@@ -856,8 +872,8 @@ trait EmitsExpressions
     private function binary(BinaryExpr $e, ?Type $expected): Emitted
     {
         if ($e->operator === '&&' || $e->operator === '||') {
-            $left = $this->expr($e->left, Type::bool());
-            $right = $this->expr($e->right, Type::bool());
+            $left = $this->asPrimitive($this->expr($e->left, Type::bool()), Type::bool(), $e->left);
+            $right = $this->asPrimitive($this->expr($e->right, Type::bool()), Type::bool(), $e->right);
             $this->checkBinaryOperands($e->operator, $left, $right, $e);
 
             return $this->binaryOperation($e->operator, $this->converted($left, Type::bool(), $e->left), $this->converted($right, Type::bool(), $e->right), $e);
@@ -878,6 +894,17 @@ trait EmitsExpressions
     private function binaryOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
     {
         $operands = [$l, $r]; // as written, for checkBinaryOperands()
+        $userDefined = $this->userOperator(self::BINARY_OPERATORS[$op] ?? '', $operands, $at);
+        if ($userDefined !== null) {
+            return $userDefined;
+        }
+        // meters + 3 through an implicit operator double.
+        if (isset(self::BINARY_OPERATORS[$op])) {
+            [$a, $b] = [$this->asPrimitive($l, $r->type, $at), $this->asPrimitive($r, $l->type, $at)];
+            if ($a !== $l || $b !== $r) {
+                return $this->binaryOperation($op, $a, $b, $at);
+            }
+        }
         // char is an integral type: 'a' + 1 === 98, c - '0' is a digit's value.
         // Two chars are still compared as strings ($c >= 'a'), which orders them the same way.
         $numberLike = static fn (Type $t): bool => !$t->nullable && ($t->isChar() || $t->isNumeric());
@@ -1016,6 +1043,153 @@ trait EmitsExpressions
         }
 
         throw $this->error('SP1010', "Unsupported operator '$op'", $at);
+    }
+
+    private const array BINARY_OPERATORS = [
+        '+' => 'op_Addition', '-' => 'op_Subtraction', '*' => 'op_Multiply', '/' => 'op_Division', '%' => 'op_Modulus',
+        '&' => 'op_BitwiseAnd', '|' => 'op_BitwiseOr', '^' => 'op_ExclusiveOr', '<<' => 'op_LeftShift', '>>' => 'op_RightShift', '>>>' => 'op_UnsignedRightShift',
+        '==' => 'op_Equality', '!=' => 'op_Inequality', '<' => 'op_LessThan', '>' => 'op_GreaterThan', '<=' => 'op_LessThanOrEqual', '>=' => 'op_GreaterThanOrEqual',
+    ];
+
+    private const array UNARY_OPERATORS = ['+' => 'op_UnaryPlus', '-' => 'op_UnaryNegation', '!' => 'op_LogicalNot', '~' => 'op_OnesComplement'];
+
+    /**
+     * An operator that the type of an operand declares, chosen by overload resolution: Money::opAddition($a, $b). With
+     * an operand that may be null and parameters that may not, C#'s lifted operator: null gives null (false to compare).
+     *
+     * @param list<Emitted> $operands
+     */
+    private function userOperator(string $name, array $operands, Node $at): ?Emitted
+    {
+        $candidates = [];
+        foreach ($name === '' ? [] : $operands as $operand) {
+            $type = $operand->type->withNullable(false);
+            $symbol = $type->isClass() || $type->kind === 'typeparam' ? $this->symbolForType($type) : null;
+            foreach ($symbol === null || $symbol->external ? [] : $this->signatures->methods($symbol, $name) as $method) {
+                $candidates[spl_object_id($method)] = [$method, $symbol->substitutionFor($type)];
+            }
+        }
+        foreach ($candidates === [] ? [] : [false, true] as $lifted) {
+            $fitting = [];
+            $subst = [];
+            $values = $lifted ? array_map(static fn (Emitted $o): Emitted => new Emitted($o->code, $o->type->withNullable(false), $o->prec, intValue: $o->intValue), $operands) : $operands;
+            foreach ($candidates as [$method, $map]) {
+                $fits = count($method->params) === count($operands);
+                foreach ($fits ? $method->params : [] as $i => $param) {
+                    $type = $param->type->substitute($map);
+                    $nullToValue = $values[$i]->type->nullable && !$type->nullable && $this->isValueType($type) && $this->isValueType($values[$i]->type->withNullable(false));
+                    $fits = $fits && !$nullToValue && ($this->conversions->isImplicit($values[$i]->type, $type)
+                        || ($values[$i]->intValue !== null && $this->constantFits(new Argument(null, null, new EmittedExpr($values[$i])), $values[$i], $type)));
+                }
+                if ($fits) {
+                    $fitting[] = $method;
+                    $subst += $map;
+                }
+            }
+            if ($fitting === []) {
+                continue;
+            }
+            $method = count($fitting) === 1 ? $fitting[0] : $this->bestOverload(
+                $fitting,
+                array_map(static fn (Emitted $v): Argument => (new Argument(null, null, (new EmittedExpr($v))->at($at)))->at($at), $values),
+                0,
+                $subst,
+                $name,
+                $at,
+            );
+            $type = $method->type->substitute($subst);
+            $callable = $this->classRef($method->owner->fqn) . '::' . $method->emittedName();
+            $codes = [];
+            foreach ($method->params as $i => $param) {
+                $type_ = $param->type->substitute($subst);
+                $codes[] = $lifted && $operands[$i]->type->nullable && $this->conversions->isStandardImplicit($values[$i]->type, $type_)
+                    ? $this->copied($operands[$i])->code
+                    : $this->converted($values[$i], $type_, $at)->code;
+            }
+            if (!$lifted) {
+                return Emitted::value("$callable(" . implode(', ', $codes) . ')', $type);
+            }
+            $op = $this->runtime('Op');
+            $arguments = "$callable(...), " . implode(', ', $codes);
+
+            return match (true) {
+                in_array($name, ['op_Equality', 'op_Inequality'], true) => Emitted::value("$op::liftedEquality($arguments, " . ($name === 'op_Equality' ? 'true' : 'false') . ')', Type::bool()),
+                $type->isBool() && count($operands) === 2 => Emitted::value("$op::lifted($arguments) ?? false", Type::bool(), Prec::COALESCE),
+                default => Emitted::value("$op::lifted($arguments)", $type->withNullable()),
+            };
+        }
+
+        return null;
+    }
+
+    /** x++ and --x of a type that declares the operator. */
+    private function userStep(string $op, Emitted $target, UnaryExpr $e): ?Emitted
+    {
+        $postfix = $e->postfix && $this->discarded !== $e;
+        $temp = $postfix ? $this->temp($e) : '';
+        $next = $this->userOperator($op === '++' ? 'op_Increment' : 'op_Decrement', [$postfix ? Emitted::value($temp, $target->type) : new Emitted($target->code, $target->type, $target->prec)], $e);
+        if ($next === null) {
+            return null;
+        }
+        $next = $this->converted($next, $target->type, $e);
+        if ($target->setter !== null) {
+            return $postfix
+                ? Emitted::value("({$target->setter}" . str_replace($temp, "$temp = {$target->code}", $next->code) . ") ?? $temp)", $target->type)
+                : $this->callStaticSetter($target, $next, $e);
+        }
+
+        return $postfix
+            ? Emitted::value($this->runtime('Op') . "::first($temp = {$target->code}, {$target->code} = {$next->code})", $target->type)
+            : Emitted::value("{$target->code} = {$next->code}", $target->type, Prec::ASSIGN);
+    }
+
+    /** A value of a project type next to a number, string or bool: converted by its implicit operator, if it has one. */
+    private function asPrimitive(Emitted $value, Type $other, Node $at): Emitted
+    {
+        $primitive = static fn (Type $t): bool => in_array($t->kind, ['int', 'float', 'string', 'bool', 'char'], true);
+        $symbol = $value->type->isClass() ? $this->symbolForType($value->type) : null;
+        if ($symbol === null || $symbol->external || $symbol->isEnum() || !($primitive($other) || ($other->isClass() && $other->withNullable(false)->equals($value->type->withNullable(false))))) {
+            return $value;
+        }
+        $operator = $primitive($other) ? $this->conversions->userConversion($value->type, $other) : null;
+        foreach ($operator === null ? $this->signatures->methods($symbol, 'op_Implicit') : [] as $method) {
+            if ($primitive($method->type) && isset($method->params[0]) && $method->params[0]->type->isClass()) {
+                $operator ??= $method;
+            }
+        }
+
+        return $operator !== null && $primitive($operator->type) ? $this->conversionCall($operator, $value, $at) : $value;
+    }
+
+    /** The call of a conversion operator; null stays null when the operator does not take it. */
+    private function conversionCall(MemberSymbol $operator, Emitted $value, Node $at): Emitted
+    {
+        $subst = [];
+        foreach ([$value->type] as $type) {
+            $subst = $operator->owner->substitutionFor($type->withNullable(false));
+        }
+        $param = $operator->params[0]->type->substitute($subst);
+        $type = $operator->type->substitute($subst);
+        $callable = $this->classRef($operator->owner->fqn) . '::' . $operator->emittedName();
+        if ($value->type->nullable && !$param->nullable && $this->isValueType($param)) {
+            return Emitted::value($this->runtime('Op') . "::lifted($callable(...), {$value->code})", $type->withNullable());
+        }
+        $argument = $this->conversions->isStandardImplicit($value->type, $param) || $value->intValue !== null
+            ? $this->converted($value, $param, $at)
+            : $this->castValue($value, $param, $at);
+
+        return Emitted::value("$callable({$argument->code})", $type);
+    }
+
+    /** A condition: a bool, or a value of a type with operator true. */
+    private function truth(Expr $e): Emitted
+    {
+        $value = $this->expr($e, Type::bool());
+        if ($value->type->isClass() && !$this->conversions->isImplicit($value->type, Type::bool())) {
+            $value = $this->userOperator('op_True', [$value], $e) ?? $value;
+        }
+
+        return $this->converted($value, Type::bool(), $e);
     }
 
     /**
@@ -1187,15 +1361,17 @@ trait EmitsExpressions
         }
         // button.Clicked += handler: an event allows += and -= from outside its class.
         $this->eventTargetOfAddOrRemove = $e->operator === '+=' || $e->operator === '-=';
+        $this->compoundPlace = $e->operator !== '=';
         try {
             $target = $this->place($e->target);
         } finally {
             $this->eventTargetOfAddOrRemove = false;
+            $this->compoundPlace = false;
         }
         $type = $target->type;
         $op = $e->operator;
 
-        if ($target->member?->isStaticAccessor) {
+        if ($target->setter !== null) {
             if ($op === '??=') {
                 // Only a null value is replaced: Type::get_X() ?? Type::set_X(value)
                 $set = $this->callStaticSetter($target, $this->convert($e->value, $type), $e);
@@ -1292,6 +1468,9 @@ trait EmitsExpressions
         }
 
         $combined = $this->binaryOperation($binaryOp, $target, $value, $e);
+        if (($type->isClass() || $vt->isClass()) && !$type->isUnknown()) {
+            $combined = $this->converted($combined, $type, $e);
+        }
 
         return Emitted::value($target->code . ' = ' . $this->wrap($combined, Prec::ASSIGN), $type, Prec::ASSIGN);
     }
@@ -1302,13 +1481,12 @@ trait EmitsExpressions
      */
     private function callStaticSetter(Emitted $target, Emitted $value, Expr $at): Emitted
     {
-        $setter = $target->receiver . $target->member?->accessorName('set');
         if ($this->discarded === $at) {
-            return Emitted::value("$setter({$value->code})", Type::void());
+            return Emitted::value("{$target->setter}{$value->code})", Type::void());
         }
         $temp = $this->temp($at);
 
-        return Emitted::value("($setter($temp = {$value->code}) ?? $temp)", $target->type);
+        return Emitted::value("({$target->setter}$temp = {$value->code}) ?? $temp)", $target->type);
     }
 
     /**
@@ -1325,7 +1503,7 @@ trait EmitsExpressions
         $receiver = $this->expr($target->target);
         $symbol = $this->symbolForType($receiver->type);
         $offsetGet = $symbol !== null ? $this->findMethod($symbol, 'offsetGet') : null;
-        if ($symbol === null || $offsetGet === null) {
+        if ($symbol === null || $offsetGet === null || $this->indexersOf($symbol) !== []) {
             return null;
         }
         $subst = $symbol->substitutionFor($receiver->type);
@@ -1407,8 +1585,10 @@ trait EmitsExpressions
         if ($result?->member?->extensionProperty !== null) {
             throw $this->error('SP0200', "Property or indexer '{$result->member->owner->csharpName()}.{$result->member->extensionProperty}' cannot be assigned to -- it is read only", $e);
         }
-        if ($result?->member?->isStaticAccessor) {
-            $this->requireWritable($result->member, $e);
+        if ($result?->setter !== null) {
+            if ($result->member?->isStaticAccessor) {
+                $this->requireWritable($result->member, $e);
+            }
 
             return $result;
         }
@@ -1424,7 +1604,7 @@ trait EmitsExpressions
 
     private function conditional(ConditionalExpr $e, ?Type $expected): Emitted
     {
-        $condition = $this->convert($e->condition, Type::bool());
+        $condition = $this->truth($e->condition);
         $then = $this->expr($e->then, $expected);
         $else = $this->expr($e->else, $expected ?? $then->type);
         if ($expected === null) {
@@ -1543,6 +1723,10 @@ trait EmitsExpressions
     {
         $source = $value->type;
         $sourceSymbol = $this->symbolForType($source);
+        if (!$this->conversions->isStandardImplicit($source, $target) && !$this->conversions->isExplicit($source, $target, userDefined: false)
+            && ($operator = $this->conversions->userConversion($source, $target, explicit: true)) !== null) {
+            return $this->castValue($this->conversionCall($operator, $value, $e), $target, $e);
+        }
 
         // bool converts to nothing, and nothing to bool; text does not convert to numbers: (bool)1, (int)true, (int)"5".
         $number = $target->isInt() || $target->isFloat() || $target->isChar();
@@ -1942,6 +2126,12 @@ trait EmitsExpressions
 
         $keyType = $type->args[0] ?? Type::mixed();
         $valueType = $type->args[1] ?? Type::mixed();
+        $indexers = $this->indexersOf($symbol);
+        if ($kind === 'index' && count($indexers) === 1) {
+            $subst = $symbol->substitutionFor($type);
+            $keyType = $indexers[0]['member']->params[0]->type->substitute($subst);
+            $valueType = $indexers[0]['member']->type->substitute($subst);
+        }
         $entries = [];
         foreach ($items as $item) {
             $entries[] = match ($kind) {

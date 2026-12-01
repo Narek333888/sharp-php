@@ -57,7 +57,11 @@ trait ChecksTypes
             $suffix = $target->floatingName() === 'float' ? 'F' : 'M';
             throw $this->error('SP0664', "Literal of type double cannot be implicitly converted to type '{$target->withNullable(false)->describe()}'; use an '$suffix' suffix to create a literal of this type", $at);
         }
-        if (!$this->conversions->isImplicit($value->type, $target, $isZero, $runtimeParameter)) {
+        if (!$this->conversions->isStandardImplicit($value->type, $target, $isZero, $runtimeParameter)) {
+            $operator = $this->conversions->userConversion($value->type, $target);
+            if ($operator !== null) {
+                return $this->converted($this->conversionCall($operator, $value, $at), $target, $at);
+            }
             throw $this->conversionError($value, $target, $at, $argument);
         }
         // float f = n: an integer (or a PHP float) becomes a float of single precision.

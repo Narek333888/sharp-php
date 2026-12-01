@@ -654,6 +654,99 @@ final class Parser
     }
 
     /**
+     * T this[int i] { get { ... } set { ... } }: the methods it stands for, get_Item(int i) and set_Item(int i, T value).
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseIndexer(Token $start, array $modifiers, TypeRef $type, string $typeKind): ExtensionBlock
+    {
+        $this->expect('this');
+        $params = $this->parseParameterList('[', ']');
+        if ($params === []) {
+            throw $this->error('Indexers must have at least one parameter', $start, 'SP1551');
+        }
+        if (in_array('static', $modifiers, true)) {
+            throw $this->error("The modifier 'static' is not valid for this item", $start, 'SP0106');
+        }
+        $method =
+            /** @param list<string> $modifiers */
+            static fn (array $modifiers, ?Block $body, ?Expr $expression, Token|Node $at): MethodDecl => (new MethodDecl($modifiers, $type, 'get_Item', [], $params, $body, $expression, 'method', null, [], []))->at($at);
+        if ($this->accept('=>')) {
+            $expression = $this->parseExpression();
+            $this->expect(';');
+
+            return (new ExtensionBlock([$method($modifiers, null, $expression, $start)]))->at($start);
+        }
+        $methods = [];
+        foreach ($this->parseAccessors() as $accessor) {
+            // A modifier of the accessor (private set) replaces the indexer's.
+            $own = $accessor->modifiers === [] ? $modifiers : [...array_diff($modifiers, ['public', 'private', 'protected', 'internal']), ...$accessor->modifiers];
+            if ($accessor->body === null && $accessor->exprBody === null && $typeKind !== 'interface' && !in_array('abstract', $modifiers, true)) {
+                throw $this->error("'this[].{$accessor->kind}' must declare a body because it is not marked abstract, extern, or partial", $start, 'SP0501');
+            }
+            $methods[] = $accessor->kind === 'get'
+                ? $method($own, $accessor->body, $accessor->exprBody, $accessor)
+                : (new MethodDecl($own, (new TypeRef('void', [], false))->at($accessor), 'set_Item', [], [...$params, (new Parameter('value', $type, null, null))->at($accessor)], $accessor->body, $accessor->exprBody, 'method', null, [], []))->at($accessor);
+        }
+
+        return (new ExtensionBlock($methods))->at($start);
+    }
+
+    /** Operators by their number of operands and token => the method C# compiles them to. */
+    private const OPERATOR_METHODS = [
+        1 => ['+' => 'op_UnaryPlus', '-' => 'op_UnaryNegation', '!' => 'op_LogicalNot', '~' => 'op_OnesComplement', '++' => 'op_Increment', '--' => 'op_Decrement', 'true' => 'op_True', 'false' => 'op_False'],
+        2 => [
+            '+' => 'op_Addition', '-' => 'op_Subtraction', '*' => 'op_Multiply', '/' => 'op_Division', '%' => 'op_Modulus',
+            '&' => 'op_BitwiseAnd', '|' => 'op_BitwiseOr', '^' => 'op_ExclusiveOr', '<<' => 'op_LeftShift', '>>' => 'op_RightShift', '>>>' => 'op_UnsignedRightShift',
+            '==' => 'op_Equality', '!=' => 'op_Inequality', '<' => 'op_LessThan', '>' => 'op_GreaterThan', '<=' => 'op_LessThanOrEqual', '>=' => 'op_GreaterThanOrEqual',
+        ],
+    ];
+
+    /**
+     * static T operator +(T a, T b) and static implicit operator int(T a): the static method it stands for.
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseOperator(Token $start, array $modifiers, ?string $conversion, TypeRef $type, string $typeName): MethodDecl
+    {
+        $token = $this->current();
+        $symbol = '';
+        if ($conversion === null) {
+            $symbol = $this->advance()->text();
+            while (in_array($symbol, ['>', '>>'], true) && $this->check('>') && $token->touches($this->current())) {
+                $token = $this->advance();
+                $symbol .= '>';
+            }
+        }
+        $params = $this->parseParameterList();
+        $name = $conversion ?? self::OPERATOR_METHODS[count($params)][$symbol] ?? null;
+        if ($name === null) {
+            throw isset(self::OPERATOR_METHODS[1][$symbol]) || isset(self::OPERATOR_METHODS[2][$symbol])
+                ? $this->error("Overloaded operator '$symbol' takes one or two parameters", $token, isset(self::OPERATOR_METHODS[2][$symbol]) ? 'SP1534' : 'SP1535')
+                : $this->error('Overloadable operator expected', $token, 'SP1020');
+        }
+        $shown = $conversion === null ? $symbol : 'conversion';
+        if (!in_array('static', $modifiers, true) || !in_array('public', $modifiers, true)) {
+            throw $this->error("User-defined operator '$typeName.operator $shown' must be declared static and public", $start, 'SP0558');
+        }
+        foreach ($params as $param) {
+            if ($param->modifier !== null && $param->modifier !== 'in') {
+                throw $this->errorAt('ref and out are not valid in this context', $param, 'SP0631');
+            }
+        }
+        $own = static fn (?TypeRef $t): bool => $t !== null && ($t->name === $typeName || str_ends_with($t->name, '.' . $typeName));
+        $mentions = array_filter($params, static fn (Parameter $p): bool => $own($p->type)) !== [];
+        if (!$mentions && !($conversion !== null && $own($type))) {
+            throw $conversion !== null
+                ? $this->error('User-defined conversion must convert to or from the enclosing type', $start, 'SP0556')
+                : $this->error('One of the parameters of a ' . (count($params) === 1 ? 'unary' : 'binary') . ' operator must be the containing type', $start, count($params) === 1 ? 'SP0562' : 'SP0563');
+        }
+        [$body, $exprBody] = $this->parseMethodBody();
+
+        return (new MethodDecl($modifiers, $type, $name, [], $params, $body, $exprBody, 'method', null, [], []))->at($start);
+    }
+
+    /**
      * extension(string s) { ... } / extension<T>(IEnumerable<T> items) { ... } / extension(string) { ... }:
      * C# 14 extension members, lowered to static methods of the enclosing class (see ExtensionBlock).
      */
@@ -792,7 +885,11 @@ final class Parser
             return (new FieldDecl([...$modifiers, 'event'], $eventType, $declarators, false))->at($start);
         }
         if ($token->is('implicit') || $token->is('explicit')) {
-            throw $this->error('Conversion operators are not supported', $token, 'SP1010');
+            $this->advance();
+            $this->expect('operator');
+            $type = $this->parseType();
+
+            return $this->parseOperator($start, $modifiers, $token->text() === 'implicit' ? 'op_Implicit' : 'op_Explicit', $type, $typeName);
         }
 
         // Constructor
@@ -824,10 +921,12 @@ final class Parser
         }
 
         if ($this->check('operator')) {
-            throw $this->error('Operator overloading is not supported', $this->current(), 'SP1010');
+            $this->advance();
+
+            return $this->parseOperator($start, $modifiers, null, $type, $typeName);
         }
         if ($this->check('this')) {
-            throw $this->error('Indexers are not supported', $this->current(), 'SP1010');
+            return $this->parseIndexer($start, $modifiers, $type, $typeKind);
         }
 
         $nameToken = $this->expectIdentifier('member name');
@@ -941,11 +1040,11 @@ final class Parser
     }
 
     /** @return list<Parameter> */
-    private function parseParameterList(): array
+    private function parseParameterList(string $open = '(', string $close = ')'): array
     {
-        $this->expect('(');
+        $this->expect($open);
         $params = [];
-        while (!$this->check(')')) {
+        while (!$this->check($close)) {
             $callerInfo = $this->callerInfoAttribute();
             $this->skipAttributes();
             $start = $this->current();
@@ -962,7 +1061,7 @@ final class Parser
                 break;
             }
         }
-        $this->expect(')');
+        $this->expect($close);
 
         return $params;
     }
@@ -1074,7 +1173,7 @@ final class Parser
     {
         $next = $this->peek(1);
 
-        return $next->isIdentifier() || $next->is('[') || $next->is(')') || $next->is('>') || $next->is(',')
+        return $next->isIdentifier() || $next->is('[') || $next->is(')') || $next->is('>') || $next->is(',') || $next->is('this') || $next->is('operator')
             || $next->is(';') || $next->is('=') || $next->is('{') || $next->is('?') || $next->type === TokenType::EndOfFile;
     }
 
@@ -2166,7 +2265,7 @@ final class Parser
                 return (new ThisExpr())->at($token);
             case 'base':
                 $this->advance();
-                if (!$this->check('.')) {
+                if (!$this->check('.') && !$this->check('[')) {
                     throw $this->error("Use of keyword 'base' is not valid in this context", $token);
                 }
 

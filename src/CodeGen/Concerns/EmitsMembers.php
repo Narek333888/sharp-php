@@ -185,7 +185,7 @@ trait EmitsMembers
             return new Emitted('self::' . $member->emittedName(), $member->type, intValue: $this->constantInt($member));
         }
         if ($member->isStaticAccessor) {
-            return new Emitted('self::' . $member->accessorName('get') . '()', $member->type, member: $member, receiver: 'self::');
+            return new Emitted('self::' . $member->accessorName('get') . '()', $member->type, member: $member, setter: 'self::' . $member->accessorName('set') . '(');
         }
         if ($member->isStatic) {
             return new Emitted('self::$' . $member->name, $member->type, member: $member);
@@ -567,7 +567,7 @@ trait EmitsMembers
             'method' => new Emitted($type->code . '::', $memberType, Prec::ATOM, 'method', member: $member),
             'const', 'case' => new Emitted("{$type->code}::" . $member->emittedName(), $memberType, intValue: $this->constantInt($member)),
             default => $member->isStaticAccessor
-                ? new Emitted("{$type->code}::" . $member->accessorName('get') . '()', $memberType, member: $member, receiver: "{$type->code}::")
+                ? new Emitted("{$type->code}::" . $member->accessorName('get') . '()', $memberType, member: $member, setter: "{$type->code}::" . $member->accessorName('set') . '(')
                 : new Emitted("{$type->code}::\$$name", $memberType, member: $member),
         };
     }
@@ -626,6 +626,7 @@ trait EmitsMembers
                 return Emitted::value($this->wrap($target, Prec::ATOM) . "$arrow$getter()", $type);
             }
 
+            $this->requireNotNullableStruct($t, $symbol, $name, $nc, $e);
             $member = $this->symbols->findMember($symbol, $name);
             if ($member !== null && $member->isValue()) {
                 if ($member->isStatic) {
@@ -1194,6 +1195,7 @@ trait EmitsMembers
             if ($symbol->isEnum() && $name === 'ToString' && $args === []) {
                 return Emitted::value("$recv{$arrow}name", Type::string());
             }
+            $this->requireNotNullableStruct($t, $symbol, $name, $callee->nullConditional, $callee);
             $member = $this->findMethod($symbol, $name);
             if ($member !== null && $member->isStatic && $member->instanceVariant !== null) {
                 $member = $member->instanceVariant;
@@ -1603,7 +1605,7 @@ trait EmitsMembers
                 $value = Emitted::value($this->currentFunction()->temp('discard'), $expected ?? Type::mixed());
             } elseif ($arg->modifier === 'ref' || $arg->modifier === 'out') {
                 $value = $this->place($arg->value, reference: true);
-                if ($value->member?->isStaticAccessor) {
+                if ($value->setter !== null) {
                     throw $this->error('SP0206', 'A property or indexer may not be passed as an out or ref parameter', $arg->value);
                 }
                 if ($arg->modifier === 'out') {
@@ -1883,6 +1885,115 @@ trait EmitsMembers
     }
 
     /**
+     * The indexers a type of the project declares (or inherits), as overloads: the getter and the setter of each.
+     *
+     * @return list<array{member: MemberSymbol, get: ?MemberSymbol, set: ?MemberSymbol}>
+     */
+    private function indexersOf(?TypeSymbol $symbol): array
+    {
+        if ($symbol === null) {
+            return [];
+        }
+        $indexers = [];
+        foreach (['get_Item', 'set_Item'] as $name) {
+            foreach ($this->signatures->methods($symbol, $name) as $method) {
+                $params = $name === 'get_Item' ? $method->params : array_slice($method->params, 0, -1);
+                $type = $name === 'get_Item' ? $method->type : $method->params[count($method->params) - 1]->type;
+                $member = new MemberSymbol('method', 'this[]', false, $type, $method->owner, $params);
+                $key = $this->signatures->of($member);
+                $indexers[$key] ??= ['member' => $member, 'get' => null, 'set' => null];
+                $indexers[$key][$name === 'get_Item' ? 'get' : 'set'] = $method;
+            }
+        }
+
+        return array_values($indexers);
+    }
+
+    private function requireAccessor(MemberSymbol $accessor, ?MemberSymbol $other, string $shown, string $kind, Node $at): void
+    {
+        if (!$this->access->canAccess($this->class, $accessor->owner, $accessor->visibility)) {
+            throw $other !== null && $this->access->canAccess($this->class, $other->owner, $other->visibility)
+                ? $this->error($kind === 'get' ? 'SP0271' : 'SP0272', "The property or indexer '$shown' cannot be used in this context because the $kind accessor is inaccessible", $at)
+                : $this->error('SP0122', "'$shown' is inaccessible due to its protection level", $at);
+        }
+    }
+
+    /** p.X of a Point? p: CS1061, the value is p.Value.X. */
+    private function requireNotNullableStruct(Type $type, TypeSymbol $symbol, string $name, bool $nullConditional, Node $at): void
+    {
+        if ($type->nullable && !$nullConditional && $symbol->isStruct && !$symbol->external && !in_array($name, [...self::OBJECT_METHODS, 'GetValueOrDefault', 'HasValue', 'Value'], true)) {
+            throw $this->error('SP1061', "'{$type->describe()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$type->describe()}' could be found", $at);
+        }
+    }
+
+    /** grid[x, y] of a type with indexers: getItem($x, $y), and setItem($x, $y, value) for what is assigned. */
+    private function indexerAccess(ElementAccessExpr $e, Emitted $target, bool $write): ?Emitted
+    {
+        $symbol = $this->symbolForType($target->type);
+        $indexers = $this->indexersOf($symbol);
+        if ($symbol === null || $indexers === []) {
+            return null;
+        }
+        $args = array_map(static fn (Expr $index): Argument => (new Argument(null, null, $index))->at($index), $e->indexes);
+        if (count($args) === 1 && $this->findMethod($symbol, 'offsetGet') !== null) {
+            // class Names : List<string> with this[int, string] of its own: names[0] is the list's.
+            $index = $this->trial(fn (): ?Emitted => $this->argumentValue($args[0]));
+            if ($index !== null && array_filter($indexers, fn (array $i): bool => isset($i['member']->params[0]) && $this->conversions->isImplicit($index->type, $i['member']->params[0]->type)) === []) {
+                return null;
+            }
+        }
+        $member = count($indexers) > 1
+            ? $this->bestOverload(array_column($indexers, 'member'), $args, 0, $symbol->substitutionFor($target->type), 'this', $e)
+            : $indexers[0]['member'];
+        $chosen = $indexers[(int) array_search($member, array_column($indexers, 'member'), true)];
+        $subst = [];
+        foreach ($this->symbols->supertypeArgs($symbol, $target->type->args, $member->owner->fqn) ?? [] as $i => $argument) {
+            $subst[$member->owner->typeParams[$i] ?? ''] = $argument;
+        }
+        $shown = $member->owner->csharpName() . '.this[' . ParameterSymbol::describeTypes($member->params) . ']';
+        $this->checkArguments($args, $member->params, 'this', $shown, $e);
+        [$code, $values] = $this->arguments($args, $member->params, $subst);
+        $type = $member->type->substitute($subst);
+        $this->elementReceiver = $target->type;
+        $receiver = $target->code === 'parent' ? 'parent' : $this->wrap($target, Prec::ATOM);
+        $arrow = $target->code === 'parent' ? '::' : '->';
+        if (!$write) {
+            $get = $chosen['get'] ?? throw $this->error('SP0154', "The property or indexer '$shown' cannot be used in this context because it lacks the get accessor", $e);
+            $this->requireAccessor($get, $chosen['set'], $shown, 'get', $e);
+
+            return $this->nullSafe($target, $e->nullConditional, fn (string $c): string => ($c === $target->code ? $receiver : $c) . $arrow . $get->emittedName() . "($code)", $type);
+        }
+        $set = $chosen['set'] ?? throw $this->error('SP0200', "Property or indexer '$shown' cannot be assigned to -- it is read only", $e);
+        $this->requireAccessor($set, $chosen['get'], $shown, 'set', $e);
+        $read = $receiver;
+        $readCode = $code;
+        if ($this->compoundPlace) {
+            // grid[F()] += 1: the setter's call comes first and evaluates the receiver and the indexes, once.
+            if ($receiver !== 'parent' && !$target->isSimple()) {
+                $read = $this->temp($e);
+                $receiver = "($read = {$target->code})";
+            }
+            $once = [];
+            $again = [];
+            foreach ($values as $value) {
+                $simple = $value->isSimple() || is_numeric($value->code) || preg_match('/^\'[^\'\\\\]*\'$/', $value->code) === 1;
+                $temp = $simple ? $value->code : $this->temp($e);
+                $once[] = $simple ? $value->code : "$temp = {$value->code}";
+                $again[] = $temp;
+            }
+            $code = implode(', ', $once);
+            $readCode = implode(', ', $again);
+        }
+
+        return new Emitted(
+            $read . $arrow . ($chosen['get']?->emittedName() ?? 'getItem') . "($readCode)",
+            $type,
+            member: $set,
+            setter: $receiver . $arrow . $set->emittedName() . "($code, ",
+        );
+    }
+
+    /**
      * target[index]: a string's char (`s[i]` => `\mb_substr($s, $i, 1)`, read-only: SP0200), an array or list element
      * (`$a[$i]`), or a class's indexer through ArrayAccess, keyed by its offsetGet() parameter type. Writing ($write)
      * an array element checks the index first (Op::index()), as a C# array does not grow, and makes lambdas capture
@@ -1890,17 +2001,27 @@ trait EmitsMembers
      */
     private function elementAccess(ElementAccessExpr $e, bool $write = false): Emitted
     {
-        if (count($e->indexes) !== 1) {
-            throw $this->error('SP0022', 'Wrong number of indices inside []; expected 1', $e);
-        }
         if ($write && $e->nullConditional) {
             throw $this->error('SP0131', 'The left-hand side of an assignment must be a variable, property or indexer', $e);
+        }
+        if ($e->target instanceof BaseExpr && $this->class?->baseClass !== null && ($base = $this->symbols->find($this->class->baseClass)) !== null) {
+            $inherited = $this->indexerAccess($e, Emitted::value('parent', Type::class($base->fqn, $this->class->supertypeArgs[strtolower($base->fqn)] ?? [])), $write);
+            if ($inherited !== null) {
+                return $inherited;
+            }
         }
         if ($write) {
             $this->captureWrittenArray($e);
         }
 
         $target = $this->expr($e->target);
+        $indexer = $this->indexerAccess($e, $target, $write);
+        if ($indexer !== null) {
+            return $indexer;
+        }
+        if (count($e->indexes) !== 1) {
+            throw $this->error('SP0022', 'Wrong number of indices inside []; expected 1', $e);
+        }
         $t = $target->type;
         $symbol = $this->symbolForType($t);
         $offsetGet = $symbol !== null ? $this->findMethod($symbol, 'offsetGet') : null;

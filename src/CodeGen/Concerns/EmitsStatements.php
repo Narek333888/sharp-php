@@ -183,7 +183,7 @@ trait EmitsStatements
 
     private function condition(\SharpPhp\Syntax\Expr $expr): string
     {
-        return $this->convert($expr, Type::bool())->code;
+        return $this->truth($expr)->code;
     }
 
     /** switch (flag) { case true: ... case false: ... } handles every bool. */

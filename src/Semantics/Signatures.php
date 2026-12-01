@@ -35,7 +35,10 @@ final class Signatures
             $method->params,
         );
 
-        return count($method->typeParams) . '(' . implode(',', $params) . ')';
+        // Conversions may differ in their result only.
+        $result = in_array($method->name, ['op_Implicit', 'op_Explicit'], true) ? $this->identity($method->type->substitute($subst)) : '';
+
+        return count($method->typeParams) . '(' . implode(',', $params) . ')' . $result;
     }
 
     /** C#'s identity of types: int is not long, string is string?, int is not int?. */
@@ -237,6 +240,9 @@ final class Signatures
     public static function suffix(MemberSymbol $method): string
     {
         $words = array_map(static fn (ParameterSymbol $p): string => self::word($p->type), $method->params);
+        if (in_array($method->name, ['op_Implicit', 'op_Explicit'], true)) {
+            return implode('', $words) . 'To' . self::word($method->type);
+        }
 
         return $words === [] ? 'WithoutArguments' : implode('', $words);
     }

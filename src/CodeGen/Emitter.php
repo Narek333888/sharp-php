@@ -69,6 +69,9 @@ final class Emitter
 
     private readonly \SharpPhp\Semantics\Signatures $signatures;
 
+    /** The target of a compound assignment or ++ is being emitted: an indexer evaluates its arguments once. */
+    private bool $compoundPlace = false;
+
     /** @var array<int, int> constructors of the class by number, and the one that each calls with : this(...) */
     private array $constructorCalls = [];
 

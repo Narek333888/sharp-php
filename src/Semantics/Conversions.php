@@ -13,8 +13,55 @@ namespace SharpPhp\Semantics;
  */
 final class Conversions
 {
+    private readonly Signatures $signatures;
+
     public function __construct(private readonly SymbolTable $symbols)
     {
+        $this->signatures = new Signatures($symbols);
+    }
+
+    /**
+     * C#'s implicit conversion: a standard one, or an operator the types define (see isStandardImplicit()).
+     */
+    public function isImplicit(Type $from, Type $to, bool $isZeroLiteral = false, bool $charAsString = false): bool
+    {
+        return $this->isStandardImplicit($from, $to, $isZeroLiteral, $charAsString) || $this->userConversion($from, $to) !== null;
+    }
+
+    /**
+     * The conversion operator (implicit operator T) of either type that converts $from to $to, with standard
+     * conversions before and after it: Money m = 5 through Money(decimal).
+     */
+    public function userConversion(Type $from, Type $to, bool $explicit = false): ?MemberSymbol
+    {
+        $from = $from->withNullable(false);
+        $to = $to->withNullable(false);
+        $candidates = [];
+        foreach ([$from, $to] as $type) {
+            $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
+            if ($symbol === null || $symbol->external || $symbol->isEnum()) {
+                continue;
+            }
+            foreach ($explicit ? ['op_Implicit', 'op_Explicit'] : ['op_Implicit'] as $name) {
+                foreach ($this->signatures->methods($symbol, $name) as $method) {
+                    if (count($method->params) !== 1) {
+                        continue;
+                    }
+                    $subst = $symbol->substitutionFor($type);
+                    $param = $method->params[0]->type->substitute($subst);
+                    $result = $method->type->substitute($subst);
+                    $accepts = $this->isStandardImplicit($from, $param) || ($explicit && $this->isExplicit($from, $param, userDefined: false));
+                    $gives = $this->isStandardImplicit($result, $to) || ($explicit && $this->isExplicit($result, $to, userDefined: false));
+                    if ($accepts && $gives) {
+                        $exact = fn (Type $a, Type $b): int => $this->signatures->identity($a->withNullable(false)) === $this->signatures->identity($b) ? 1 : 0;
+                        $candidates[] = [2 * $exact($param, $from) + $exact($result, $to), $method];
+                    }
+                }
+            }
+        }
+        usort($candidates, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
+
+        return $candidates[0][1] ?? null;
     }
 
     /**
@@ -22,7 +69,7 @@ final class Conversions
      * @param bool $charAsString the target is a parameter of the runtime library, whose string
      *                           parameters stand for C#'s char overloads too ("a,b".Split(','))
      */
-    public function isImplicit(Type $from, Type $to, bool $isZeroLiteral = false, bool $charAsString = false): bool
+    public function isStandardImplicit(Type $from, Type $to, bool $isZeroLiteral = false, bool $charAsString = false): bool
     {
         if ($to->isUnknown() || $to->kind === 'typeparam' || $to->kind === 'void') {
             return true;
@@ -35,6 +82,11 @@ final class Conversions
         }
         if ($from->isNull()) {
             return $to->nullable || !$this->isValueType($to);
+        }
+        // int? to int needs a cast (a number of PHP code, ?int, does not).
+        if ($from->nullable && !$to->nullable && $this->isValueType($from) && $this->isValueType($to)
+            && !($from->isInt() && $from->integralName() === Type::UNSIZED) && !($from->isFloat() && $from->floatingName() === Type::UNSIZED)) {
+            return false;
         }
         if ($to->isClass() && in_array($to->class, Type::SCALAR_INTERFACES, true)) {
             return true; // IComparable<T>, IEquatable<T>: numbers and strings implement them
@@ -70,7 +122,7 @@ final class Conversions
      */
     public function isReceiverConversion(Type $from, Type $to): bool
     {
-        if (!$this->isImplicit($from, $to)) {
+        if (!$this->isStandardImplicit($from, $to)) {
             return false;
         }
         if ($from->isUnknown() || $from->kind === 'typeparam' || $to->isUnknown() || $to->kind === 'typeparam' || !$this->isValueType($from)) {
@@ -157,8 +209,14 @@ final class Conversions
     }
 
     /** Casts C# accepts where an implicit conversion is not allowed (double -> int, Base -> Derived). */
-    public function isExplicit(Type $from, Type $to): bool
+    public function isExplicit(Type $from, Type $to, bool $userDefined = true): bool
     {
+        if ($from->nullable && !$to->nullable && $this->isValueType($from) && $this->isStandardImplicit($from->withNullable(false), $to)) {
+            return true;
+        }
+        if ($userDefined && $this->userConversion($from, $to, explicit: true) !== null) {
+            return true;
+        }
         $numeric = static fn (Type $t): bool => in_array($t->kind, ['int', 'float', 'char'], true);
         if ($numeric($from) && $numeric($to)) {
             return true;
@@ -185,7 +243,7 @@ final class Conversions
     /** Types whose variables cannot hold null unless declared nullable (numbers, bool, char, enums). */
     public function isValueType(Type $type): bool
     {
-        return $type->isValueType() || $this->isEnum($type);
+        return $type->isValueType() || $this->isEnum($type) || ($type->isClass() && $this->symbols->symbolForType($type)?->isStruct === true);
     }
 
     public function isEnum(Type $type): bool
@@ -235,7 +293,7 @@ final class Conversions
             return false;
         }
 
-        return $variance === 'out' ? $this->isImplicit($from, $to) : $this->isImplicit($to, $from);
+        return $variance === 'out' ? $this->isStandardImplicit($from, $to) : $this->isStandardImplicit($to, $from);
     }
 
     /** Func<in T, out TResult> / Action<in T>: parameters are contravariant, the result covariant. */

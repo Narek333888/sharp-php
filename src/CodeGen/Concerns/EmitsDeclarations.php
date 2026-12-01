@@ -102,6 +102,10 @@ trait EmitsDeclarations
         if ($symbol->isStruct) {
             $implements[] = $this->runtime('ValueType');
         }
+        $indexers = $this->arrayAccessIndexers($symbol);
+        if ($indexers !== [] && !$this->symbols->isSubtypeOf($symbol->fqn, \ArrayAccess::class)) {
+            $implements[] = '\\ArrayAccess';
+        }
         if ($implements !== []) {
             $header .= ' implements ' . implode(', ', $implements);
         }
@@ -216,8 +220,14 @@ trait EmitsDeclarations
             });
         }
 
+        if ($indexers !== []) {
+            $this->emitArrayAccess($indexers);
+        }
         if (isset($symbol->members['ToString']) || $symbol->isRecord) {
-            $toString = $symbol->members['ToString'] ?? null;
+            $toString = null;
+            foreach (\SharpPhp\Semantics\Signatures::own($symbol, 'ToString') as $candidate) {
+                $toString = $toString === null || $candidate->params === [] ? $candidate : $toString;
+            }
             if ($toString === null || ($toString->kind === 'method' && !$toString->isStatic && $toString->params === [])) {
                 $this->w->blank();
                 $this->w->line('public function __toString(): string');
@@ -596,6 +606,61 @@ trait EmitsDeclarations
             $this->w->indent();
             $this->emitAccessor($accessor, $member->type, $property->name, static: true);
             $this->w->outdent();
+            $this->w->line('}');
+        }
+    }
+
+    /**
+     * The indexers with one parameter that the class declares, as ArrayAccess gives them to PHP code ($grid[0]).
+     *
+     * @return list<array{member: MemberSymbol, get: ?MemberSymbol, set: ?MemberSymbol}>
+     */
+    private function arrayAccessIndexers(TypeSymbol $symbol): array
+    {
+        if (!isset($symbol->members['get_Item']) && !isset($symbol->members['set_Item'])) {
+            return [];
+        }
+        // A collection of the runtime library keeps its own.
+        for ($base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+            if ($base->external && $this->symbols->isSubtypeOf($base->fqn, \ArrayAccess::class)) {
+                return [];
+            }
+        }
+
+        return array_values(array_filter($this->indexersOf($symbol), static fn (array $i): bool => count($i['member']->params) === 1));
+    }
+
+    /** @param list<array{member: MemberSymbol, get: ?MemberSymbol, set: ?MemberSymbol}> $indexers */
+    private function emitArrayAccess(array $indexers): void
+    {
+        $call = function (string $accessor, string $arguments) use ($indexers): string {
+            $usable = array_values(array_filter($indexers, static fn (array $i): bool => $i[$accessor] !== null));
+            if ($usable === []) {
+                return 'throw new ' . $this->runtime('System\\NotSupportedException') . '()';
+            }
+            $calls = array_map(static fn (array $i): string => '$this->' . $i[$accessor]?->emittedName() . "($arguments)", $usable);
+            if (count($calls) === 1) {
+                return $calls[0];
+            }
+            $specs = array_map(static fn (array $i): string => '[' . self::phpString($i['member']->params[0]->type->runtimeSpec()) . ']', $usable);
+
+            return 'match (' . $this->runtime('Op') . '::overload([$offset], [' . implode(', ', $specs) . '])) { '
+                . implode(', ', array_map(static fn (string $c, int $n): string => "$n => $c", $calls, array_keys($calls))) . ' }';
+        };
+        $get = $call('get', '$offset');
+        $set = $call('set', '$offset, $value');
+        foreach ([
+            ['offsetExists(mixed $offset): bool', ['try {', '    return ' . (str_starts_with($get, 'throw') ? 'false' : "($get) !== null") . ';', '} catch (\\Throwable) {', '    return false;', '}']],
+            ['offsetGet(mixed $offset): mixed', [(str_starts_with($get, 'throw') ? '' : 'return ') . $get . ';']],
+            ['offsetSet(mixed $offset, mixed $value): void', [$set . ';']],
+            ['offsetUnset(mixed $offset): void', ['throw new ' . $this->runtime('System\\NotSupportedException') . '();']],
+        ] as [$signature, $body]) {
+            $this->w->blank();
+            $this->w->line("public function $signature");
+            $this->w->line('{');
+            foreach ($body as $line) {
+                $this->w->line('    ' . $line);
+            }
             $this->w->line('}');
         }
     }

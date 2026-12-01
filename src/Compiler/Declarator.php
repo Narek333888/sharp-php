@@ -566,6 +566,34 @@ final class Declarator
                 }
             }
         }
+        $this->checkOperators($decl, $symbol, $file);
+    }
+
+    /** Operators that come in pairs (CS0216), and one conversion for each pair of types (CS0557). */
+    private function checkOperators(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file): void
+    {
+        $pairs = ['op_Equality' => ['==', 'op_Inequality', '!='], 'op_LessThan' => ['<', 'op_GreaterThan', '>'], 'op_LessThanOrEqual' => ['<=', 'op_GreaterThanOrEqual', '>='], 'op_True' => ['true', 'op_False', 'false']];
+        foreach ($pairs as $name => [$token, $otherName, $otherToken]) {
+            foreach ([[$name, $token, $otherName, $otherToken], [$otherName, $otherToken, $name, $token]] as [$one, $shown, $two, $missing]) {
+                $others = array_map($this->signatures->of(...), Signatures::own($symbol, $two));
+                foreach (Signatures::own($symbol, $one) as $method) {
+                    if (!in_array($this->signatures->of($method), $others, true)) {
+                        $shownParams = ParameterSymbol::describeTypes($method->params);
+                        throw $this->error('SP0216', "The operator '{$decl->name}.operator $shown($shownParams)' requires a matching operator '$missing' to also be defined", $file, $decl);
+                    }
+                }
+            }
+        }
+        $conversions = [];
+        foreach (['op_Implicit', 'op_Explicit'] as $name) {
+            foreach (Signatures::own($symbol, $name) as $method) {
+                $signature = $this->signatures->of($method);
+                if (isset($conversions[$signature])) {
+                    throw $this->error('SP0557', "Duplicate user-defined conversion in type '{$decl->name}'", $file, $decl);
+                }
+                $conversions[$signature] = true;
+            }
+        }
     }
 
     /** F(ref int x) and F(out int x): CS0663. */

@@ -16,6 +16,9 @@ final class Op
     /** C# "+": string concatenation when either side is a string, numeric addition otherwise. */
     public static function add(mixed $a, mixed $b): mixed
     {
+        if ((is_object($a) || is_object($b)) && ($operator = self::userOperator('opAddition', $a, $b)) !== null) {
+            return $operator($a, $b);
+        }
         if (is_string($a) || is_string($b)) {
             return self::str($a) . self::str($b);
         }
@@ -27,8 +30,11 @@ final class Op
     }
 
     /** C# "/": integer division for two integers. */
-    public static function div(mixed $a, mixed $b): int|float|null
+    public static function div(mixed $a, mixed $b): mixed
     {
+        if ((is_object($a) || is_object($b)) && ($operator = self::userOperator('opDivision', $a, $b)) !== null) {
+            return $operator($a, $b);
+        }
         if ($a === null || $b === null) {
             return null;
         }
@@ -43,8 +49,11 @@ final class Op
         return fdiv((float) self::number($a, '/', $b), (float) self::number($b, '/', $a));
     }
 
-    public static function mod(mixed $a, mixed $b): int|float|null
+    public static function mod(mixed $a, mixed $b): mixed
     {
+        if ((is_object($a) || is_object($b)) && ($operator = self::userOperator('opModulus', $a, $b)) !== null) {
+            return $operator($a, $b);
+        }
         if ($a === null || $b === null) {
             return null;
         }
@@ -57,6 +66,34 @@ final class Op
         }
 
         return fmod((float) self::number($a, '%', $b), (float) self::number($b, '%', $a));
+    }
+
+    /** The operator method of either operand's class that takes both, for operands whose types the compiler does not know. */
+    private static function userOperator(string $name, mixed $a, mixed $b): ?\Closure
+    {
+        foreach ([$a, $b] as $operand) {
+            if (!is_object($operand) || $operand instanceof \Closure) {
+                continue;
+            }
+            foreach (get_class_methods($operand) as $method) {
+                if (!str_starts_with($method, $name)) {
+                    continue;
+                }
+                $params = (new \ReflectionMethod($operand, $method))->getParameters();
+                if (count($params) === 2 && self::acceptsValue($params[0], $a) && self::acceptsValue($params[1], $b)) {
+                    return static fn (mixed $x, mixed $y): mixed => $operand::$method($x, $y);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static function acceptsValue(\ReflectionParameter $parameter, mixed $value): bool
+    {
+        $type = $parameter->getType();
+
+        return !$type instanceof \ReflectionNamedType || TypeCheck::matches($value, ($type->allowsNull() && $type->getName() !== 'mixed' ? '?' : '') . $type->getName());
     }
 
     /** An operand of an arithmetic operator on dynamic values: C# only does arithmetic on numbers. */
@@ -223,6 +260,33 @@ final class Op
         }
 
         throw new System\ArgumentException('No constructor takes these arguments (' . implode(', ', array_map(TypeName::of(...), $values)) . ').');
+    }
+
+    /**
+     * The first of two values that are both evaluated: x++ of a type with operator ++.
+     *
+     * @internal
+     * @template T
+     * @param T $value
+     * @return T
+     */
+    public static function first(mixed $value, mixed $next): mixed
+    {
+        return $value;
+    }
+
+    /**
+     * a == b (or !=) of a struct's operator, when a or b may be null.
+     *
+     * @internal
+     */
+    public static function liftedEquality(callable $operator, mixed $a, mixed $b, bool $equal): bool
+    {
+        if ($a === null || $b === null) {
+            return ($a === $b) === $equal;
+        }
+
+        return (bool) $operator($a, $b);
     }
 
     /**

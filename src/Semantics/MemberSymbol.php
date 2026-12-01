@@ -131,6 +131,11 @@ final class MemberSymbol
     public function displayName(): string
     {
         $name = $this->owner->csharpName() . '.' . ($this->csharpName ?? $this->name);
+        if (in_array($this->name, ['get_Item', 'set_Item'], true)) {
+            $params = $this->name === 'get_Item' ? $this->params : array_slice($this->params, 0, -1);
+
+            return $this->owner->csharpName() . '.this[' . ParameterSymbol::describeTypes($params) . ']';
+        }
 
         return $this->kind === 'method' ? $name . '(' . ParameterSymbol::describeTypes($this->params) . ')' : $name;
     }
@@ -146,9 +151,12 @@ final class MemberSymbol
         }
         if ($this->kind === 'method') {
             // The getter of an extension property (get_Name) is getName.
-            return $this->extensionProperty !== null && str_starts_with($this->name, 'get_')
-                ? $this->accessorNamed('get', $this->extensionProperty)
-                : Names::phpMethod($this->name);
+            return match (true) {
+                $this->extensionProperty !== null && str_starts_with($this->name, 'get_') => $this->accessorNamed('get', $this->extensionProperty),
+                // Indexers and operators: getItem(), opAddition().
+                preg_match('/^(get|set|op)_([A-Z]\w*)$/', $this->name, $m) === 1 => $m[1] . $m[2],
+                default => Names::phpMethod($this->name),
+            };
         }
         if ($this->kind === 'const' && !$this->owner->isEnum()) {
             $name = Names::phpConstant($this->name);
