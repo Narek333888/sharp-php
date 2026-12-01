@@ -69,6 +69,9 @@ final class Emitter
     /** @var list<string> */
     private array $staticInitCalls = [];
 
+    /** @var array<string, int>|null the members of the enum being emitted that have a value already */
+    private ?array $enumValues = null;
+
     /** @var list<string> statements that turn PHP arrays passed to collection parameters into collections (see parameters()) */
     private array $paramConversions = [];
 
@@ -290,7 +293,17 @@ final class Emitter
         if ($this->model !== null) {
             $this->recordTypeRef($ref, $type);
         }
-        // Box<int> of a class Box<T> where T : class: the type arguments meet its constraints.
+        $this->requireTypeConstraints($type, $ref);
+
+        return $type;
+    }
+
+    /** Box<int> of a class Box<T> where T : class: the type arguments meet its constraints, also in List<Box<int>>. */
+    private function requireTypeConstraints(Type $type, TypeRef $ref): void
+    {
+        foreach ($type->args as $i => $arg) {
+            $this->requireTypeConstraints($arg, $ref->args[$i] ?? $ref);
+        }
         $symbol = $type->kind === 'class' && $type->args !== [] ? $this->symbols->symbolForType($type) : null;
         if ($symbol !== null && $symbol->constraints !== []) {
             $subst = [];
@@ -301,8 +314,6 @@ final class Emitter
             }
             $this->requireConstraints($symbol->constraints, $subst, $symbol->csharpName() . '<' . implode(', ', $symbol->typeParams) . '>', $ref);
         }
-
-        return $type;
     }
 
     /** Analysis mode: the classes named in a type ("List<Person>": List and Person), for hover and go to definition. */
@@ -372,16 +383,17 @@ final class Emitter
         if ($name === 'this') {
             throw $this->error('SP1001', "'this' cannot be used as a variable name", $at);
         }
-        $hidesParameter = $this->scope->declaresLocally($name) && $this->scope->ownKind($name) === 'parameter' && $kind !== 'parameter';
-        if ($this->scope->declaresLocally($name) && !$hidesParameter) {
+        $scope = $this->scope->declarations();
+        $hidesParameter = $scope->declaresLocally($name) && $scope->ownKind($name) === 'parameter' && $kind !== 'parameter';
+        if (($scope->declaresLocally($name) || $this->scope->declaresLocally($name)) && !$hidesParameter) {
             throw $this->error('SP0128', "A local variable or function named '$name' is already defined in this scope", $at);
         }
-        if ($hidesParameter || $this->scope->hidesEnclosing($name)) {
+        if ($hidesParameter || $scope->hidesEnclosing($name)) {
             throw $this->error('SP0136', "A local or parameter named '$name' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter", $at);
         }
-        $this->scope->declare($name, $type, $kind);
-        $this->flow->declare($this->scope, $name, $assigned);
-        $this->model?->localDeclared($this->file, $this->scope->id, $name, $at);
+        $scope->declare($name, $type, $kind);
+        $this->flow->declare($scope, $name, $assigned);
+        $this->model?->localDeclared($this->file, $scope->id, $name, $at);
     }
 
     /**

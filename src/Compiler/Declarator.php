@@ -342,6 +342,12 @@ final class Declarator
                 if ($base === null) {
                     throw $this->error('SP0527', "Type '{$type->describe()}' in the base list is not a class or interface", $file, $ref);
                 }
+                // "class A : B" and "class B : A": reported here, and not recorded, so that nothing walks in circles.
+                if ($this->symbols->isSubtypeOf($base->fqn, $symbol->fqn)) {
+                    throw $base->isInterface()
+                        ? $this->error('SP0529', "Inherited interface '{$base->csharpName()}' causes a cycle in the interface hierarchy of '{$symbol->csharpName()}'", $file, $decl)
+                        : $this->error('SP0146', "Circular base type dependency involving '{$base->csharpName()}' and '{$symbol->csharpName()}'", $file, $decl);
+                }
                 $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args;
                 if ($base->isInterface()) {
                     $symbol->interfaces[] = $base->fqn;

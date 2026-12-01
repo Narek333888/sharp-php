@@ -360,7 +360,11 @@ trait EmitsDeclarations
 
         if ($init !== null) {
             if (!$readonly && $this->isConstantExpression($init)) {
-                return [$phpType, $this->constantValue($init, $type)];
+                $value = $this->constantValue($init, $type);
+                // Only what PHP accepts as a constant expression: no calls ("v" + Pi, typeof(A), default(Color)).
+                if (preg_match('/[\w\\\\]\s*\(|->|\bnew\b/', (string) preg_replace('/\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*"/s', '', $value)) !== 1) {
+                    return [$phpType, $value];
+                }
             }
             if ($static) {
                 $staticInits[] = [$staticTarget, $init, $type, $line];
@@ -537,7 +541,7 @@ trait EmitsDeclarations
      */
     private function emitStaticAccessors(PropertyDecl $property, \SharpPhp\Semantics\MemberSymbol $member, string $visibility, string $setVisibility): void
     {
-        $phpType = (string) $this->typeDecl($member->type);
+        $phpType = (string) $this->signatureTypeDecl($member->type);
         foreach ($this->accessorsOf($property) as $i => $accessor) {
             if ($i > 0) {
                 $this->w->blank();
@@ -1169,17 +1173,26 @@ trait EmitsDeclarations
         $this->w->line('{');
         $this->w->indent();
         $next = 0;
-        foreach ($decl->enumMembers as $member) {
-            $this->w->sourceLine = $member->line;
-            if ($member->value !== null) {
-                $value = $this->evaluateConstant($member->value);
-                if (!is_int($value)) {
-                    throw $this->error('SP0266', "Enum values must be integer constants ('{$member->name}')", $member->value);
+        $cases = [];
+        try {
+            foreach ($decl->enumMembers as $member) {
+                $this->w->sourceLine = $member->line;
+                if ($member->value !== null) {
+                    $value = $member->value instanceof LiteralExpr && $member->value->kind === 'char'
+                        ? mb_ord($member->value->stringValue(), 'UTF-8')
+                        : $this->evaluateConstant($member->value);
+                    if (!is_int($value)) {
+                        throw $this->error('SP0266', "Enum values must be integer constants ('{$member->name}')", $member->value);
+                    }
+                    $next = $value;
                 }
-                $next = $value;
+                // A second name for a value (A = 1, B = 1) is a constant: PHP's enum cases have distinct values.
+                $this->w->line(isset($cases[$next]) ? "const {$member->name} = self::{$cases[$next]};" : "case {$member->name} = $next;");
+                $cases[$next] ??= $member->name;
+                $this->enumValues[$member->name] = $next++; // B = A * 2 may name the members before it
             }
-            $this->w->line("case {$member->name} = $next;");
-            $next++;
+        } finally {
+            $this->enumValues = null;
         }
         $this->w->outdent();
         $this->w->line('}');
@@ -1362,6 +1375,13 @@ trait EmitsDeclarations
 
         if ($expr instanceof LiteralExpr) {
             return $expr->value;
+        }
+        if ($this->enumValues !== null && $expr instanceof NameExpr && isset($this->enumValues[$expr->name])) {
+            return $this->enumValues[$expr->name];
+        }
+        if ($this->enumValues !== null && $expr instanceof MemberAccessExpr && $expr->target instanceof NameExpr
+            && $expr->target->name === $this->class?->shortName() && isset($this->enumValues[$expr->name])) {
+            return $this->enumValues[$expr->name];
         }
         if ($expr instanceof UnaryExpr && !$expr->postfix) {
             $v = $this->evaluateConstant($expr->operand);

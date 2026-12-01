@@ -59,7 +59,7 @@ trait EmitsStatements
         foreach ($statements as $statement) {
             if ($statement instanceof LocalDecl) {
                 foreach ($statement->declarators as $declarator) {
-                    $this->scope->declareLater($declarator->name);
+                    $this->scope->declarations()->declareLater($declarator->name);
                 }
             }
         }
@@ -402,6 +402,15 @@ trait EmitsStatements
             }
 
             $this->w->line("foreach ($source as $target) {");
+            // foreach (int x in doubles): each element is cast to the declared type.
+            if ($s->deconstruction === [] && $s->type !== null) {
+                $element = $this->castValue(Emitted::value($target, $elementType), $this->resolveType($s->type), $s->type);
+                if ($element->code !== $target) {
+                    $this->w->indent();
+                    $this->w->line("$target = {$element->code};");
+                    $this->w->outdent();
+                }
+            }
             $empty = $this->flow->save(); // the collection may be empty
             $jumps = $this->loopBody($s->body);
             $this->flow->merge([$empty, ...$jumps['breaks']]);
@@ -427,6 +436,15 @@ trait EmitsStatements
         }
         if ($catch->when === null) {
             $previous[] = $type;
+        }
+    }
+
+    /** C#'s CS0157: a break or continue in a finally block stays inside it. $target: index of the loop or switch it leaves. */
+    private function requireInsideFinally(int $target, Stmt $at): void
+    {
+        $blocks = $this->currentFunction()->finallyBlocks;
+        if ($blocks !== [] && $target < $blocks[array_key_last($blocks)]) {
+            throw $this->error('SP0157', 'Control cannot leave the body of a finally clause', $at);
         }
     }
 
@@ -539,11 +557,17 @@ trait EmitsStatements
         $catchAll = false;
         $this->currentFunction()->breakables[] = 'switch';
         $this->flow->enterJumpTarget('switch');
+        // The sections are one declaration space: a local of one section is in scope (unassigned) in the next ones.
+        $outerScope = $this->scope;
+        $block = $this->scope = new \SharpPhp\CodeGen\Scope($outerScope);
         try {
             $this->w->indent();
             foreach ($s->sections as $section) {
                 $this->w->sourceLine = $section->line;
                 $this->flow->restore($before);
+                foreach ($block->ownNames() as $name) {
+                    $this->flow->declare($block, $name, false);
+                }
                 foreach ($section->labels as $label) {
                     $catchAll = $catchAll || !$label->isConstantCase();
                 }
@@ -553,7 +577,7 @@ trait EmitsStatements
                         if ($label->pattern === null) {
                             $this->w->line('default:');
                         } elseif ($simple) {
-                            $this->w->line('case ' . $this->expr($label->pattern->expression())->code . ':');
+                            $this->w->line('case ' . $this->expr($label->pattern->expression(), $subject->type)->code . ':');
                         } else {
                             $condition = $this->patternCondition($label->pattern, $subject, $label->pattern);
                             if ($label->when !== null) {
@@ -565,6 +589,7 @@ trait EmitsStatements
                         }
                     }
                     $this->w->indent();
+                    $this->scope->isSwitchSection = true;
                     $this->statements($section->statements);
                     $this->w->outdent();
                 });
@@ -575,6 +600,7 @@ trait EmitsStatements
             }
             $this->w->outdent();
         } finally {
+            $this->scope = $outerScope;
             array_pop($this->currentFunction()->breakables);
         }
         $jumps = $this->flow->exitJumpTarget();
@@ -618,6 +644,9 @@ trait EmitsStatements
 
     private function returnStatement(ReturnStmt $s): void
     {
+        if ($this->currentFunction()->finallyBlocks !== []) {
+            throw $this->error('SP0157', 'Control cannot leave the body of a finally clause', $s);
+        }
         if ($s->value === null) {
             $this->w->line('return;');
         } elseif ($this->currentFunction()->returnType->kind === 'void') {
@@ -636,6 +665,7 @@ trait EmitsStatements
         if ($this->currentFunction()->breakables === []) {
             throw $this->error('SP0139', 'No enclosing loop out of which to break or continue', $s);
         }
+        $this->requireInsideFinally(count($this->currentFunction()->breakables) - 1, $s);
         $this->w->line('break;');
         $this->flow->jumpBreak();
     }
@@ -645,6 +675,7 @@ trait EmitsStatements
         $levels = 1;
         for ($i = count($this->currentFunction()->breakables) - 1; $i >= 0; $i--) {
             if ($this->currentFunction()->breakables[$i] === 'loop') {
+                $this->requireInsideFinally($i, $s);
                 $this->w->line($levels === 1 ? 'continue;' : "continue $levels;");
                 $this->flow->jumpContinue();
 
@@ -802,7 +833,12 @@ trait EmitsStatements
             $afterTry = $this->flow->save();
             $this->flow->restore($before);
             $this->w->line('} finally {');
-            $this->body($s->finally);
+            $this->currentFunction()->finallyBlocks[] = count($this->currentFunction()->breakables);
+            try {
+                $this->body($s->finally);
+            } finally {
+                array_pop($this->currentFunction()->finallyBlocks);
+            }
             $this->flow->applyFinally($before, $afterTry);
         }
         $this->w->line('}');

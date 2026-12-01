@@ -132,7 +132,8 @@ final class ImplementationVerifier
 
         foreach ($this->symbols->interfacesOf($symbol) as $interface) {
             $implied = self::IMPLIED_INTERFACE_METHODS[$interface->fqn] ?? null;
-            if ($implied !== null && !$this->isGenerated($symbol, $implied) && $this->mostDerived($symbol, $implied) === null) {
+            // object.Equals(object) is not IEquatable<T>.Equals(T): the class (not a record) declares it.
+            if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null) {
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
             foreach ($interface->members as $member) {

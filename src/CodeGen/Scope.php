@@ -21,6 +21,9 @@ final class Scope
     /** @var array<string, true> the names of the locals this block declares further on (C#'s scope is the block) */
     private array $later = [];
 
+    /** The statements of a switch section: their locals belong to the whole switch block, as in C#. */
+    public bool $isSwitchSection = false;
+
     private static int $lastId = 0;
 
     /** Unique for the whole compilation (spl_object_id values are reused after scopes are freed). */
@@ -31,6 +34,18 @@ final class Scope
         public readonly ?LambdaContext $lambda = null,
     ) {
         $this->id = ++self::$lastId;
+    }
+
+    /** The scope that locals declared here belong to (see $isSwitchSection). */
+    public function declarations(): self
+    {
+        return $this->isSwitchSection && $this->parent !== null ? $this->parent : $this;
+    }
+
+    /** @return list<string> the names of the variables declared in this scope itself */
+    public function ownNames(): array
+    {
+        return array_keys($this->vars);
     }
 
     /** @param 'parameter'|'const'|'foreach'|'using'|null $kind */

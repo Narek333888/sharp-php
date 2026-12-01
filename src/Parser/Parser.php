@@ -969,7 +969,7 @@ final class Parser
      * (List<int>), then "?" (where a nullable marker can be) and "[]" suffixes in any order (int?[], string[]?). Null,
      * with the position restored, when no type starts here; a multi-dimensional array ([,]) is SP1010.
      */
-    private function tryParseType(): ?TypeRef
+    private function tryParseType(bool $allowNullable = true): ?TypeRef
     {
         $start = $this->pos;
         $token = $this->current();
@@ -995,7 +995,7 @@ final class Parser
         }
 
         while (true) {
-            if ($this->check('?') && $this->nullableMarkerFollows()) {
+            if ($allowNullable && $this->check('?') && $this->nullableMarkerFollows()) {
                 $this->advance();
                 $type = (new TypeRef($type->name, $type->args, true))->at($token);
                 continue;
@@ -1699,6 +1699,10 @@ final class Parser
                     $type = $this->parseType();
                     $name = $this->expectIdentifier('parameter name');
                     $params[] = (new Parameter($name->text(), $type, null, $modifier))->at($paramStart);
+                }
+                $last = $params[array_key_last($params)];
+                if (($last->type === null) !== ($params[0]->type === null)) {
+                    throw $this->error('Inconsistent lambda parameter usage; all parameters must either be explicitly typed or implicitly typed', $paramStart, 'SP0748');
                 }
                 if (!$this->accept(',')) {
                     break;
@@ -2409,6 +2413,7 @@ final class Parser
             }
             $lexer = new Lexer($this->file, $part['expr'], $part['line'], $part['column'], $part['offset']);
             $parser = new self($this->file, $lexer->all());
+            $parser->inAsync = $this->inAsync; // $"{await GetAsync()}"
             $expr = $parser->parseExpression();
             if (!$parser->atEnd()) {
                 throw $parser->error("Unexpected {$parser->current()->describe()} in interpolation", $parser->current());
@@ -2500,7 +2505,8 @@ final class Parser
         $isKeywordType = $token->type === TokenType::Keyword && in_array($token->value, self::PREDEFINED_TYPES, true) && !$this->peek(1)->is('.');
         if ($isKeywordType || $token->isIdentifier()) {
             $start = $this->pos;
-            $type = $this->tryParseType();
+            // A pattern's type is never nullable: in "x is int ? a : b" the "?" is the conditional operator.
+            $type = $this->tryParseType(allowNullable: false);
             if ($type !== null && $this->check('{')) {
                 return $this->parsePropertyPattern($type, $token);
             }

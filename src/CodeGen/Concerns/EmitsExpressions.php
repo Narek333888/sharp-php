@@ -40,6 +40,7 @@ use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\NameExpr;
 use SharpPhp\Syntax\NameOfExpr;
 use SharpPhp\Syntax\NewExpr;
+use SharpPhp\Syntax\Node;
 use SharpPhp\Syntax\PredefinedTypeExpr;
 use SharpPhp\Syntax\SwitchExpr;
 use SharpPhp\Syntax\ThisExpr;
@@ -247,7 +248,10 @@ trait EmitsExpressions
             return Emitted::value("''", Type::string());
         }
         if (count($parts) === 1) {
-            return $parts[0];
+            // $"{n}" is a string, whatever n is.
+            return $parts[0]->type->isString() || $parts[0]->type->isChar()
+                ? new Emitted($parts[0]->code, Type::string(), $parts[0]->prec)
+                : Emitted::value('(string) ' . $this->wrap($parts[0], Prec::UNARY), Type::string(), Prec::UNARY);
         }
 
         $code = [];
@@ -1440,7 +1444,12 @@ trait EmitsExpressions
             return $wider->withNullable($a->nullable || $b->nullable);
         }
         if ($a->isNumeric() && $b->isNumeric()) {
-            return Type::float();
+            // c ? 1.5f : n is a float: an integer converts to the other operand's type.
+            $real = $a->isFloat() ? $a : $b;
+            $other = $a->isFloat() ? $b : $a;
+            $type = $other->isFloat() && !$real->withNullable(false)->equals($other->withNullable(false)) ? Type::float() : $real->withNullable(false);
+
+            return $type->withNullable($a->nullable || $b->nullable);
         }
         if ($a->withNullable(false)->equals($b->withNullable(false))) {
             return $a->withNullable();
@@ -1480,9 +1489,23 @@ trait EmitsExpressions
     private function cast(CastExpr $e): Emitted
     {
         $target = $this->resolveType($e->type);
-        $value = $this->expr($e->expr, $target);
+
+        return $this->castValue($this->expr($e->expr, $target), $target, $e);
+    }
+
+    /** $value converted to $target by C#'s explicit conversion: a cast, or the elements of foreach (T x in xs). */
+    private function castValue(Emitted $value, Type $target, Node $e): Emitted
+    {
         $source = $value->type;
         $sourceSymbol = $this->symbolForType($source);
+
+        // bool converts to nothing, and nothing to bool; text does not convert to numbers: (bool)1, (int)true, (int)"5".
+        $number = $target->isInt() || $target->isFloat() || $target->isChar();
+        if ((($number || $target->isBool()) && $source->isString())
+            || ($number && $source->isBool())
+            || ($target->isBool() && ($source->isInt() || $source->isFloat() || $source->isChar() || $sourceSymbol?->isEnum() === true))) {
+            throw $this->error('SP0030', "Cannot convert type '{$source->describe()}' to '{$target->describe()}'", $e);
+        }
 
         // Unboxing (object -> int, ...) is checked at runtime like in C#.
         if ($source->isUnknown() && in_array($target->kind, ['int', 'float', 'bool', 'char'], true)) {
@@ -1905,6 +1928,11 @@ trait EmitsExpressions
             $default = $this->defaultValue($elementType);
             // .NET throws OverflowException for a negative size computed at run time.
             $count = $size->intValue !== null ? $size->code : $this->runtime('Op') . "::arraySize({$size->code})";
+
+            if ($this->symbolForType($elementType ?? Type::mixed())?->isStruct === true && !str_contains($default->code, '::$')) {
+                // Every element of an array of structs is a value of its own.
+                return Emitted::value("\\array_map(fn () => {$default->code}, \\array_fill(0, $count, null))", Type::array($elementType ?? Type::mixed()));
+            }
 
             return Emitted::value("\\array_fill(0, $count, {$default->code})", Type::array($elementType ?? Type::mixed()));
         }

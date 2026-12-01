@@ -532,6 +532,7 @@ trait EmitsMembers
             throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.$name'", $e);
         }
         $this->requireAccessible($member, $e);
+        $this->requireEventAccess($member, $e);
         $memberType = $member->type->substitute($member->owner->substitutionFor($type->type));
 
         return match ($member->kind) {
@@ -567,7 +568,7 @@ trait EmitsMembers
         }
         if ($t->kind === 'array') {
             if ($name === 'Length' || $name === 'LongLength') {
-                return $this->nullSafe($target, $nc, static fn (string $c): string => "\\count($c)", Type::int());
+                return $this->nullSafe($target, $nc, static fn (string $c): string => "\\count($c)", $name === 'Length' ? Type::int() : Type::integral('long'));
             }
 
             return $this->extensionPropertyAccess($target, $e)

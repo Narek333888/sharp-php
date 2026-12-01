@@ -37,9 +37,22 @@ final class Lexer
     /** @var array<string, true> */
     private static array $keywordSet = [];
 
+    /**
+     * Symbols #if knows without #define: one source can be compiled by .NET and by SharpPHP
+     * (#if SHARPPHP ... #else ... #endif).
+     */
+    private const DEFINED = ['SHARPPHP' => true];
+
     private int $pos = 0;
     private int $line;
     private int $column;
+
+    /** @var array<string, true> preprocessor symbols (#define) */
+    private array $symbols = self::DEFINED;
+
+    /** @var list<array{line: int, column: int, else: bool}> the #if directives around the current position */
+    private array $conditions = [];
+
     private readonly string $text;
     private readonly int $length;
 
@@ -186,16 +199,209 @@ final class Lexer
                 continue;
             }
 
-            // Preprocessor directives (#region, #pragma, ...) are ignored.
             if ($c === '#' && $this->atLineStart()) {
-                while ($this->pos < $this->length && $this->text[$this->pos] !== "\n") {
-                    $this->advance(1);
-                }
+                $this->directive();
                 continue;
             }
 
             return;
         }
+        if ($this->conditions !== []) {
+            throw $this->error('#endif directive expected', $this->line, $this->column, 'SP1027');
+        }
+    }
+
+    /**
+     * A preprocessor directive: the conditional ones choose which lines are compiled, #define and #undef change the
+     * symbols they test, #error is SP1029. #region, #pragma, #nullable, #line, #warning and the directives of
+     * file-based programs (#!, #:) are skipped; any other is SP1024.
+     */
+    private function directive(): void
+    {
+        [$line, $column] = [$this->line, $this->column];
+        [$name, $rest] = $this->directiveText();
+
+        switch ($name) {
+            case 'if':
+                $this->conditions[] = ['line' => $line, 'column' => $column, 'else' => false];
+                if (!$this->condition($rest, $line, $column)) {
+                    $this->skipBranch(true);
+                }
+
+                return;
+            case 'elif':
+            case 'else':
+            case 'endif':
+                $open = array_key_last($this->conditions);
+                if ($open === null || ($name !== 'endif' && $this->conditions[$open]['else'])) {
+                    throw $this->error('Unexpected preprocessor directive', $line, $column, 'SP1028');
+                }
+                if ($name === 'endif') {
+                    array_pop($this->conditions);
+
+                    return;
+                }
+                // The branch before this one was compiled: the remaining ones are not.
+                $this->conditions[$open]['else'] = $name === 'else';
+                $this->skipBranch(false);
+
+                return;
+            case 'define':
+                $this->symbols[$rest] = true;
+
+                return;
+            case 'undef':
+                unset($this->symbols[$rest]);
+
+                return;
+            case 'error':
+                throw $this->error("#error: '$rest'", $line, $column, 'SP1029');
+            case 'region': case 'endregion': case 'pragma': case 'nullable': case 'line': case 'warning': case '!': case ':':
+                return;
+            default:
+                throw $this->error('Preprocessor directive expected', $line, $column, 'SP1024');
+        }
+    }
+
+    /**
+     * Skips lines that are not compiled up to the branch that is, or to the matching #endif. Nested #if sections are
+     * skipped whole.
+     *
+     * @param bool $mayTake no branch of this #if was compiled yet: a true #elif or the #else is
+     */
+    private function skipBranch(bool $mayTake): void
+    {
+        $open = (int) array_key_last($this->conditions);
+        $depth = 0;
+        while ($this->pos < $this->length) {
+            while ($this->pos < $this->length && in_array($this->text[$this->pos], [' ', "\t", "\r"], true)) {
+                $this->advance(1);
+            }
+            [$line, $column] = [$this->line, $this->column];
+            if ($this->peekChar(0) !== '#') {
+                $this->skipLine();
+                continue;
+            }
+            [$name, $rest] = $this->directiveText();
+            if ($name === 'if') {
+                $depth++;
+            } elseif ($name === 'endif' && $depth-- === 0) {
+                array_pop($this->conditions);
+
+                return;
+            } elseif (($name === 'else' || $name === 'elif') && $depth === 0) {
+                if ($this->conditions[$open]['else']) {
+                    throw $this->error('Unexpected preprocessor directive', $line, $column, 'SP1028');
+                }
+                $this->conditions[$open]['else'] = $name === 'else';
+                if ($mayTake && ($name === 'else' || $this->condition($rest, $line, $column))) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** @return array{0: string, 1: string} name and text of the directive at the current position, which is consumed */
+    private function directiveText(): array
+    {
+        $start = $this->pos + 1;
+        $this->skipLine();
+        $text = trim(substr($this->text, $start, $this->pos - $start));
+        if ($text !== '' && ($text[0] === '!' || $text[0] === ':')) {
+            return [$text[0], ''];
+        }
+        preg_match('/^(\w*)\s*(.*)$/s', $text, $m);
+        $rest = $m[2] ?? '';
+        if (($m[1] ?? '') !== 'error') {
+            $rest = trim(preg_replace('~//.*$~s', '', $rest) ?? $rest);
+        }
+
+        return [$m[1] ?? '', $rest];
+    }
+
+    private function skipLine(): void
+    {
+        while ($this->pos < $this->length && $this->text[$this->pos] !== "\n") {
+            $this->advance(1);
+        }
+        if ($this->pos < $this->length) {
+            $this->advance(1);
+        }
+    }
+
+    /** The value of an #if expression: symbols, true, false, !, &&, ||, ==, != and parentheses (SP1517 otherwise). */
+    private function condition(string $text, int $line, int $column): bool
+    {
+        if (preg_match_all('/\s*(\w+|&&|\|\||==|!=|!|\(|\))/A', $text, $m) === 0 || strlen(implode('', $m[0])) !== strlen($text)) {
+            throw $this->error('Invalid preprocessor expression', $line, $column, 'SP1517');
+        }
+        $tokens = $m[1];
+        $value = $this->conditionOr($tokens);
+        if ($value === null || $tokens !== []) {
+            throw $this->error('Invalid preprocessor expression', $line, $column, 'SP1517');
+        }
+
+        return $value;
+    }
+
+    /** @param list<string> $tokens */
+    private function conditionOr(array &$tokens): ?bool
+    {
+        $value = $this->conditionAnd($tokens);
+        while (($tokens[0] ?? '') === '||') {
+            array_shift($tokens);
+            $right = $this->conditionAnd($tokens);
+            $value = $value === null || $right === null ? null : $value || $right;
+        }
+
+        return $value;
+    }
+
+    /** @param list<string> $tokens */
+    private function conditionAnd(array &$tokens): ?bool
+    {
+        $value = $this->conditionEquality($tokens);
+        while (($tokens[0] ?? '') === '&&') {
+            array_shift($tokens);
+            $right = $this->conditionEquality($tokens);
+            $value = $value === null || $right === null ? null : $value && $right;
+        }
+
+        return $value;
+    }
+
+    /** @param list<string> $tokens */
+    private function conditionEquality(array &$tokens): ?bool
+    {
+        $value = $this->conditionUnary($tokens);
+        while (in_array($tokens[0] ?? '', ['==', '!='], true)) {
+            $equal = array_shift($tokens) === '==';
+            $right = $this->conditionUnary($tokens);
+            $value = $value === null || $right === null ? null : ($value === $right) === $equal;
+        }
+
+        return $value;
+    }
+
+    /** @param list<string> $tokens */
+    private function conditionUnary(array &$tokens): ?bool
+    {
+        $token = array_shift($tokens) ?? '';
+        if ($token === '!') {
+            $value = $this->conditionUnary($tokens);
+
+            return $value === null ? null : !$value;
+        }
+        if ($token === '(') {
+            $value = $this->conditionOr($tokens);
+
+            return array_shift($tokens) === ')' ? $value : null;
+        }
+        if (preg_match('/^[A-Za-z_]\w*$/', $token) !== 1) {
+            return null;
+        }
+
+        return $token === 'true' || ($token !== 'false' && isset($this->symbols[$token]));
     }
 
     private function atLineStart(): bool
@@ -237,14 +443,24 @@ final class Lexer
             $base = strtolower($this->peekChar(1)) === 'x' ? 16 : 2;
             $this->advance(2);
             $digitsStart = $this->pos;
-            while ($this->pos < $this->length && (ctype_xdigit($text[$this->pos]) || $text[$this->pos] === '_')) {
+            while ($this->pos < $this->length && ($text[$this->pos] === '_' || ($base === 16 ? ctype_xdigit($text[$this->pos]) : in_array($text[$this->pos], ['0', '1'], true)))) {
                 $this->advance(1);
             }
             $digits = str_replace('_', '', substr($text, $digitsStart, $this->pos - $digitsStart));
             $this->integerSuffix();
+            if ($digits === '') {
+                throw $this->error('Invalid number', $line, $column, 'SP1013');
+            }
+            $significant = strlen(ltrim($digits, '0'));
+            if ($significant > ($base === 16 ? 16 : 64)) {
+                throw $this->error('Integral constant is too large', $line, $column, 'SP1021');
+            }
             $value = $base === 16 ? hexdec($digits) : bindec($digits);
+            if (!is_int($value)) {
+                throw $this->error('Integral constants above long.MaxValue are not supported: SharpPHP\'s ulong is a PHP int', $line, $column, 'SP1010');
+            }
 
-            return $this->token(is_int($value) ? TokenType::Int : TokenType::Float, $value, $start, $line, $column);
+            return $this->token(TokenType::Int, $value, $start, $line, $column);
         }
 
         $this->digits();
@@ -273,11 +489,20 @@ final class Lexer
             return $this->token(TokenType::Float, (float) $raw, $start, $line, $column);
         }
 
-        $value = filter_var($raw, FILTER_VALIDATE_INT);
+        $significant = ltrim($raw, '0');
+        $value = $significant === '' ? 0 : filter_var($significant, FILTER_VALIDATE_INT);
+        if ($value === false) {
+            // 9223372036854775808 is only valid after a minus (long.MinValue); the parser needs its value for that.
+            if ($significant === '9223372036854775808') {
+                return $this->token(TokenType::Float, (float) $raw, $start, $line, $column);
+            }
+            $fitsUlong = strlen($significant) < 20 || (strlen($significant) === 20 && strcmp($significant, '18446744073709551615') <= 0);
+            throw $fitsUlong
+                ? $this->error('Integral constants above long.MaxValue are not supported: SharpPHP\'s ulong is a PHP int', $line, $column, 'SP1010')
+                : $this->error('Integral constant is too large', $line, $column, 'SP1021');
+        }
 
-        return $value === false
-            ? $this->token(TokenType::Float, (float) $raw, $start, $line, $column)
-            : $this->token(TokenType::Int, $value, $start, $line, $column);
+        return $this->token(TokenType::Int, $value, $start, $line, $column);
     }
 
     private function digits(): void
@@ -401,14 +626,14 @@ final class Lexer
                 $hex .= $this->peekChar(0);
                 $this->advance(1);
             }
-            if ($hex === '' || ($c === 'u' && strlen($hex) !== 4)) {
-                throw $this->error('Unrecognized escape sequence', $line, $column);
+            if ($hex === '' || ($c === 'u' && strlen($hex) !== 4) || ($c === 'U' && (strlen($hex) !== 8 || hexdec($hex) > 0x10FFFF))) {
+                throw $this->error('Unrecognized escape sequence', $line, $column, 'SP1009');
             }
 
             return mb_chr((int) hexdec($hex), 'UTF-8') ?: '';
         }
 
-        throw $this->error("Unrecognized escape sequence '\\$c'", $line, $column);
+        throw $this->error('Unrecognized escape sequence', $line, $column, 'SP1009');
     }
 
     /**
@@ -574,9 +799,9 @@ final class Lexer
         return new Token($type, $value, $line, $column, $this->baseOffset + $start, $this->pos - $start);
     }
 
-    private function error(string $message, int $line, int $column): CompileError
+    private function error(string $message, int $line, int $column, string $code = 'SP1001'): CompileError
     {
-        return CompileError::at('SP1001', $message, $this->file, $line, $column);
+        return CompileError::at($code, $message, $this->file, $line, $column);
     }
 
     private static function isIdentStart(string $c): bool

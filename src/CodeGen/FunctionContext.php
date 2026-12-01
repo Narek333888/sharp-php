@@ -14,6 +14,9 @@ final class FunctionContext
     /** @var list<'loop'|'switch'> */
     public array $breakables = [];
 
+    /** @var list<int> for each finally block around the current statement, how many loops and switches are outside it */
+    public array $finallyBlocks = [];
+
     /** @var list<string> catch variables, innermost last (for "throw;") */
     public array $catchVariables = [];
 
