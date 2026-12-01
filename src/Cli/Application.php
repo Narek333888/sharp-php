@@ -143,7 +143,7 @@ TXT;
         $project = $this->project($args);
         $result = (new Compiler())->compileDirectory($project->sourceDir);
 
-        return $this->out('No errors in ' . count($result->files) . ' file(s).');
+        return $this->out('No errors in ' . count(array_unique(array_map(static fn (\SharpPhp\Compiler\GeneratedFile $f): string => $f->sourcePath, $result->files))) . ' file(s).');
     }
 
     /** @param list<string> $args */

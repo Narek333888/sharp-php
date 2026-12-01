@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 **Breaking: the generated PHP follows PSR-1, PSR-4 and PSR-12.** Methods are camelCase (`GetTotal()` compiles to
 `getTotal()`), constants are upper case (`MaxItems` is `MAX_ITEMS`), static properties with accessors are `getTitle()` and
