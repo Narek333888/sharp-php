@@ -102,8 +102,8 @@ final class ImmutableQueue implements \IteratorAggregate, \Countable, \JsonSeria
      * Without the first element, which it gives; InvalidOperationException when there is none.
      *
      * @param-out T $value
-     * @sharp-overload ()
-     * @sharp-overload (out T $value)
+     * @sharp-overload fn()
+     * @sharp-overload fn(out T $value)
      * @return ImmutableQueue<T>
      */
     public function dequeue(mixed &$value = null): self

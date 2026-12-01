@@ -81,8 +81,8 @@ final class FrozenSet implements IReadOnlySet, \JsonSerializable
      *
      * @template TItem
      * @param mixed ...$items
-     * @sharp-overload (TItem ...$items): FrozenSet<TItem>
-     * @sharp-overload (IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): FrozenSet<TItem>
+     * @sharp-overload fn(TItem ...$items): FrozenSet<TItem>
+     * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): FrozenSet<TItem>
      * @return FrozenSet<mixed>
      */
     public static function create(mixed ...$items): self
@@ -143,7 +143,7 @@ final class FrozenSet implements IReadOnlySet, \JsonSerializable
      * Copies the items into an array, at an index of it.
      *
      * @param Array_<T>|null $destination
-     * @sharp-overload (T[] $destination, int $destinationIndex)
+     * @sharp-overload fn(T[] $destination, int $destinationIndex)
      */
     public function copyTo(?Array_ $destination, int $destinationIndex): void
     {

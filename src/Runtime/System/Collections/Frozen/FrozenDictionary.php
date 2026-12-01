@@ -97,12 +97,12 @@ final class FrozenDictionary implements IReadOnlyDictionary, \JsonSerializable
      * @param iterable<mixed>|null $source
      * @param IEqualityComparer<TNewKey>|null $comparer
      * @sharp-extension
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $source): FrozenDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $source, IEqualityComparer<TNewKey>|null $comparer): FrozenDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector): FrozenDictionary<TNewKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, IEqualityComparer<TNewKey>|null $comparer): FrozenDictionary<TNewKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector): FrozenDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector, IEqualityComparer<TNewKey>|null $comparer): FrozenDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source): FrozenDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source, IEqualityComparer<TNewKey>|null $comparer): FrozenDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector): FrozenDictionary<TNewKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, IEqualityComparer<TNewKey>|null $comparer): FrozenDictionary<TNewKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector): FrozenDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector, IEqualityComparer<TNewKey>|null $comparer): FrozenDictionary<TNewKey, TNewValue>
      * @phpstan-return FrozenDictionary<mixed, mixed>
      */
     public static function toFrozenDictionary(?iterable $source, \Closure|IEqualityComparer|null $keySelector = null, \Closure|IEqualityComparer|null $elementSelector = null, ?IEqualityComparer $comparer = null): self
@@ -150,7 +150,7 @@ final class FrozenDictionary implements IReadOnlyDictionary, \JsonSerializable
      * Copies the entries into an array, at an index of it.
      *
      * @param Array_<mixed>|null $destination
-     * @sharp-overload (KeyValuePair<TKey, TValue>[] $destination, int $destinationIndex)
+     * @sharp-overload fn(KeyValuePair<TKey, TValue>[] $destination, int $destinationIndex)
      */
     public function copyTo(?Array_ $destination, int $destinationIndex): void
     {

@@ -54,7 +54,7 @@ abstract class DictionaryView implements \IteratorAggregate, \Countable, \JsonSe
      * Copies the items into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

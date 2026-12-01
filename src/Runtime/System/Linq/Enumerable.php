@@ -36,8 +36,8 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource, int): mixed $predicate
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, int): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, int): bool $predicate)
      * @return iterable<TSource>
      */
     public static function where(?iterable $source, \Closure $predicate): iterable
@@ -74,8 +74,8 @@ final class Enumerable
      * @template TResult
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource, int): TResult $selector
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TResult $selector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, int): TResult $selector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TResult $selector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, int): TResult $selector)
      * @return iterable<TResult>
      */
     public static function select(?iterable $source, \Closure $selector): iterable
@@ -111,10 +111,10 @@ final class Enumerable
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource, int): mixed $selector
      * @param (\Closure(TSource, mixed): TResult)|null $resultSelector
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): iterable<TResult> $selector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, int): iterable<TResult> $selector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): iterable<TCollection> $collectionSelector, \Closure(TSource, TCollection): TResult $resultSelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, int): iterable<TCollection> $collectionSelector, \Closure(TSource, TCollection): TResult $resultSelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): iterable<TResult> $selector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, int): iterable<TResult> $selector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): iterable<TCollection> $collectionSelector, \Closure(TSource, TCollection): TResult $resultSelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, int): iterable<TCollection> $collectionSelector, \Closure(TSource, TCollection): TResult $resultSelector)
      * @return iterable<TResult>
      */
     public static function selectMany(?iterable $source, \Closure $selector, ?\Closure $resultSelector = null): iterable
@@ -137,8 +137,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
      */
     public static function any(?iterable $source, ?\Closure $predicate = null): bool
     {
@@ -174,8 +174,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
      * @sharp-return int
      * @return int<0, max>
      */
@@ -200,8 +200,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
      * @sharp-return long
      */
     public static function longCount(?iterable $source, ?\Closure $predicate = null): int
@@ -249,8 +249,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
      * @return TSource
      */
     public static function first(?iterable $source, ?\Closure $predicate = null): mixed
@@ -269,10 +269,10 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, TSource $defaultValue)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate, TSource $defaultValue)
      * @return TSource|null
      */
     public static function firstOrDefault(?iterable $source, mixed $predicate = null, mixed $defaultValue = null): mixed
@@ -292,8 +292,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
      * @return TSource
      */
     public static function last(?iterable $source, ?\Closure $predicate = null): mixed
@@ -316,10 +316,10 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, TSource $defaultValue)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate, TSource $defaultValue)
      * @return TSource|null
      */
     public static function lastOrDefault(?iterable $source, mixed $predicate = null, mixed $defaultValue = null): mixed
@@ -339,8 +339,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
      * @return TSource
      */
     public static function single(?iterable $source, ?\Closure $predicate = null): mixed
@@ -359,10 +359,10 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, TSource $defaultValue)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate, TSource $defaultValue)
      * @return TSource|null
      */
     public static function singleOrDefault(?iterable $source, mixed $predicate = null, mixed $defaultValue = null): mixed
@@ -406,8 +406,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): mixed $selector)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
     public static function sum(?iterable $source, ?\Closure $selector = null): int|float
     {
@@ -424,8 +424,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): mixed $selector)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
     public static function average(?iterable $source, ?\Closure $selector = null): ?float
     {
@@ -479,9 +479,9 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, IComparer<TSource>|null $selector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): mixed $selector)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, IComparer<TSource>|null $selector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
     public static function min(?iterable $source, \Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
@@ -493,9 +493,9 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, IComparer<TSource>|null $selector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): mixed $selector)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, IComparer<TSource>|null $selector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
     public static function max(?iterable $source, \Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
@@ -509,8 +509,8 @@ final class Enumerable
      * @template TKey
      * @param iterable<TSource>|null $source
      * @param IComparer<TKey>|null $comparer
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IComparer<TKey>|null $comparer)
      * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<TSource>
      */
@@ -526,8 +526,8 @@ final class Enumerable
      * @template TKey
      * @param iterable<TSource>|null $source
      * @param IComparer<TKey>|null $comparer
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IComparer<TKey>|null $comparer)
      * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<TSource>
      */
@@ -743,8 +743,8 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource, int): mixed $predicate
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, int): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, int): bool $predicate)
      * @return iterable<TSource>
      */
     public static function takeWhile(?iterable $source, \Closure $predicate): iterable
@@ -768,8 +768,8 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource, int): mixed $predicate
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): bool $predicate)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, int): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): bool $predicate)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, int): bool $predicate)
      * @return iterable<TSource>
      */
     public static function skipWhile(?iterable $source, \Closure $predicate): iterable
@@ -1018,8 +1018,8 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param TSource|null $defaultValue
-     * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, TSource $defaultValue)
+     * @sharp-overload fn(iterable<TSource> $source)
+     * @sharp-overload fn(iterable<TSource> $source, TSource $defaultValue)
      * @sharp-default TSource $defaultValue
      * @return iterable<TSource>
      */
@@ -1145,12 +1145,12 @@ final class Enumerable
      * @template TKey
      * @template TElement
      * @param iterable<mixed>|null $source
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector): Dictionary<TKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector): Dictionary<TKey, TElement>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TElement>
-     * @sharp-overload (iterable<KeyValuePair<TKey, TElement>> $source): Dictionary<TKey, TElement>
-     * @sharp-overload (iterable<KeyValuePair<TKey, TElement>> $source, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TElement>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector): Dictionary<TKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector): Dictionary<TKey, TElement>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TElement>
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TElement>> $source): Dictionary<TKey, TElement>
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TElement>> $source, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TElement>
      * @phpstan-return Dictionary<mixed, mixed>
      */
     public static function toDictionary(?iterable $source, \Closure|IEqualityComparer|null $keySelector = null, \Closure|IEqualityComparer|null $elementSelector = null, ?IEqualityComparer $comparer = null): Dictionary
@@ -1179,10 +1179,10 @@ final class Enumerable
      * @template TElement
      * @param iterable<mixed>|null $source
      * @param \Closure(mixed): TKey $keySelector
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector): ILookup<TKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer): ILookup<TKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector): ILookup<TKey, TElement>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, IEqualityComparer<TKey>|null $comparer): ILookup<TKey, TElement>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector): ILookup<TKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer): ILookup<TKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector): ILookup<TKey, TElement>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, IEqualityComparer<TKey>|null $comparer): ILookup<TKey, TElement>
      * @return Lookup<TKey, mixed>
      */
     public static function toLookup(?iterable $source, \Closure $keySelector, \Closure|IEqualityComparer|null $elementSelector = null, ?IEqualityComparer $comparer = null): Lookup
@@ -1203,8 +1203,8 @@ final class Enumerable
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource): TKey $keySelector
      * @param IEqualityComparer<TKey>|null $comparer
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer)
      * @return iterable<IGrouping<TKey, TSource>>
      */
     public static function groupBy(?iterable $source, \Closure $keySelector, ?IEqualityComparer $comparer = null): iterable
@@ -1223,8 +1223,8 @@ final class Enumerable
      * @param (\Closure(TSource): TElement)|null $elementSelector
      * @param IEqualityComparer<TKey>|null $comparer
      * @sharp-name GroupBy
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, IEqualityComparer<TKey>|null $comparer)
      * @return iterable<IGrouping<TKey, TElement>>
      */
     public static function groupByElement(?iterable $source, \Closure $keySelector, ?\Closure $elementSelector, ?IEqualityComparer $comparer = null): iterable
@@ -1248,8 +1248,8 @@ final class Enumerable
      * @param \Closure(TKey, iterable<TSource>): TResult $resultSelector
      * @param IEqualityComparer<TKey>|null $comparer
      * @sharp-name GroupBy
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TKey, iterable<TSource>): TResult $resultSelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TKey, iterable<TSource>): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TKey, iterable<TSource>): TResult $resultSelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TKey, iterable<TSource>): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer)
      * @return iterable<TResult>
      */
     public static function groupByResult(?iterable $source, \Closure $keySelector, \Closure $resultSelector, ?IEqualityComparer $comparer = null): iterable
@@ -1271,8 +1271,8 @@ final class Enumerable
      * @param \Closure(TKey, iterable<TElement>): TResult $resultSelector
      * @param IEqualityComparer<TKey>|null $comparer
      * @sharp-name GroupBy
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, \Closure(TKey, iterable<TElement>): TResult $resultSelector)
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, \Closure(TKey, iterable<TElement>): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, \Closure(TKey, iterable<TElement>): TResult $resultSelector)
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector, \Closure(TKey, iterable<TElement>): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer)
      * @return iterable<TResult>
      */
     public static function groupByElementResult(?iterable $source, \Closure $keySelector, \Closure $elementSelector, \Closure $resultSelector, ?IEqualityComparer $comparer = null): iterable
@@ -1323,7 +1323,7 @@ final class Enumerable
      * @param \Closure(TInner): TKey $innerKeySelector
      * @param \Closure(TOuter, TInner|null): TResult $resultSelector
      * @param IEqualityComparer<TKey>|null $comparer
-     * @sharp-overload (iterable<TOuter> $outer, iterable<TInner> $inner, \Closure(TOuter): TKey $outerKeySelector, \Closure(TInner): TKey $innerKeySelector, \Closure(TOuter, TInner): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer = null)
+     * @sharp-overload fn(iterable<TOuter> $outer, iterable<TInner> $inner, \Closure(TOuter): TKey $outerKeySelector, \Closure(TInner): TKey $innerKeySelector, \Closure(TOuter, TInner): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer = null)
      * @sharp-default TInner $default
      * @return iterable<TResult>
      */
@@ -1355,7 +1355,7 @@ final class Enumerable
      * @param \Closure(TInner): TKey $innerKeySelector
      * @param \Closure(TOuter|null, TInner): TResult $resultSelector
      * @param IEqualityComparer<TKey>|null $comparer
-     * @sharp-overload (iterable<TOuter> $outer, iterable<TInner> $inner, \Closure(TOuter): TKey $outerKeySelector, \Closure(TInner): TKey $innerKeySelector, \Closure(TOuter, TInner): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer = null)
+     * @sharp-overload fn(iterable<TOuter> $outer, iterable<TInner> $inner, \Closure(TOuter): TKey $outerKeySelector, \Closure(TInner): TKey $innerKeySelector, \Closure(TOuter, TInner): TResult $resultSelector, IEqualityComparer<TKey>|null $comparer = null)
      * @sharp-default TOuter $default
      * @return iterable<TResult>
      */
@@ -1408,9 +1408,9 @@ final class Enumerable
      * @template TAccumulate
      * @template TResult
      * @param iterable<mixed>|null $source
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource, TSource): TSource $func): TSource
-     * @sharp-overload (iterable<TSource> $source, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func): TAccumulate
-     * @sharp-overload (iterable<TSource> $source, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func, \Closure(TAccumulate): TResult $resultSelector): TResult
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, TSource): TSource $func): TSource
+     * @sharp-overload fn(iterable<TSource> $source, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func): TAccumulate
+     * @sharp-overload fn(iterable<TSource> $source, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func, \Closure(TAccumulate): TResult $resultSelector): TResult
      */
     public static function aggregate(?iterable $source, mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
     {
@@ -1454,8 +1454,8 @@ final class Enumerable
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource): TKey $keySelector
      * @param IEqualityComparer<TKey>|null $keyComparer
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func, IEqualityComparer<TKey>|null $keyComparer = null): iterable<KeyValuePair<TKey, TAccumulate>>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TKey): TAccumulate $seedSelector, \Closure(TAccumulate, TSource): TAccumulate $func, IEqualityComparer<TKey>|null $keyComparer = null): iterable<KeyValuePair<TKey, TAccumulate>>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func, IEqualityComparer<TKey>|null $keyComparer = null): iterable<KeyValuePair<TKey, TAccumulate>>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TKey): TAccumulate $seedSelector, \Closure(TAccumulate, TSource): TAccumulate $func, IEqualityComparer<TKey>|null $keyComparer = null): iterable<KeyValuePair<TKey, TAccumulate>>
      * @return iterable<KeyValuePair<TKey, mixed>>
      */
     public static function aggregateBy(?iterable $source, \Closure $keySelector, mixed $seed, \Closure $func, ?IEqualityComparer $keyComparer = null): iterable

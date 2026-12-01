@@ -63,8 +63,8 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
 
     /**
      * @param iterable<T>|null $collection
-     * @sharp-overload ()
-     * @sharp-overload (iterable<T> $collection)
+     * @sharp-overload fn()
+     * @sharp-overload fn(iterable<T> $collection)
      */
     public function __construct(?iterable $collection = [], private readonly ?string $of = null)
     {
@@ -86,7 +86,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      * Adds an element before the first one.
      *
      * @param T $value
-     * @sharp-overload (T $value): LinkedListNode<T>
+     * @sharp-overload fn(T $value): LinkedListNode<T>
      * @return LinkedListNode<T>
      */
     public function addFirst(mixed $value): LinkedListNode
@@ -99,7 +99,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      *
      * @param LinkedListNode<T>|null $node
      * @sharp-name AddFirst
-     * @sharp-overload (LinkedListNode<T> $node): void
+     * @sharp-overload fn(LinkedListNode<T> $node): void
      */
     public function addFirstNode(?LinkedListNode $node): void
     {
@@ -110,7 +110,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      * Adds an element after the last one.
      *
      * @param T $value
-     * @sharp-overload (T $value): LinkedListNode<T>
+     * @sharp-overload fn(T $value): LinkedListNode<T>
      * @return LinkedListNode<T>
      */
     public function addLast(mixed $value): LinkedListNode
@@ -123,7 +123,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      *
      * @param LinkedListNode<T>|null $node
      * @sharp-name AddLast
-     * @sharp-overload (LinkedListNode<T> $node): void
+     * @sharp-overload fn(LinkedListNode<T> $node): void
      */
     public function addLastNode(?LinkedListNode $node): void
     {
@@ -135,7 +135,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      *
      * @param LinkedListNode<T>|null $node
      * @param T $value
-     * @sharp-overload (LinkedListNode<T> $node, T $value): LinkedListNode<T>
+     * @sharp-overload fn(LinkedListNode<T> $node, T $value): LinkedListNode<T>
      * @return LinkedListNode<T>
      */
     public function addAfter(?LinkedListNode $node, mixed $value): LinkedListNode
@@ -151,7 +151,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      * @param LinkedListNode<T>|null $node
      * @param LinkedListNode<T>|null $newNode
      * @sharp-name AddAfter
-     * @sharp-overload (LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
+     * @sharp-overload fn(LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
      */
     public function addAfterNode(?LinkedListNode $node, ?LinkedListNode $newNode): void
     {
@@ -164,7 +164,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      *
      * @param LinkedListNode<T>|null $node
      * @param T $value
-     * @sharp-overload (LinkedListNode<T> $node, T $value): LinkedListNode<T>
+     * @sharp-overload fn(LinkedListNode<T> $node, T $value): LinkedListNode<T>
      * @return LinkedListNode<T>
      */
     public function addBefore(?LinkedListNode $node, mixed $value): LinkedListNode
@@ -180,7 +180,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      * @param LinkedListNode<T>|null $node
      * @param LinkedListNode<T>|null $newNode
      * @sharp-name AddBefore
-     * @sharp-overload (LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
+     * @sharp-overload fn(LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
      */
     public function addBeforeNode(?LinkedListNode $node, ?LinkedListNode $newNode): void
     {
@@ -192,7 +192,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      * Removes the first element equal to $value; false when there is none.
      *
      * @param T $value
-     * @sharp-overload (T $value): bool
+     * @sharp-overload fn(T $value): bool
      */
     public function remove(mixed $value): bool
     {
@@ -209,7 +209,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      *
      * @param LinkedListNode<T>|null $node
      * @sharp-name Remove
-     * @sharp-overload (LinkedListNode<T> $node): void
+     * @sharp-overload fn(LinkedListNode<T> $node): void
      */
     public function removeNode(?LinkedListNode $node): void
     {
@@ -280,7 +280,7 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

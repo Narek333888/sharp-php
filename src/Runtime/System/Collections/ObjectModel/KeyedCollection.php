@@ -29,6 +29,15 @@ abstract class KeyedCollection extends Collection
     private readonly Dictionary $byKey;
 
     /**
+     * The elements by their keys.
+     *
+     * @var Dictionary<TKey, TItem>
+     */
+    protected Dictionary $Dictionary {
+        get => $this->byKey;
+    }
+
+    /**
      * What decides which keys are equal.
      *
      * @var IEqualityComparer<TKey>
@@ -56,8 +65,8 @@ abstract class KeyedCollection extends Collection
      * Whether an element with the key (or the element) is there.
      *
      * @param TKey $key
-     * @sharp-overload (TKey $key)
-     * @sharp-overload (TItem $item)
+     * @sharp-overload fn(TKey $key)
+     * @sharp-overload fn(TItem $item)
      */
     public function contains(mixed $key): bool
     {
@@ -68,8 +77,8 @@ abstract class KeyedCollection extends Collection
      * Removes the element with the key (or the element); false when it is not there.
      *
      * @param TKey $key
-     * @sharp-overload (TKey $key)
-     * @sharp-overload (TItem $item)
+     * @sharp-overload fn(TKey $key)
+     * @sharp-overload fn(TItem $item)
      */
     public function remove(mixed $key): bool
     {
@@ -85,6 +94,18 @@ abstract class KeyedCollection extends Collection
     public function tryGetValue(mixed $key, mixed &$item): bool
     {
         return $this->byKey->tryGetValue($key, $item);
+    }
+
+    /**
+     * Files an element, whose key changes, under its new key.
+     *
+     * @param TItem $item
+     * @param TKey $newKey
+     */
+    protected function changeItemKey(mixed $item, mixed $newKey): void
+    {
+        $this->byKey->remove($this->getKeyForItem($item));
+        $this->addKey($newKey, $item);
     }
 
     /** @param TItem $item */

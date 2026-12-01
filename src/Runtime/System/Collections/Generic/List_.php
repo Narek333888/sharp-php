@@ -66,9 +66,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
 
     /**
      * @param iterable<T>|int|string|null $collection items to copy (a string's chars), or an initial capacity
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (iterable<T> $collection)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(iterable<T> $collection)
      */
     public function __construct(iterable|int|string|null $collection = [], private readonly ?string $of = null)
     {
@@ -258,7 +258,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * list.RemoveAll(x => ...): removes every element that matches and returns how many were removed.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      */
     public function removeAll(?\Closure $match): int
     {
@@ -357,9 +357,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * would be.
      *
      * @param IComparer<T>|null $comparer
-     * @sharp-overload (T $item)
-     * @sharp-overload (T $item, IComparer<T>|null $comparer)
-     * @sharp-overload (int $index, int $count, T $item, IComparer<T>|null $comparer)
+     * @sharp-overload fn(T $item)
+     * @sharp-overload fn(T $item, IComparer<T>|null $comparer)
+     * @sharp-overload fn(int $index, int $count, T $item, IComparer<T>|null $comparer)
      */
     public function binarySearch(mixed $item, mixed $count = null, mixed $value = null, ?IComparer $comparer = null): int
     {
@@ -377,7 +377,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * The first item that matches, or the default of T.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      * @return T|null
      */
     public function find(?\Closure $match): mixed
@@ -391,7 +391,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * The last item that matches, or the default of T.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      * @return T|null
      */
     public function findLast(?\Closure $match): mixed
@@ -405,7 +405,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * A list of the items that match.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      * @return List_<T>
      */
     public function findAll(?\Closure $match): List_
@@ -418,9 +418,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     /**
      * The index of the first item that matches (of $count ones from $startIndex on), or -1.
      *
-     * @sharp-overload (\Closure(T): bool $match)
-     * @sharp-overload (int $startIndex, \Closure(T): bool $match)
-     * @sharp-overload (int $startIndex, int $count, \Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, \Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, int $count, \Closure(T): bool $match)
      */
     public function findIndex(\Closure|int|null $match, \Closure|int|null $count = null, ?\Closure $predicate = null): int
     {
@@ -442,9 +442,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     /**
      * The index of the last item that matches (of $count ones up to $startIndex), or -1.
      *
-     * @sharp-overload (\Closure(T): bool $match)
-     * @sharp-overload (int $startIndex, \Closure(T): bool $match)
-     * @sharp-overload (int $startIndex, int $count, \Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, \Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, int $count, \Closure(T): bool $match)
      */
     public function findLastIndex(\Closure|int|null $match, \Closure|int|null $count = null, ?\Closure $predicate = null): int
     {
@@ -471,7 +471,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * list.Exists(x => ...): whether any element matches.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      */
     public function exists(?\Closure $match): bool
     {
@@ -482,7 +482,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * list.TrueForAll(x => ...): whether every element matches; true for an empty list.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      */
     public function trueForAll(?\Closure $match): bool
     {
@@ -500,7 +500,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * Calls $action with each item.
      *
      * @param (\Closure(T): void)|null $action
-     * @sharp-overload (\Closure(T): void $action)
+     * @sharp-overload fn(\Closure(T): void $action)
      */
     public function ForEach(?\Closure $action): void
     {
@@ -517,7 +517,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      *
      * @template TOutput
      * @param (\Closure(T): TOutput)|null $converter
-     * @sharp-overload (\Closure(T): TOutput $converter)
+     * @sharp-overload fn(\Closure(T): TOutput $converter)
      * @return List_<TOutput>
      */
     public function convertAll(?\Closure $converter): List_
@@ -536,10 +536,10 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      *
      * @param \Closure|IComparer<T>|int|null $comparison
      * @param IComparer<T>|null $comparer
-     * @sharp-overload ()
-     * @sharp-overload (\Closure(T, T): int $comparison)
-     * @sharp-overload (IComparer<T>|null $comparer)
-     * @sharp-overload (int $index, int $count, IComparer<T>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(\Closure(T, T): int $comparison)
+     * @sharp-overload fn(IComparer<T>|null $comparer)
+     * @sharp-overload fn(int $index, int $count, IComparer<T>|null $comparer)
      */
     public function sort(\Closure|IComparer|int|null $comparison = null, int $count = 0, ?IComparer $comparer = null): void
     {
@@ -592,9 +592,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      *
      * @param Array_<T>|int|null $array
      * @param Array_<T>|int|null $arrayIndex
-     * @sharp-overload (T[] $array)
-     * @sharp-overload (T[] $array, int $arrayIndex)
-     * @sharp-overload (int $index, T[] $array, int $arrayIndex, int $count)
+     * @sharp-overload fn(T[] $array)
+     * @sharp-overload fn(T[] $array, int $arrayIndex)
+     * @sharp-overload fn(int $index, T[] $array, int $arrayIndex, int $count)
      */
     public function copyTo(Array_|int|null $array, Array_|int|null $arrayIndex = 0, int $targetIndex = 0, int $count = 0): void
     {

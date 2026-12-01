@@ -22,8 +22,8 @@ final class CollectionExtensions
      * @param TKey $key
      * @param TValue|null $defaultValue
      * @sharp-extension
-     * @sharp-overload (IReadOnlyDictionary<TKey, TValue> $dictionary, TKey $key)
-     * @sharp-overload (IReadOnlyDictionary<TKey, TValue> $dictionary, TKey $key, TValue $defaultValue)
+     * @sharp-overload fn(IReadOnlyDictionary<TKey, TValue> $dictionary, TKey $key)
+     * @sharp-overload fn(IReadOnlyDictionary<TKey, TValue> $dictionary, TKey $key, TValue $defaultValue)
      * @sharp-default TValue $defaultValue
      * @return TValue
      */
@@ -93,7 +93,7 @@ final class CollectionExtensions
      * @param iterable<T>|null $list
      * @sharp-name AsReadOnly
      * @sharp-extension
-     * @sharp-overload (IList<T> $list)
+     * @sharp-overload fn(IList<T> $list)
      * @return ReadOnlyCollection<T>
      */
     public static function listAsReadOnly(?iterable $list): ReadOnlyCollection

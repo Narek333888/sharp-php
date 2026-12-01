@@ -167,6 +167,36 @@ final class Builder implements IDictionary, IReadOnlyDictionary, \JsonSerializab
         return $entry === null ? $defaultValue : $entry[1];
     }
 
+    /**
+     * Whether a value is there.
+     *
+     * @param TValue $value
+     */
+    public function containsValue(mixed $value): bool
+    {
+        foreach ($this->items->entries() as [, $existing]) {
+            if (Op::equals($existing, $value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Gives the stored key that equals $equalKey; false when there is none.
+     *
+     * @param TKey $equalKey
+     * @param-out TKey $actualKey
+     */
+    public function tryGetKey(mixed $equalKey, mixed &$actualKey): bool
+    {
+        $entry = $this->items->get($equalKey ?? throw new ArgumentNullException('equalKey'));
+        $actualKey = $entry[0] ?? $equalKey;
+
+        return $entry !== null;
+    }
+
     /** @return \Iterator<int, KeyValuePair<TKey, TValue>> */
     public function getIterator(): \Iterator
     {

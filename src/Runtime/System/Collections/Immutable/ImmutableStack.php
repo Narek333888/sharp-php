@@ -100,8 +100,8 @@ final class ImmutableStack implements \IteratorAggregate, \Countable, \JsonSeria
      * Without the element at the top, which it gives; InvalidOperationException when there is none.
      *
      * @param-out T $value
-     * @sharp-overload ()
-     * @sharp-overload (out T $value)
+     * @sharp-overload fn()
+     * @sharp-overload fn(out T $value)
      * @return ImmutableStack<T>
      */
     public function pop(mixed &$value = null): self

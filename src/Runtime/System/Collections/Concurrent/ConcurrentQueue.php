@@ -41,8 +41,8 @@ class ConcurrentQueue implements IProducerConsumerCollection, \JsonSerializable
 
     /**
      * @param iterable<T>|null $collection
-     * @sharp-overload ()
-     * @sharp-overload (iterable<T> $collection)
+     * @sharp-overload fn()
+     * @sharp-overload fn(iterable<T> $collection)
      */
     public function __construct(?iterable $collection = [], private readonly ?string $of = null)
     {
@@ -113,7 +113,7 @@ class ConcurrentQueue implements IProducerConsumerCollection, \JsonSerializable
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

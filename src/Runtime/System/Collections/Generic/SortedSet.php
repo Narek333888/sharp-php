@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System\Collections\Generic;
 
 use SharpPhp\Runtime\Bounds;
+use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\Ordering;
 use SharpPhp\Runtime\SortedItems;
 use SharpPhp\Runtime\System\ArgumentException;
@@ -87,10 +88,10 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
     /**
      * @param iterable<T>|IComparer<T>|null $collection items, or a comparer
      * @param IComparer<T>|null $comparer
-     * @sharp-overload ()
-     * @sharp-overload (IComparer<T>|null $comparer)
-     * @sharp-overload (iterable<T> $collection)
-     * @sharp-overload (iterable<T> $collection, IComparer<T>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(IComparer<T>|null $comparer)
+     * @sharp-overload fn(iterable<T> $collection)
+     * @sharp-overload fn(iterable<T> $collection, IComparer<T>|null $comparer)
      */
     public function __construct(iterable|IComparer|null $collection = null, ?IComparer $comparer = null, private readonly ?string $of = null)
     {
@@ -139,7 +140,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
      * Removes the items that match, and returns how many they were.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      */
     public function removeWhere(?\Closure $match): int
     {
@@ -232,9 +233,9 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
      * Copies the items (or $count of them) into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array)
-     * @sharp-overload (T[] $array, int $index)
-     * @sharp-overload (T[] $array, int $index, int $count)
+     * @sharp-overload fn(T[] $array)
+     * @sharp-overload fn(T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index, int $count)
      */
     public function copyTo(?Array_ $array, int $index = 0, ?int $count = null): void
     {
@@ -367,6 +368,20 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
         $set = $this->comparable($other);
 
         return $set->Count === $this->Count && $this->isIn($set);
+    }
+
+    /**
+     * A comparer by which sets with the same items are equal.
+     *
+     * @return IEqualityComparer<SortedSet<T>>
+     */
+    public static function createSetComparer(): IEqualityComparer
+    {
+        /** @var IEqualityComparer<SortedSet<T>> */
+        return EqualityComparer::create(
+            static fn (mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
+            static fn (mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn (int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
+        );
     }
 
     /**

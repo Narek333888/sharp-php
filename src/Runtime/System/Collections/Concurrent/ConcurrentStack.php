@@ -41,8 +41,8 @@ class ConcurrentStack implements IProducerConsumerCollection, \JsonSerializable
 
     /**
      * @param iterable<T>|null $collection
-     * @sharp-overload ()
-     * @sharp-overload (iterable<T> $collection)
+     * @sharp-overload fn()
+     * @sharp-overload fn(iterable<T> $collection)
      */
     public function __construct(?iterable $collection = [], private readonly ?string $of = null)
     {
@@ -63,8 +63,8 @@ class ConcurrentStack implements IProducerConsumerCollection, \JsonSerializable
      * Adds elements (or $count of them from $startIndex on) at the top, the last one at last.
      *
      * @param Array_<T>|null $items
-     * @sharp-overload (T[] $items)
-     * @sharp-overload (T[] $items, int $startIndex, int $count)
+     * @sharp-overload fn(T[] $items)
+     * @sharp-overload fn(T[] $items, int $startIndex, int $count)
      */
     public function pushRange(?Array_ $items, int $startIndex = 0, ?int $count = null): void
     {
@@ -87,8 +87,8 @@ class ConcurrentStack implements IProducerConsumerCollection, \JsonSerializable
      * Removes elements from the top into an array (or $count of it from $startIndex on); returns how many.
      *
      * @param Array_<T>|null $items
-     * @sharp-overload (T[] $items)
-     * @sharp-overload (T[] $items, int $startIndex, int $count)
+     * @sharp-overload fn(T[] $items)
+     * @sharp-overload fn(T[] $items, int $startIndex, int $count)
      */
     public function tryPopRange(?Array_ $items, int $startIndex = 0, ?int $count = null): int
     {
@@ -161,7 +161,7 @@ class ConcurrentStack implements IProducerConsumerCollection, \JsonSerializable
      * Copies the elements, the one at the top first, into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

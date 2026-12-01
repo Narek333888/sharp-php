@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System\Collections\ObjectModel;
 
 use SharpPhp\Runtime\System\ArgumentNullException;
+use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
 use SharpPhp\Runtime\System\Collections\Generic\DictionaryMembers;
 use SharpPhp\Runtime\System\Collections\Generic\IDictionary;
 use SharpPhp\Runtime\System\Collections\Generic\IReadOnlyDictionary;
@@ -77,6 +78,20 @@ class ReadOnlyDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeria
     public function __construct(?IDictionary $dictionary, private readonly ?array $of = null)
     {
         $this->dictionary = $dictionary ?? throw new ArgumentNullException('dictionary');
+    }
+
+    /**
+     * A dictionary without entries.
+     *
+     * @sharp-property
+     * @return ReadOnlyDictionary<TKey, TValue>
+     */
+    public static function getEmpty(): self
+    {
+        /** @var Dictionary<TKey, TValue> $none */
+        $none = new Dictionary();
+
+        return new self($none);
     }
 
     /**

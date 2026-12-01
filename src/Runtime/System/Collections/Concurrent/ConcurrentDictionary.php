@@ -95,13 +95,13 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
      * @param iterable<mixed, mixed>|IEqualityComparer<TKey>|int|null $capacity
      * @param IEqualityComparer<TKey>|null $comparer
      * @param array{0: string, 1: string}|null $of key and value type specs
-     * @sharp-overload ()
-     * @sharp-overload (int $concurrencyLevel, int $capacity)
-     * @sharp-overload (iterable<KeyValuePair<TKey, TValue>> $collection)
-     * @sharp-overload (IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (int $concurrencyLevel, iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (int $concurrencyLevel, int $capacity, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $concurrencyLevel, int $capacity)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection)
+     * @sharp-overload fn(IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(int $concurrencyLevel, iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(int $concurrencyLevel, int $capacity, IEqualityComparer<TKey>|null $comparer)
      */
     public function __construct(iterable|IEqualityComparer|int|null $collection = [], iterable|IEqualityComparer|int|null $capacity = null, ?IEqualityComparer $comparer = null, private readonly ?array $of = null)
     {
@@ -161,8 +161,8 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
      * Removes the entry of a key, and gives its value; or removes an entry if it has that value.
      *
      * @param-out TValue|null $value
-     * @sharp-overload (TKey $key, out TValue $value)
-     * @sharp-overload (KeyValuePair<TKey, TValue> $item)
+     * @sharp-overload fn(TKey $key, out TValue $value)
+     * @sharp-overload fn(KeyValuePair<TKey, TValue> $item)
      */
     public function tryRemove(mixed $key, mixed &$value = null): bool
     {
@@ -205,9 +205,9 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
      * @template TArg
      * @param TKey $key
      * @param TArg $factoryArgument
-     * @sharp-overload (TKey $key, \Closure(TKey): TValue $valueFactory)
-     * @sharp-overload (TKey $key, TValue $value)
-     * @sharp-overload (TKey $key, \Closure(TKey, TArg): TValue $valueFactory, TArg $factoryArgument)
+     * @sharp-overload fn(TKey $key, \Closure(TKey): TValue $valueFactory)
+     * @sharp-overload fn(TKey $key, TValue $value)
+     * @sharp-overload fn(TKey $key, \Closure(TKey, TArg): TValue $valueFactory, TArg $factoryArgument)
      * @return TValue
      */
     public function getOrAdd(mixed $key, mixed $value, mixed $factoryArgument = null): mixed
@@ -227,9 +227,9 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
      * @param TKey $key
      * @param \Closure $updateValueFactory
      * @param TArg $factoryArgument
-     * @sharp-overload (TKey $key, \Closure(TKey): TValue $addValueFactory, \Closure(TKey, TValue): TValue $updateValueFactory)
-     * @sharp-overload (TKey $key, TValue $addValue, \Closure(TKey, TValue): TValue $updateValueFactory)
-     * @sharp-overload (TKey $key, \Closure(TKey, TArg): TValue $addValueFactory, \Closure(TKey, TValue, TArg): TValue $updateValueFactory, TArg $factoryArgument)
+     * @sharp-overload fn(TKey $key, \Closure(TKey): TValue $addValueFactory, \Closure(TKey, TValue): TValue $updateValueFactory)
+     * @sharp-overload fn(TKey $key, TValue $addValue, \Closure(TKey, TValue): TValue $updateValueFactory)
+     * @sharp-overload fn(TKey $key, \Closure(TKey, TArg): TValue $addValueFactory, \Closure(TKey, TValue, TArg): TValue $updateValueFactory, TArg $factoryArgument)
      * @return TValue
      */
     public function addOrUpdate(mixed $key, mixed $addValue, \Closure $updateValueFactory, mixed $factoryArgument = null): mixed

@@ -77,10 +77,10 @@ class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeriali
      * @param iterable<mixed, mixed>|IComparer<TKey>|null $dictionary entries to copy, or a comparer
      * @param IComparer<TKey>|null $comparer
      * @param array{0: string, 1: string}|null $of key and value type specs
-     * @sharp-overload ()
-     * @sharp-overload (IComparer<TKey>|null $comparer)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IComparer<TKey>|null $comparer)
      */
     public function __construct(iterable|IComparer|null $dictionary = null, ?IComparer $comparer = null, private readonly ?array $of = null)
     {
@@ -168,7 +168,7 @@ class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeriali
      * Copies the entries into an array, at an index of it.
      *
      * @param Array_<mixed>|null $array
-     * @sharp-overload (KeyValuePair<TKey, TValue>[] $array, int $index)
+     * @sharp-overload fn(KeyValuePair<TKey, TValue>[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

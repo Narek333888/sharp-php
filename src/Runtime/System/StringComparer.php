@@ -96,7 +96,7 @@ final class StringComparer implements IComparer, IEqualityComparer
     /**
      * Negative when $x sorts before $y, positive when after it, 0 when they are equal in this order.
      *
-     * @sharp-overload (string|null $x, string|null $y)
+     * @sharp-overload fn(string|null $x, string|null $y)
      */
     public function compare(mixed $x, mixed $y): int
     {
@@ -108,7 +108,7 @@ final class StringComparer implements IComparer, IEqualityComparer
     /**
      * Whether the two strings are equal.
      *
-     * @sharp-overload (string|null $x, string|null $y)
+     * @sharp-overload fn(string|null $x, string|null $y)
      */
     public function equals(mixed $x, mixed $y): bool
     {
@@ -118,7 +118,7 @@ final class StringComparer implements IComparer, IEqualityComparer
     /**
      * A hash code: the same one for equal strings.
      *
-     * @sharp-overload (string $obj)
+     * @sharp-overload fn(string $obj)
      */
     public function getHashCode(mixed $obj): int
     {

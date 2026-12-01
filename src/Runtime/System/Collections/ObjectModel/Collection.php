@@ -56,8 +56,8 @@ class Collection implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
 
     /**
      * @param iterable<T>|null $list
-     * @sharp-overload ()
-     * @sharp-overload (IList<T> $list)
+     * @sharp-overload fn()
+     * @sharp-overload fn(IList<T> $list)
      */
     public function __construct(?iterable $list = [], private readonly ?string $of = null)
     {
@@ -143,7 +143,7 @@ class Collection implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

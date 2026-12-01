@@ -225,7 +225,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      */
     public function remove(mixed $value, ?IEqualityComparer $equalityComparer = null): self
     {
-        $index = $this->position($value, $equalityComparer);
+        $index = $this->indexOf($value, 0, null, $equalityComparer);
 
         return $index < 0 ? $this : $this->removeAt($index);
     }
@@ -247,9 +247,9 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      *
      * @param iterable<T>|int $index
      * @param IEqualityComparer<T>|int|null $count
-     * @sharp-overload (int $index, int $count)
-     * @sharp-overload (iterable<T> $items)
-     * @sharp-overload (iterable<T> $items, IEqualityComparer<T>|null $equalityComparer)
+     * @sharp-overload fn(int $index, int $count)
+     * @sharp-overload fn(iterable<T> $items)
+     * @sharp-overload fn(iterable<T> $items, IEqualityComparer<T>|null $equalityComparer)
      * @return ImmutableList<T>
      */
     public function removeRange(iterable|int $index, IEqualityComparer|int|null $count = null): self
@@ -309,7 +309,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      */
     public function replace(mixed $oldValue, mixed $newValue, ?IEqualityComparer $equalityComparer = null): self
     {
-        $index = $this->position($oldValue, $equalityComparer);
+        $index = $this->indexOf($oldValue, 0, null, $equalityComparer);
 
         return $index < 0 ? throw new ArgumentException('Cannot find the old value', 'oldValue') : $this->setItem($index, $newValue);
     }
@@ -319,10 +319,10 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      *
      * @param \Closure|IComparer<T>|int|null $comparison
      * @param IComparer<T>|null $comparer
-     * @sharp-overload ()
-     * @sharp-overload (\Closure(T, T): int $comparison)
-     * @sharp-overload (IComparer<T>|null $comparer)
-     * @sharp-overload (int $index, int $count, IComparer<T>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(\Closure(T, T): int $comparison)
+     * @sharp-overload fn(IComparer<T>|null $comparer)
+     * @sharp-overload fn(int $index, int $count, IComparer<T>|null $comparer)
      * @return ImmutableList<T>
      */
     public function sort(\Closure|IComparer|int|null $comparison = null, int $count = 0, ?IComparer $comparer = null): self
@@ -421,35 +421,27 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
     }
 
     /**
-     * The index of the first element that matches, or -1.
+     * The index of the first element that matches (of $count ones from $startIndex on), or -1.
      *
-     * @param \Closure(T): bool $match
+     * @sharp-overload fn(\Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, \Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, int $count, \Closure(T): bool $match)
      */
-    public function findIndex(\Closure $match): int
+    public function findIndex(\Closure|int $match, \Closure|int|null $count = null, ?\Closure $predicate = null): int
     {
-        foreach ($this->items->keys() as $i => $item) {
-            if ($match($item)) {
-                return $i;
-            }
-        }
-
-        return -1;
+        return $this->toBuilder()->findIndex($match, $count, $predicate);
     }
 
     /**
-     * The index of the last element that matches, or -1.
+     * The index of the last element that matches (of $count ones up to $startIndex), or -1.
      *
-     * @param \Closure(T): bool $match
+     * @sharp-overload fn(\Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, \Closure(T): bool $match)
+     * @sharp-overload fn(int $startIndex, int $count, \Closure(T): bool $match)
      */
-    public function findLastIndex(\Closure $match): int
+    public function findLastIndex(\Closure|int $match, \Closure|int|null $count = null, ?\Closure $predicate = null): int
     {
-        foreach (array_reverse($this->items->keys(), true) as $i => $item) {
-            if ($match($item)) {
-                return $i;
-            }
-        }
-
-        return -1;
+        return $this->toBuilder()->findLastIndex($match, $count, $predicate);
     }
 
     /**
@@ -491,28 +483,20 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      */
     public function contains(mixed $value): bool
     {
-        return $this->position($value, null) >= 0;
+        return $this->indexOf($value) >= 0;
     }
 
     /**
-     * The index of the first element equal to $value, or -1.
+     * The index of the first element equal to $value (of $count ones from $index on), or -1.
      *
      * @param T $value
+     * @param IEqualityComparer<T>|null $equalityComparer
      */
-    public function indexOf(mixed $value): int
+    public function indexOf(mixed $value, int $index = 0, ?int $count = null, ?IEqualityComparer $equalityComparer = null): int
     {
-        return $this->position($value, null);
-    }
-
-    /**
-     * The index of the last element equal to $value, or -1.
-     *
-     * @param T $value
-     */
-    public function lastIndexOf(mixed $value): int
-    {
-        foreach (array_reverse($this->items->keys(), true) as $i => $item) {
-            if (Op::equals($item, $value)) {
+        Bounds::range($index, $count ?? 0, $this->items->count);
+        foreach (array_slice($this->items->keys(), $index, $count, true) as $i => $item) {
+            if ($equalityComparer === null ? Op::equals($item, $value) : $equalityComparer->equals($item, $value)) {
                 return $i;
             }
         }
@@ -521,41 +505,55 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
     }
 
     /**
-     * The index of $item in a sorted list, or the complement (~) of where it would be.
+     * The index of the last element equal to $value (of $count ones up to $index), or -1.
      *
-     * @param T $item
-     * @param IComparer<T>|null $comparer
+     * @param T $value
+     * @param IEqualityComparer<T>|null $equalityComparer
      */
-    public function binarySearch(mixed $item, ?IComparer $comparer = null): int
+    public function lastIndexOf(mixed $value, ?int $index = null, ?int $count = null, ?IEqualityComparer $equalityComparer = null): int
     {
-        return Ordering::search($this->items->keys(), 0, $this->items->count - 1, $item, $comparer);
+        $index ??= $this->items->count - 1;
+        $start = $index + 1 - ($count ?? $index + 1);
+        foreach (array_reverse(array_slice($this->items->keys(), $start, $index + 1 - $start, true), true) as $i => $item) {
+            if ($equalityComparer === null ? Op::equals($item, $value) : $equalityComparer->equals($item, $value)) {
+                return $i;
+            }
+        }
+
+        return -1;
+    }
+
+    /**
+     * The index of $item in a sorted list (or in $count elements of it from $index on), or the complement (~) of where it
+     * would be.
+     *
+     * @param IComparer<T>|null $comparer
+     * @sharp-overload fn(T $item)
+     * @sharp-overload fn(T $item, IComparer<T>|null $comparer)
+     * @sharp-overload fn(int $index, int $count, T $item, IComparer<T>|null $comparer)
+     */
+    public function binarySearch(mixed $item, mixed $count = null, mixed $value = null, ?IComparer $comparer = null): int
+    {
+        if (func_num_args() < 3) {
+            return Ordering::search($this->items->keys(), 0, $this->items->count - 1, $item, $count);
+        }
+        $index = is_int($item) ? $item : 0;
+        $length = is_int($count) ? $count : 0;
+        Bounds::range($index, $length, $this->items->count);
+
+        return Ordering::search($this->items->keys(), $index, $index + $length - 1, $value, $comparer);
     }
 
     /**
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array)
-     * @sharp-overload (T[] $array, int $arrayIndex)
+     * @sharp-overload fn(T[] $array)
+     * @sharp-overload fn(T[] $array, int $arrayIndex)
      */
     public function copyTo(?Array_ $array, int $arrayIndex = 0): void
     {
         Bounds::copyTo($this->items->keys(), $array, $arrayIndex);
-    }
-
-    /**
-     * @param T $value
-     * @param IEqualityComparer<T>|null $comparer
-     */
-    private function position(mixed $value, ?IEqualityComparer $comparer): int
-    {
-        foreach ($this->items->keys() as $i => $item) {
-            if ($comparer === null ? Op::equals($item, $value) : $comparer->equals($item, $value)) {
-                return $i;
-            }
-        }
-
-        return -1;
     }
 
     private function requireIndex(int $index): void

@@ -168,8 +168,8 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      * With more elements at the end.
      *
      * @param mixed ...$items
-     * @sharp-overload (iterable<T> $items)
-     * @sharp-overload (T ...$items)
+     * @sharp-overload fn(iterable<T> $items)
+     * @sharp-overload fn(T ...$items)
      * @return ImmutableArray<T>
      */
     public function addRange(mixed ...$items): self
@@ -217,7 +217,7 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      */
     public function remove(mixed $item, ?IEqualityComparer $equalityComparer = null): self
     {
-        $index = $this->indexOf($item, 0, $equalityComparer);
+        $index = $this->indexOf($item, 0, null, $equalityComparer);
 
         return $index < 0 ? $this : $this->removeAt($index);
     }
@@ -236,8 +236,8 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      * Without $length elements from an index on; or without the elements of a collection.
      *
      * @param iterable<T>|int $index
-     * @sharp-overload (int $index, int $length)
-     * @sharp-overload (iterable<T> $items)
+     * @sharp-overload fn(int $index, int $length)
+     * @sharp-overload fn(iterable<T> $items)
      * @return ImmutableArray<T>
      */
     public function removeRange(iterable|int $index, int $length = 0): self
@@ -300,7 +300,7 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      */
     public function replace(mixed $oldValue, mixed $newValue, ?IEqualityComparer $equalityComparer = null): self
     {
-        $index = $this->indexOf($oldValue, 0, $equalityComparer);
+        $index = $this->indexOf($oldValue, 0, null, $equalityComparer);
 
         return $index < 0 ? throw new ArgumentException('Cannot find the old value', 'oldValue') : $this->setItem($index, $newValue);
     }
@@ -310,10 +310,10 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      *
      * @param \Closure|IComparer<T>|int|null $comparison
      * @param IComparer<T>|null $comparer
-     * @sharp-overload ()
-     * @sharp-overload (\Closure(T, T): int $comparison)
-     * @sharp-overload (IComparer<T>|null $comparer)
-     * @sharp-overload (int $index, int $count, IComparer<T>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(\Closure(T, T): int $comparison)
+     * @sharp-overload fn(IComparer<T>|null $comparer)
+     * @sharp-overload fn(int $index, int $count, IComparer<T>|null $comparer)
      * @return ImmutableArray<T>
      */
     public function sort(\Closure|IComparer|int|null $comparison = null, int $count = 0, ?IComparer $comparer = null): self
@@ -359,19 +359,26 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      */
     public function contains(mixed $item, ?IEqualityComparer $equalityComparer = null): bool
     {
-        return $this->indexOf($item, 0, $equalityComparer) >= 0;
+        return $this->indexOf($item, 0, null, $equalityComparer) >= 0;
     }
 
     /**
-     * The index of the first element equal to $item, or -1.
+     * The index of the first element equal to $item (of $count ones from $startIndex on), or -1.
      *
      * @param T $item
+     * @param IEqualityComparer<T>|int|null $count
      * @param IEqualityComparer<T>|null $equalityComparer
+     * @sharp-overload fn(T $item)
+     * @sharp-overload fn(T $item, int $startIndex)
+     * @sharp-overload fn(T $item, int $startIndex, int $count)
+     * @sharp-overload fn(T $item, int $startIndex, IEqualityComparer<T>|null $equalityComparer)
+     * @sharp-overload fn(T $item, int $startIndex, int $count, IEqualityComparer<T>|null $equalityComparer)
      */
-    public function indexOf(mixed $item, int $startIndex = 0, ?IEqualityComparer $equalityComparer = null): int
+    public function indexOf(mixed $item, int $startIndex = 0, IEqualityComparer|int|null $count = null, ?IEqualityComparer $equalityComparer = null): int
     {
-        foreach (array_slice($this->all(), $startIndex, null, true) as $i => $existing) {
-            if ($equalityComparer === null ? Op::equals($existing, $item) : $equalityComparer->equals($existing, $item)) {
+        $comparer = $count instanceof IEqualityComparer ? $count : $equalityComparer;
+        foreach (array_slice($this->all(), $startIndex, is_int($count) ? $count : null, true) as $i => $existing) {
+            if ($comparer === null ? Op::equals($existing, $item) : $comparer->equals($existing, $item)) {
                 return $i;
             }
         }
@@ -380,14 +387,17 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
     }
 
     /**
-     * The index of the last element equal to $item, or -1.
+     * The index of the last element equal to $item (of $count ones up to $startIndex), or -1.
      *
      * @param T $item
+     * @param IEqualityComparer<T>|null $equalityComparer
      */
-    public function lastIndexOf(mixed $item): int
+    public function lastIndexOf(mixed $item, ?int $startIndex = null, ?int $count = null, ?IEqualityComparer $equalityComparer = null): int
     {
-        foreach (array_reverse($this->all(), true) as $i => $existing) {
-            if (Op::equals($existing, $item)) {
+        $startIndex ??= count($this->all()) - 1;
+        $start = $startIndex + 1 - ($count ?? $startIndex + 1);
+        foreach (array_reverse(array_slice($this->all(), $start, $startIndex + 1 - $start, true), true) as $i => $existing) {
+            if ($equalityComparer === null ? Op::equals($existing, $item) : $equalityComparer->equals($existing, $item)) {
                 return $i;
             }
         }
@@ -399,8 +409,8 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<T>|null $destination
-     * @sharp-overload (T[] $destination)
-     * @sharp-overload (T[] $destination, int $destinationIndex)
+     * @sharp-overload fn(T[] $destination)
+     * @sharp-overload fn(T[] $destination, int $destinationIndex)
      */
     public function copyTo(?Array_ $destination, int $destinationIndex = 0): void
     {

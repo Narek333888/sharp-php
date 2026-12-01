@@ -82,9 +82,9 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      *
      * @template TItem
      * @param mixed ...$items
-     * @sharp-overload (IEqualityComparer<TItem>|null $equalityComparer): ImmutableHashSet<TItem>
-     * @sharp-overload (TItem ...$items): ImmutableHashSet<TItem>
-     * @sharp-overload (IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): ImmutableHashSet<TItem>
+     * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer): ImmutableHashSet<TItem>
+     * @sharp-overload fn(TItem ...$items): ImmutableHashSet<TItem>
+     * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): ImmutableHashSet<TItem>
      * @return ImmutableHashSet<mixed>
      */
     public static function create(mixed ...$items): self
@@ -100,8 +100,8 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      * @template TItem
      * @param iterable<TItem>|IEqualityComparer<TItem>|null $items
      * @param iterable<TItem>|null $other
-     * @sharp-overload (iterable<TItem> $items)
-     * @sharp-overload (IEqualityComparer<TItem>|null $equalityComparer, iterable<TItem> $items)
+     * @sharp-overload fn(iterable<TItem> $items)
+     * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer, iterable<TItem> $items)
      * @return ImmutableHashSet<TItem>
      */
     public static function createRange(iterable|IEqualityComparer|null $items, ?iterable $other = null): self
@@ -259,6 +259,17 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
         $set = self::of($other ?? throw new ArgumentNullException('other'), $this->items->comparer);
 
         return $this->except($set)->union($set->except($this));
+    }
+
+    /**
+     * The same items, compared by another comparer.
+     *
+     * @param IEqualityComparer<T>|null $equalityComparer
+     * @return ImmutableHashSet<T>
+     */
+    public function withComparer(?IEqualityComparer $equalityComparer): self
+    {
+        return self::of($this, $equalityComparer);
     }
 
     /**

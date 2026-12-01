@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System\Collections\Generic;
 
 use SharpPhp\Runtime\Bounds;
+use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
 use SharpPhp\Runtime\System\Array_;
@@ -60,12 +61,12 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
     /**
      * @param iterable<T>|IEqualityComparer<T>|int|null $collection items, a comparer or an initial capacity
      * @param IEqualityComparer<T>|string|null $comparer
-     * @sharp-overload ()
-     * @sharp-overload (IEqualityComparer<T>|null $comparer)
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (int $capacity, IEqualityComparer<T>|null $comparer)
-     * @sharp-overload (iterable<T> $collection)
-     * @sharp-overload (iterable<T> $collection, IEqualityComparer<T>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(IEqualityComparer<T>|null $comparer)
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(int $capacity, IEqualityComparer<T>|null $comparer)
+     * @sharp-overload fn(iterable<T> $collection)
+     * @sharp-overload fn(iterable<T> $collection, IEqualityComparer<T>|null $comparer)
      */
     public function __construct(iterable|IEqualityComparer|int|null $collection = [], IEqualityComparer|string|null $comparer = null, ?string $of = null)
     {
@@ -133,7 +134,7 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
      * Removes the items that match, and returns how many they were.
      *
      * @param (\Closure(T): bool)|null $match
-     * @sharp-overload (\Closure(T): bool $match)
+     * @sharp-overload fn(\Closure(T): bool $match)
      */
     public function removeWhere(?\Closure $match): int
     {
@@ -186,9 +187,9 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
      * Copies the items (or $count of them) into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array)
-     * @sharp-overload (T[] $array, int $arrayIndex)
-     * @sharp-overload (T[] $array, int $arrayIndex, int $count)
+     * @sharp-overload fn(T[] $array)
+     * @sharp-overload fn(T[] $array, int $arrayIndex)
+     * @sharp-overload fn(T[] $array, int $arrayIndex, int $count)
      */
     public function copyTo(?Array_ $array, int $arrayIndex = 0, ?int $count = null): void
     {
@@ -365,6 +366,20 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
         $set = $this->comparable($other);
 
         return count($set->items) === count($this->items) && $this->missingIn($set) === 0;
+    }
+
+    /**
+     * A comparer by which sets with the same items are equal.
+     *
+     * @return IEqualityComparer<HashSet<T>>
+     */
+    public static function createSetComparer(): IEqualityComparer
+    {
+        /** @var IEqualityComparer<HashSet<T>> */
+        return EqualityComparer::create(
+            static fn (mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
+            static fn (mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn (int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
+        );
     }
 
     /**

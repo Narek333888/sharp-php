@@ -58,9 +58,9 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
 
     /**
      * @param iterable<mixed>|int|null $c
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (iterable<mixed> $c)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(iterable<mixed> $c)
      */
     public function __construct(iterable|int|null $c = [])
     {
@@ -153,10 +153,10 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
         return $this->list->indexOf($value, $startIndex, $count);
     }
 
-    /** The index of the last element equal to $value, or -1. */
-    public function lastIndexOf(mixed $value): int
+    /** The index of the last element equal to $value (of $count ones up to $startIndex), or -1. */
+    public function lastIndexOf(mixed $value, ?int $startIndex = null, ?int $count = null): int
     {
-        return $this->list->lastIndexOf($value);
+        return $this->list->lastIndexOf($value, $startIndex, $count);
     }
 
     /**
@@ -174,9 +174,9 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
      *
      * @param IComparer<mixed>|int|null $index
      * @param IComparer<mixed>|null $comparer
-     * @sharp-overload ()
-     * @sharp-overload (IComparer<mixed>|null $comparer)
-     * @sharp-overload (int $index, int $count, IComparer<mixed>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(IComparer<mixed>|null $comparer)
+     * @sharp-overload fn(int $index, int $count, IComparer<mixed>|null $comparer)
      */
     public function sort(IComparer|int|null $index = null, int $count = 0, ?IComparer $comparer = null): void
     {
@@ -207,8 +207,8 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<mixed>|null $array
-     * @sharp-overload (mixed[] $array)
-     * @sharp-overload (mixed[] $array, int $arrayIndex)
+     * @sharp-overload fn(mixed[] $array)
+     * @sharp-overload fn(mixed[] $array, int $arrayIndex)
      */
     public function copyTo(?Array_ $array, int $arrayIndex = 0): void
     {
@@ -219,8 +219,8 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
      * A new array of the elements (of a type).
      *
      * @return Array_<mixed>
-     * @sharp-overload (): mixed[]
-     * @sharp-overload (Type $type): mixed[]
+     * @sharp-overload fn(): mixed[]
+     * @sharp-overload fn(Type $type): mixed[]
      */
     public function toArray(?Type $type = null): Array_
     {

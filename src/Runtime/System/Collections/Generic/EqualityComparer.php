@@ -37,7 +37,7 @@ abstract class EqualityComparer implements IEqualityComparer
      *
      * @param \Closure(T, T): bool $equals
      * @param \Closure(T): int|null $getHashCode
-     * @sharp-overload (\Closure(T, T): bool $equals, \Closure(T): int $getHashCode = null)
+     * @sharp-overload fn(\Closure(T, T): bool $equals, \Closure(T): int $getHashCode = null)
      * @return EqualityComparer<T>
      */
     public static function create(\Closure $equals, ?\Closure $getHashCode = null): self

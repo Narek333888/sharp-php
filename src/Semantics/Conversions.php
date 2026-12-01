@@ -296,6 +296,11 @@ final class Conversions
         if ($this->sameType($from, $to)) {
             return true;
         }
+        // KeyValuePair<string, int> where a KeyValuePair<K, V> of unknown K and V is expected.
+        if ($from->kind === 'class' && $to->kind === 'class' && $from->class === $to->class && $to->args !== [] && count($from->args) === count($to->args)
+            && array_filter($to->args, fn (Type $arg, int $i): bool => !$this->argumentConverts($from->args[$i], $arg, null), ARRAY_FILTER_USE_BOTH) === []) {
+            return true;
+        }
         if ($variance === null || !$this->isReferenceType($from) || !$this->isReferenceType($to)) {
             return false;
         }

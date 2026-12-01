@@ -54,10 +54,10 @@ class PriorityQueue implements \Countable
      * @param IComparer<TPriority>|int|null $comparer a comparer, or an initial capacity
      * @param IComparer<TPriority>|null $other
      * @param array{0: string, 1: string}|null $of
-     * @sharp-overload ()
-     * @sharp-overload (int $initialCapacity)
-     * @sharp-overload (IComparer<TPriority>|null $comparer)
-     * @sharp-overload (int $initialCapacity, IComparer<TPriority>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $initialCapacity)
+     * @sharp-overload fn(IComparer<TPriority>|null $comparer)
+     * @sharp-overload fn(int $initialCapacity, IComparer<TPriority>|null $comparer)
      */
     public function __construct(IComparer|int|null $comparer = null, ?IComparer $other = null, private readonly ?array $of = null)
     {

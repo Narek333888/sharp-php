@@ -46,9 +46,9 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
 
     /**
      * @param iterable<T>|int|null $collection elements to push, or an initial capacity
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (iterable<T> $collection)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(iterable<T> $collection)
      */
     public function __construct(iterable|int|null $collection = [], private readonly ?string $of = null)
     {
@@ -160,7 +160,7 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
      * Copies the elements, the one at the top first, into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $arrayIndex)
+     * @sharp-overload fn(T[] $array, int $arrayIndex)
      */
     public function copyTo(?Array_ $array, int $arrayIndex): void
     {

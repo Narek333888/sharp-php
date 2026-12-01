@@ -47,8 +47,8 @@ class ObservableCollection extends Collection implements INotifyCollectionChange
 
     /**
      * @param iterable<T>|null $collection
-     * @sharp-overload ()
-     * @sharp-overload (iterable<T> $collection)
+     * @sharp-overload fn()
+     * @sharp-overload fn(iterable<T> $collection)
      */
     public function __construct(?iterable $collection = [], ?string $of = null)
     {

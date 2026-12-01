@@ -123,8 +123,8 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
      * @template TNewValue
      * @param iterable<KeyValuePair<TNewKey, TNewValue>>|IComparer<TNewKey>|null $items
      * @param iterable<KeyValuePair<TNewKey, TNewValue>>|null $other
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $items)
-     * @sharp-overload (IComparer<TNewKey>|null $keyComparer, iterable<KeyValuePair<TNewKey, TNewValue>> $items)
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $items)
+     * @sharp-overload fn(IComparer<TNewKey>|null $keyComparer, iterable<KeyValuePair<TNewKey, TNewValue>> $items)
      * @return ImmutableSortedDictionary<TNewKey, TNewValue>
      */
     public static function createRange(iterable|IComparer|null $items, ?iterable $other = null): self
@@ -144,10 +144,10 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
      * @param iterable<mixed>|null $source
      * @param IComparer<TNewKey>|null $keyComparer
      * @sharp-extension
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $source): ImmutableSortedDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $source, IComparer<TNewKey>|null $keyComparer): ImmutableSortedDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector): ImmutableSortedDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector, IComparer<TNewKey>|null $keyComparer): ImmutableSortedDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source): ImmutableSortedDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source, IComparer<TNewKey>|null $keyComparer): ImmutableSortedDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector): ImmutableSortedDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector, IComparer<TNewKey>|null $keyComparer): ImmutableSortedDictionary<TNewKey, TNewValue>
      * @phpstan-return ImmutableSortedDictionary<mixed, mixed>
      */
     public static function toImmutableSortedDictionary(?iterable $source, \Closure|IComparer|null $keySelector = null, ?\Closure $elementSelector = null, ?IComparer $keyComparer = null): self

@@ -20,10 +20,13 @@ trait CollectionMembers
     /**
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
+     *
+     * @sharp-return int
+     * @return int<0, max>
      */
     public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? $this->Count : Enumerable::count($this, $predicate);
+        return $predicate === null ? max(0, $this->Count) : Enumerable::count($this, $predicate);
     }
 
     /**

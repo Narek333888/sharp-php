@@ -104,9 +104,9 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
      *
      * @template TItem
      * @param mixed ...$items
-     * @sharp-overload (IComparer<TItem>|null $comparer): ImmutableSortedSet<TItem>
-     * @sharp-overload (TItem ...$items): ImmutableSortedSet<TItem>
-     * @sharp-overload (IComparer<TItem>|null $comparer, TItem ...$items): ImmutableSortedSet<TItem>
+     * @sharp-overload fn(IComparer<TItem>|null $comparer): ImmutableSortedSet<TItem>
+     * @sharp-overload fn(TItem ...$items): ImmutableSortedSet<TItem>
+     * @sharp-overload fn(IComparer<TItem>|null $comparer, TItem ...$items): ImmutableSortedSet<TItem>
      * @return ImmutableSortedSet<mixed>
      */
     public static function create(mixed ...$items): self
@@ -122,8 +122,8 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
      * @template TItem
      * @param iterable<TItem>|IComparer<TItem>|null $items
      * @param iterable<TItem>|null $other
-     * @sharp-overload (iterable<TItem> $items)
-     * @sharp-overload (IComparer<TItem>|null $comparer, iterable<TItem> $items)
+     * @sharp-overload fn(iterable<TItem> $items)
+     * @sharp-overload fn(IComparer<TItem>|null $comparer, iterable<TItem> $items)
      * @return ImmutableSortedSet<TItem>
      */
     public static function createRange(iterable|IComparer|null $items, ?iterable $other = null): self

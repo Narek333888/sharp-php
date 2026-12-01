@@ -31,13 +31,17 @@ trait EnumerableMethods
         return $this;
     }
 
-    /** @return iterable<T> */
+    /**
+     * @param \Closure(T, int): mixed $predicate
+     * @return iterable<T>
+     */
     public function where(\Closure $predicate): iterable
     {
         return Enumerable::where($this, $predicate);
     }
 
     /**
+     * @param \Closure(T): mixed $keySelector
      * @param IComparer<mixed>|null $comparer
      * @return T|null
      */
@@ -47,6 +51,7 @@ trait EnumerableMethods
     }
 
     /**
+     * @param \Closure(T): mixed $keySelector
      * @param IComparer<mixed>|null $comparer
      * @return T|null
      */
@@ -56,6 +61,7 @@ trait EnumerableMethods
     }
 
     /**
+     * @param \Closure(T): mixed $keySelector
      * @param IEqualityComparer<mixed>|null $comparer
      * @return iterable<T>
      */
@@ -70,13 +76,21 @@ trait EnumerableMethods
         return Enumerable::chunk($this, $size);
     }
 
-    /** @return iterable<mixed> */
+    /**
+     * @template TResult
+     * @param \Closure(T, int): TResult $selector
+     * @return iterable<TResult>
+     */
     public function select(\Closure $selector): iterable
     {
         return Enumerable::select($this, $selector);
     }
 
-    /** @return iterable<mixed> */
+    /**
+     * @param \Closure(T, int): mixed $selector
+     * @param (\Closure(T, mixed): mixed)|null $resultSelector
+     * @return iterable<mixed>
+     */
     public function selectMany(\Closure $selector, ?\Closure $resultSelector = null): iterable
     {
         return Enumerable::selectMany($this, $selector, $resultSelector);
@@ -88,7 +102,11 @@ trait EnumerableMethods
         return Enumerable::any($this->sequence(), $predicate);
     }
 
-    /** source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements. */
+    /**
+     * source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements.
+     *
+     * @param \Closure(T): mixed $predicate
+     */
     public function all(\Closure $predicate): bool
     {
         return Enumerable::all($this->sequence(), $predicate);
@@ -176,6 +194,7 @@ trait EnumerableMethods
     }
 
     /**
+     * @param (\Closure(T): mixed)|null $keySelector
      * @param IComparer<mixed>|null $comparer
      * @return IOrderedEnumerable<T>
      */
@@ -185,6 +204,7 @@ trait EnumerableMethods
     }
 
     /**
+     * @param (\Closure(T): mixed)|null $keySelector
      * @param IComparer<mixed>|null $comparer
      * @return IOrderedEnumerable<T>
      */
@@ -217,13 +237,19 @@ trait EnumerableMethods
         return Enumerable::skip($this, $count);
     }
 
-    /** @return iterable<T> */
+    /**
+     * @param \Closure(T, int): mixed $predicate
+     * @return iterable<T>
+     */
     public function takeWhile(\Closure $predicate): iterable
     {
         return Enumerable::takeWhile($this, $predicate);
     }
 
-    /** @return iterable<T> */
+    /**
+     * @param \Closure(T, int): mixed $predicate
+     * @return iterable<T>
+     */
     public function skipWhile(\Closure $predicate): iterable
     {
         return Enumerable::skipWhile($this, $predicate);
@@ -271,6 +297,7 @@ trait EnumerableMethods
     }
 
     /**
+     * @param \Closure(T): mixed $keySelector
      * @param IEqualityComparer<mixed>|null $comparer
      * @return iterable<IGrouping<mixed, T>>
      */

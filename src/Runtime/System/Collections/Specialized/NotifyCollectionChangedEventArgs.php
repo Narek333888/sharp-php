@@ -35,12 +35,12 @@ class NotifyCollectionChangedEventArgs
 
     /**
      * @param NotifyCollectionChangedAction $Action
-     * @sharp-overload (NotifyCollectionChangedAction $action)
-     * @sharp-overload (NotifyCollectionChangedAction $action, mixed $changedItem)
-     * @sharp-overload (NotifyCollectionChangedAction $action, mixed $changedItem, int $index)
-     * @sharp-overload (NotifyCollectionChangedAction $action, mixed $newItem, mixed $oldItem)
-     * @sharp-overload (NotifyCollectionChangedAction $action, mixed $newItem, mixed $oldItem, int $index)
-     * @sharp-overload (NotifyCollectionChangedAction $action, mixed $changedItem, int $index, int $oldIndex)
+     * @sharp-overload fn(NotifyCollectionChangedAction $action)
+     * @sharp-overload fn(NotifyCollectionChangedAction $action, mixed $changedItem)
+     * @sharp-overload fn(NotifyCollectionChangedAction $action, mixed $changedItem, int $index)
+     * @sharp-overload fn(NotifyCollectionChangedAction $action, mixed $newItem, mixed $oldItem)
+     * @sharp-overload fn(NotifyCollectionChangedAction $action, mixed $newItem, mixed $oldItem, int $index)
+     * @sharp-overload fn(NotifyCollectionChangedAction $action, mixed $changedItem, int $index, int $oldIndex)
      */
     public function __construct(public readonly NotifyCollectionChangedAction $Action, mixed $item = null, mixed $other = null, int $index = -1)
     {

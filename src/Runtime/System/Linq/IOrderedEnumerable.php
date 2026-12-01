@@ -53,8 +53,8 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      * @template TKey
      * @param (\Closure(T): TKey)|null $keySelector
      * @param IComparer<TKey>|null $comparer
-     * @sharp-overload (\Closure(T): TKey $keySelector)
-     * @sharp-overload (\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(\Closure(T): TKey $keySelector)
+     * @sharp-overload fn(\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
      * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<T>
      */
@@ -69,8 +69,8 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      * @template TKey
      * @param (\Closure(T): TKey)|null $keySelector
      * @param IComparer<TKey>|null $comparer
-     * @sharp-overload (\Closure(T): TKey $keySelector)
-     * @sharp-overload (\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(\Closure(T): TKey $keySelector)
+     * @sharp-overload fn(\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
      * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<T>
      */

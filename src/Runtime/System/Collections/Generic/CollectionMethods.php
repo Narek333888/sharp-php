@@ -89,7 +89,7 @@ final class CollectionMethods
      * @template T
      * @param iterable<T> $collection
      * @param Array_<T>|null $array
-     * @sharp-overload (iterable<T> $collection, T[] $array, int $arrayIndex)
+     * @sharp-overload fn(iterable<T> $collection, T[] $array, int $arrayIndex)
      */
     public static function copyTo(iterable $collection, ?Array_ $array, int $arrayIndex): void
     {

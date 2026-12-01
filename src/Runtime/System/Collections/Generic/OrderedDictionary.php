@@ -87,14 +87,14 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
      * @param iterable<mixed, mixed>|IEqualityComparer<TKey>|int|null $dictionary entries to copy, a comparer or an initial capacity
      * @param IEqualityComparer<TKey>|null $comparer
      * @param array{0: string, 1: string}|null $of key and value type specs
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (int $capacity, IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary, IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (iterable<KeyValuePair<TKey, TValue>> $collection)
-     * @sharp-overload (iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(int $capacity, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
      */
     public function __construct(iterable|IEqualityComparer|int|null $dictionary = null, ?IEqualityComparer $comparer = null, private readonly ?array $of = null)
     {
@@ -130,8 +130,8 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
      * @param TKey $key
      * @param TValue $value
      * @param-out int $index
-     * @sharp-overload (TKey $key, TValue $value)
-     * @sharp-overload (TKey $key, TValue $value, out int $index)
+     * @sharp-overload fn(TKey $key, TValue $value)
+     * @sharp-overload fn(TKey $key, TValue $value, out int $index)
      */
     public function tryAdd(mixed $key, mixed $value, mixed &$index = null): bool
     {
@@ -213,8 +213,8 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
     /**
      * Replaces the value (or the key and the value) at an index.
      *
-     * @sharp-overload (int $index, TValue $value)
-     * @sharp-overload (int $index, TKey $key, TValue $value)
+     * @sharp-overload fn(int $index, TValue $value)
+     * @sharp-overload fn(int $index, TKey $key, TValue $value)
      */
     public function setAt(int $index, mixed $key, mixed $value = null): void
     {
@@ -243,8 +243,8 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
      *
      * @param TKey $key
      * @param-out TValue|null $value
-     * @sharp-overload (TKey $key)
-     * @sharp-overload (TKey $key, out TValue $value)
+     * @sharp-overload fn(TKey $key)
+     * @sharp-overload fn(TKey $key, out TValue $value)
      */
     public function remove(mixed $key, mixed &$value = null): bool
     {
@@ -270,8 +270,8 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
      * @param TKey $key
      * @param-out TValue|null $value
      * @param-out int $index
-     * @sharp-overload (TKey $key, out TValue $value)
-     * @sharp-overload (TKey $key, out TValue $value, out int $index)
+     * @sharp-overload fn(TKey $key, out TValue $value)
+     * @sharp-overload fn(TKey $key, out TValue $value, out int $index)
      */
     public function tryGetValue(mixed $key, mixed &$value, mixed &$index = null): bool
     {

@@ -91,12 +91,12 @@ class SortedList implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @param iterable<mixed, mixed>|IComparer<TKey>|int|null $dictionary entries to copy, a comparer or an initial capacity
      * @param IComparer<TKey>|null $comparer
      * @param array{0: string, 1: string}|null $of key and value type specs
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (IComparer<TKey>|null $comparer)
-     * @sharp-overload (int $capacity, IComparer<TKey>|null $comparer)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(int $capacity, IComparer<TKey>|null $comparer)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IComparer<TKey>|null $comparer)
      */
     public function __construct(iterable|IComparer|int|null $dictionary = null, ?IComparer $comparer = null, private readonly ?array $of = null)
     {

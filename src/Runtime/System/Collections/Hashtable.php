@@ -75,15 +75,19 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
 
     /**
      * @param IDictionary<mixed, mixed>|self|IEqualityComparer<mixed>|int|null $d entries to copy, a comparer or an initial capacity
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (IEqualityComparer<mixed>|null $equalityComparer)
-     * @sharp-overload (Hashtable $d)
-     * @sharp-overload (IDictionary<mixed, mixed> $d)
+     * @param IEqualityComparer<mixed>|null $equalityComparer
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(IEqualityComparer<mixed>|null $equalityComparer)
+     * @sharp-overload fn(Hashtable $d)
+     * @sharp-overload fn(IDictionary<mixed, mixed> $d)
+     * @sharp-overload fn(int $capacity, IEqualityComparer<mixed>|null $equalityComparer)
+     * @sharp-overload fn(Hashtable $d, IEqualityComparer<mixed>|null $equalityComparer)
+     * @sharp-overload fn(IDictionary<mixed, mixed> $d, IEqualityComparer<mixed>|null $equalityComparer)
      */
-    public function __construct(IDictionary|self|IEqualityComparer|int|null $d = null)
+    public function __construct(IDictionary|self|IEqualityComparer|int|null $d = null, ?IEqualityComparer $equalityComparer = null)
     {
-        $this->entries = new Dictionary($d instanceof IEqualityComparer ? $d : null);
+        $this->entries = new Dictionary($d instanceof IEqualityComparer ? $d : $equalityComparer);
         foreach ($d instanceof \Traversable ? $d : [] as $entry) {
             $this->entries->add($entry->Key, $entry->Value);
         }

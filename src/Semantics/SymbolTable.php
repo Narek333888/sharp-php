@@ -838,14 +838,14 @@ final class SymbolTable
     }
 
     /**
-     * The overloads that a docblock declares, parameters and result: "@sharp-overload (int $index, T $item): bool". The
+     * The overloads that a docblock declares, parameters and result: "@sharp-overload fn(int $index, T $item): bool". The
      * parameters stand for those of the PHP method in the same order.
      *
      * @return list<array{0: list<ParameterSymbol>, 1: ?Type}>
      */
     private function docOverloads(\ReflectionFunctionAbstract $method, TypeSymbol $self): array
     {
-        if (preg_match_all('/@sharp-overload\s+\((?<params>(?:[^()\r\n]|\((?&params)\))*)\)(?:\s*:\s*(?<type>[^\r\n*]+))?/', (string) $method->getDocComment(), $m, PREG_SET_ORDER) < 1) {
+        if (preg_match_all('/@sharp-overload\s+fn\((?<params>(?:[^()\r\n]|\((?&params)\))*)\)(?:\s*:\s*(?<type>[^\r\n*]+))?/', (string) $method->getDocComment(), $m, PREG_SET_ORDER) < 1) {
             return [];
         }
         $names = array_map(static fn (\ReflectionParameter $p): string => $p->getName(), $method->getParameters());

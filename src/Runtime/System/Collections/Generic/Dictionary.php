@@ -91,14 +91,14 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @param iterable<mixed, mixed>|IEqualityComparer<TKey>|int|null $collection pairs, or key => value; a comparer or an initial capacity
      * @param IEqualityComparer<TKey>|array{0: string, 1: string}|null $comparer
      * @param array{0: string, 1: string}|null $of key and value type specs
-     * @sharp-overload ()
-     * @sharp-overload (int $capacity)
-     * @sharp-overload (IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (int $capacity, IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary)
-     * @sharp-overload (IDictionary<TKey, TValue> $dictionary, IEqualityComparer<TKey>|null $comparer)
-     * @sharp-overload (iterable<KeyValuePair<TKey, TValue>> $collection)
-     * @sharp-overload (iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(int $capacity, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
      */
     public function __construct(iterable|IEqualityComparer|int|null $collection = [], IEqualityComparer|array|null $comparer = null, ?array $of = null)
     {
@@ -186,8 +186,8 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      *
      * @param TKey $key
      * @param-out TValue|null $value
-     * @sharp-overload (TKey $key)
-     * @sharp-overload (TKey $key, out TValue $value)
+     * @sharp-overload fn(TKey $key)
+     * @sharp-overload fn(TKey $key, out TValue $value)
      */
     public function remove(mixed $key, mixed &$value = null): bool
     {

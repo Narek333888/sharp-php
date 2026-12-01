@@ -37,7 +37,7 @@ interface IProducerConsumerCollection extends \IteratorAggregate, \Countable
      * Copies the elements into an array, at an index of it.
      *
      * @param Array_<T>|null $array
-     * @sharp-overload (T[] $array, int $index)
+     * @sharp-overload fn(T[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void;
 

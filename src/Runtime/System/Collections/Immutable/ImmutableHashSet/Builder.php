@@ -6,6 +6,7 @@ namespace SharpPhp\Runtime\System\Collections\Immutable\ImmutableHashSet;
 
 use SharpPhp\Runtime\HashItems;
 use SharpPhp\Runtime\System\Collections\Generic\HashSet;
+use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
 use SharpPhp\Runtime\System\Collections\Immutable\ImmutableHashSet;
 
 /**
@@ -18,6 +19,15 @@ use SharpPhp\Runtime\System\Collections\Immutable\ImmutableHashSet;
  */
 final class Builder extends HashSet
 {
+    /**
+     * What decides which items are equal.
+     *
+     * @var IEqualityComparer<T>
+     */
+    public IEqualityComparer $KeyComparer {
+        get => $this->Comparer;
+    }
+
     /**
      * @internal
      * @param HashItems<T, null> $items

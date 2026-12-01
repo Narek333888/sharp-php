@@ -47,6 +47,30 @@ final class Builder extends SortedDictionary
     }
 
     /**
+     * Removes the entries of some keys.
+     *
+     * @param iterable<TKey> $keys
+     */
+    public function removeRange(iterable $keys): void
+    {
+        foreach ($keys as $key) {
+            $this->remove($key);
+        }
+    }
+
+    /**
+     * The value of a key, or a default value when it is not there.
+     *
+     * @param TKey $key
+     * @param TValue|null $defaultValue
+     * @return TValue|null
+     */
+    public function getValueOrDefault(mixed $key, mixed $defaultValue = null): mixed
+    {
+        return $this->tryGetValue($key, $value) ? $value : $defaultValue;
+    }
+
+    /**
      * Adds entries; ArgumentException when a key has another value.
      *
      * @param iterable<KeyValuePair<TKey, TValue>> $items

@@ -121,8 +121,8 @@ final class ImmutableDictionary implements IReadOnlyDictionary, \JsonSerializabl
      * @template TNewValue
      * @param iterable<KeyValuePair<TNewKey, TNewValue>>|IEqualityComparer<TNewKey>|null $items
      * @param iterable<KeyValuePair<TNewKey, TNewValue>>|null $other
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $items)
-     * @sharp-overload (IEqualityComparer<TNewKey>|null $keyComparer, iterable<KeyValuePair<TNewKey, TNewValue>> $items)
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $items)
+     * @sharp-overload fn(IEqualityComparer<TNewKey>|null $keyComparer, iterable<KeyValuePair<TNewKey, TNewValue>> $items)
      * @return ImmutableDictionary<TNewKey, TNewValue>
      */
     public static function createRange(iterable|IEqualityComparer|null $items, ?iterable $other = null): self
@@ -142,12 +142,12 @@ final class ImmutableDictionary implements IReadOnlyDictionary, \JsonSerializabl
      * @param iterable<mixed>|null $source
      * @param IEqualityComparer<TNewKey>|null $keyComparer
      * @sharp-extension
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $source): ImmutableDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<KeyValuePair<TNewKey, TNewValue>> $source, IEqualityComparer<TNewKey>|null $keyComparer): ImmutableDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector): ImmutableDictionary<TNewKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, IEqualityComparer<TNewKey>|null $keyComparer): ImmutableDictionary<TNewKey, TSource>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector): ImmutableDictionary<TNewKey, TNewValue>
-     * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector, IEqualityComparer<TNewKey>|null $keyComparer): ImmutableDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source): ImmutableDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source, IEqualityComparer<TNewKey>|null $keyComparer): ImmutableDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector): ImmutableDictionary<TNewKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, IEqualityComparer<TNewKey>|null $keyComparer): ImmutableDictionary<TNewKey, TSource>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector): ImmutableDictionary<TNewKey, TNewValue>
+     * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TNewKey $keySelector, \Closure(TSource): TNewValue $elementSelector, IEqualityComparer<TNewKey>|null $keyComparer): ImmutableDictionary<TNewKey, TNewValue>
      * @phpstan-return ImmutableDictionary<mixed, mixed>
      */
     public static function toImmutableDictionary(?iterable $source, \Closure|IEqualityComparer|null $keySelector = null, \Closure|IEqualityComparer|null $elementSelector = null, ?IEqualityComparer $keyComparer = null): self

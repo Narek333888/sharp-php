@@ -1566,6 +1566,10 @@ trait EmitsMembers
         if (!$runtime && !in_array($member->params[0]->modifier ?? null, ['ref', 'in', 'out'], true)) {
             $target = $this->copied($target);
         }
+        if ($runtime && $target->type->isString() && ($member->params[0] ?? null)?->type->kind === 'iterable') {
+            // "text".ToImmutableHashSet(): of its chars.
+            $target = Emitted::value($this->runtime('System\\String_') . '::chars(' . $target->code . ')', Type::iterable(Type::char())->withNullable($target->type->nullable));
+        }
         $params = array_slice($member->params, 1);
         $subst = [];
         if ($member->typeParams !== [] && isset($member->params[0])) {
@@ -1911,7 +1915,7 @@ trait EmitsMembers
 
             // A value-type out variable of a runtime method gets its default when the method leaves it
             // null (TryGetValue of a missing key gives 0, as in C#).
-            if ($runtime && $arg->modifier === 'out' && !$value->type->nullable && in_array($value->type->kind, ['int', 'float', 'bool', 'char'], true) && str_starts_with($value->code, '$')) {
+            if ($runtime && $arg->modifier === 'out' && !$value->type->nullable && $this->isValueType($value->type) && !$this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
                 $outDefaults[] = [$value->code, $this->defaultValue($value->type->withNullable(false))->code];
             }
 

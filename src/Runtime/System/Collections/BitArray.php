@@ -56,12 +56,12 @@ final class BitArray implements \ArrayAccess, \IteratorAggregate, \Countable, \J
 
     /**
      * @param Array_<mixed>|self|int|null $length a number of bits; or bools, bytes or ints that give them
-     * @sharp-overload (int $length)
-     * @sharp-overload (int $length, bool $defaultValue)
-     * @sharp-overload (bool[] $values)
-     * @sharp-overload (byte[] $bytes)
-     * @sharp-overload (int[] $values)
-     * @sharp-overload (BitArray $bits)
+     * @sharp-overload fn(int $length)
+     * @sharp-overload fn(int $length, bool $defaultValue)
+     * @sharp-overload fn(bool[] $values)
+     * @sharp-overload fn(byte[] $bytes)
+     * @sharp-overload fn(int[] $values)
+     * @sharp-overload fn(BitArray $bits)
      */
     public function __construct(Array_|self|int|null $length, bool $defaultValue = false)
     {
@@ -186,7 +186,7 @@ final class BitArray implements \ArrayAccess, \IteratorAggregate, \Countable, \J
      * Copies the bits into an array of bools, bytes or ints, at an index of it.
      *
      * @param Array_<mixed>|null $array
-     * @sharp-overload (mixed[] $array, int $index)
+     * @sharp-overload fn(mixed[] $array, int $index)
      */
     public function copyTo(?Array_ $array, int $index): void
     {

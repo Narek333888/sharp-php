@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Collections\Concurrent;
 
+use SharpPhp\Runtime\Sequence;
 use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
 use SharpPhp\Runtime\System\Collections\Generic\CollectionMembers;
 use SharpPhp\Runtime\System\IDisposable;
 use SharpPhp\Runtime\System\InvalidOperationException;
 use SharpPhp\Runtime\System\ObjectDisposedException;
+use SharpPhp\Runtime\System\Threading\CancellationToken;
 use SharpPhp\Runtime\TypeName;
 
 /**
@@ -63,10 +65,10 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
 
     /**
      * @param IProducerConsumerCollection<T>|int|null $collection what keeps the elements, or the capacity
-     * @sharp-overload ()
-     * @sharp-overload (int $boundedCapacity)
-     * @sharp-overload (IProducerConsumerCollection<T> $collection)
-     * @sharp-overload (IProducerConsumerCollection<T> $collection, int $boundedCapacity)
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $boundedCapacity)
+     * @sharp-overload fn(IProducerConsumerCollection<T> $collection)
+     * @sharp-overload fn(IProducerConsumerCollection<T> $collection, int $boundedCapacity)
      */
     public function __construct(IProducerConsumerCollection|int|null $collection = null, ?int $boundedCapacity = null, private readonly ?string $of = null)
     {
@@ -86,8 +88,9 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
      *
      * @param T $item
      */
-    public function add(mixed $item): void
+    public function add(mixed $item, ?CancellationToken $cancellationToken = null): void
     {
+        $cancellationToken?->throwIfCancellationRequested();
         if (!$this->tryAdd($item)) {
             throw new InvalidOperationException('The collection is full, and no other thread could take an element.');
         }
@@ -98,8 +101,9 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
      *
      * @param T $item
      */
-    public function tryAdd(mixed $item, int $millisecondsTimeout = 0): bool
+    public function tryAdd(mixed $item, int $millisecondsTimeout = 0, ?CancellationToken $cancellationToken = null): bool
     {
+        $cancellationToken?->throwIfCancellationRequested();
         $this->assertNotDisposed();
         if ($this->complete) {
             throw new InvalidOperationException('The collection has been marked as complete with regards to additions.');
@@ -113,8 +117,9 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
      *
      * @return T
      */
-    public function take(): mixed
+    public function take(?CancellationToken $cancellationToken = null): mixed
     {
+        $cancellationToken?->throwIfCancellationRequested();
         if (!$this->tryTake($item)) {
             throw new InvalidOperationException($this->complete
                 ? 'The collection argument is empty and has been marked as complete with regards to additions.'
@@ -129,8 +134,9 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
      *
      * @param-out T|null $item
      */
-    public function tryTake(mixed &$item, int $millisecondsTimeout = 0): bool
+    public function tryTake(mixed &$item, int $millisecondsTimeout = 0, ?CancellationToken $cancellationToken = null): bool
     {
+        $cancellationToken?->throwIfCancellationRequested();
         $this->assertNotDisposed();
 
         return $this->elements->tryTake($item);
@@ -148,10 +154,10 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
      *
      * @return iterable<T>
      */
-    public function getConsumingEnumerable(): iterable
+    public function getConsumingEnumerable(?CancellationToken $cancellationToken = null): iterable
     {
-        return new \SharpPhp\Runtime\Sequence(function (): \Generator {
-            while ($this->tryTake($item)) {
+        return new Sequence(function () use ($cancellationToken): \Generator {
+            while ($this->tryTake($item, 0, $cancellationToken)) {
                 yield $item;
             }
             if (!$this->complete) {
