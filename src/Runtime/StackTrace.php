@@ -14,14 +14,14 @@ use SharpPhp\Paths;
  */
 final class StackTrace
 {
-    /** @var array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}> generated PHP file (with "/" separators) => map */
+    /** @var array<string, array{source: string, lines: array<int, int>, names?: array<string, string>, sources?: list<string>}> generated PHP file (with "/" separators) => map */
     private readonly array $sourceMap;
 
     /** @var array<string, string> "class::method" => C# name */
     private array $names = [];
 
     /**
-     * @param array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}> $sourceMap absolute PHP file => map
+     * @param array<string, array{source: string, lines: array<int, int>, names?: array<string, string>, sources?: list<string>}> $sourceMap absolute PHP file => map
      */
     public function __construct(array $sourceMap = [])
     {
@@ -94,7 +94,10 @@ final class StackTrace
             }
         }
 
-        return [$entry['source'], $sourceLine ?? 0];
+        // Code of another file of a partial class (see GeneratedFile::$otherSources).
+        $other = intdiv($sourceLine ?? 0, 1_000_000);
+
+        return [$other > 0 ? $entry['sources'][$other - 1] ?? $entry['source'] : $entry['source'], ($sourceLine ?? 0) % 1_000_000];
     }
 
     /** @param array<string, mixed> $frame */

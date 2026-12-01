@@ -107,6 +107,9 @@ final class Parser
     /** @var list<MethodDecl> local functions parsed in the current member (they become methods of the type) */
     private array $localFunctions = [];
 
+    /** @var list<TypeDecl> the types declared in the type being parsed */
+    private array $nestedTypes = [];
+
     /** @var list<TypeDecl> delegate types declared inside a class: types of the namespace (C# nests them) */
     private array $hoistedTypes = [];
 
@@ -497,6 +500,7 @@ final class Parser
             throw $this->error('Type declaration expected (class, interface, enum, struct or record)', $kindToken);
         }
 
+        $nested = [];
         $nameToken = $this->expectIdentifier('type name');
         $name = $nameToken->text();
         $variance = [];
@@ -525,6 +529,8 @@ final class Parser
             // positional record, or a class with a primary constructor, without body
         } else {
             $this->expect('{');
+            $outerNested = $this->nestedTypes;
+            $this->nestedTypes = [];
             while (!$this->check('}') && !$this->atEnd()) {
                 $member = $this->parseMember($name, $kind);
                 if ($member instanceof ExtensionBlock) {
@@ -536,6 +542,8 @@ final class Parser
             }
             $this->expect('}');
             $this->accept(';');
+            $nested = $this->nestedTypes;
+            $this->nestedTypes = $outerNested;
         }
 
         if ($primary !== null) {
@@ -544,6 +552,7 @@ final class Parser
 
         $type = (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance, $kind === 'record' ? $baseArgs : null))->at($start)->named($nameToken);
         $type->doc = $start->doc;
+        $type->nested = $nested;
 
         return $type;
     }
@@ -982,6 +991,7 @@ final class Parser
 
     private function parseMemberDeclaration(string $typeName, string $typeKind): Node
     {
+        $memberStart = $this->pos;
         $this->skipAttributes();
         $start = $this->current();
         $modifiers = $this->parseModifiers();
@@ -990,7 +1000,13 @@ final class Parser
         $this->inStaticMember = in_array('static', $modifiers, true) || $typeKind === 'extension';
 
         if ($token->is('class') || $token->is('struct') || $token->is('interface') || $token->is('enum') || $token->isIdentifier('record') && $this->peek(1)->isIdentifier()) {
-            throw $this->error('Nested types are not supported; declare the type at namespace level', $token, 'SP1010');
+            $this->pos = $memberStart;
+            $outerFunctions = $this->localFunctions;
+            $this->localFunctions = [];
+            $this->nestedTypes[] = $this->parseTypeDecl();
+            $this->localFunctions = $outerFunctions;
+
+            return (new ExtensionBlock([]))->at($start);
         }
         if ($token->is('~')) {
             return $this->parseFinalizer($start, $modifiers, $typeName, $typeKind);
@@ -1293,6 +1309,14 @@ final class Parser
             $args = [];
             if ($this->check('<')) {
                 $args = $this->tryParseTypeArgumentList() ?? [];
+            }
+            // Tree<int>.Node: a type nested in a generic one.
+            while ($args !== [] && $this->check('.') && $this->peek(1)->isIdentifier() && !$this->peek(2)->is('(')) {
+                $this->advance();
+                $name .= '.' . $this->advance()->text();
+                if ($this->check('<')) {
+                    array_push($args, ...($this->tryParseTypeArgumentList() ?? []));
+                }
             }
             $type = (new TypeRef($name, $args, false))->at($token);
         } elseif ($token->is('(')) {

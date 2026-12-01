@@ -33,6 +33,9 @@ final class Declarator
     /** @var array<int, TypeSymbol> spl_object_id(TypeDecl) => symbol */
     private array $symbolsByDecl = [];
 
+    /** @var list<array{0: TypeDecl, 1: TypeSymbol}> the types with nested types */
+    private array $withNested = [];
+
     /** @var array<int, MemberSymbol> */
     private array $propertiesByDecl = [];
 
@@ -59,6 +62,7 @@ final class Declarator
     public function __construct(
         private readonly SymbolTable $symbols,
         private readonly TypeResolver $resolver,
+        private readonly TypeLowering $lowering = new TypeLowering(),
     ) {
         $this->signatures = new Signatures($symbols);
     }
@@ -87,6 +91,9 @@ final class Declarator
                 $symbol->isStatic = in_array('static', $decl->modifiers, true);
                 $symbol->typeParams = $decl->typeParams;
                 $symbol->variance = $decl->variance;
+                $symbol->outerTypeParams = $decl->outerTypeParams;
+                $symbol->container = $decl->container !== null ? Names::phpClass($decl->container) : null;
+                $symbol->isPrivate = $decl->container !== null && self::visibility($decl->modifiers) === 'private';
                 $symbol->location = [$unit->file->path, $decl->nameLine ?: $decl->line, $decl->nameColumn ?: $decl->column];
                 $symbol->doc = $decl->doc;
                 if ($decl->kind === 'delegate') {
@@ -119,8 +126,8 @@ final class Declarator
     public function define(CompilationUnit $unit): void
     {
         foreach ($unit->namespaces as $ns) {
-            $ctx = $this->contextFor($unit, $ns);
             foreach ($ns->types as $decl) {
+                $ctx = $this->typeContext($unit, $ns, $decl);
                 if ($decl->kind === 'delegate') {
                     // Check the signature's types now (TypeResolver resolves it where it is used).
                     $this->resolver->resolve((new \SharpPhp\Syntax\TypeRef($decl->name, array_map(static fn (string $t): \SharpPhp\Syntax\TypeRef => new \SharpPhp\Syntax\TypeRef($t, [], false), $decl->typeParams), false))->at($decl), $ctx, array_fill_keys($decl->typeParams, Type::mixed()));
@@ -270,6 +277,24 @@ final class Declarator
 
 
 
+    /** What names mean in a type's declaration: the types nested in it are in scope without a qualifier. */
+    public function typeContext(CompilationUnit $unit, NamespaceDecl $ns, TypeDecl $decl): ResolutionContext
+    {
+        $context = $this->contextFor($unit, $ns);
+        $namespace = $decl->nested === [] ? $ns->name : ($ns->name === '' ? '' : $ns->name . '.') . $decl->name;
+        $class = isset($this->symbolsByDecl[spl_object_id($decl)]) ? $this->symbolOf($decl)->fqn : null;
+
+        return new ResolutionContext($context->file, $namespace, $context->usings, $context->aliases, $class);
+    }
+
+    /** The context of a member that another part of its partial type declares; null for the first part's. */
+    public function originContext(\SharpPhp\Syntax\Node $node, TypeDecl $decl): ?ResolutionContext
+    {
+        $origin = $this->lowering->originOf($node);
+
+        return $origin !== null ? $this->typeContext($origin[0], $origin[1], $decl) : null;
+    }
+
     public function contextFor(CompilationUnit $unit, ?NamespaceDecl $ns): ResolutionContext
     {
         $usings = [];
@@ -381,7 +406,7 @@ final class Declarator
 
         if ($decl->kind !== 'enum') {
             foreach ($decl->baseTypes as $ref) {
-                $type = $this->resolver->resolve($ref, $ctx, $typeParams);
+                $type = $this->resolver->resolve($ref, $this->originContext($ref, $decl) ?? $ctx, $typeParams);
                 if ($type->kind === 'iterable') {
                     // IEnumerable<T>: PHP's IteratorAggregate, so that foreach and PHP code can go through it.
                     $symbol->sequences[] = $type;
@@ -464,7 +489,10 @@ final class Declarator
             $this->add($symbol, $case, $file, $member);
         }
 
+        $typeContext = $ctx;
         foreach ($decl->members as $member) {
+            $ctx = $this->originContext($member, $decl) ?? $typeContext;
+            $file = $ctx->file;
             if ($member instanceof FieldDecl) {
                 $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
                 $static = $member->isConst || in_array('static', $member->modifiers, true);
@@ -636,7 +664,11 @@ final class Declarator
                 }
             }
         }
+        $file = $typeContext->file;
         $this->checkOperators($decl, $symbol, $file);
+        if ($decl->nested !== []) {
+            $this->withNested[] = [$decl, $symbol];
+        }
     }
 
     /** A member without documentation (or with <inheritdoc/>) has that of the member it overrides or implements. */
@@ -731,6 +763,39 @@ final class Declarator
         }
 
         return false;
+    }
+
+    /**
+     * A nested type uses the private members of the type around it, which PHP's private would hide: those it names
+     * are public in PHP.
+     */
+    private function openToNested(TypeDecl $decl, TypeSymbol $symbol): void
+    {
+        $names = [];
+        $collect = static function (TypeDecl $type) use (&$collect, &$names): void {
+            foreach (\SharpPhp\Syntax\NodeFinder::all($type->members, static fn (\SharpPhp\Syntax\Node $n): bool => true) as $node) {
+                $name = $node->name ?? null;
+                if (is_string($name)) {
+                    $names[$name] = true;
+                }
+            }
+            foreach ($type->nested as $inner) {
+                $collect($inner);
+            }
+        };
+        foreach ($decl->nested as $inner) {
+            $collect($inner);
+        }
+        for ($current = $symbol; $current !== null && !$current->external; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            foreach ($current->allMembers() as $member) {
+                if (isset($names[$member->name]) && !$member->isLocalFunction && ($current === $symbol || $member->visibility === 'protected')) {
+                    $member->phpPublic = true;
+                }
+            }
+        }
+        if (isset($names[$decl->name])) {
+            $symbol->phpPublicConstructor = true;
+        }
     }
 
     /** Operators that come in pairs (CS0216), and one conversion for each pair of types (CS0557). */
@@ -914,6 +979,17 @@ final class Declarator
     {
         $this->signatures->assignAllNames($this->symbols->projectTypes());
         $this->inheritDocumentation();
+        foreach ($this->withNested as [$decl, $symbol]) {
+            $this->openToNested($decl, $symbol);
+        }
+        // An override cannot be less visible than what it overrides.
+        foreach ($this->withNested === [] ? [] : $this->symbols->projectTypes() as $type) {
+            for ($base = $type->baseClass !== null ? $this->symbols->find($type->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+                foreach ($type->allMembers() as $member) {
+                    $member->phpPublic = $member->phpPublic || ($base->members[$member->name] ?? null)?->phpPublic === true;
+                }
+            }
+        }
         $methods = [];
         $accessors = [];
         foreach ($this->symbols->projectTypes() as $type) {

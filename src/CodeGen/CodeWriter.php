@@ -22,10 +22,13 @@ final class CodeWriter
 
     public int $sourceLine = 0;
 
+    /** Added to the source lines of code written in another file (see GeneratedFile::$otherSources). */
+    public static int $sourceOffset = 0;
+
     public function line(string $text = ''): void
     {
         foreach (explode("\n", $text) as $i => $part) {
-            $sourceLine = $this->sourceLine;
+            $sourceLine = $this->sourceLine + self::$sourceOffset;
             if (str_starts_with($part, self::MARK)) {
                 $end = strpos($part, self::MARK, 1);
                 $sourceLine = (int) substr($part, 1, $end - 1) ?: $sourceLine;

@@ -125,6 +125,10 @@ trait EmitsMembers
 
                 return $this->ownMember($member, $e);
             }
+            $outer = $this->outerMember($name, $e);
+            if ($outer !== null) {
+                return $outer;
+            }
         }
 
         $symbol = $this->resolver->findClass($name, $this->ctx, $e);
@@ -569,12 +573,51 @@ trait EmitsMembers
      * `Config::` for the call to complete; the member's type with the type's arguments substituted. SP0117 when there
      * is no such member, SP0120 for an instance member.
      */
+    /** A static member or a constant of a type around the one the code is in, named without a qualifier. */
+    private function outerMember(string $name, NameExpr $e): ?Emitted
+    {
+        for ($outer = $this->class?->container; $outer !== null; $outer = $symbol->container) {
+            $symbol = $this->symbols->find($outer);
+            if ($symbol === null) {
+                return null;
+            }
+            $member = $this->symbols->findMember($symbol, $name);
+            if ($member !== null && !$member->owner->external) {
+                if (!$this->anyOverload($member, static: true)->isStatic) {
+                    throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.$name'", $e);
+                }
+                $this->model?->reference($this->file, $e, $name, $member->kind, $member->type, $member);
+
+                return $this->staticMember($this->typeResult($symbol, []), (new MemberAccessExpr(new NameExpr($symbol->shortName(), []), $name, false, []))->at($e));
+            }
+        }
+
+        return null;
+    }
+
+    /** Order.Line: the type Line nested in Order, or in a base class of it. */
+    private function nestedType(TypeSymbol $symbol, string $name): ?TypeSymbol
+    {
+        for ($current = $symbol; $current !== null && !$current->external; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            $nested = $this->symbols->find($current->fqn . '\\' . Names::mangle($name));
+            if ($nested !== null && $nested->container !== null) {
+                return $nested;
+            }
+        }
+
+        return null;
+    }
+
     private function staticMember(Emitted $type, MemberAccessExpr $e): Emitted
     {
         $symbol = $type->symbol ?? throw new \LogicException('A type result has a symbol');
         $name = $e->name;
         $member = $this->symbols->findMember($symbol, $name) ?? $this->symbols->findMember($symbol, $name . '()');
         if ($member === null) {
+            $nested = $this->nestedType($symbol, $name);
+            if ($nested !== null) {
+                return $this->typeResult($nested, $e->typeArgs);
+            }
             $getter = $this->staticExtension($type->type, $name, true, $e);
             if ($getter !== null) {
                 $this->model?->reference($this->file, $e, $name, 'property', $getter->type, $getter);

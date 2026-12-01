@@ -70,7 +70,7 @@ final class Project
     /**
      * Compiles the project if needed and returns the build manifest.
      *
-     * @return array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}>}
+     * @return array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>, sources?: list<string>}>}
      * @throws CompilationFailed
      */
     public function build(bool $force = false): array
@@ -82,7 +82,7 @@ final class Project
         if (!$force && is_file($manifestFile)) {
             $manifest = include $manifestFile;
             if (is_array($manifest) && ($manifest['fingerprint'] ?? null) === $fingerprint) {
-                /** @var array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}>} $manifest written by build() */
+                /** @var array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>, sources?: list<string>}>} $manifest written by build() */
                 return $manifest;
             }
         }
@@ -100,7 +100,7 @@ final class Project
             foreach ($file->classes as $class) {
                 $classmap[strtolower($class)] = $relative;
             }
-            $sourcemap[$relative] = ['source' => $file->sourcePath, 'lines' => $file->lineMap] + ($file->names !== [] ? ['names' => $file->names] : []);
+            $sourcemap[$relative] = ['source' => $file->sourcePath, 'lines' => $file->lineMap] + ($file->names !== [] ? ['names' => $file->names] : []) + ($file->otherSources !== [] ? ['sources' => $file->otherSources] : []);
         }
 
         $manifest = [

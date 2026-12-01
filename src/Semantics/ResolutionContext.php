@@ -24,6 +24,8 @@ final class ResolutionContext
         public readonly string $namespace,
         public readonly array $usings,
         public readonly array $aliases,
+        /** The PHP name of the class the code is in: types nested in it and in its base classes are in scope. */
+        public readonly ?string $class = null,
     ) {
     }
 

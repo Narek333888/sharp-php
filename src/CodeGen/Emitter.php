@@ -97,6 +97,9 @@ final class Emitter
     /** The type indexed by the element access emitted last. */
     private ?Type $elementReceiver = null;
 
+    /** @var list<string> the paths of the other files the class being emitted was written in */
+    private array $otherSources = [];
+
     /** @var array<string, int>|null the members of the enum being emitted that have a value already */
     private ?array $enumValues = null;
 
@@ -151,10 +154,12 @@ final class Emitter
             // initialization, at the class's first use.
             foreach ($types as $decl) {
                 $this->startFile();
+                $this->ctx = $this->declarator->typeContext($unit, $ns, $decl);
                 $this->tolerating(fn () => $this->emitType($decl));
                 $files[] = $this->finishFile($unit->file, $phpNs, $this->declarator->symbolOf($decl)->fqn);
             }
             if ($hasProgram && $phpNs === '') {
+                $this->ctx = $this->declarator->contextFor($unit, $ns);
                 $this->startFile();
                 $this->emitTopLevelProgram($unit);
                 $files[] = $this->finishFile($unit->file, $phpNs, Declarator::TOP_LEVEL_CLASS);
@@ -173,8 +178,35 @@ final class Emitter
         return $files;
     }
 
+    /** Emits a member with the usings of the file it was written in, when that is another part of a partial type. */
+    private function inOrigin(\SharpPhp\Syntax\Node $member, callable $emit): void
+    {
+        $origin = $this->classDecl !== null ? $this->declarator->originContext($member, $this->classDecl) : null;
+        $this->tolerating($origin === null ? $emit : fn () => $this->inContext($origin, $emit));
+    }
+
+    /** Emits code written in another file: its names, its errors and its lines are that file's. */
+    private function inContext(ResolutionContext $context, callable $emit): void
+    {
+        [$ctx, $file, $offset] = [$this->ctx, $this->file, CodeWriter::$sourceOffset];
+        [$this->ctx, $this->file] = [$context, $context->file];
+        $index = array_search($context->file->path, $this->otherSources, true);
+        if ($context->file->path !== $file->path && $index === false) {
+            $this->otherSources[] = $context->file->path;
+            $index = count($this->otherSources) - 1;
+        }
+        CodeWriter::$sourceOffset = $index === false ? $offset : ((int) $index + 1) * GeneratedFile::SOURCE_LINES;
+        try {
+            $emit();
+        } finally {
+            [$this->ctx, $this->file, CodeWriter::$sourceOffset] = [$ctx, $file, $offset];
+        }
+    }
+
     private function startFile(): void
     {
+        $this->otherSources = [];
+        CodeWriter::$sourceOffset = 0;
         $this->w = new CodeWriter();
         $this->staticInitCalls = [];
         $this->methodNames = [];
@@ -184,7 +216,7 @@ final class Emitter
     {
         $this->appendStaticInitCalls();
 
-        return new GeneratedFile($source->path, ...$this->assemble([[$phpNamespace, $this->imports, $this->w]], $source), classes: [$class], names: $this->methodNames);
+        return new GeneratedFile($source->path, ...$this->assemble([[$phpNamespace, $this->imports, $this->w]], $source), classes: [$class], names: $this->methodNames, otherSources: $this->otherSources);
     }
 
     /**

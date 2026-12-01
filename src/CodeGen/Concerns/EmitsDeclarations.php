@@ -227,7 +227,7 @@ trait EmitsDeclarations
                 $this->w->blank();
             }
             foreach ($group as $field) {
-                $this->tolerating(function () use ($field, &$instanceInits, &$staticInits): void {
+                $this->inOrigin($field, function () use ($field, &$instanceInits, &$staticInits): void {
                     $this->emitField($field, $instanceInits, $staticInits);
                 });
             }
@@ -237,7 +237,7 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->tolerating(function () use ($property, &$instanceInits, &$staticInits): void {
+            $this->inOrigin($property, function () use ($property, &$instanceInits, &$staticInits): void {
                 $this->emitProperty($property, $instanceInits, $staticInits);
             });
         }
@@ -246,7 +246,7 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->tolerating(fn () => count($symbol->constructors) > 1
+            $this->inOrigin($constructor ?? $decl, fn () => count($symbol->constructors) > 1
                 ? $this->emitConstructors($constructors, $decl, $symbol, $instanceInits)
                 : $this->emitConstructor($constructor, $decl, $symbol, $instanceInits));
         }
@@ -255,7 +255,7 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->tolerating(fn () => $this->emitMethod($method, false));
+            $this->inOrigin($method, fn () => $this->emitMethod($method, false));
         }
 
         $this->emitDefaults($symbol, $sections);
@@ -372,6 +372,7 @@ trait EmitsDeclarations
     {
         $this->w->sourceLine = $field->line;
         $visibility = Declarator::visibility($field->modifiers);
+        $declaredVisibility = $visibility;
         $static = in_array('static', $field->modifiers, true);
         $readonly = in_array('readonly', $field->modifiers, true) && !$static;
         // A C# readonly array field still has assignable elements, which PHP's readonly forbids;
@@ -383,6 +384,7 @@ trait EmitsDeclarations
         foreach ($field->declarators as $declarator) {
             $this->w->sourceLine = $declarator->line;
             $member = $this->currentClass()->members[$declarator->name];
+            $visibility = $member->phpPublic ? 'public' : $declaredVisibility;
             $this->emitDoc($field);
             $this->model?->reference($this->file, $declarator, $declarator->name, $member->kind, $member->type, $member);
             $type = $member->type;
@@ -553,7 +555,7 @@ trait EmitsDeclarations
         $this->emitDoc($property);
         $this->recordDeclaration($property, $property->name, $member);
         $type = $member->type;
-        $visibility = $property->explicitInterface !== null || $member->default !== null ? 'public' : Declarator::visibility($property->modifiers);
+        $visibility = $property->explicitInterface !== null || $member->default !== null || $member->phpPublic ? 'public' : Declarator::visibility($property->modifiers);
         $static = in_array('static', $property->modifiers, true);
         $abstract = in_array('abstract', $property->modifiers, true);
         $name = $property->name;
@@ -572,7 +574,7 @@ trait EmitsDeclarations
             true,
         );
         // get-only auto-properties are settable only inside the class (like C# constructor assignment).
-        $setVisibility = $set !== null ? Declarator::visibility($set->modifiers, $visibility) : ($isAuto ? 'private' : $visibility);
+        $setVisibility = $member->phpPublic && $set !== null ? 'public' : ($set !== null ? Declarator::visibility($set->modifiers, $visibility) : ($isAuto ? 'private' : $visibility));
         $asymmetric = $this->asymmetricVisibility($visibility, $setVisibility);
         $phpType = (string) $this->typeDecl($type);
 
@@ -802,24 +804,21 @@ trait EmitsDeclarations
                 if ($sections++ > 0) {
                     $this->w->blank();
                 }
-                [$ctx, $file] = [$this->ctx, $this->file];
-                [$this->ctx, $this->file] = [$member->defaultContext, $member->defaultContext->file];
                 $added = !isset($symbol->members[$member->name]);
                 try {
                     if ($decl instanceof MethodDecl) {
-                        $this->tolerating(fn () => $this->emitMethod($decl, false));
+                        $this->tolerating(fn () => $this->inContext($member->defaultContext, fn () => $this->emitMethod($decl, false)));
                     } else {
                         $symbol->members[$member->name] ??= $member;
                         $none = [];
-                        $this->tolerating(function () use ($decl, &$none): void {
+                        $this->tolerating(fn () => $this->inContext($member->defaultContext, function () use ($decl, &$none): void {
                             $this->emitProperty($decl, $none, $none);
-                        });
+                        }));
                     }
                 } finally {
                     if ($added) {
                         unset($symbol->members[$member->name]);
                     }
-                    [$this->ctx, $this->file] = [$ctx, $file];
                 }
             }
         }
@@ -841,7 +840,7 @@ trait EmitsDeclarations
                 $constructor->params,
             )) . ']';
         }
-        $this->w->line($symbol->constructorVisibility . ' function __construct(mixed ...$args)');
+        $this->w->line(($symbol->phpPublicConstructor ? 'public' : $symbol->constructorVisibility) . ' function __construct(mixed ...$args)');
         $this->w->line('{');
         $this->w->indent();
         $this->w->line('$overload = $args[\'overload\'] ?? ' . $this->runtime('Op') . '::overload($args, [' . implode(', ', $specs) . ']);');
@@ -890,7 +889,7 @@ trait EmitsDeclarations
 
         $this->inFunction($context, function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
             $this->inScope(function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
-                $visibility = $constructor !== null ? Declarator::visibility($constructor->modifiers) : 'public';
+                $visibility = $constructor !== null && !$symbol->phpPublicConstructor ? Declarator::visibility($constructor->modifiers) : 'public';
                 $assignments = [];
 
                 if ($decl->recordParams !== [] && $constructor === null) {
@@ -1135,7 +1134,7 @@ trait EmitsDeclarations
                 $visibility = $inInterface ? 'public' : $member->visibility;
                 $prefix = ($abstract && !$inInterface ? 'abstract ' : '')
                     . (in_array('sealed', $modifiers, true) ? 'final ' : '')
-                    . ($member->explicitOf !== null || $method->explicitInterface !== null ? 'public' : $visibility) . ($static ? ' static' : '');
+                    . ($member->explicitOf !== null || $method->explicitInterface !== null || $member->phpPublic ? 'public' : $visibility) . ($static ? ' static' : '');
                 $inherited = $inInterface ? null : $this->inheritedMethod($member);
                 $params = $this->parameters($method->params, $inherited);
                 // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's

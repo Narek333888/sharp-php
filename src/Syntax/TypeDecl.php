@@ -32,4 +32,13 @@ final class TypeDecl extends Node
         public readonly ?array $baseArgs = null,
     ) {
     }
+
+    /** @var list<TypeDecl> the types declared in it, which TypeLowering lifts to a namespace */
+    public array $nested = [];
+
+    /** The type it was declared in, dotted ("App.Order"), for a lifted nested type. */
+    public ?string $container = null;
+
+    /** How many of its type parameters are those of the types around it. */
+    public int $outerTypeParams = 0;
 }

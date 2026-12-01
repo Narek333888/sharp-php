@@ -42,7 +42,8 @@ final class Compiler
     {
         $symbols = new SymbolTable();
         $resolver = new TypeResolver($symbols);
-        $declarator = new Declarator($symbols, $resolver);
+        $lowering = new TypeLowering();
+        $declarator = new Declarator($symbols, $resolver, $lowering);
         $diagnostics = [];
 
         /** @var list<CompilationUnit> $units */
@@ -55,6 +56,12 @@ final class Compiler
             }
         }
 
+        try {
+            $units = $lowering->lower($units);
+        } catch (CompileError $e) {
+            $diagnostics[] = $e->diagnostic;
+            $units = [];
+        }
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));
         $declarator->resolvePhpNames();
@@ -96,7 +103,8 @@ final class Compiler
     {
         $symbols = new SymbolTable();
         $resolver = new TypeResolver($symbols);
-        $declarator = new Declarator($symbols, $resolver);
+        $lowering = new TypeLowering();
+        $declarator = new Declarator($symbols, $resolver, $lowering);
         $diagnostics = [];
 
         $units = [];
@@ -106,6 +114,11 @@ final class Compiler
             } catch (CompileError $e) {
                 $diagnostics[] = $e->diagnostic;
             }
+        }
+        try {
+            $units = $lowering->lower($units);
+        } catch (CompileError $e) {
+            $diagnostics[] = $e->diagnostic;
         }
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));

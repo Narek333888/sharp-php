@@ -82,7 +82,8 @@ final class DiagnosticsTest extends TestCase
         yield 'assigned only before an unreachable break' => ["class P\n{\n    static int F(int i) { int x; while (true) { if (i > 2) break; else continue; x = 1; } return x; }\n    static void Main() {}\n}", 'SP0165', "Use of unassigned local variable 'x'", 3, 98];
         yield 'char to a user string parameter' => ["class P\n{\n    static void F(string s) {}\n    static void Main() { F('a'); }\n}", 'SP1503', "Argument 1: cannot convert from 'char' to 'string'", 4, 28];
         yield 'missing .NET overload in the runtime' => [$main('"x".PadLeft(1, \'a\', 2);'), 'SP1501', "No overload for method 'PadLeft' takes 3 arguments (the SharpPHP runtime library does not implement this .NET overload)", 6, 13];
-        yield 'nested types' => ["class P { class Inner {} static void Main() {} }", 'SP1010', 'Nested types are not supported; declare the type at namespace level', 1, 11];
+        yield 'private nested type' => ["class Outer { class Inner { } }
+class P { static void Main() { var x = new Outer.Inner(); } }", 'SP0122', "'Outer.Inner' is inaccessible due to its protection level", 2, 44];
         yield 'anonymous type property assigned' => [$main('var a = new { X = 1 }; a.X = 2;'), 'SP0200', "Property or indexer '<anonymous type: int X>.X' cannot be assigned to -- it is read only", 6, 34];
         yield 'anonymous type unknown property' => [$main('var a = new { X = 1 }; Console.WriteLine(a.Y);'), 'SP1061', "'<anonymous type: int X>' does not contain a definition for 'Y'", 6, 52];
         yield 'anonymous type null property' => [$main('var a = new { X = null };'), 'SP0828', "Cannot assign '<null>' to anonymous type property", 6, 27];

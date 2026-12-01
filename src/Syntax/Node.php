@@ -27,6 +27,15 @@ abstract class Node
         return $this;
     }
 
+    public function copyNameOf(Node $node): static
+    {
+        $this->nameLine = $node->nameLine;
+        $this->nameColumn = $node->nameColumn;
+        $this->doc = $node->doc;
+
+        return $this;
+    }
+
     /**
      * Copies the source position from a token or another node.
      */

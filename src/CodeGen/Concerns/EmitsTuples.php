@@ -55,7 +55,7 @@ trait EmitsTuples
             throw $this->error('SP8127', 'Tuple element names must be unique.', $e);
         }
         if ($targets !== []) {
-            $names = $expected !== null ? $expected->tupleNames() : $names;
+            $names = $expected->tupleNames();
         }
 
         return $this->newTuple('[' . implode(', ', $codes) . ']', Type::tuple($types, $names));

@@ -34,6 +34,9 @@ final class MemberSymbol
     /** The interface whose member it implements explicitly (void IShape.Draw()): called through that interface only. */
     public ?TypeSymbol $explicitOf = null;
 
+    /** A private or protected member that a nested type uses: public in PHP. */
+    public bool $phpPublic = false;
+
     /** A member of an interface with a body (a default implementation), and where that was written. */
     public MethodDecl|PropertyDecl|null $default = null;
     public ?ResolutionContext $defaultContext = null;

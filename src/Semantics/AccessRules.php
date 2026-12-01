@@ -18,11 +18,17 @@ final class AccessRules
     /** Whether code inside $from (null: outside any class) may use something with $visibility declared in $owner. */
     public function canAccess(?TypeSymbol $from, TypeSymbol $owner, string $visibility): bool
     {
-        return match ($visibility) {
+        $allowed = match ($visibility) {
             'private' => $from !== null && strcasecmp($from->fqn, $owner->fqn) === 0,
             'protected' => $from !== null && $this->symbols->isSubtypeOf($from->fqn, $owner->fqn),
             default => true,
         };
+        if ($allowed || $from?->container === null) {
+            return $allowed;
+        }
+
+        // A nested type may use what the type around it may.
+        return $this->canAccess($this->symbols->find($from->container), $owner, $visibility);
     }
 
     public function accessViolation(MemberSymbol $member, ?TypeSymbol $from): ?Violation

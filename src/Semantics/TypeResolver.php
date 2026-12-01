@@ -131,6 +131,15 @@ final class TypeResolver
             return $this->delegateType($symbol, $args)->withNullable($ref->nullable);
         }
 
+        // Node in Tree<T>: Node of the same T.
+        if ($symbol->outerTypeParams > 0 && count($args) === count($symbol->typeParams) - $symbol->outerTypeParams) {
+            $outer = array_map(static fn (string $name): Type => $typeParams[$name] ?? Type::typeParam($name), array_slice($symbol->typeParams, 0, $symbol->outerTypeParams));
+            $args = [...$outer, ...$args];
+        }
+        if ($symbol->isPrivate && $symbol->container !== null && !str_starts_with(strtolower(Names::phpNamespace($ctx->namespace)) . '\\', strtolower($symbol->container) . '\\')) {
+            throw CompileError::at('SP0122', "'{$symbol->csharpName()}' is inaccessible due to its protection level", $ctx->file, $ref->line, $ref->column);
+        }
+
         // Using a generic type without its arguments: C#'s CS0305 (the non-generic types of System.Collections do not exist).
         $generic = count($symbol->typeParams);
         $runtimeGeneric = str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\');
@@ -202,6 +211,21 @@ final class TypeResolver
      * Finds a class by C# name using C# lookup rules:
      * enclosing namespaces first, then using directives, then the global namespace.
      */
+    /** A type nested in a base class of the class the code is in, or of the types around that. */
+    private function inheritedNested(string $class, string $name): ?TypeSymbol
+    {
+        for ($outer = $this->symbols->find($class); $outer !== null; $outer = $outer->container !== null ? $this->symbols->find($outer->container) : null) {
+            for ($base = $outer->baseClass !== null ? $this->symbols->find($outer->baseClass) : null; $base !== null && !$base->external; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+                $nested = $this->symbols->find($base->fqn . '\\' . Names::phpClass($name));
+                if ($nested !== null && $nested->container !== null) {
+                    return $nested;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function findClass(string $dotted, ResolutionContext $ctx, ?Node $at = null): ?TypeSymbol
     {
         $first = explode('.', $dotted, 2)[0];
@@ -224,6 +248,11 @@ final class TypeResolver
             $ns = $pos === false ? '' : substr($ns, 0, $pos);
         }
 
+        $inherited = $ctx->class !== null ? $this->inheritedNested($ctx->class, $dotted) : null;
+        if ($inherited !== null) {
+            return $inherited;
+        }
+
         if (!str_contains($dotted, '.')) {
             $matches = [];
             foreach (array_unique([...$ctx->usings, ...ResolutionContext::IMPLICIT_USINGS]) as $using) {
@@ -241,6 +270,14 @@ final class TypeResolver
             }
         }
 
-        return $this->symbols->find(Names::phpClass($dotted));
+        $found = $this->symbols->find(Names::phpClass($dotted));
+        $dot = strrpos($dotted, '.');
+        if ($found !== null || $dot === false) {
+            return $found;
+        }
+        // Derived.Item, of a type nested in a base class.
+        $outer = $this->findClass(substr($dotted, 0, $dot), $ctx);
+
+        return $outer !== null && !$outer->external ? $this->inheritedNested($outer->fqn, substr($dotted, $dot + 1)) : null;
     }
 }

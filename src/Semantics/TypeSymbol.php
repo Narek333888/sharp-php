@@ -119,6 +119,18 @@ final class TypeSymbol
     /** The documentation as written (see DocComment::parse()). */
     public ?string $doc = null;
 
+    /** The PHP name of the type it is nested in. */
+    public ?string $container = null;
+
+    /** A private nested type: only the type around it uses it. */
+    public bool $isPrivate = false;
+
+    /** How many of its type parameters are those of the types around it. */
+    public int $outerTypeParams = 0;
+
+    /** A nested type calls the constructor, whatever its visibility. */
+    public bool $phpPublicConstructor = false;
+
     /** @var list<string> the positional properties of a record, in order */
     public array $positional = [];
 
