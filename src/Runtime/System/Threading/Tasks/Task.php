@@ -193,7 +193,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
                 } elseif ($canceled !== null) {
                     $all->fail($canceled);
                 } else {
-                    $all->succeed(array_map(static fn (self $t): mixed => $t->result, $tasks));
+                    $all->succeed(new \SharpPhp\Runtime\System\Array_(array_map(static fn (self $t): mixed => $t->result, $tasks)));
                 }
             });
         }

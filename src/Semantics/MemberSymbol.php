@@ -28,6 +28,9 @@ final class MemberSymbol
     /** @var list<MemberSymbol> the other methods of this name in the class; the first one declared holds them */
     public array $overloads = [];
 
+    /** A runtime method that returns a PHP array for a C# array. */
+    public bool $rawArray = false;
+
     /** The documentation as written (see DocComment::parse()): an XML comment, or the docblock of PHP code. */
     public ?string $doc = null;
 

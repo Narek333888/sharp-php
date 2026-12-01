@@ -518,6 +518,9 @@ final class SymbolTable
         }
 
         foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($this->isRuntime($symbol) && str_contains((string) $property->getDocComment(), '@internal')) {
+                continue;
+            }
             $this->docFile = $property->getDeclaringClass()->getFileName() ?: null;
             $type = $this->docTag((string) $property->getDocComment(), 'var', $symbol)
                 ?? $this->reflectionType($property->getType(), $symbol);
@@ -552,6 +555,7 @@ final class SymbolTable
             $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
             $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates);
             $member->phpName = $method->getName();
+            $member->rawArray = $this->isRuntime($symbol) && $method->getReturnType() instanceof \ReflectionNamedType && $method->getReturnType()->getName() === 'array';
             $member->doc = $doc !== '' ? $doc : null;
             $member->reified = $reified;
             if ($method->getFileName() !== false) {
@@ -686,7 +690,8 @@ final class SymbolTable
             $untypedClosure = $type->kind === 'closure' && $type->args === [];
             // "@param iterable<TSource> $source": the element type, which binds TSource from the receiver.
             $untypedSequence = $type->kind === 'iterable' && $type->element()->isUnknown();
-            if ($spec !== null && ($type->isUnknown() || $untypedClosure || $untypedSequence || $parameter->isPassedByReference())) {
+            $untypedArray = $type->isClass() && $type->class === Type::ARRAY_CLASS;
+            if ($spec !== null && ($type->isUnknown() || $untypedClosure || $untypedSequence || $untypedArray || $parameter->isPassedByReference())) {
                 $type = $this->docType($spec, $symbol);
             }
             $params[] = new ParameterSymbol(
@@ -699,6 +704,7 @@ final class SymbolTable
                 preg_match('/@sharp-caller-argument-expression\s+\$' . $name . '\s+(\w+)/', (string) $method->getDocComment(), $cae) === 1 ? ['ArgumentExpression', $cae[1]] : null,
                 // "@sharp-typed-numbers $name [elements]": see ParameterSymbol::$typedNumbers.
                 preg_match('/@sharp-typed-numbers\s+\$' . $name . '\b(\s+elements)?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') !== '' ? 'elements' : 'value') : null,
+                $this->isRuntime($symbol) && !$parameter->isVariadic() && preg_match('/\barray\b/', (string) $parameter->getType()) === 1,
             );
         }
 
@@ -715,7 +721,7 @@ final class SymbolTable
     {
         if ($parameter->isPassedByReference()) {
             $type = $parameter->getType();
-            $phpArray = $type instanceof \ReflectionNamedType && $type->getName() === 'array';
+            $phpArray = $type instanceof \ReflectionNamedType && in_array($type->getName(), ['array', 'self', Type::ARRAY_CLASS], true);
 
             return $phpArray ? ($paramOut ? 'ref' : null) : ($paramOut ? 'out' : 'ref');
         }

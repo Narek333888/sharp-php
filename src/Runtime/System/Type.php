@@ -89,7 +89,7 @@ final class Type
             throw new NullReferenceException();
         }
 
-        return is_object($value) && !$value instanceof \Closure ? self::ofClass($value::class) : self::named(TypeName::of($value));
+        return is_object($value) && !$value instanceof \Closure && !$value instanceof Array_ ? self::ofClass($value::class) : self::named(TypeName::of($value));
     }
 
     /** type.Equals(other): true for the same type; there is one Type per name, so this compares identity. */

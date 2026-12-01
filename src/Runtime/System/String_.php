@@ -68,7 +68,7 @@ final class String_
     public static function concat(mixed ...$values): string
     {
         if (count($values) === 1 && is_iterable($values[0])) {
-            $values = is_array($values[0]) ? $values[0] : iterator_to_array($values[0], false);
+            $values = is_array($values[0]) ? $values[0] : ($values[0] instanceof Array_ ? $values[0]->items : iterator_to_array($values[0], false));
         }
 
         return implode('', array_map(Op::str(...), $values));

@@ -69,6 +69,9 @@ final class Emitter
 
     private readonly \SharpPhp\Semantics\Signatures $signatures;
 
+    /** The method being emitted can be called by PHP code, which may pass PHP arrays for collections. */
+    private bool $phpCallable = true;
+
     /** The target of a compound assignment or ++ is being emitted: an indexer evaluates its arguments once. */
     private bool $compoundPlace = false;
 

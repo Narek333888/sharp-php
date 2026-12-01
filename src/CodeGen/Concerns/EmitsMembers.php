@@ -623,7 +623,10 @@ trait EmitsMembers
         }
         if ($t->kind === 'array') {
             if ($name === 'Length' || $name === 'LongLength') {
-                return $this->nullSafe($target, $nc, static fn (string $c): string => "\\count($c)", $name === 'Length' ? Type::int() : Type::integral('long'));
+                return $this->nullSafe($target, $nc, fn (string $c): string => '\\count(' . ($c === $target->code ? $this->itemsOf($target) : ($t->isArray() ? "{$c}->items" : $c)) . ')', $name === 'Length' ? Type::int() : Type::integral('long'));
+            }
+            if ($t->isArray() && in_array($name, ['Rank', 'IsReadOnly', 'IsFixedSize', 'IsSynchronized'], true)) {
+                return $this->nullSafe($target, $nc, fn (string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$name", $name === 'Rank' ? Type::int() : Type::bool());
             }
 
             return $this->extensionPropertyAccess($target, $e)
@@ -833,7 +836,7 @@ trait EmitsMembers
             $result = $this->callInstance($target, $callee, $e);
             // list.ToArray(): the elements of the new array are copies of the structs in the list.
             if (in_array($callee->name, ['ToArray', 'FindAll'], true) && $result->type->kind === 'array' && $this->isMutableStruct($result->type->element())) {
-                return Emitted::value($this->runtime('Op') . "::copyElements({$result->code})", $result->type);
+                return $this->newArray($this->runtime('Op') . '::copyElements(' . $this->itemsOf($result) . ')', $result->type->element());
             }
 
             return $result;
@@ -940,9 +943,9 @@ trait EmitsMembers
         // Console.Write(chars) writes the chars (C#'s char[] overload); another array, its type's name.
         if (count($values) === 1 && in_array($member->name, ['Write', 'WriteLine'], true) && isset($values[0])
             && strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Console') === 0
-            && $values[0]->type->kind === 'array' && !$values[0]->type->isPhpArray()) {
+            && $values[0]->type->isArray()) {
             $code = $values[0]->type->element()->isChar()
-                ? "\\implode('', {$values[0]->code} ?? [])"
+                ? "\\implode('', " . $this->itemsOf($values[0]) . ' ?? [])'
                 : $this->runtime('Op') . "::arrayName({$values[0]->code}, " . self::phpString($this->netTypeName($values[0]->type)) . ')';
         }
         // Console.WriteLine(x) of a double or a float: written as its type writes it (see asString()).
@@ -971,7 +974,7 @@ trait EmitsMembers
             return $special;
         }
         $outDefaults = $this->lastOutDefaults;
-        $result = Emitted::value($prefix . $member->emittedName() . '(' . $code . ')', $this->resultType($member, $subst, $values, $elementHint));
+        $result = $this->arrayResult($member, Emitted::value($prefix . $member->emittedName() . '(' . $code . ')', $this->resultType($member, $subst, $values, $elementHint)));
         $this->lastOutDefaults = $outDefaults;
         $result = $this->linqAggregate($member, $this->withOutDefaults($result), $elementHint, $values);
         // list.Find(...) and dict.GetValueOrDefault(key) return T (declared T|null for PHP): for a value
@@ -1139,7 +1142,7 @@ trait EmitsMembers
 
         // text.Split(',', ';'): C#'s params char[] overload (a char second argument is neither a count nor options).
         if ($t->isString() && $name === 'Split' && count($args) > 1 && $args[1]->name === null && $args[1]->modifier === null && $this->expr($args[1]->value)->type->isChar()) {
-            $separators = (new \SharpPhp\Syntax\ArrayCreationExpr((new TypeRef('char', [], false))->at($callee), null, array_map(static fn (Argument $a): Expr => $a->value, $args)))->at($callee);
+            $separators = (new \SharpPhp\Syntax\ArrayCreationExpr((new TypeRef('char', [], false))->at($callee), [], array_map(static fn (Argument $a): Expr => $a->value, $args)))->at($callee);
             $args = [(new Argument(null, null, $separators))->at($callee)];
             $call = (new InvocationExpr($callee, $args))->at($call);
         }
@@ -1154,13 +1157,26 @@ trait EmitsMembers
         if ($t->kind === 'iterable' && in_array($name, self::COLLECTION_METHODS[$t->collectionInterface()] ?? [], true)) {
             return $this->callHelper('System\\Collections\\Generic\\CollectionMethods', $target, $callee, $call, $t->describe());
         }
-        // PHP arrays are values: a copy of the array is the array itself, with copies of the structs in it.
-        if ($t->kind === 'array' && $name === 'Clone' && $args === []) {
-            return $this->isMutableStruct($t->element())
-                ? Emitted::value($this->runtime('Op') . "::copyElements({$target->code})", Type::mixed())
-                : new Emitted($target->code, Type::mixed(), $target->prec);
+        // Members of System.Array: numbers.CopyTo(other, 0), numbers.GetLength(0).
+        $arrayMethod = $t->isArray() ? $this->arrayMethod($name) : null;
+        if ($arrayMethod !== null) {
+            return $this->nullSafe(
+                $target,
+                $nc,
+                fn (string $c): string => $this->callMember(($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . '->', $arrayMethod, $call, Type::class(Type::ARRAY_CLASS, [$t->element()]), [], null, $callee)->code,
+                $arrayMethod->type->substitute(['T' => $t->element()]),
+            );
         }
-        if ($t->kind === 'array' && in_array($name, ['GetLength', 'GetLowerBound', 'GetUpperBound'], true) && count($args) === 1) {
+        if ($t->isArray() && in_array($name, self::OBJECT_METHODS, true)) {
+            $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
+            if ($method !== null) {
+                return $method;
+            }
+        }
+        if ($t->isPhpArray() && $name === 'Clone' && $args === []) {
+            return new Emitted($target->code, Type::mixed(), $target->prec);
+        }
+        if ($t->isPhpArray() && in_array($name, ['GetLength', 'GetLowerBound', 'GetUpperBound'], true) && count($args) === 1) {
             $this->convert($args[0]->value, Type::int());
             $length = "\\count({$target->code})";
 
@@ -1211,7 +1227,7 @@ trait EmitsMembers
             if ($name === 'GetInvocationList' && $args === []) {
                 $delegate = $this->runtime('System\\Delegate');
 
-                return $this->nullSafe($target, $nc, static fn (string $c): string => "$delegate::getInvocationList($c)", Type::array($t->withNullable(false)));
+                return $this->newArray("$delegate::getInvocationList({$target->code})", $t->withNullable(false));
             }
 
             return $this->callExtension($target, $callee, $call)
@@ -1314,7 +1330,7 @@ trait EmitsMembers
         if ($linq === null || !$linq->isStatic || $this->extensions->best($target->type, $this->ctx, $callee->name, $this->explicitTypeArgs($callee)) !== []) {
             return null;
         }
-        $chars = Emitted::value($this->runtime('System\\String_') . '::chars(' . $target->code . ')', Type::array(Type::char())->withNullable($target->type->nullable));
+        $chars = Emitted::value($this->runtime('System\\String_') . '::chars(' . $target->code . ')', Type::iterable(Type::char())->withNullable($target->type->nullable));
 
         return $this->callWithReceiver($this->runtime('System\\Linq\\Enumerable'), $linq, $chars, $callee, $call, 'string', runtime: true);
     }
@@ -1459,11 +1475,16 @@ trait EmitsMembers
             }
         }
         $type = $this->resultType($member, $subst, $values, $elementType);
+        // text.Split(',').Length, text.Split(',').First(): the PHP array itself is enough.
+        $receiver = $runtime && $target->items !== null ? $target->items : $target->code;
+        if ($member->rawArray && $type->isArray() && !$callee->nullConditional) {
+            return $this->arrayResult($member, Emitted::value("$classRef::$phpName($receiver" . ($code !== '' ? ", $code" : '') . ')', $type));
+        }
         if (in_array($name, ['Min', 'Max', 'Average', 'Sum'], true) && !$callee->nullConditional) {
-            return $this->linqAggregate($member, Emitted::value("$classRef::$phpName({$target->code}" . ($code !== '' ? ", $code" : '') . ')', $type), $elementType, $values);
+            return $this->linqAggregate($member, Emitted::value("$classRef::$phpName($receiver" . ($code !== '' ? ", $code" : '') . ')', $type), $elementType, $values);
         }
         if ($this->lastOutDefaults !== []) {
-            $call = $this->withOutDefaults(Emitted::value("$classRef::$phpName({$target->code}" . ($code !== '' ? ", $code" : '') . ')', $type));
+            $call = $this->withOutDefaults(Emitted::value("$classRef::$phpName($receiver" . ($code !== '' ? ", $code" : '') . ')', $type));
 
             return $call;
         }
@@ -1471,7 +1492,7 @@ trait EmitsMembers
         return $this->valueTypeDefault($name, $this->nullSafe(
             $target,
             $callee->nullConditional,
-            static fn (string $c): string => "$classRef::$phpName($c" . ($code !== '' ? ", $code" : '') . ')',
+            fn (string $c): string => $this->arrayResult($member, Emitted::value("$classRef::$phpName(" . ($c === $target->code ? $receiver : $c) . ($code !== '' ? ", $code" : '') . ')', $type))->code,
             $type,
         ), $callee->nullConditional ? null : $elementType);
     }
@@ -1694,8 +1715,8 @@ trait EmitsMembers
                 if ($isParamsArray) {
                     // text.Trim(chars): the runtime library takes chars as one-character strings.
                     $element = $runtime && $expected?->isString() === true && $value->type->element()->isChar() ? Type::char() : ($expected ?? Type::mixed());
-                    $array = $this->converted($value, Type::array($element), $arg->value, $i + 1, $runtime);
-                    $value = Emitted::value('...' . $array->code, $array->type);
+                    $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
+                    $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
                 } elseif ($expected !== null) {
                     $value = $this->converted($value, $expected, $arg->value, $i + 1, $runtime);
                 }
@@ -1717,8 +1738,15 @@ trait EmitsMembers
                 $outDefaults[] = [$value->code, $this->defaultValue($value->type->withNullable(false))->code];
             }
 
+            // A method of the runtime library takes the PHP array in a C# array, or any sequence.
+            $code = match (true) {
+                !$runtime || !$value->type->isArray() || $arg->modifier !== null => $value->code,
+                $param?->rawArray === true => $this->itemsOf($value),
+                $value->items !== null && $expected?->kind === 'iterable' => $value->items,
+                default => $value->code,
+            };
             $values[$i] = $value;
-            $codes[] = ($arg->name !== null ? $arg->name . ': ' : '') . $value->code;
+            $codes[] = ($arg->name !== null ? $arg->name . ': ' : '') . $code;
         }
         // [CallerMemberName], [CallerLineNumber], [CallerFilePath], [CallerArgumentExpression("x")] of
         // the parameters the call leaves out: what C# passes there.
@@ -1821,7 +1849,7 @@ trait EmitsMembers
         if ($elements && $value->type->kind !== 'string' && ($value->type->kind === 'array' || $value->type->kind === 'iterable' || $this->conversions->collectionName($value->type) !== null)) {
             $of = $type($this->elementTypeOf($value->type));
             if ($of !== null) {
-                return Emitted::value("$class::texts({$value->code}, '$of')", Type::array(Type::string()));
+                return new Emitted("$class::texts(" . ($value->items ?? $value->code) . ", '$of')", Type::iterable(Type::string()));
             }
         }
 
@@ -1927,7 +1955,16 @@ trait EmitsMembers
             $bounds[] = $bound === null ? 'null' : $this->convert($fromEnd ? $bound->operand : $bound, Type::int())->code;
             $bounds[] = $fromEnd ? 'true' : 'false';
         }
-        $code = fn (string $c): string => $this->runtime('Op') . "::slice($c, " . implode(', ', $bounds) . ')';
+        if ($t->isArray() && $t->rank() > 1) {
+            throw $this->error('SP0022', 'Wrong number of indices inside []; expected ' . $t->rank(), $e);
+        }
+        $code = fn (string $c): string => $this->runtime('Op') . '::slice(' . ($c === $target->code ? $this->itemsOf($target) : ($t->isArray() ? "{$c}->items" : $c)) . ', ' . implode(', ', $bounds) . ')';
+        if ($t->isArray() && !$e->nullConditional) {
+            return $this->newArray($code($target->code), $t->element());
+        }
+        if ($t->isArray()) {
+            return $this->nullSafe($target, true, fn (string $c): string => $this->newArray($code($c), $t->element())->code, $t->withNullable(false));
+        }
 
         return $this->nullSafe($target, $e->nullConditional, $code, $t->withNullable(false));
     }
@@ -1955,6 +1992,58 @@ trait EmitsMembers
         }
 
         return array_values($indexers);
+    }
+
+    private function arrayMethod(string $name): ?MemberSymbol
+    {
+        $array = $this->symbols->find(Type::ARRAY_CLASS);
+        $method = $array !== null ? $this->findMethod($array, $name) : null;
+
+        return $method !== null && !$method->isStatic && in_array($name, ['Clone', 'CopyTo', 'GetLength', 'GetLongLength', 'GetLowerBound', 'GetUpperBound', 'GetValue', 'SetValue'], true) ? $method : null;
+    }
+
+    /** A C# array that a method of the runtime library returns as a PHP array. */
+    private function arrayResult(MemberSymbol $member, Emitted $result): Emitted
+    {
+        if (!$member->rawArray || !$result->type->isArray()) {
+            return $result;
+        }
+        if (!$result->type->nullable) {
+            return $this->newArray($result->code, $result->type->element());
+        }
+        $spec = $this->arraySpec($result->type->element());
+
+        return Emitted::value($this->classRef(Type::ARRAY_CLASS) . "::of({$result->code}" . ($spec !== null ? ", $spec" : '') . ')', $result->type);
+    }
+
+    /**
+     * An element of a C# array: $a->items[$i], grid[x, y] as $grid->items[$grid->at($x, $y)]. A C# array has a fixed
+     * length, so writing outside it throws IndexOutOfRangeException, while PHP would add the element (a read outside
+     * it already throws, through the error handler): the index is checked, $a->items[Op::index($a->items, $i)] = ...
+     *
+     * @param list<Emitted> $indexes
+     */
+    private function arrayElement(ElementAccessExpr $e, Emitted $target, array $indexes, bool $write): Emitted
+    {
+        $this->elementReceiver = $target->type;
+        $type = $target->type->element();
+        $multi = $target->type->rank() > 1;
+        $codes = implode(', ', array_map(static fn (Emitted $i): string => $i->code, $indexes));
+        if ($e->nullConditional) {
+            return $this->nullSafe($target, true, fn (string $c): string => $multi ? "{$c}->items[{$c}->at($codes)]" : "{$c}->items[$codes]", $type);
+        }
+        if (!$multi && !$write) {
+            return Emitted::value($this->itemsOf($target) . "[$codes]", $type);
+        }
+        $array = $this->wrap($target, Prec::ATOM);
+        $again = $array;
+        if (!$target->isRepeatablePath()) {
+            $again = $this->temp($e);
+            // (PHP writes through a call's result, not through an assignment's.)
+            $array = $this->runtime('Op') . "::first($again = {$target->code})";
+        }
+
+        return Emitted::value($multi ? "{$array}->items[{$again}->at($codes)]" : "{$array}->items[" . $this->runtime('Op') . "::index({$again}->items, $codes)]", $type);
     }
 
     private function requireAccessor(MemberSymbol $accessor, ?MemberSymbol $other, string $shown, string $kind, Node $at): void
@@ -2058,19 +2147,25 @@ trait EmitsMembers
                 return $inherited;
             }
         }
-        if ($write) {
+        $target = $this->expr($e->target);
+        if ($write && $target->type->isPhpArray()) {
             $this->captureWrittenArray($e);
         }
-
-        $target = $this->expr($e->target);
         $indexer = $this->indexerAccess($e, $target, $write);
         if ($indexer !== null) {
             return $indexer;
         }
+        $t = $target->type;
+        if ($t->isArray() && ($t->rank() > 1 || count($e->indexes) !== 1)) {
+            if (count($e->indexes) !== $t->rank()) {
+                throw $this->error('SP0022', 'Wrong number of indices inside []; expected ' . $t->rank(), $e);
+            }
+
+            return $this->arrayElement($e, $target, array_map(fn (Expr $i): Emitted => $this->convert($i, Type::int()), $e->indexes), $write);
+        }
         if (count($e->indexes) !== 1) {
             throw $this->error('SP0022', 'Wrong number of indices inside []; expected 1', $e);
         }
-        $t = $target->type;
         $symbol = $this->symbolForType($t);
         $offsetGet = $symbol !== null ? $this->findMethod($symbol, 'offsetGet') : null;
         $keyType = $offsetGet !== null && isset($offsetGet->params[0])
@@ -2093,7 +2188,7 @@ trait EmitsMembers
 
                 return Emitted::value($this->runtime('Op') . "::fromEnd({$target->code}, {$from->code})", $t->isString() ? Type::char() : $this->elementTypeOf($t));
             }
-            $length = ($t->isString() ? '\\mb_strlen(' : '\\count(') . $target->code . ')';
+            $length = ($t->isString() ? '\\mb_strlen(' : '\\count(') . ($t->isArray() ? $this->itemsOf($target) : $target->code) . ')';
             $index = Emitted::value("$length - " . $this->wrap($from, Prec::ADD + 1), Type::int(), Prec::ADD);
         } else {
             $index = $this->expr($ending, $keyType);
@@ -2121,19 +2216,14 @@ trait EmitsMembers
             }
         }
 
+        if ($t->isArray()) {
+            return $this->arrayElement($e, $target, [$index], $write);
+        }
         $type = match (true) {
             $t->kind === 'array', $t->kind === 'iterable' => $t->element(),
             $offsetGet !== null => $offsetGet->type->substitute($symbol->substitutionFor($t)),
             default => Type::mixed(),
         };
-
-        if ($write && $t->kind === 'array' && !$t->isPhpArray() && $target->isRepeatablePath()) {
-            // A C# array has a fixed length, so writing outside it throws IndexOutOfRangeException, while
-            // PHP would add the element (a read outside it already throws, through the error handler).
-            // The index is checked against the array itself: $a[Op::index($a, $i)] = ... PHP arrays (from
-            // PHP code) are maps that take new keys, and are written as they are.
-            $index = Emitted::value($this->runtime('Op') . "::index({$target->code}, {$index->code})", $index->type);
-        }
 
         return $this->nullSafe(
             $target,

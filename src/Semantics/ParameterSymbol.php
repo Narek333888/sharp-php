@@ -27,6 +27,8 @@ final class ParameterSymbol
          * @var 'value'|'elements'|null
          */
         public readonly ?string $typedNumbers = null,
+        /** A runtime method's parameter that takes the PHP array in a C# array. */
+        public readonly bool $rawArray = false,
     ) {
     }
 

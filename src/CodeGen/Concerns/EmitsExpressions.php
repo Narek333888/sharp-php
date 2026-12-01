@@ -184,7 +184,7 @@ trait EmitsExpressions
         assert(!$conditional instanceof InvocationExpr);
         $receiver = $this->expr($conditional->target);
         $known = $receiver->type->withNullable(false);
-        if ($receiver->isSimple() || ($write && $receiver->type->kind === 'array' && $receiver->isRepeatablePath())) {
+        if ($receiver->isSimple() || ($write && $receiver->type->isPhpArray() && $receiver->isRepeatablePath())) {
             $guard = "{$receiver->code} === null";
             $value = new Emitted($receiver->code, $known, $receiver->prec, local: $receiver->local);
         } else {
@@ -566,7 +566,7 @@ trait EmitsExpressions
             return Emitted::value($this->runtime('Op') . "::$helper({$value->code})", Type::string());
         }
         // An array as text is its type's name, as in .NET ("System.Int32[]"); PHP knows no element type.
-        if ($value->type->kind === 'array' && !$value->type->isPhpArray()) {
+        if ($value->type->isArray()) {
             return Emitted::value($this->runtime('Op') . "::arrayName({$value->code}, " . self::phpString($this->netTypeName($value->type)) . ')', Type::string());
         }
 
@@ -604,13 +604,19 @@ trait EmitsExpressions
         return null;
     }
 
+    /** int[][,] is System.Int32[,][] to .NET, whose names put the innermost brackets first. */
+    private function netArrayName(Type $type): string
+    {
+        return $this->netTypeName($type->element()) . '[' . str_repeat(',', $type->rank() - 1) . ']';
+    }
+
     /** The .NET name of a type, as GetType().ToString() gives it: "System.Int32[]", "System.Int64". */
     private function netTypeName(Type $type): string
     {
         $integrals = ['sbyte' => 'SByte', 'byte' => 'Byte', 'short' => 'Int16', 'ushort' => 'UInt16', 'int' => 'Int32', 'uint' => 'UInt32', 'long' => 'Int64', 'ulong' => 'UInt64'];
 
         return match (true) {
-            $type->kind === 'array' => $this->netTypeName($type->element()) . '[]',
+            $type->isArray() => $this->netArrayName($type),
             $type->isInt() => 'System.' . ($integrals[$type->integralName()] ?? 'Int32'),
             $type->isChar() => 'System.Char',
             $type->isString() => 'System.String',
@@ -1317,8 +1323,14 @@ trait EmitsExpressions
     {
         $lt = $l->type;
         $rt = $r->type;
-        $loose = ($lt->isInt() && $rt->isFloat()) || ($lt->isFloat() && $rt->isInt())
-            || $this->isRecordType($lt) || $this->isRecordType($rt);
+        if ($this->isRecordType($lt) || $this->isRecordType($rt)) {
+            $equals = $this->runtime('Op') . "::equals({$l->code}, {$r->code})";
+
+            return $l->type->isNull() || $r->type->isNull()
+                ? $this->infix($equal ? '===' : '!==', $l, $r, Prec::EQ, Type::bool())
+                : ($equal ? Emitted::value($equals, Type::bool()) : Emitted::value('!' . $equals, Type::bool(), Prec::UNARY));
+        }
+        $loose = ($lt->isInt() && $rt->isFloat()) || ($lt->isFloat() && $rt->isInt());
         $op = $loose ? ($equal ? '==' : '!=') : ($equal ? '===' : '!==');
 
         return $this->infix($op, $l, $r, Prec::EQ, Type::bool());
@@ -1736,6 +1748,11 @@ trait EmitsExpressions
             throw $this->error('SP0030', "Cannot convert type '{$source->describe()}' to '{$target->describe()}'", $e);
         }
 
+        // (int[])o: checked at run time, as any downcast.
+        if ($source->isUnknown() && $target->isArray()) {
+            return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . self::phpString($target->withNullable()->runtimeSpec()) . ')', $target);
+        }
+
         // Unboxing (object -> int, ...) is checked at runtime like in C#.
         if ($source->isUnknown() && in_array($target->kind, ['int', 'float', 'bool', 'char'], true)) {
             return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . self::phpString($target->runtimeSpec()) . ')', $target);
@@ -1848,7 +1865,7 @@ trait EmitsExpressions
     private function dotNetName(TypeRef $ref, Type $type): string
     {
         return match (true) {
-            $ref->name === '[]' => $this->dotNetName($ref->args[0], $type->element()) . '[]',
+            str_starts_with($ref->name, '[') => $this->dotNetName($ref->args[0], $type->element()) . $ref->name,
             isset(self::KEYWORD_TYPE_NAMES[$ref->name]) => 'System.' . self::KEYWORD_TYPE_NAMES[$ref->name],
             $type->kind === 'typeparam' => (string) $type->param,
             $type->isClass() => Names::csharpName((string) $type->class),
@@ -1982,6 +1999,8 @@ trait EmitsExpressions
             if (!in_array(implode(',', $shapes), ['char,int', 'array', 'array,int,int'], true)) {
                 throw $this->error('SP1729', "'string' does not contain a constructor that takes these arguments (use new string(char c, int count) or new string(char[] value))", $e);
             }
+
+            $code = implode(', ', array_map(fn (Emitted $v): string => $this->itemsOf($v), $values));
 
             return Emitted::value("$string::__new($code)", Type::string());
         }
@@ -2170,51 +2189,148 @@ trait EmitsExpressions
      */
     private function arrayCreation(ArrayCreationExpr $e, ?Type $expected): Emitted
     {
-        $elementType = $e->elementType !== null
-            ? $this->resolveType($e->elementType)
-            : ($expected !== null && $expected->kind === 'array' ? $expected->element() : null);
+        if ($expected !== null && !$expected->isArray() && !$expected->isPhpArray()) {
+            $expected = null;
+        }
+        $elementType = $e->elementType !== null ? $this->resolveType($e->elementType) : $expected?->element();
+        $rank = $e->rank ?? $expected?->rank() ?? 1;
 
-        $size = $e->size !== null ? $this->convert($e->size, Type::int()) : null;
-        if ($size?->intValue !== null && $size->intValue < 0) {
-            throw $this->error('SP0248', 'Cannot create an array with a negative size', $e->size ?? $e);
+        $sizes = array_map(fn (Expr $size): Emitted => $this->convert($size, Type::int()), $e->sizes);
+        foreach ($sizes as $i => $size) {
+            if ($size->intValue !== null && $size->intValue < 0) {
+                throw $this->error('SP0248', 'Cannot create an array with a negative size', $e->sizes[$i]);
+            }
         }
         if ($e->elements === null) {
-            $size ?? throw new \LogicException('An array without elements has a size');
-            $default = $this->defaultValue($elementType);
-            // .NET throws OverflowException for a negative size computed at run time.
-            $count = $size->intValue !== null ? $size->code : $this->runtime('Op') . "::arraySize({$size->code})";
-
-            if ($this->symbolForType($elementType ?? Type::mixed())?->isStruct === true && !str_contains($default->code, '::$')) {
-                // Every element of an array of structs is a value of its own.
-                return Emitted::value("\\array_map(fn () => {$default->code}, \\array_fill(0, $count, null))", Type::array($elementType ?? Type::mixed()));
+            if ($sizes === []) {
+                throw $this->error('SP1586', 'Array creation must have array size or array initializer', $e);
             }
+            $type = Type::multiArray($elementType ?? Type::mixed(), $rank);
+            $default = $this->defaultValue($elementType);
+            // Every element of an array of structs is a value of its own.
+            $separate = $this->symbolForType($elementType ?? Type::mixed())?->isStruct === true && !str_contains($default->code, '::$');
+            if ($rank > 1) {
+                $spec = $this->arraySpec($elementType ?? Type::mixed());
+                $code = $this->classRef(Type::ARRAY_CLASS) . '::multi([' . implode(', ', array_map(static fn (Emitted $s): string => $s->code, $sizes)) . '], '
+                    . ($separate ? 'null' : $default->code) . ', ' . ($spec ?? 'null') . ($separate ? ", fn () => {$default->code}" : '') . ')';
 
-            return Emitted::value("\\array_fill(0, $count, {$default->code})", Type::array($elementType ?? Type::mixed()));
+                return Emitted::value($code, $type);
+            }
+            // .NET throws OverflowException for a negative size computed at run time.
+            $count = $sizes[0]->intValue !== null ? $sizes[0]->code : $this->runtime('Op') . "::arraySize({$sizes[0]->code})";
+
+            return $this->newArray($separate ? "\\array_map(fn () => {$default->code}, \\array_fill(0, $count, null))" : "\\array_fill(0, $count, {$default->code})", $elementType ?? Type::mixed());
         }
         // new string[2] { "a", "b", "c" }: C# requires as many elements as the size says.
-        if ($size?->intValue !== null && $size->intValue !== count($e->elements)) {
-            throw $this->error('SP0847', "An array initializer of length '{$size->intValue}' is expected", $e);
+        if ($rank > 1) {
+            return $this->multiArrayInitializer($e, $elementType, $rank, $sizes);
         }
+        if (isset($sizes[0]) && $sizes[0]->intValue !== null && $sizes[0]->intValue !== count($e->elements)) {
+            throw $this->error('SP0847', "An array initializer of length '{$sizes[0]->intValue}' is expected", $e);
+        }
+        [$elements, $type] = $this->arrayElements($e->elements, $elementType);
 
+        return $this->newArray('[' . implode(', ', $elements) . ']', $type);
+    }
+
+    /**
+     * The elements of an array initializer, converted to the array's element type or, without one, to their best
+     * common type (new[] { 1, 2L }: long).
+     *
+     * @param list<Expr> $expressions
+     * @return array{0: list<string>, 1: Type}
+     */
+    private function arrayElements(array $expressions, ?Type $elementType): array
+    {
         $elements = [];
-        if ($elementType === null && count($e->elements) > 1) {
-            // new[] { 1, 2L }: the best common type of the elements, as in C# (long here), each element
-            // evaluated once and then converted to it.
-            $values = array_map(fn (Expr $element): Emitted => $this->expr($element), $e->elements);
+        if ($elementType === null && count($expressions) > 1) {
+            $values = array_map(fn (Expr $element): Emitted => $this->expr($element), $expressions);
             $best = $this->bestCommonType(array_map(static fn (Emitted $v): Type => $v->type, $values));
             foreach ($values as $i => $value) {
-                $elements[] = $best === null ? $this->copied($value)->code : $this->converted($value, $best, $e->elements[$i])->code;
+                $elements[] = $best === null ? $this->copied($value)->code : $this->converted($value, $best, $expressions[$i])->code;
             }
 
-            return Emitted::value('[' . implode(', ', $elements) . ']', Type::array($best ?? $values[0]->type));
+            return [$elements, $best ?? $values[0]->type];
         }
-        foreach ($e->elements as $element) {
+        foreach ($expressions as $element) {
             $value = $elementType !== null ? $this->convert($element, $elementType) : $this->copied($this->expr($element));
             $elementType ??= $value->type;
             $elements[] = $value->code;
         }
 
-        return Emitted::value('[' . implode(', ', $elements) . ']', Type::array($elementType ?? Type::mixed()));
+        return [$elements, $elementType ?? Type::mixed()];
+    }
+
+    /**
+     * { { 1, 2 }, { 3, 4 } } of an int[,]: its elements in one list, with the length of each dimension.
+     *
+     * @param list<Emitted> $sizes
+     */
+    private function multiArrayInitializer(ArrayCreationExpr $e, ?Type $elementType, int $rank, array $sizes): Emitted
+    {
+        $lengths = [];
+        $leaves = [];
+        $collect = function (ArrayCreationExpr $level, int $depth) use (&$collect, &$lengths, &$leaves, $rank): void {
+            $elements = $level->elements ?? [];
+            $lengths[$depth] ??= count($elements);
+            if ($lengths[$depth] !== count($elements)) {
+                throw $this->error('SP0847', "An array initializer of length '{$lengths[$depth]}' is expected", $level);
+            }
+            foreach ($elements as $element) {
+                $nested = $element instanceof ArrayCreationExpr && $element->elementType === null && $element->sizes === [] && $element->isNested;
+                if ($depth === $rank - 1) {
+                    if ($nested) {
+                        throw $this->error('SP0623', 'Array initializers can only be used in a variable or field initializer. Try using a new expression instead.', $element);
+                    }
+                    $leaves[] = $element;
+                } elseif ($nested) {
+                    $collect($element, $depth + 1);
+                } else {
+                    throw $this->error('SP0846', 'A nested array initializer is expected', $element);
+                }
+            }
+        };
+        $collect($e, 0);
+        $lengths += array_fill(0, $rank, 0);
+        ksort($lengths);
+        foreach ($sizes as $i => $size) {
+            if ($size->intValue !== null && $size->intValue !== $lengths[$i]) {
+                throw $this->error('SP0847', "An array initializer of length '{$size->intValue}' is expected", $e);
+            }
+        }
+        [$elements, $type] = $this->arrayElements($leaves, $elementType);
+        $spec = $this->arraySpec($type);
+
+        return Emitted::value(
+            'new ' . $this->classRef(Type::ARRAY_CLASS) . '([' . implode(', ', $elements) . '], ' . ($spec ?? 'null') . ', [' . implode(', ', $lengths) . '])',
+            Type::multiArray($type, $rank),
+        );
+    }
+
+    /** The second argument of new Array_(): the C# type of the elements. */
+    private function arraySpec(Type $element): ?string
+    {
+        $spec = $element->elementSpec();
+
+        return $spec !== null ? self::phpString($spec) : null;
+    }
+
+    /** A C# array around a PHP one. */
+    private function newArray(string $items, Type $element): Emitted
+    {
+        $spec = $this->arraySpec($element);
+
+        return new Emitted('new ' . $this->classRef(Type::ARRAY_CLASS) . "($items" . ($spec !== null ? ", $spec" : '') . ')', Type::array($element), items: $items);
+    }
+
+    /** The PHP array in a C# array: $a->items. */
+    private function itemsOf(Emitted $array): string
+    {
+        if (!$array->type->isArray()) {
+            return $array->code;
+        }
+
+        return $array->items ?? $this->wrap($array, Prec::ATOM) . '->items';
     }
 
     /**
@@ -2236,7 +2352,11 @@ trait EmitsExpressions
                     throw $this->error('SP0029', "Cannot implicitly convert type '{$type->describe()}' to '{$elementType->describe()}'", $element);
                 }
                 $elementType ??= $type;
-                $elements[] = '...' . ($items->type->isString() ? '\\mb_str_split(' . $items->code . ')' : $this->wrap($items, Prec::UNARY));
+                $elements[] = '...' . match (true) {
+                    $items->type->isString() => '\\mb_str_split(' . $items->code . ')',
+                    $items->type->isArray() => $this->itemsOf($items),
+                    default => $this->wrap($items, Prec::UNARY),
+                };
                 continue;
             }
             $value = $elementType !== null ? $this->convert($element, $elementType) : $this->copied($this->expr($element));
@@ -2251,7 +2371,14 @@ trait EmitsExpressions
             return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($array" . ($of !== null ? ", of: $of" : '') . ')', $expected);
         }
 
-        return Emitted::value($array, Type::array($elementType ?? Type::mixed()));
+        if ($expected?->isArray() === true && $expected->rank() > 1) {
+            throw $this->error('SP9174', "Cannot initialize type '{$expected->describe()}' with a collection expression because the type is not constructible.", $e);
+        }
+        if ($expected !== null && ($expected->kind === 'iterable' || $expected->isPhpArray())) {
+            return new Emitted($this->newArray($array, $elementType ?? Type::mixed())->code, $expected->isPhpArray() ? Type::array($elementType ?? Type::mixed()) : Type::array($elementType ?? Type::mixed()), items: $array);
+        }
+
+        return $this->newArray($array, $elementType ?? Type::mixed());
     }
 
     /** await task => Task::await($task): the T of Task<T> (void for Task). */

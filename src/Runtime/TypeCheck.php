@@ -32,6 +32,12 @@ final class TypeCheck
             return !in_array($spec, ['int', 'float', 'bool', 'char'], true) && !enum_exists($spec);
         }
 
+        if (str_ends_with($spec, ']')) {
+            $bracket = (int) strrpos($spec, '[');
+
+            return $value instanceof System\Array_ && $value->isOf(substr($spec, 0, $bracket), strlen($spec) - $bracket - 1);
+        }
+
         return match ($spec) {
             'int' => is_int($value),
             'float' => is_float($value) || is_int($value),

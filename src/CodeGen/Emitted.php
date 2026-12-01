@@ -47,6 +47,8 @@ final class Emitted
         public readonly ?int $intValue = null,
         /** For what is assigned by calling a method (a static property with accessors, an indexer): the call up to the value, "self::setTotal(". */
         public readonly ?string $setter = null,
+        /** For a C# array that the code makes from a PHP array: that PHP array, for what only reads it. */
+        public readonly ?string $items = null,
     ) {
     }
 

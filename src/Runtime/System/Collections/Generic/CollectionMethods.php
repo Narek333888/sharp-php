@@ -54,7 +54,7 @@ final class CollectionMethods
      */
     public static function contains(iterable $collection, mixed $item): bool
     {
-        if (is_object($collection) && method_exists($collection, 'Contains')) {
+        if (is_object($collection) && !$collection instanceof \SharpPhp\Runtime\System\Array_ && method_exists($collection, 'Contains')) {
             return (bool) $collection->contains($item);
         }
         foreach ($collection as $element) {
@@ -73,7 +73,7 @@ final class CollectionMethods
      */
     public static function indexOf(iterable $list, mixed $item): int
     {
-        if (is_object($list) && method_exists($list, 'IndexOf')) {
+        if (is_object($list) && !$list instanceof \SharpPhp\Runtime\System\Array_ && method_exists($list, 'IndexOf')) {
             $index = $list->indexOf($item);
 
             return is_int($index) ? $index : -1;
@@ -115,10 +115,10 @@ final class CollectionMethods
      */
     private static function call(iterable $collection, string $method, mixed ...$args): mixed
     {
-        if (is_object($collection) && method_exists($collection, $method)) {
+        if (is_object($collection) && !$collection instanceof \SharpPhp\Runtime\System\Array_ && method_exists($collection, $method)) {
             return $collection->{$method}(...$args);
         }
 
-        throw new NotSupportedException(is_array($collection) ? 'Collection was of a fixed size.' : "Specified method is not supported: '$method'.");
+        throw new NotSupportedException(is_array($collection) || $collection instanceof \SharpPhp\Runtime\System\Array_ ? 'Collection was of a fixed size.' : "Specified method is not supported: '$method'.");
     }
 }

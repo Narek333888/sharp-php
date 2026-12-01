@@ -152,6 +152,43 @@ final class Type
         return $this->kind === 'array' && $this->param === self::PHP_ARRAY;
     }
 
+    /** The class of C#'s arrays (int[], int[,]). */
+    public const string ARRAY_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Array_';
+
+    /** int[,]: an array of several dimensions. */
+    public static function multiArray(self $element, int $rank): self
+    {
+        return $rank === 1 ? self::array($element) : new self('array', null, [$element], false, 'rank:' . $rank);
+    }
+
+    /** The number of dimensions of an array type. */
+    public function rank(): int
+    {
+        return $this->param !== null && str_starts_with($this->param, 'rank:') ? (int) substr($this->param, 5) : 1;
+    }
+
+    /** A C# array (int[]), an object at run time; not the arrays of PHP code. */
+    public function isArray(): bool
+    {
+        return $this->kind === 'array' && $this->param !== self::PHP_ARRAY;
+    }
+
+    /** The C# type of an array's elements as the runtime's arrays keep it ("int", "App\\Person", "int[]"); null when it is not known. */
+    public function elementSpec(): ?string
+    {
+        $base = match ($this->kind) {
+            'int' => $this->param === null || $this->param === self::UNSIZED ? 'int' : $this->param,
+            'float' => $this->param === null || $this->param === self::UNSIZED ? 'double' : $this->param,
+            'string', 'char', 'bool' => $this->kind,
+            'class' => $this->isAnonymous() ? null : (string) $this->class,
+            'array' => $this->isPhpArray() ? null : $this->runtimeSpec(),
+            'closure' => 'Closure',
+            default => null,
+        };
+
+        return $base !== null && $this->nullable && $this->isValueType() ? '?' . $base : $base;
+    }
+
     /**
      * C#'s collection interfaces, each with those it extends. All are the kind "iterable"; the
      * interface says which members a value of it has: Count (all but IEnumerable), an indexer (the
@@ -311,7 +348,8 @@ final class Type
     public function phpDeclaration(callable $classRef): ?string
     {
         $base = match ($this->kind) {
-            'int', 'float', 'string', 'bool', 'array', 'iterable', 'void' => $this->kind,
+            'int', 'float', 'string', 'bool', 'iterable', 'void' => $this->kind,
+            'array' => $this->isPhpArray() ? 'array' : $classRef(self::ARRAY_CLASS),
             'char' => 'string',
             'mixed', 'null' => 'mixed',
             'closure' => '\\Closure',
@@ -333,7 +371,8 @@ final class Type
     public function runtimeSpec(): string
     {
         $base = match ($this->kind) {
-            'int', 'float', 'string', 'char', 'bool', 'array' => $this->kind,
+            'int', 'float', 'string', 'char', 'bool' => $this->kind,
+            'array' => $this->isPhpArray() ? 'array' : ($this->element()->elementSpec() ?? 'mixed') . '[' . str_repeat(',', $this->rank() - 1) . ']',
             'class' => $this->isAnonymous() ? self::ANONYMOUS_CLASS : (string) $this->class,
             'closure' => 'Closure',
             default => 'mixed',
@@ -363,6 +402,19 @@ final class Type
         return $args === [] ? $base : $base . '<' . implode(', ', array_map(static fn (Type $t): string => $t->describe(), $args)) . '>';
     }
 
+    /** int[][,] is an array of int[,]: the outermost brackets come first. */
+    private function describeArray(): string
+    {
+        $suffix = '';
+        $type = $this;
+        do {
+            $suffix .= '[' . str_repeat(',', $type->rank() - 1) . ']';
+            $type = $type->element();
+        } while ($type->isArray() && !$type->nullable);
+
+        return $type->describe() . $suffix;
+    }
+
     /** C#-style description for diagnostics. */
     public function describe(): string
     {
@@ -372,7 +424,7 @@ final class Type
             'string', 'char', 'bool', 'void' => $this->kind,
             'mixed' => 'object',
             'null' => 'null',
-            'array' => $this->isPhpArray() ? 'array' : $this->element()->describe() . '[]',
+            'array' => $this->isPhpArray() ? 'array' : $this->describeArray(),
             'iterable' => $this->collectionInterface() . '<' . $this->element()->describe() . '>',
             'closure' => $this->delegateName(),
             'typeparam' => (string) $this->param,

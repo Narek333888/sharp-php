@@ -76,6 +76,7 @@ final class TypeName
             is_string($value) => 'System.String',
             is_bool($value) => 'System.Boolean',
             is_array($value) => 'System.Object[]',
+            $value instanceof System\Array_ => self::ofSpec($value->of ?? 'mixed') . '[' . str_repeat(',', $value->Rank - 1) . ']',
             $value instanceof \Closure => 'System.Delegate',
             $value instanceof \Error && ErrorHandler::isNullAccess($value->getMessage()) => 'System.NullReferenceException',
             is_object($value) => self::ofClass($value::class),
@@ -86,11 +87,24 @@ final class TypeName
     /** Type spec ("int", "?App\Foo") as a C# name. */
     public static function ofSpec(string $spec): string
     {
+        if (str_ends_with($spec, ']')) {
+            $bracket = (int) strrpos($spec, '[');
+
+            return self::ofSpec(substr($spec, 0, $bracket)) . substr($spec, $bracket);
+        }
         $nullable = str_starts_with($spec, '?');
         $base = ltrim($spec, '?');
         $name = match ($base) {
             'int' => 'System.Int32',
-            'float' => 'System.Double',
+            'long' => 'System.Int64',
+            'short' => 'System.Int16',
+            'byte' => 'System.Byte',
+            'sbyte' => 'System.SByte',
+            'uint' => 'System.UInt32',
+            'ulong' => 'System.UInt64',
+            'ushort' => 'System.UInt16',
+            'decimal' => 'System.Decimal',
+            'float', 'double' => 'System.Double',
             'string' => 'System.String',
             'char' => 'System.Char',
             'bool' => 'System.Boolean',

@@ -182,7 +182,8 @@ trait EmitsPatterns
             'iterable' => $type->collectionInterface() === 'IEnumerable'
                 ? Emitted::value("\\is_iterable($operand)", Type::bool())
                 : Emitted::value($this->runtime('Op') . "::isCollection($operand, '{$type->collectionInterface()}')", Type::bool()),
-            'int', 'float', 'string', 'bool', 'array' => Emitted::value("\\is_{$type->kind}($operand)", Type::bool()),
+            'int', 'float', 'string', 'bool' => Emitted::value("\\is_{$type->kind}($operand)", Type::bool()),
+            'array' => Emitted::value($type->isPhpArray() ? "\\is_array($operand)" : $this->runtime('TypeCheck') . "::matches($operand, " . self::phpString($type->runtimeSpec()) . ')', Type::bool()),
             'char' => Emitted::value($this->runtime('TypeCheck') . "::matches($operand, 'char')", Type::bool()),
             'closure' => Emitted::value("$wrapped instanceof \\Closure", Type::bool(), Prec::INSTANCEOF),
             'class' => Emitted::value("$wrapped instanceof " . $this->classRef((string) $type->class), Type::bool(), Prec::INSTANCEOF),

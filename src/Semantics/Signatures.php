@@ -50,6 +50,7 @@ final class Signatures
             'typeparam' => 'typeparam:' . $type->param,
             'class' => 'class:' . strtolower(ltrim((string) $type->class, '\\')),
             'iterable' => 'iterable:' . $type->collectionInterface(),
+            'array' => 'array' . ($type->isPhpArray() ? ':php' : $type->rank()),
             default => $type->kind,
         };
         $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
@@ -250,7 +251,7 @@ final class Signatures
     private static function word(Type $type): string
     {
         if ($type->kind === 'array') {
-            return self::word($type->element()) . 'Array';
+            return self::word($type->element()) . 'Array' . ($type->rank() > 1 ? $type->rank() : '');
         }
         if ($type->kind === 'closure') {
             return 'Delegate';

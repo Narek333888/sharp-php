@@ -46,10 +46,10 @@ final class CodeGenTest extends TestCase
         yield 'saturating double cast' => ['double d = 3.9; int i = (int)d;', "\$d = 3.9;\n\$i = Op::truncate(\$d, 'int');"];
         yield 'escaped string' => ['var s = "a\nb$c";', "\$s = \"a\\nb\\\$c\";"];
         yield 'static member' => ['Console.WriteLine(Math.PI);', 'Console::writeLine(Op::doubleText(Math::PI));'];
-        yield 'array element write' => ['int[] a = new int[2]; a[1] = 5; a[0]++;', "\$a = \\array_fill(0, 2, 0);\n\$a[Op::index(\$a, 1)] = 5;\n\$a[Op::index(\$a, 0)]++;"];
-        yield 'array element read' => ['int[] a = new int[2]; var x = a[1];', "\$a = \\array_fill(0, 2, 0);\n\$x = \$a[1];"];
-        yield 'lambda writing an array element' => ['int[] a = new int[1]; Action f = () => a[0] = 1;', "\$a = \\array_fill(0, 1, 0);\n\$f = function () use (&\$a) {\nreturn \$a[Op::index(\$a, 0)] = 1;\n};"];
-        yield 'lambda reading an array' => ['int[] a = new int[1]; Func<int> f = () => a[0];', "\$a = \\array_fill(0, 1, 0);\n\$f = fn () => \$a[0];"];
+        yield 'array element write' => ['int[] a = new int[2]; a[1] = 5; a[0]++;', "\$a = new Array_(\\array_fill(0, 2, 0), 'int');\n\$a->items[Op::index(\$a->items, 1)] = 5;\n\$a->items[Op::index(\$a->items, 0)]++;"];
+        yield 'array element read' => ['int[] a = new int[2]; var x = a[1];', "\$a = new Array_(\\array_fill(0, 2, 0), 'int');\n\$x = \$a->items[1];"];
+        yield 'lambda writing an array element' => ['int[] a = new int[1]; Action f = () => a[0] = 1;', "\$a = new Array_(\\array_fill(0, 1, 0), 'int');\n\$f = fn () => \$a->items[Op::index(\$a->items, 0)] = 1;"];
+        yield 'lambda reading an array' => ['int[] a = new int[1]; Func<int> f = () => a[0];', "\$a = new Array_(\\array_fill(0, 1, 0), 'int');\n\$f = fn () => \$a->items[0];"];
         yield 'operator of a runtime type' => ['var span = new DateTime(2024, 1, 2) - new DateTime(2024, 1, 1);', '$span = DateTime::opSubtraction(new DateTime(2024, 1, 2), new DateTime(2024, 1, 1));'];
         yield 'comparison of a runtime type' => ['bool later = DateTime.Now > DateTime.Today;', '$later = DateTime::compare(DateTime::getNow(), DateTime::getToday()) > 0;'];
         yield 'negation of a runtime type' => ['var back = -TimeSpan.FromHours(1);', '$back = TimeSpan::opUnaryNegation(TimeSpan::fromHours(1.0));'];

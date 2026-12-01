@@ -102,7 +102,11 @@ final class Conversions
             'float' => $to->kind === 'float' && self::floatingConverts($from->floatingName(), $to->floatingName()),
             'bool' => $to->kind === 'bool',
             // Arrays are covariant: Dog[] is an Animal[], an IEnumerable<Animal> and an IList<Animal>.
-            'array' => in_array($to->kind, ['array', 'iterable'], true) && $this->argumentConverts($from->element(), $to->element(), 'out'),
+            'array' => match (true) {
+                $to->kind === 'iterable' => ($from->rank() === 1 || $to->element()->isUnknown()) && $this->argumentConverts($from->element(), $to->element(), 'out'),
+                $to->isClass() && $from->isArray() => $this->symbols->isSubtypeOf(Type::ARRAY_CLASS, (string) $to->class),
+                default => $to->kind === 'array' && $from->rank() === $to->rank() && $this->argumentConverts($from->element(), $to->element(), 'out'),
+            },
             'char' => in_array($to->kind, ['char', 'float'], true) || ($to->kind === 'int' && self::integralConverts('ushort', $to->integralName()))
                 || ($charAsString && $to->isString()),
             'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable'),
@@ -189,11 +193,14 @@ final class Conversions
     }
 
     /**
-     * "List", "Dictionary" or "HashSet" for those runtime collections, else null. Classes derived from
+     * "List", "Dictionary" or "HashSet" for those runtime collections, "Array" for an array, else null. Classes derived from
      * them count too unless $exact (a PHP array can become a List, not a class derived from it).
      */
     public function collectionName(Type $type, bool $exact = false): ?string
     {
+        if ($type->isArray()) {
+            return 'Array';
+        }
         $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
         if ($symbol === null) {
             return null;

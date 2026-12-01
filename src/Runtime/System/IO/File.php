@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\IO;
 
+use SharpPhp\Runtime\System\Array_;
 use SharpPhp\Runtime\System\DateTime;
 use SharpPhp\Runtime\System\Text\Encoding;
 use SharpPhp\Runtime\System\Threading\Tasks\Task;
@@ -184,7 +185,7 @@ final class File
      */
     public static function readAllLinesAsync(string $path, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn (): array => self::readAllLines($path, $encoding));
+        return self::now(static fn (): Array_ => new Array_(self::readAllLines($path, $encoding), 'string'));
     }
 
     /**
@@ -193,7 +194,7 @@ final class File
      */
     public static function readAllBytesAsync(string $path): Task
     {
-        return self::now(static fn (): array => self::readAllBytes($path));
+        return self::now(static fn (): Array_ => new Array_(self::readAllBytes($path), 'byte'));
     }
 
     /**

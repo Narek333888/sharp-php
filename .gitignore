@@ -1,4 +1,39 @@
+# Dependencies and the lock file of a library
 /vendor/
-/.phpunit.cache/
 /composer.lock
+
+# Caches and build output
+/.phpunit.cache/
+/.phpunit.result.cache
 /.phpstan.cache/
+/var/
+*.cache
+
+# Editors and IDEs
+.idea/
+.vscode/
+.fleet/
+.zed/
+*.iml
+*.swp
+*.swo
+*~
+.project
+.settings/
+.buildpath
+
+# Operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local files
+*.log
+*.bak
+*.orig
+*.rej
+*.tmp
+.env
+.env.*
+/node_modules/
+*.vsix

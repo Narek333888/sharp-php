@@ -356,7 +356,7 @@ trait EmitsDeclarations
         $readonly = in_array('readonly', $field->modifiers, true) && !$static;
         // A C# readonly array field still has assignable elements, which PHP's readonly forbids;
         // the compiler already rejects assignments to the field itself.
-        if ($readonly && $this->resolveType($field->type)->kind === 'array') {
+        if ($readonly && $this->resolveType($field->type)->isPhpArray()) {
             $readonly = false;
         }
 
@@ -383,8 +383,8 @@ trait EmitsDeclarations
             $inherited = $this->inheritedPhpProperty($declarator->name);
             $fieldReadonly = $readonly && ($inherited === null || $inherited->isReadOnly());
             // Model::$casts = new() { ... }: built as the Dictionary it is declared as, stored as a PHP array.
-            [$phpType, $default] = $this->storageFor($member->phpArrayOf ?? $type, $declarator->init, $fieldReadonly, $static, '$this->' . $declarator->name, 'self::$' . $declarator->name, $instanceInits, $staticInits, $declarator->line);
-            if ($member->phpArrayOf !== null) {
+            [$phpType, $default] = $this->storageFor($member->phpArrayOf?->isArray() === true ? $type : $member->phpArrayOf ?? $type, $declarator->init, $fieldReadonly, $static, '$this->' . $declarator->name, 'self::$' . $declarator->name, $instanceInits, $staticInits, $declarator->line);
+            if ($member->phpArrayOf !== null && !$member->phpArrayOf->isArray()) {
                 $this->phpArrayFields[$this->currentClass()->fqn . '::$this->' . $declarator->name] = true;
             }
             if ($inherited !== null) {
@@ -479,6 +479,11 @@ trait EmitsDeclarations
         $phpType = (string) ($readonly ? $this->typeDecl($type) : $this->signatureTypeDecl($type));
 
         if ($init !== null) {
+            // protected string[] fillable = { "name" };  a PHP array (Laravel's), which can be the default value.
+            if ($type->isPhpArray() && $init instanceof ArrayCreationExpr && $init->elements !== null
+                && array_reduce($init->elements, fn (bool $c, Expr $e): bool => $c && $this->isConstantExpression($e), true)) {
+                return [$phpType, '[' . implode(', ', array_map(fn (Expr $e): string => $this->constantValue($e, $type->element()), $init->elements)) . ']'];
+            }
             if (!$readonly && $this->isConstantExpression($init)) {
                 $value = $this->constantValue($init, $type);
                 // Only what PHP accepts as a constant expression: no calls ("v" + Pi, typeof(A), default(Color)).
@@ -1041,6 +1046,7 @@ trait EmitsDeclarations
 
         $context = new FunctionContext($static, $bodyType, $typeParams);
         $context->isAsync = $async;
+        $this->phpCallable = !$method->isLocalFunction && $member->visibility !== 'private';
         $context->memberName = $method->name;
         $context->doc = $member->doc;
         $this->recordDeclaration($method, $method->name, $member);
@@ -1289,6 +1295,8 @@ trait EmitsDeclarations
                 }
                 $type = $type->element();
                 $prefix = '...';
+                // The method's array of the arguments.
+                $this->paramConversions[] = "\${$param->name} = " . $this->newArray('$' . $param->name, $type)->code . ';';
             } elseif ($param->modifier === 'ref') {
                 $prefix = '&';
             } elseif ($param->modifier === 'out') {
@@ -1305,7 +1313,7 @@ trait EmitsDeclarations
 
             $decl = $this->signatureTypeDecl($type);
             // PHP code may pass a plain array where a List, Dictionary or HashSet is expected.
-            if ($prefix === '' && $this->conversions->collectionName($type, exact: true) !== null) {
+            if ($prefix === '' && $this->phpCallable && $this->conversions->collectionName($type, exact: true) !== null) {
                 $decl = $this->typeDecl($type->withNullable(false)) . '|array|null';
                 $conversion = $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false));
                 $this->paramConversions[] = "if (\\is_array(\${$param->name})) {\n    \${$param->name} = {$conversion->code};\n}";
@@ -1537,7 +1545,7 @@ trait EmitsDeclarations
         $this->w->line('final class ' . Declarator::TOP_LEVEL_CLASS);
         $this->w->line('{');
         $this->w->indent();
-        $this->w->line('public static function main(array $args): ' . ($async ? $this->classRef(self::TASK_CLASS) : $returnType->kind));
+        $this->w->line('public static function main(' . $this->classRef(Type::ARRAY_CLASS) . '|array $args): ' . ($async ? $this->classRef(self::TASK_CLASS) : $returnType->kind));
         $this->w->line('{');
         $this->w->indent();
         $context = new FunctionContext(true, $returnType);
@@ -1547,6 +1555,9 @@ trait EmitsDeclarations
         $this->inFunction($context, function () use ($unit, $async, $mainType): void {
             $this->inScope(function () use ($unit, $async, $mainType): void {
                 $this->scope->declare('args', Type::array(Type::string()), 'parameter');
+                if (NodeFinder::contains(new Block($unit->topLevelStatements), static fn (Node $n): bool => $n instanceof NameExpr && $n->name === 'args', true)) {
+                    $this->w->line('$args = \\is_array($args) ? ' . $this->newArray('$args', Type::string())->code . ' : $args;');
+                }
                 if ($async) {
                     $this->asyncBody($mainType, true, ['args'], fn () => $this->statements($unit->topLevelStatements));
                 } else {
@@ -1612,8 +1623,7 @@ trait EmitsDeclarations
                 && $this->isConstantExpression($expr->left) && $this->isConstantExpression($expr->right),
             $expr instanceof ConditionalExpr => $this->isConstantExpression($expr->condition)
                 && $this->isConstantExpression($expr->then) && $this->isConstantExpression($expr->else),
-            $expr instanceof ArrayCreationExpr => $expr->size === null && $expr->elements !== null
-                && array_reduce($expr->elements, fn (bool $c, Expr $e): bool => $c && $this->isConstantExpression($e), true),
+            $expr instanceof ArrayCreationExpr => false, // an object
             $expr instanceof NameExpr, $expr instanceof MemberAccessExpr => $this->isConstantMember($expr),
             default => false,
         };

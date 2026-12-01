@@ -9,3 +9,13 @@
 /.gitignore        export-ignore
 /phpunit.xml.dist  export-ignore
 /phpstan.neon.dist export-ignore
+
+# Not in the repository (see .gitignore); if one is ever committed by mistake, it stays out of the package.
+.idea              export-ignore
+.vscode            export-ignore
+.DS_Store          export-ignore
+*.iml              export-ignore
+*.log              export-ignore
+*.bak              export-ignore
+.env*              export-ignore
+/var               export-ignore

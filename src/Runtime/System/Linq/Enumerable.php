@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Linq;
 
+use SharpPhp\Runtime\System\Array_;
 use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
@@ -733,12 +734,12 @@ final class Enumerable
             foreach (self::read($source) as $item) {
                 $chunk[] = $item;
                 if (count($chunk) === $size) {
-                    yield $chunk;
+                    yield new Array_($chunk, $source instanceof Array_ ? $source->of : null);
                     $chunk = [];
                 }
             }
             if ($chunk !== []) {
-                yield $chunk;
+                yield new Array_($chunk, $source instanceof Array_ ? $source->of : null);
             }
         });
     }
@@ -820,6 +821,10 @@ final class Enumerable
     {
         if (is_array($source)) {
             return array_values($source);
+        }
+        if ($source instanceof Array_) {
+            /** @var list<TSource> */
+            return $source->items;
         }
         $result = [];
         foreach ($source as $item) {

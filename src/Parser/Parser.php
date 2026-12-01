@@ -1135,7 +1135,7 @@ final class Parser
         if ($this->check('{')) {
             $token = $this->current();
 
-            return (new ArrayCreationExpr(null, null, $this->parseArrayInitializer()))->at($token);
+            return (new ArrayCreationExpr(null, [], $this->parseArrayInitializer()))->at($token);
         }
 
         return $this->parseExpression();
@@ -1192,19 +1192,49 @@ final class Parser
                 $type = (new TypeRef($type->name, $type->args, true))->at($token);
                 continue;
             }
-            if ($this->check('[') && $this->peek(1)->is(']')) {
-                $this->advance();
-                $this->advance();
-                $type = (new TypeRef('[]', [$type], false))->at($token);
+            if ($this->check('[') && ($this->peek(1)->is(']') || $this->peek(1)->is(','))) {
+                $type = $this->arrayOf($type, $this->parseRanks(), $token);
                 continue;
-            }
-            if ($this->check('[') && $this->peek(1)->is(',')) {
-                throw $this->error('Multi-dimensional arrays are not supported', $this->current(), 'SP1010');
             }
             break;
         }
 
         return $type;
+    }
+
+    /**
+     * The brackets of an array type: [][,] as [1, 2].
+     *
+     * @return list<int>
+     */
+    private function parseRanks(): array
+    {
+        $ranks = [];
+        while ($this->check('[') && ($this->peek(1)->is(']') || $this->peek(1)->is(','))) {
+            $this->advance();
+            $rank = 1;
+            while ($this->accept(',')) {
+                $rank++;
+            }
+            $this->expect(']');
+            $ranks[] = $rank;
+        }
+
+        return $ranks;
+    }
+
+    /**
+     * int[][,] is an array of int[,]: the first brackets are the outermost.
+     *
+     * @param list<int> $ranks
+     */
+    private function arrayOf(TypeRef $element, array $ranks, Token $at): TypeRef
+    {
+        foreach (array_reverse($ranks) as $rank) {
+            $element = (new TypeRef('[' . str_repeat(',', $rank - 1) . ']', [$element], false))->at($at);
+        }
+
+        return $element;
     }
 
     private function nullableMarkerFollows(): bool
@@ -2512,10 +2542,9 @@ final class Parser
         }
 
         if ($this->check('[')) {
-            $this->advance();
-            $this->expect(']');
+            $ranks = $this->parseRanks();
 
-            return (new ArrayCreationExpr(null, null, $this->parseArrayInitializer()))->at($token);
+            return (new ArrayCreationExpr(null, [], $this->parseArrayInitializer(), $ranks[0] ?? 1))->at($token);
         }
 
         if ($this->check('(')) {
@@ -2528,16 +2557,24 @@ final class Parser
 
         $type = $this->parseType();
 
-        if ($type->name === '[]' && $this->check('{')) {
-            return (new ArrayCreationExpr($type->args[0], null, $this->parseArrayInitializer()))->at($token);
+        if (str_starts_with($type->name, '[') && $this->check('{')) {
+            return (new ArrayCreationExpr($type->args[0], [], $this->parseArrayInitializer(), strlen($type->name) - 1))->at($token);
+        }
+        if (str_starts_with($type->name, '[') && !$this->check('[')) {
+            throw $this->error('Array creation must have array size or array initializer', $this->current(), 'SP1586');
         }
         if ($this->check('[')) {
             $this->advance();
-            $size = $this->parseExpression();
+            $sizes = [$this->parseExpression()];
+            while ($this->accept(',')) {
+                $sizes[] = $this->parseExpression();
+            }
             $this->expect(']');
+            // new int[2][]: two arrays of int.
+            $element = $this->arrayOf($type, $this->parseRanks(), $token);
             $elements = $this->check('{') ? $this->parseArrayInitializer() : null;
 
-            return (new ArrayCreationExpr($type, $size, $elements))->at($token);
+            return (new ArrayCreationExpr($element, $sizes, $elements, count($sizes)))->at($token);
         }
 
         $open = $this->current();
@@ -2595,7 +2632,7 @@ final class Parser
         while (!$this->check('}')) {
             if ($this->check('{')) {
                 $token = $this->current();
-                $elements[] = (new ArrayCreationExpr(null, null, $this->parseArrayInitializer()))->at($token);
+                $elements[] = (new ArrayCreationExpr(null, [], $this->parseArrayInitializer(), null, true))->at($token);
             } else {
                 $elements[] = $this->parseExpression();
             }

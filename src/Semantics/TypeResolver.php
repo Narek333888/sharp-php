@@ -57,8 +57,9 @@ final class TypeResolver
      */
     public function resolve(TypeRef $ref, ResolutionContext $ctx, array $typeParams = []): Type
     {
-        if ($ref->name === '[]') {
-            return Type::array($this->resolve($ref->args[0], $ctx, $typeParams))->withNullable($ref->nullable);
+        if (str_starts_with($ref->name, '[')) {
+            // "[]", "[,]"
+            return Type::multiArray($this->resolve($ref->args[0], $ctx, $typeParams), strlen($ref->name) - 1)->withNullable($ref->nullable);
         }
 
         $args = array_map(fn (TypeRef $a): Type => $this->resolve($a, $ctx, $typeParams), $ref->args);

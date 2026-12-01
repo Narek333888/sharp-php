@@ -270,7 +270,7 @@ final class Op
      * @param T $value
      * @return T
      */
-    public static function first(mixed $value, mixed $next): mixed
+    public static function first(mixed $value, mixed $next = null): mixed
     {
         return $value;
     }
@@ -445,9 +445,9 @@ final class Op
      * An array as text: its type's name ("System.Int32[]"), which the compiler knows; null is "".
      *
      * @internal
-     * @param array<mixed>|null $array
+     * @param System\Array_<mixed>|null $array
      */
-    public static function arrayName(?array $array, string $name): string
+    public static function arrayName(?System\Array_ $array, string $name): string
     {
         return $array === null ? '' : $name;
     }

@@ -391,7 +391,7 @@ trait EmitsStatements
         $elementType = $this->elementTypeOf($collection->type);
         $source = $collection->type->isString()
             ? '\\mb_str_split(' . $collection->code . ')'
-            : $this->wrap($collection, \SharpPhp\CodeGen\Prec::ASSIGN);
+            : ($collection->type->isArray() ? $this->itemsOf($collection) : $this->wrap($collection, \SharpPhp\CodeGen\Prec::ASSIGN));
 
         $this->inScope(function () use ($s, $source, $elementType): void {
             if ($s->deconstruction !== []) {

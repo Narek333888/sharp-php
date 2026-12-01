@@ -724,6 +724,14 @@ final class Declarator
             Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\HashSet' => 0,
             Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\Dictionary' => 1,
         ];
+        if ($type->isArray()) {
+            $member->phpArrayOf = $type;
+            if (!$keepType) {
+                $member->type = Type::phpArray($type->element())->withNullable($type->nullable);
+            }
+
+            return;
+        }
         if (!$type->isClass() || !isset($collections[(string) $type->class])) {
             return;
         }

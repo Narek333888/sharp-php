@@ -78,7 +78,7 @@ trait ChecksTypes
         }
         // A string is an IEnumerable<char> ("abc".SequenceEqual("abc"), new HashSet<char>(word)).
         if ($value->type->isString() && $target->kind === 'iterable') {
-            return Emitted::value($this->runtime('System\\String_') . '::chars(' . $value->code . ')', Type::array(Type::char())->withNullable($value->type->nullable));
+            return Emitted::value($this->runtime('System\\String_') . '::chars(' . $value->code . ')', Type::iterable(Type::char())->withNullable($value->type->nullable));
         }
 
         return $this->copied($value);
@@ -144,13 +144,28 @@ trait ChecksTypes
     {
         $interop = $this->runtime('Interop');
         if ($target->isPhpArray()) {
+            if ($value->items !== null && $this->holdsNoArrays($value->type->element())) {
+                return Emitted::value($value->items, $target);
+            }
+
             return Emitted::value("$interop::toArray({$value->code})", $target->withNullable($value->type->nullable));
+        }
+        if ($target->isArray()) {
+            $spec = $this->arraySpec($target->element());
+
+            return Emitted::value($this->classRef(Type::ARRAY_CLASS) . "::of({$value->code}" . ($spec !== null ? ", $spec" : '') . ')', $target->withNullable($value->type->nullable));
         }
         $name = (string) $this->conversions->collectionName($target, exact: true);
         $symbol = $this->symbols->symbolForType($target);
         $of = $symbol !== null ? $this->collectionElementSpec($target, $symbol) : null;
 
         return Emitted::value("$interop::to$name({$value->code}" . ($of !== null ? ", $of" : '') . ')', $target->withNullable($value->type->nullable));
+    }
+
+    /** Whether elements of the type need no conversion to be given to PHP code: no collections or arrays inside. */
+    private function holdsNoArrays(Type $element): bool
+    {
+        return in_array($element->kind, ['int', 'float', 'string', 'bool', 'char'], true);
     }
 
     private function conversionError(Emitted $value, Type $target, Node $at, ?int $argument): \SharpPhp\Compiler\CompileError
