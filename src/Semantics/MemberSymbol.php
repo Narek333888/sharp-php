@@ -37,6 +37,9 @@ final class MemberSymbol
     /** An event with add and remove accessors: += and -= call them. */
     public bool $hasEventAccessors = false;
 
+    /** ref int Find(): its result is a variable. */
+    public bool $returnsRef = false;
+
     /** A private or protected member that a nested type uses: public in PHP. */
     public bool $phpPublic = false;
 

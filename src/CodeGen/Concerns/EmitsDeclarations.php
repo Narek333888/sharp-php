@@ -242,7 +242,15 @@ trait EmitsDeclarations
             });
         }
 
-        if ($constructor !== null || $instanceInits !== [] || $decl->recordParams !== []) {
+        $ownReified = $this->ownReified($symbol);
+        foreach ($ownReified as $param) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->w->line("/** @internal what $param stands for */");
+            $this->w->line("protected ?string \$type$param = null;");
+        }
+        if ($constructor !== null || $instanceInits !== [] || $decl->recordParams !== [] || $symbol->reified !== [] || $this->passesTypes($symbol)) {
             if ($sections++ > 0) {
                 $this->w->blank();
             }
@@ -817,15 +825,87 @@ trait EmitsDeclarations
         }
     }
 
+    /**
+     * The parameters of a method that needs to know its type arguments: "?string $typeT = null" after the others.
+     *
+     * @param array<string, string> $reified
+     */
+    private function withReified(string $params, array $reified): string
+    {
+        foreach ($reified as $variable) {
+            $params .= ($params === '' ? '' : ', ') . "?string \$$variable = null";
+            $this->scope->declare($variable, Type::string(), 'parameter');
+        }
+
+        return $params;
+    }
+
+    /**
+     * The type parameters that objects of the class keep the arguments of (a base class keeps its own).
+     *
+     * @return list<string>
+     */
+    private function ownReified(TypeSymbol $symbol): array
+    {
+        $inherited = [];
+        for ($base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+            array_push($inherited, ...$base->reified);
+        }
+
+        return $symbol->isInterface() ? [] : array_values(array_diff($symbol->reified, $inherited));
+    }
+
+    /** Whether the base class's constructor takes type arguments. */
+    private function passesTypes(TypeSymbol $symbol): bool
+    {
+        $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
+
+        return $base !== null && !$base->external && $base->reified !== [];
+    }
+
+    /** @return array<string, string> */
+    private function constructorTypes(TypeSymbol $symbol, bool $overload): array
+    {
+        $types = [];
+        foreach ($overload ? [] : $symbol->reified as $param) {
+            $types[$param] = 'type' . $param;
+        }
+
+        return $types;
+    }
+
+    /** The type arguments for the base class's constructor: ", typeT: User::class". */
+    private function baseTypeArguments(TypeSymbol $symbol): string
+    {
+        $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
+        $code = '';
+        foreach ($base !== null && !$base->external ? $base->reified : [] as $param) {
+            $index = (int) array_search($param, $base->typeParams, true);
+            $argument = $symbol->supertypeArgs[strtolower($base->fqn)][$index] ?? null;
+            $spec = $argument !== null ? $this->typeArgument($argument) : null;
+            if ($spec !== null) {
+                $code .= ", type$param: $spec";
+            }
+        }
+
+        return $code;
+    }
+
     /** Access.Read | Access.Write as a number. */
     private function flagsConstant(Expr $e): string
     {
+        if ($e instanceof BinaryExpr && in_array($e->operator, ['|', '&', '^'], true)) {
+            return '(' . $this->flagsConstant($e->left) . " {$e->operator} " . $this->flagsConstant($e->right) . ')';
+        }
+        if ($e instanceof UnaryExpr && $e->operator === '~') {
+            return '~' . $this->flagsConstant($e->operand);
+        }
         $value = $this->expr($e);
-        if (preg_match('/::from\((.+)\)$/s', $value->code, $m) !== 1) {
+        if (preg_match('/::from\(([\w\\\\:]+)\)$/', $value->code, $m) !== 1) {
             throw $this->error('SP0133', 'The expression being assigned must be constant', $e);
         }
 
-        return (string) preg_replace('/(?:[\w\\\\]+)::from\(([\w\\\\:]+)\)->value/', '$1', $m[1]);
+        return $m[1];
     }
 
     /** The GetEnumerator() that a class implementing IEnumerable<T> declares. */
@@ -900,6 +980,12 @@ trait EmitsDeclarations
         $this->w->indent();
         $this->w->line('$overload = $args[\'overload\'] ?? ' . $this->runtime('Op') . '::overload($args, [' . implode(', ', $specs) . ']);');
         $this->w->line("unset(\$args['overload']);");
+        foreach ($this->ownReified($symbol) as $param) {
+            $this->w->line("\$this->type$param = \$args['type$param'] ?? null;");
+        }
+        foreach ($symbol->reified as $param) {
+            $this->w->line("unset(\$args['type$param']);");
+        }
         $this->w->line('match ($overload) {');
         if ($decl->recordParams !== []) {
             array_unshift($constructors, null);
@@ -964,6 +1050,13 @@ trait EmitsDeclarations
                         $params[] = $property . $this->signatureTypeDecl($type) . ' $' . $param->name . $default;
                         $this->scope->declare($param->name, $type, 'parameter');
                     }
+                    foreach ($signature === null ? $symbol->reified : [] as $param) {
+                        $params[] = "?string \$type$param = null";
+                        $this->scope->declare('type' . $param, Type::string(), 'parameter');
+                        if (in_array($param, $this->ownReified($symbol), true)) {
+                            $assignments[] = "\$this->type$param = \$type$param;";
+                        }
+                    }
                     $this->w->line(($signature ?? "$visibility function __construct") . '(');
                     foreach ($params as $param) {
                         $this->w->line("    $param,");
@@ -971,7 +1064,7 @@ trait EmitsDeclarations
                     $this->w->line($signature !== null ? '): void {' : ') {');
                 } else {
                     $this->emitDoc($constructor, [], $constructor !== null ? $this->declarator->memberOf($constructor)->params ?? [] : []);
-                    $this->w->line(($signature ?? "$visibility function __construct") . '(' . $this->parameters($constructor->params ?? []) . ')' . ($signature !== null ? ': void' : ''));
+                    $this->w->line(($signature ?? "$visibility function __construct") . '(' . $this->withReified($this->parameters($constructor->params ?? []), $this->constructorTypes($symbol, $signature !== null)) . ')' . ($signature !== null ? ': void' : ''));
                     $this->w->line('{');
                 }
 
@@ -979,6 +1072,9 @@ trait EmitsDeclarations
                 $this->emitParamConversions();
                 foreach ($assignments as $assignment) {
                     $this->w->line($assignment);
+                }
+                foreach ($signature === null && ($decl->recordParams === [] || $constructor !== null) ? $this->ownReified($symbol) : [] as $param) {
+                    $this->w->line("\$this->type$param = \$type$param;");
                 }
                 $this->emitConstructorBody($constructor, $decl, $symbol, $instanceInits);
                 $this->w->outdent();
@@ -1037,8 +1133,8 @@ trait EmitsDeclarations
             if ($overload !== null) {
                 $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
             }
-            $this->w->line("parent::__construct($args);");
-        } elseif ($symbol->baseClass !== null && $this->symbols->hasConstructor($symbol->baseClass)) {
+            $this->w->line('parent::__construct(' . ltrim($args . $this->baseTypeArguments($symbol), ', ') . ');');
+        } elseif ($symbol->baseClass !== null && ($this->symbols->hasConstructor($symbol->baseClass) || $this->passesTypes($symbol))) {
             $baseParams = $this->baseConstructorParams($symbol);
             $baseSymbol = $this->symbols->find($symbol->baseClass);
             $overload = $baseSymbol !== null ? $this->constructorOverload($baseSymbol, [], $constructor ?? $decl, $this->baseType($symbol)) : null;
@@ -1048,7 +1144,7 @@ trait EmitsDeclarations
             if ($baseParams !== null) {
                 $this->checkArguments([], $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
-            $this->w->line('parent::__construct(' . ($overload !== null ? "overload: {$overload[1]}" : '') . ');');
+            $this->w->line('parent::__construct(' . ltrim(($overload !== null ? "overload: {$overload[1]}" : '') . $this->baseTypeArguments($symbol), ', ') . ');');
         }
 
         if ($constructor !== null) {
@@ -1146,7 +1242,8 @@ trait EmitsDeclarations
         $async = in_array('async', $modifiers, true);
         // A method Laravel calls (rules()) is written with its List/Dictionary type and returns a PHP array.
         $bodyType = $member->phpArrayOf ?? $member->type;
-        if ($async) {
+        $asyncIterator = $isGenerator && $member->type->isAsyncSequence();
+        if ($async && !$asyncIterator) {
             $bodyType = $this->asyncResultType($member->type)
                 ?? throw $this->error('SP1983', "The return type of an async method must be void, Task or Task<T>", $method);
             foreach ($method->params as $param) {
@@ -1170,7 +1267,7 @@ trait EmitsDeclarations
             }
             // An iterator returns IEnumerable<T> or IEnumerator<T> (CS1624), not a List<T> or an int.
             $returns = $member->type;
-            if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS)) {
+            if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS) && !($returns->isAsyncSequence() && $async)) {
                 throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}()' cannot be an iterator block because '{$returns->describe()}' is not an iterator interface type", $method);
             }
         }
@@ -1180,18 +1277,19 @@ trait EmitsDeclarations
         $this->phpCallable = !$method->isLocalFunction && $member->visibility !== 'private';
         $context->memberName = $method->name;
         $context->doc = $member->doc;
+        $context->member = $member;
         $this->recordDeclaration($method, $method->name, $member);
         $context->toPhpArray = $member->phpArrayOf !== null;
         $context->localFunction = $method->isLocalFunction ? $method : null;
         self::analyzeCaptures($context, [$method]);
-        $this->inFunction($context, function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType): void {
-            $this->inScope(function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType): void {
+        $this->inFunction($context, function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType, $asyncIterator): void {
+            $this->inScope(function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType, $asyncIterator): void {
                 $visibility = $inInterface ? 'public' : $member->visibility;
                 $prefix = ($abstract && !$inInterface ? 'abstract ' : '')
                     . (in_array('sealed', $modifiers, true) ? 'final ' : '')
                     . ($member->explicitOf !== null || $method->explicitInterface !== null || $member->phpPublic ? 'public' : $visibility) . ($static ? ' static' : '');
                 $inherited = $inInterface ? null : $this->inheritedMethod($member);
-                $params = $this->parameters($method->params, $inherited);
+                $params = $this->withReified($this->parameters($method->params, $inherited), $member->reified);
                 // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's
                 // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
                 $returnNullable = ($inherited === null || !$inherited->owner->external) && $method->name !== 'ToString';
@@ -1199,7 +1297,7 @@ trait EmitsDeclarations
                 if (ucfirst($member->emittedName()) !== $method->name) {
                     $this->methodNames[$member->owner->fqn . '::' . $member->emittedName()] = $method->name;
                 }
-                $signature = "$prefix function " . $member->emittedName() . "($params)" . ($return !== null ? ": $return" : '');
+                $signature = "$prefix function " . ($member->returnsRef ? '&' : '') . $member->emittedName() . "($params)" . ($return !== null ? ": $return" : '');
 
                 if ($method->body === null && $method->exprBody === null) {
                     $this->w->line($signature . ';');
@@ -1211,10 +1309,14 @@ trait EmitsDeclarations
                 $this->w->line('{');
                 $this->w->indent();
                 $this->emitParamConversions();
-                if ($async) {
+                if ($async && !$asyncIterator) {
                     $this->asyncBody($member->type, $static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType));
                 } elseif ($isGenerator) {
-                    $this->iteratorBody($static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType), $member->type->isClass());
+                    $this->iteratorBody($static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType), match (true) {
+                        $member->type->isAsyncSequence() => 'AsyncSequence',
+                        $member->type->isClass() => 'Enumerator',
+                        default => 'Sequence',
+                    });
                 } else {
                     $this->methodBody($method, $bodyType);
                 }
@@ -1302,6 +1404,11 @@ trait EmitsDeclarations
 
     private function methodBody(MethodDecl $method, Type $returnType): void
     {
+        if ($method->exprBody instanceof \SharpPhp\Syntax\RefExpr) {
+            $this->w->line('return ' . $this->variable($method->exprBody)->code . ';');
+
+            return;
+        }
         if ($method->exprBody !== null) {
             $this->w->sourceLine = $method->exprBody->line;
             $value = $returnType->kind === 'void' ? $this->expr($method->exprBody) : $this->convert($method->exprBody, $returnType);
@@ -1356,14 +1463,14 @@ trait EmitsDeclarations
      *
      * @param list<string> $captures the parameter names
      */
-    private function iteratorBody(bool $static, array $captures, callable $emitBody, bool $enumerator = false): void
+    private function iteratorBody(bool $static, array $captures, callable $emitBody, string $as = 'Sequence'): void
     {
         $use = $captures === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $captures)) . ')';
-        $this->w->line('return ' . ($enumerator ? $this->runtime('Enumerator') . '::of(' : '') . 'new ' . $this->runtime('Sequence') . '(' . ($static ? 'static ' : '') . "function ()$use: \\Generator {");
+        $this->w->line('return ' . ($as === 'Enumerator' ? $this->runtime('Enumerator') . '::of(' : '') . 'new ' . $this->runtime($as === 'AsyncSequence' ? $as : 'Sequence') . '(' . ($static ? 'static ' : '') . "function ()$use: \\Generator {");
         $this->w->indent();
         $emitBody();
         $this->w->outdent();
-        $this->w->line($enumerator ? '}));' : '});');
+        $this->w->line($as === 'Enumerator' ? '}));' : '});');
     }
 
     /** The base class or interface method that $name overrides or implements, if any. */
@@ -1604,6 +1711,12 @@ trait EmitsDeclarations
                     throw $this->error('SP8053', 'Instance properties in interfaces cannot have initializers', $member);
                 }
                 $type = $symbol->members[$member->name]->type;
+                if (in_array('static', $member->modifiers, true)) {
+                    // static abstract: PHP has no static properties in interfaces, so it is a method.
+                    $static = $symbol->members[$member->name];
+                    $this->w->line('public static function ' . $static->accessorName('get') . '(): ' . $this->signatureTypeDecl($type) . ';');
+                    continue;
+                }
                 $hooks = '';
                 foreach ($member->accessors as $accessor) {
                     $hooks .= ' ' . ($accessor->kind === 'get' ? 'get' : 'set') . ';';

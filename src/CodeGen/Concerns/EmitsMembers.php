@@ -92,6 +92,17 @@ trait EmitsMembers
                     doc: $isParameter ? $this->parameterDoc($name) : null,
                 );
             }
+            $alias = $this->scope->alias($name);
+            if ($alias !== null) {
+                if ($mode === 'assign') {
+                    throw $this->error('SP1947', "Range variable '$name' cannot be assigned to -- it is read only", $e);
+                }
+                foreach ($crossed as $lambda) {
+                    $lambda->capture($alias[1], false);
+                }
+
+                return Emitted::value($alias[0], $type);
+            }
             if ($mode !== 'assign' && $mode !== 'nameof') {
                 $this->requireAssigned($name, $e);
             }
@@ -422,6 +433,10 @@ trait EmitsMembers
      */
     private function resolveMemberAccess(MemberAccessExpr $e, string $mode): Emitted
     {
+        $static = $this->typeParamStatic($e);
+        if ($static !== null) {
+            return $static;
+        }
         $colorColor = $this->colorColorType($e->target, $e->name);
         if ($colorColor !== null) {
             $this->recordReceiver($e, $colorColor);
@@ -622,6 +637,66 @@ trait EmitsMembers
 
                 return $this->staticMember($this->typeResult($symbol, []), (new MemberAccessExpr(new NameExpr($symbol->shortName(), []), $name, false, []))->at($e));
             }
+        }
+
+        return null;
+    }
+
+    /** A type argument as code passes it on: Person::class, 'int', or what a type parameter stands for here. */
+    private function typeArgument(Type $type): ?string
+    {
+        if ($type->kind === 'typeparam') {
+            return $this->reifiedParam((string) $type->param);
+        }
+        if ($type->isClass() && !$type->isTuple() && !$type->isAnonymous()) {
+            return $this->classRef((string) $type->class) . '::class';
+        }
+        $spec = $type->kind === 'mixed' ? 'mixed' : ($type->elementSpec() ?? ($type->isArray() ? $type->runtimeSpec() : null));
+
+        return $spec !== null ? self::phpString($spec) : null;
+    }
+
+    /** T.Name: a static abstract member of T's constraint, of the class that T stands for. */
+    private function typeParamStatic(MemberAccessExpr $e): ?Emitted
+    {
+        if (!$e->target instanceof NameExpr || $this->scope->lookup($e->target->name) !== null) {
+            return null;
+        }
+        $param = $this->typeParamsInScope()[$e->target->name] ?? null;
+        $constraint = $param?->class !== null ? $this->symbols->find($param->class) : null;
+        if ($param === null || $param->kind !== 'typeparam' || $constraint === null) {
+            return null;
+        }
+        $member = $this->symbols->findMember($constraint, $e->name);
+        $code = $this->reifiedParam($e->target->name);
+        if ($member === null || !$member->isStatic || $code === null) {
+            return null;
+        }
+        // interface IParse<T> where T : IParse<T>: the T of the constraint.
+        $type = $member->type->substitute(array_fill_keys($constraint->typeParams, $param));
+        if ($member->kind === 'method') {
+            return new Emitted($code . '::', $type, Prec::ATOM, 'method', member: $member);
+        }
+
+        return $member->isStaticAccessor || $member->isAbstract
+            ? Emitted::value("$code::" . $member->accessorName('get') . '()', $type)
+            : Emitted::value("$code::\${$member->name}", $type);
+    }
+
+    /** The code of what a type parameter stands for, where it is known (see Declarator::findReified()). */
+    private function reifiedParam(string $param): ?string
+    {
+        $variable = 'type' . $param;
+        $local = $this->scope->lookup($variable);
+        if ($local !== null) {
+            foreach ($local[1] as $lambda) {
+                $lambda->capture($variable, false);
+            }
+
+            return '$' . $variable;
+        }
+        if ($this->class !== null && in_array($param, $this->class->reified, true) && $this->fn !== null && !$this->fn->isStatic) {
+            return '$this->' . $variable;
         }
 
         return null;
@@ -870,6 +945,10 @@ trait EmitsMembers
         }
 
         if ($callee instanceof MemberAccessExpr) {
+            $static = $this->typeParamStatic($callee);
+            if ($static !== null && $static->kind === 'method') {
+                return $this->callMember($static->code, $static->member ?? throw new \LogicException('A method group has a member'), $e, null, $callee->typeArgs, null, $callee);
+            }
             $target = $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target);
             $this->recordReceiver($callee, $target);
 
@@ -1055,6 +1134,13 @@ trait EmitsMembers
         // Generic arguments are erased in PHP; a runtime method that needs one gets its class.
         foreach ($member->reified as $typeParam => $paramName) {
             $argument = $subst[$typeParam] ?? null;
+            if (!$runtime) {
+                $spec = $argument !== null ? $this->typeArgument($argument) : null;
+                if ($spec !== null) {
+                    $code .= ($code !== '' ? ', ' : '') . "$paramName: $spec";
+                }
+                continue;
+            }
             if ($argument !== null && $argument->kind === 'class') {
                 $code .= ($code !== '' ? ', ' : '') . "$paramName: " . $this->classRef((string) $argument->class) . '::class';
             }
@@ -1081,6 +1167,10 @@ trait EmitsMembers
         if ($member->phpArrayOf !== null) {
             // rules() returns a PHP array, for Laravel; SharpPHP code gets the Dictionary it declares.
             $result = $this->convertedAtPhpBoundary(Emitted::value($result->code, Type::phpArray()), $result->type);
+        }
+
+        if ($member->returnsRef) {
+            return new Emitted($result->code, $result->type, $result->prec, member: $member);
         }
 
         return $this->valueTypeDefault($member->name, $result, $elementHint);
@@ -1583,6 +1673,12 @@ trait EmitsMembers
                 if (isset($values[$i])) {
                     $this->inferTypeArguments($param->type, $values[$i]->type, $member->typeParams, $subst);
                 }
+            }
+        }
+        foreach ($runtime ? [] : $member->reified as $typeParam => $paramName) {
+            $spec = isset($subst[$typeParam]) ? $this->typeArgument($subst[$typeParam]) : null;
+            if ($spec !== null) {
+                $code .= ($code !== '' ? ', ' : '') . "$paramName: $spec";
             }
         }
         $type = $this->resultType($member, $subst, $values, $elementType);

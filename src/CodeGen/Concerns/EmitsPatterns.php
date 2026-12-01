@@ -123,6 +123,9 @@ trait EmitsPatterns
                 throw $this->error('SP8980', 'Slice patterns may only be used once and directly inside a list pattern.', $p);
 
             case 'constant':
+                if ($p->expr instanceof NameExpr && $this->scope->lookup($p->expr->name) === null && isset($this->typeParamsInScope()[$p->expr->name])) {
+                    return $this->typeTest($this->typeParamsInScope()[$p->expr->name], $subject(), null);
+                }
                 if ($this->patternExprIsType($p->expr)) {
                     return $this->typeTest($this->target($p->expression())->type, $subject(), null);
                 }
@@ -295,9 +298,11 @@ trait EmitsPatterns
             'char' => Emitted::value($this->runtime('TypeCheck') . "::matches($operand, 'char')", Type::bool()),
             'closure' => Emitted::value("$wrapped instanceof \\Closure", Type::bool(), Prec::INSTANCEOF),
             'class' => Emitted::value("$wrapped instanceof " . $this->classRef((string) $type->class), Type::bool(), Prec::INSTANCEOF),
-            'typeparam' => $type->class !== null
+            'typeparam' => ($reified = $this->reifiedParam((string) $type->param)) !== null
+                ? Emitted::value($this->runtime('TypeCheck') . "::isType($operand, $reified)", Type::bool())
+                : ($type->class !== null
                 ? Emitted::value("$wrapped instanceof " . $this->classRef($type->class), Type::bool(), Prec::INSTANCEOF)
-                : Emitted::value("$wrapped !== null", Type::bool(), Prec::EQ),
+                : Emitted::value("$wrapped !== null", Type::bool(), Prec::EQ)),
             default => Emitted::value("$wrapped !== null", Type::bool(), Prec::EQ),
         };
     }

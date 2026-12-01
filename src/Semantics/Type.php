@@ -157,6 +157,8 @@ final class Type
 
     public const string TUPLE_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\ValueTuple';
 
+    public const string ASYNC_SEQUENCE_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\IAsyncEnumerable';
+
     public const string ENUMERATOR_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\IEnumerator';
 
     /**
@@ -173,6 +175,12 @@ final class Type
     public function isTuple(): bool
     {
         return $this->kind === 'class' && $this->class === self::TUPLE_CLASS;
+    }
+
+    /** IAsyncEnumerable<T> */
+    public function isAsyncSequence(): bool
+    {
+        return $this->kind === 'class' && $this->class === self::ASYNC_SEQUENCE_CLASS;
     }
 
     /** @return list<?string> the names of a tuple's elements */

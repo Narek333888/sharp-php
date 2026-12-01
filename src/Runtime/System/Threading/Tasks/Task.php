@@ -107,6 +107,20 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /**
+     * await Task.Yield(): lets the other tasks run, then goes on.
+     *
+     * @return Task<mixed>
+     * @sharp-return Task
+     */
+    public static function yield(): self
+    {
+        $task = new self();
+        EventLoop::defer(static fn () => $task->succeed(null));
+
+        return $task;
+    }
+
+    /**
      * A task that completes after $milliseconds.
      *
      * @return Task<mixed>

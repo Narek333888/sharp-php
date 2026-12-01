@@ -9,6 +9,16 @@ namespace SharpPhp\Runtime;
  */
 final class TypeCheck
 {
+    /** Whether a value is a T, for what T stands for; null is not. */
+    public static function isType(mixed $value, ?string $type): bool
+    {
+        return $value !== null && self::matches($value, match ($type) {
+            'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort' => 'int',
+            'double', 'decimal' => 'float',
+            default => $type,
+        });
+    }
+
     /**
      * Whether $value is of the type spec of a generic argument ("int", "?string", a class name): "?" allows null, null
      * fits reference types only (not int, float, bool, char or an enum), "float" takes an int too (C#'s implicit int to

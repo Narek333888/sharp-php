@@ -10,6 +10,8 @@ use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\AwaitExpr;
+use SharpPhp\Syntax\AssignExpr;
+use SharpPhp\Syntax\RefExpr;
 use SharpPhp\Syntax\LabelStmt;
 use SharpPhp\Syntax\GotoStmt;
 use SharpPhp\Syntax\CheckedStmt;
@@ -105,6 +107,7 @@ trait EmitsStatements
             'public',
         );
         $member->isLocalFunction = true;
+        $member->returnsRef = $function->returnsRef;
         $member->doc = $function->doc;
         $member->phpName = '$' . $function->name;
         $member->location = [$this->file->path, $function->line, $function->column];
@@ -145,14 +148,15 @@ trait EmitsStatements
         $outer = $this->currentFunction();
         $async = in_array('async', $function->modifiers, true);
         $isGenerator = $function->body !== null && NodeFinder::contains($function->body, static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof YieldStmt);
-        $bodyType = $async ? $this->asyncResultType($member->type) ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task or Task<T>', $function) : $member->type;
+        $asyncIterator = $async && $isGenerator && $member->type->isAsyncSequence();
+        $bodyType = $async && !$asyncIterator ? $this->asyncResultType($member->type) ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task or Task<T>', $function) : $member->type;
         $context = new LambdaContext();
         $typeParams = $this->declarator->typeParamsOf($function, $this->ctx, $outer->typeParams);
         $inner = new FunctionContext($outer->isStatic, $bodyType, $typeParams, $outer);
         $inner->isAsync = $async;
         $inner->doc = $function->doc;
 
-        return $this->inScope(function () use ($function, $member, $inner, $async, $isGenerator, $bodyType, $context): array {
+        return $this->inScope(function () use ($function, $member, $inner, $async, $isGenerator, $asyncIterator, $bodyType, $context): array {
             $outerWriter = $this->w;
             $phpCallable = $this->phpCallable;
             $this->phpCallable = false;
@@ -185,15 +189,15 @@ trait EmitsStatements
             $names = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => ($p->modifier === 'ref' || $p->modifier === 'out' ? '&$' : '$') . $p->name, $function->params);
             $innerUse = [...$names, ...array_map(static fn (string $n): string => '&$' . $n, $captured)];
             $innerUse = $innerUse === [] ? '' : ' use (' . implode(', ', $innerUse) . ')';
-            if ($async) {
+            if ($async && !$asyncIterator) {
                 $body = '    ' . ($member->type->kind === 'void' ? '' : 'return ') . $this->classRef(self::TASK_CLASS) . "::async({$static}function ()$innerUse {\n$body\n    });";
             } elseif ($isGenerator) {
-                $sequence = 'new ' . $this->runtime('Sequence') . "({$static}function ()$innerUse: \\Generator {\n$body\n    })";
-                $body = '    return ' . ($member->type->isClass() ? $this->runtime('Enumerator') . "::of($sequence)" : $sequence) . ';';
+                $sequence = 'new ' . $this->runtime($asyncIterator ? 'AsyncSequence' : 'Sequence') . "({$static}function ()$innerUse: \\Generator {\n$body\n    })";
+                $body = '    return ' . ($member->type->isClass() && !$asyncIterator ? $this->runtime('Enumerator') . "::of($sequence)" : $sequence) . ';';
             }
             $return = $isGenerator && $member->type->kind === 'iterable' ? 'iterable' : $this->signatureTypeDecl($member->type);
 
-            return ["{$static}function ($params)$use" . ($return !== null ? ": $return" : '') . " {\n$body\n}", $captured];
+            return ["{$static}function " . ($function->returnsRef ? '&' : '') . "($params)$use" . ($return !== null ? ": $return" : '') . " {\n$body\n}", $captured];
         }, $context);
     }
 
@@ -208,6 +212,7 @@ trait EmitsStatements
         match (true) {
             $s instanceof Block => $this->blockStatement($s),
             $s instanceof LocalDecl => $this->localDeclaration($s),
+            $s instanceof ExprStmt && $s->expr instanceof AssignExpr && $s->expr->value instanceof RefExpr => $this->w->line($this->place($s->expr->target)->code . ' = &' . $this->variable($s->expr->value)->code . ';'),
             $s instanceof ExprStmt => $this->w->line($this->effect($s->expr) . ';'),
             $s instanceof IfStmt => $this->ifStatement($s),
             $s instanceof WhileStmt => $this->whileStatement($s),
@@ -268,7 +273,19 @@ trait EmitsStatements
             throw $this->error('SP0723', "Cannot declare a variable of static type '{$declared->describe()}'", $s->type ?? $s);
         }
 
-        foreach ($s->declarators as $declarator) {
+        foreach ($s->isRef ? $s->declarators : [] as $declarator) {
+            $this->w->sourceLine = $declarator->line;
+            if (!$declarator->init instanceof RefExpr) {
+                throw $this->error('SP8172', 'Cannot initialize a by-reference variable with a value', $declarator);
+            }
+            $variable = $this->variable($declarator->init);
+            if ($declared !== null && $this->signatures->identity($declared) !== $this->signatures->identity($variable->type) && !$variable->type->isUnknown()) {
+                throw $this->error('SP8173', "The expression must be of type '{$declared->describe()}' because it is being assigned by reference", $declarator->init);
+            }
+            $this->declareLocal($declarator->name, $declared ?? $variable->type, $declarator);
+            $this->w->line("\${$declarator->name} = &{$variable->code};");
+        }
+        foreach ($s->isRef ? [] : $s->declarators as $declarator) {
             $this->w->sourceLine = $declarator->line;
             if ($s->isConst && $declarator->init === null) {
                 throw $this->error('SP0145', 'A const field requires a value to be provided', $declarator);
@@ -516,6 +533,18 @@ trait EmitsStatements
      * has the declared type or the element type and cannot be assigned (SP1656); `var (k, v)` deconstructs into
      * `[$k, $v]` with the element type's arguments. SP1579 when the type cannot be enumerated.
      */
+    /** await foreach: a generator that awaits the next element in this task. */
+    private function asyncEnumerable(Emitted $collection, ForeachStmt $s): Emitted
+    {
+        $symbol = $collection->type->isClass() ? $this->symbolForType($collection->type) : null;
+        if ($symbol === null || !$this->symbols->isSubtypeOf($symbol->fqn, Type::ASYNC_SEQUENCE_CLASS)) {
+            throw $this->error('SP8411', "Asynchronous foreach statement cannot operate on variables of type '{$collection->type->describe()}' because '{$collection->type->describe()}' does not contain a suitable public instance or extension definition for 'GetAsyncEnumerator'", $s->collection);
+        }
+        $arguments = $this->symbols->supertypeArgs($symbol, $collection->type->args, Type::ASYNC_SEQUENCE_CLASS);
+
+        return Emitted::value($this->runtime('AsyncSequence') . "::iterate({$collection->code})", Type::iterable($arguments[0] ?? $this->symbols->elementType($collection->type) ?? Type::mixed()));
+    }
+
     /**
      * foreach of a class with GetEnumerator(), MoveNext() and Current that is not an IEnumerable<T>.
      *
@@ -542,6 +571,9 @@ trait EmitsStatements
     private function foreachStatement(ForeachStmt $s): void
     {
         $collection = $this->expr($s->collection);
+        if ($s->isAwait) {
+            $collection = $this->asyncEnumerable($collection, $s);
+        }
         $this->requireEnumerable($collection, $s->collection);
         $elementType = $this->elementTypeOf($collection->type);
         $byPattern = $this->enumeratorPattern($collection, $s);
@@ -667,6 +699,9 @@ trait EmitsStatements
     private function requireEnumerable(Emitted $collection, \SharpPhp\Syntax\Node $at): void
     {
         $kind = $this->operandKind($collection->type);
+        if ($collection->type->isAsyncSequence()) {
+            throw $this->error('SP8414', "foreach statement cannot operate on variables of type '{$collection->type->describe()}' because '{$collection->type->describe()}' does not contain a public instance or extension definition for 'GetEnumerator'. Did you mean 'await foreach' rather than 'foreach'?", $at);
+        }
         if ($kind === null || $kind === 'string' || $kind === 'null' || $collection->type->kind === 'array') {
             return;
         }
@@ -797,7 +832,7 @@ trait EmitsStatements
             return;
         }
         $returns = $this->currentFunction()->returnType;
-        $element = $returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS ? $returns->args[0] ?? Type::mixed() : $returns->element();
+        $element = $returns->isClass() && ($returns->class === Type::ENUMERATOR_CLASS || $returns->isAsyncSequence()) ? $returns->args[0] ?? Type::mixed() : $returns->element();
         $this->w->line('yield ' . $this->convert($s->value, $element)->code . ';');
     }
 
@@ -825,6 +860,12 @@ trait EmitsStatements
     {
         if ($this->currentFunction()->finallyBlocks !== []) {
             throw $this->error('SP0157', 'Control cannot leave the body of a finally clause', $s);
+        }
+        if ($s->value instanceof RefExpr) {
+            $this->w->line('return ' . $this->variable($s->value)->code . ';');
+            $this->flow->markUnreachable();
+
+            return;
         }
         if ($s->value === null) {
             $this->w->line('return;');
@@ -875,6 +916,21 @@ trait EmitsStatements
         }
         $this->w->line("label_{$s->name}:");
         $this->statement($s->statement);
+    }
+
+    /** The variable that ref x refers to, or that a method with a ref result gives. */
+    private function variable(RefExpr $e): Emitted
+    {
+        if ($e->target instanceof InvocationExpr) {
+            $call = $this->expr($e->target);
+            if ($call->member?->returnsRef !== true) {
+                throw $this->error('SP1510', 'A ref or out value must be an assignable variable', $e);
+            }
+
+            return $call;
+        }
+
+        return $this->place($e->target, reference: true);
     }
 
     private function breakStatement(BreakStmt $s): void
@@ -935,11 +991,11 @@ trait EmitsStatements
         } elseif ($s->expression !== null) {
             $resources[] = $s->expression;
         }
-        $this->inScope(fn () => $this->usingResources($resources, $body));
+        $this->inScope(fn () => $this->usingResources($resources, $body, $s->isAwait));
     }
 
     /** @param list<LocalDecl|Expr> $resources */
-    private function usingResources(array $resources, Stmt $body): void
+    private function usingResources(array $resources, Stmt $body, bool $await = false): void
     {
         if ($resources === []) {
             $body instanceof Block ? $this->statements($body->statements) : $this->statement($body);
@@ -960,8 +1016,11 @@ trait EmitsStatements
             $this->declareLocal($name, $type, $resource);
             $this->w->line('$' . $name . ' = ' . $value->code . ';');
         }
-        $disposable = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\IDisposable');
-        if (!$type->isNull() && !$this->conversions->isImplicit($type, $disposable)) {
+        $disposable = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\' . ($await ? 'IAsyncDisposable' : 'IDisposable'));
+        if ($await && !$type->isNull() && !$this->conversions->isImplicit($type, $disposable)) {
+            throw $this->error('SP8410', "'{$type->describe()}': type used in an asynchronous using statement must be implicitly convertible to 'System.IAsyncDisposable' or implement a suitable 'DisposeAsync' method.", $at);
+        }
+        if (!$await && !$type->isNull() && !$this->conversions->isImplicit($type, $disposable)) {
             throw $this->error('SP1674', "'{$type->describe()}': type used in a using statement must be implicitly convertible to 'System.IDisposable'", $at);
         }
 
@@ -969,7 +1028,11 @@ trait EmitsStatements
             (new MemberAccessExpr((new NameExpr($name, []))->at($at), 'Dispose', true, []))->at($at),
             [],
         ))->at($at)))->at($at);
-        $rest = (new EmitStep(fn () => $this->usingResources($resources, $body)))->at($body);
+        if ($await) {
+            $task = $this->classRef(self::TASK_CLASS);
+            $dispose = (new EmitStep(fn () => $this->w->line("if (\$$name !== null) {\n    $task::await(\${$name}->disposeAsync());\n}")))->at($at);
+        }
+        $rest = (new EmitStep(fn () => $this->usingResources($resources, $body, $await)))->at($body);
         $this->tryStatement((new TryStmt((new Block([$rest]))->at($body), [], (new Block([$dispose]))->at($at)))->at($at));
     }
 

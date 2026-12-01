@@ -19,4 +19,7 @@ final class UsingStmt extends Stmt
         public readonly bool $isDeclaration,
     ) {
     }
+
+    /** await foreach, await using */
+    public bool $isAwait = false;
 }

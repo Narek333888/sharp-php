@@ -121,6 +121,10 @@ final class TypeResolver
             return Type::iterable($args[0] ?? Type::mixed(), substr($simple, 12))->withNullable($ref->nullable);
         }
 
+        // A ValueTask is a Task.
+        if (in_array($simple, ['ValueTask', 'Threading.Tasks.ValueTask'], true) && $this->findClass($ref->name, $ctx) === null) {
+            return Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task', $args, $ref->nullable);
+        }
         $symbol = $this->findClass($ref->name, $ctx, $ref);
         if ($symbol === null) {
             throw CompileError::at(

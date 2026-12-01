@@ -18,4 +18,7 @@ final class ForeachStmt extends Stmt
         public readonly Stmt $body,
     ) {
     }
+
+    /** await foreach, await using */
+    public bool $isAwait = false;
 }

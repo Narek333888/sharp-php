@@ -29,6 +29,9 @@ final class FunctionContext
     /** @var list<string> the labels goto may name */
     public array $labels = [];
 
+    /** The method being compiled. */
+    public ?\SharpPhp\Semantics\MemberSymbol $member = null;
+
     private int $lastSwitch = 0;
 
     public function nextSwitch(): int

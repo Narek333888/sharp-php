@@ -119,6 +119,9 @@ final class TypeSymbol
     /** The documentation as written (see DocComment::parse()). */
     public ?string $doc = null;
 
+    /** @var list<string> the type parameters whose arguments its objects know (typeof(T), new T()) */
+    public array $reified = [];
+
     /** A [Flags] enum: a class, whose values are any numbers (see FlagsValue). */
     public bool $isFlags = false;
 

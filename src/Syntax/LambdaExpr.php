@@ -20,4 +20,7 @@ final class LambdaExpr extends Expr
         public readonly bool $anyParameters = false,
     ) {
     }
+
+    /** @var list<string> in a query: the variables that the first parameter, a tuple, holds */
+    public array $queryVariables = [];
 }

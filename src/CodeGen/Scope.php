@@ -18,6 +18,9 @@ final class Scope
     /** @var array<string, 'parameter'|'const'|'foreach'|'using'> what a variable is, when it is not a plain local */
     private array $kinds = [];
 
+    /** @var array<string, array{0: string, 1: string}> */
+    private array $aliases = [];
+
     /** @var array<string, \SharpPhp\Semantics\MemberSymbol> the local functions that are closures */
     private array $functions = [];
 
@@ -62,6 +65,19 @@ final class Scope
         if ($kind !== null) {
             $this->kinds[$name] = $kind;
         }
+    }
+
+    /** A variable of a query: an element of the tuple in the variable $of. */
+    public function declareAlias(string $name, Type $type, string $code, string $of): void
+    {
+        $this->vars[$name] = $type;
+        $this->aliases[$name] = [$code, $of];
+    }
+
+    /** @return array{0: string, 1: string}|null the code of the query variable $name, and the variable it reads */
+    public function alias(string $name): ?array
+    {
+        return $this->declaringScope($name)->aliases[$name] ?? null;
     }
 
     public function declareFunction(string $name, \SharpPhp\Semantics\MemberSymbol $function): void

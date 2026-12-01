@@ -16,4 +16,7 @@ final class LocalDecl extends Stmt
         public readonly bool $isConst,
     ) {
     }
+
+    /** ref int x = ref a[0] */
+    public bool $isRef = false;
 }

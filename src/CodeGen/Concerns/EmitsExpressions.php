@@ -704,6 +704,12 @@ trait EmitsExpressions
             if ($update !== null) {
                 return $update;
             }
+            if ($e->operand instanceof InvocationExpr && ($call = $this->expr($e->operand))->member?->returnsRef === true) {
+                // c.At(0)++, of a method with a ref result.
+                $next = $this->binaryOperation($op === '++' ? '+' : '-', new Emitted('$old', $call->type), new Emitted('1', Type::int(), Prec::ATOM, intValue: 1), $e);
+
+                return Emitted::value($this->runtime('Op') . "::change({$call->code}, static fn (mixed \$old): mixed => {$next->code})", $call->type);
+            }
             $this->compoundPlace = true;
             try {
                 $target = $this->place($e->operand);
@@ -1424,6 +1430,18 @@ trait EmitsExpressions
 
             return $this->deconstruction($e->target, $e->value, $e);
         }
+        // c.At(0) = 5, of a method with a ref result.
+        if ($e->target instanceof InvocationExpr) {
+            $call = $this->expr($e->target);
+            if ($call->member?->returnsRef === true) {
+                $value = $e->operator === '='
+                    ? $this->convert($e->value, $call->type)
+                    : $this->binaryOperation(substr($e->operator, 0, -1), new Emitted('$old', $call->type), $this->expr($e->value), $e);
+                $code = $e->operator === '=' ? $value->code : "static fn (mixed \$old): mixed => {$value->code}";
+
+                return Emitted::value($this->runtime('Op') . ($e->operator === '=' ? '::assign(' : '::change(') . "{$call->code}, $code)", $call->type);
+            }
+        }
         // this = new Point { X = 1 }: every field of the struct is assigned.
         if ($e->target instanceof ThisExpr && $e->operator === '=' && $this->class?->isStruct === true) {
             return Emitted::value($this->runtime('Op') . '::assignStruct($this, ' . $this->convert($e->value, Type::class($this->class->fqn, array_values($this->class->typeParamTypes)))->code . ')', Type::class($this->class->fqn));
@@ -1776,8 +1794,10 @@ trait EmitsExpressions
         $value = $this->expr($e->expr);
         $type = $this->resolveType($e->type);
 
+        $reified = $type->kind === 'typeparam' ? $this->reifiedParam((string) $type->param) : null;
+
         return Emitted::value(
-            $this->runtime('Op') . '::as(' . $value->code . ', ' . $this->typeTestOperand($type) . ')',
+            $reified !== null ? $this->runtime('Op') . "::asType({$value->code}, $reified)" : $this->runtime('Op') . '::as(' . $value->code . ', ' . $this->typeTestOperand($type) . ')',
             $type->withNullable(),
         );
     }
@@ -1926,6 +1946,10 @@ trait EmitsExpressions
     {
         $type = $this->resolveType($e->type);
         $typeClass = $this->runtime('System\\Type');
+        $reified = $type->kind === 'typeparam' ? $this->reifiedParam((string) $type->param) : null;
+        if ($reified !== null) {
+            return Emitted::value("$typeClass::ofArgument($reified)", self::systemType());
+        }
         $code = $type->isClass() && !$type->isTuple()
             ? "$typeClass::ofClass(" . $this->classRef((string) $type->class) . '::class)'
             : "$typeClass::named(" . self::phpString($this->dotNetName($e->type, $type)) . ')';
@@ -2068,6 +2092,29 @@ trait EmitsExpressions
     // Object creation
     // ------------------------------------------------------------------
 
+    /** new T(): the class that T stands for. */
+    private function newTypeParam(NewExpr $e, Type $type): Emitted
+    {
+        $code = $this->reifiedParam((string) $type->param);
+        $constraints = [...($this->class->constraints[(string) $type->param] ?? []), ...($this->fn?->root()->member->constraints[(string) $type->param] ?? [])];
+        if (!in_array('new()', $constraints, true) && !in_array('struct', $constraints, true) && !in_array('unmanaged', $constraints, true)) {
+            throw $this->error('SP0304', "Cannot create an instance of the variable type '{$type->param}' because it does not have the new() constraint", $e);
+        }
+        if ($e->args !== []) {
+            throw $this->error('SP0417', "'{$type->param}': cannot provide arguments when creating an instance of a variable type", $e);
+        }
+        if ($code === null) {
+            throw $this->error('SP1010', "'new {$type->param}()' is not supported here: what {$type->param} stands for is not known at run time", $e);
+        }
+        $created = $this->runtime('Op') . "::create($code)";
+        $symbol = $this->symbolForType($type);
+        if ($e->initializer === null || $e->initializer->items === [] || $symbol === null) {
+            return Emitted::value($created, $type);
+        }
+
+        return $this->initialized($created, $type, $symbol, $e->initializer);
+    }
+
     private function newExpr(NewExpr $e, ?Type $expected): Emitted
     {
         // new string('-', 5), new string(chars): C#'s string constructors.
@@ -2099,6 +2146,9 @@ trait EmitsExpressions
             }
 
             return $this->convert($e->args[0]->value, $type);
+        }
+        if ($type !== null && $type->kind === 'typeparam') {
+            return $this->newTypeParam($e, $type);
         }
         if ($type === null || !$type->isClass()) {
             throw $this->error('SP8754', $type === null
@@ -2148,6 +2198,13 @@ trait EmitsExpressions
         [$args] = $this->arguments($e->args, $ctorParams ?? [], $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
         if ($overload !== null) {
             $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
+        }
+        foreach ($symbol->external ? [] : $symbol->reified as $param) {
+            $index = (int) array_search($param, $symbol->typeParams, true);
+            $spec = isset($type->args[$index]) ? $this->typeArgument($type->args[$index]) : null;
+            if ($spec !== null) {
+                $args .= ($args !== '' ? ', ' : '') . "type$param: $spec";
+            }
         }
         $of = $this->collectionElementSpec($type, $symbol);
         $items = $e->initializer->items ?? [];
@@ -2551,6 +2608,11 @@ trait EmitsExpressions
                 $params[] = $decl . $ref . '$' . $param->name . ($param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '');
                 $paramTypes[] = $type;
                 $this->declareLocal($param->name, $type, $param, kind: 'parameter');
+            }
+            foreach ($e->queryVariables as $i => $variable) {
+                $tuple = $e->params[0]->name;
+                $elements = $paramTypes[0]->isTuple() ? $paramTypes[0]->args : [];
+                $this->scope->declareAlias($variable, $elements[$i] ?? Type::mixed(), "\$$tuple" . "->items[$i]", $tuple);
             }
             $paramCode = implode(', ', $params);
 

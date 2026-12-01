@@ -324,9 +324,9 @@ final class Op
     private static function longResult(int $a, string $operator, int $b): int|float
     {
         return match ($operator) {
-            '+' => $a + $b,
-            '-' => $a - $b,
-            default => $a * $b,
+            '+' => array_sum([$a, $b]),
+            '-' => array_sum([$a, -$b]),
+            default => array_product([$a, $b]),
         };
     }
 
@@ -365,6 +365,57 @@ final class Op
         }
 
         return $product;
+    }
+
+    /**
+     * new T(), for what T stands for.
+     *
+     * @internal
+     */
+    public static function create(?string $type): mixed
+    {
+        return match (true) {
+            $type === null => throw new System\MissingMethodException('Cannot create an instance of an unknown type.'),
+            in_array($type, ['int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort'], true) => 0,
+            in_array($type, ['double', 'float', 'decimal'], true) => 0.0,
+            $type === 'bool' => false,
+            $type === 'char' => "\0",
+            is_subclass_of($type, FlagsValue::class) => $type::from(0),
+            is_subclass_of($type, \BackedEnum::class) => $type::tryFrom(0),
+            class_exists($type) && is_subclass_of($type, ValueType::class) && ((new \ReflectionClass($type))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0 => self::defaultStruct($type),
+            class_exists($type) => new $type(),
+            default => throw new System\MissingMethodException("Cannot dynamically create an instance of type '$type'. Reason: No parameterless constructor defined."),
+        };
+    }
+
+    /**
+     * x as T, for what T stands for.
+     *
+     * @internal
+     */
+    public static function asType(mixed $value, ?string $type): mixed
+    {
+        return TypeCheck::isType($value, $type) ? $value : null;
+    }
+
+    /**
+     * Assigns to the variable that a method with a ref result gives.
+     *
+     * @internal
+     * @param-out mixed $variable
+     */
+    public static function assign(mixed &$variable, mixed $value): mixed
+    {
+        return $variable = $value;
+    }
+
+    /**
+     * @internal
+     * @param-out mixed $variable
+     */
+    public static function change(mixed &$variable, \Closure $change): mixed
+    {
+        return $variable = $change($variable);
     }
 
     /**

@@ -184,6 +184,7 @@ final class Declarator
                 'private',
             );
             $method->isLocalFunction = true;
+            $method->returnsRef = $function->returnsRef;
             $method->constraints = $this->constraintsOf($function, $ctx, $typeParams);
             $this->add($symbol, $method, $unit->file, $function);
         }
@@ -657,6 +658,7 @@ final class Declarator
                     self::visibility($member->modifiers, $defaultVisibility),
                 );
                 $method->doc = $member->doc;
+                $method->returnsRef = $member->returnsRef;
                 $method->isAbstract = in_array('abstract', $member->modifiers, true);
                 $method->isInternal = self::isInternal($member->modifiers);
                 $method->constraints = $this->constraintsOf($member, $ctx, $methodTypeParams);
@@ -840,6 +842,143 @@ final class Declarator
         }
     }
 
+    /**
+     * PHP has no generics: a method that needs to know what T is (typeof(T), new T(), T.Name, x is T, or a call of
+     * another such method) gets it as an extra argument, and an object of a generic class keeps it.
+     */
+    private function findReified(): void
+    {
+        /** @var array<string, true> $names methods that take types, by name */
+        $names = [];
+        do {
+            $changed = $this->shareReified();
+            foreach ($this->symbols->projectTypes() as $type) {
+                $decl = $this->declarationOf[$type->fqn] ?? null;
+                foreach ($decl->members ?? [] as $member) {
+                    if ($member instanceof MethodDecl) {
+                        $symbol = $this->memberOf($member);
+                        $symbols = $symbol !== null ? [$symbol] : [];
+                        $changed = $this->reify($member, $type, $symbols[0] ?? null, $names) || $changed;
+                    } else {
+                        $changed = $this->reify($member, $type, null, $names) || $changed;
+                    }
+                }
+                // A class derived from a generic one passes the types on.
+                foreach ($type->typeParams as $param) {
+                    foreach ($type->supertypeArgs as $super => $args) {
+                        $base = $this->symbols->find($super);
+                        if ($base === null || $base->external) {
+                            continue;
+                        }
+                        foreach ($base->reified as $reified) {
+                            $index = array_search($reified, $base->typeParams, true);
+                            $mentions = $index !== false && isset($args[$index]) && $this->mentionsParam($args[$index], $param);
+                            if ($mentions && !in_array($param, $type->reified, true)) {
+                                $type->reified[] = $param;
+                                $changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        } while ($changed);
+    }
+
+    /** An override, and the implementation of an interface's method, take the types that the method they stand for takes. */
+    private function shareReified(): bool
+    {
+        $changed = false;
+        foreach ($this->symbols->projectTypes() as $type) {
+            $parents = $this->symbols->interfacesOf($type);
+            for ($base = $type->baseClass !== null ? $this->symbols->find($type->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+                $parents[] = $base;
+            }
+            foreach ($type->allMembers() as $member) {
+                foreach ($member->kind === 'method' && $member->typeParams !== [] ? $parents : [] as $parent) {
+                    foreach ($parent->external ? [] : Signatures::own($parent, $member->name) as $other) {
+                        if (count($other->typeParams) !== count($member->typeParams) || count($other->params) !== count($member->params)) {
+                            continue;
+                        }
+                        foreach ($member->typeParams as $i => $param) {
+                            $its = $other->typeParams[$i];
+                            if (isset($member->reified[$param]) !== isset($other->reified[$its])) {
+                                $member->reified[$param] ??= 'type' . $its;
+                                $other->reified[$its] ??= $member->reified[$param];
+                                $changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return $changed;
+    }
+
+    private function mentionsParam(Type $type, string $param): bool
+    {
+        return ($type->kind === 'typeparam' && $type->param === $param) || array_filter($type->args, fn (Type $t): bool => $this->mentionsParam($t, $param)) !== [];
+    }
+
+    /** @param array<string, true> $names */
+    private function reify(\SharpPhp\Syntax\Node $node, TypeSymbol $type, ?MemberSymbol $method, array &$names): bool
+    {
+        $isStatic = $method !== null && $method->isStatic;
+        $candidates = [...($method->typeParams ?? []), ...$type->typeParams];
+        if ($candidates === []) {
+            return false;
+        }
+        $changed = false;
+        foreach ($candidates as $param) {
+            $ofMethod = $method !== null && (in_array($param, $method->typeParams, true) || $isStatic);
+            if ($ofMethod ? isset($method->reified[$param]) : in_array($param, $type->reified, true)) {
+                continue;
+            }
+            $isParam = static fn (?\SharpPhp\Syntax\TypeRef $t): bool => $t !== null && $t->name === $param;
+            $mentions = static function (?\SharpPhp\Syntax\TypeRef $t) use (&$mentions, $param): bool {
+                return $t !== null && ($t->name === $param || array_filter($t->args, static fn (\SharpPhp\Syntax\TypeRef $a): bool => $mentions($a)) !== []);
+            };
+            $needs = \SharpPhp\Syntax\NodeFinder::all([$node], fn (\SharpPhp\Syntax\Node $n): bool => match (true) {
+                $n instanceof \SharpPhp\Syntax\TypeOfExpr => $mentions($n->type),
+                $n instanceof \SharpPhp\Syntax\NewExpr => $isParam($n->type) || ($n->type !== null && $mentions($n->type) && ($this->isReifiedClass($n->type->name, $type))),
+                $n instanceof \SharpPhp\Syntax\MemberAccessExpr => ($n->target instanceof \SharpPhp\Syntax\NameExpr && $n->target->name === $param)
+                    || (array_filter($n->typeArgs, $mentions) !== [] && isset($names[$n->name])),
+                $n instanceof \SharpPhp\Syntax\NameExpr => array_filter($n->typeArgs, $mentions) !== [] && isset($names[$n->name]),
+                $n instanceof \SharpPhp\Syntax\Pattern => $isParam($n->type) || ($n->expr instanceof \SharpPhp\Syntax\NameExpr && $n->expr->name === $param),
+                $n instanceof \SharpPhp\Syntax\AsExpr => $isParam($n->type),
+                default => false,
+            });
+            // Calls that infer T from their arguments.
+            $calls = $needs === [] && $names !== [] ? \SharpPhp\Syntax\NodeFinder::all([$node], static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof \SharpPhp\Syntax\InvocationExpr
+                && (($n->callee instanceof \SharpPhp\Syntax\NameExpr && $n->callee->typeArgs === [] && isset($names[$n->callee->name]))
+                    || ($n->callee instanceof \SharpPhp\Syntax\MemberAccessExpr && $n->callee->typeArgs === [] && isset($names[$n->callee->name])))) : [];
+            if ($needs === [] && $calls === []) {
+                continue;
+            }
+            if (!$ofMethod) {
+                $type->reified[] = $param;
+                $changed = true;
+            } elseif (($method->params[array_key_last($method->params) ?? -1]->modifier ?? null) !== 'params') {
+                $method->reified[$param] = 'type' . $param;
+                $names[$method->name] = true;
+                $changed = true;
+            }
+        }
+
+        return $changed;
+    }
+
+    private function isReifiedClass(string $name, TypeSymbol $from): bool
+    {
+        foreach ($this->symbols->projectTypes() as $type) {
+            if ($type->reified !== [] && ($type->shortName() === $name || str_ends_with('.' . $type->csharpName(), '.' . $name))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** Operators that come in pairs (CS0216), and one conversion for each pair of types (CS0557). */
     private function checkOperators(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file): void
     {
@@ -1021,6 +1160,7 @@ final class Declarator
     {
         $this->signatures->assignAllNames($this->symbols->projectTypes());
         $this->inheritDocumentation();
+        $this->findReified();
         foreach ($this->withNested as [$decl, $symbol]) {
             $this->openToNested($decl, $symbol);
         }

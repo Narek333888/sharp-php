@@ -55,4 +55,7 @@ final class MethodDecl extends Node
 
         return $this;
     }
+
+    /** ref int Find(): returns a variable */
+    public bool $returnsRef = false;
 }

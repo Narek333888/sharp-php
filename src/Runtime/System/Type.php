@@ -83,6 +83,20 @@ final class Type
      *
      * @internal
      */
+    /**
+     * typeof(T) of a type parameter, by what it stands for.
+     *
+     * @internal
+     */
+    public static function ofArgument(?string $type): self
+    {
+        if ($type !== null && (class_exists($type) || interface_exists($type))) {
+            return self::ofClass($type);
+        }
+
+        return self::named(TypeName::ofSpec($type ?? 'mixed'));
+    }
+
     public static function fromValue(mixed $value): self
     {
         if ($value === null) {
