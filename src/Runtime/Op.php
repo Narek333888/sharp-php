@@ -477,6 +477,40 @@ final class Op
     }
 
     /**
+     * items[range] of an array, a string, or of what has a length and a slice method.
+     *
+     * @internal
+     */
+    public static function part(mixed $items, System\Range $range): mixed
+    {
+        if ($items === null) {
+            throw new System\NullReferenceException();
+        }
+        $length = match (true) {
+            is_string($items) => mb_strlen($items),
+            is_array($items), $items instanceof \Countable => count($items),
+            is_object($items) && property_exists($items, 'Length') => $items->Length,
+            is_object($items) && property_exists($items, 'Count') => $items->Count,
+            default => 0,
+        };
+        $length = is_int($length) ? $length : 0;
+        $from = $range->Start->getOffset($length);
+        $to = $range->End->getOffset($length);
+        if ($from < 0 || $to < $from || $to > $length) {
+            throw new System\ArgumentOutOfRangeException('length');
+        }
+
+        return match (true) {
+            is_string($items) => mb_substr($items, $from, $to - $from),
+            is_array($items) => array_slice($items, $from, $to - $from),
+            $items instanceof System\Array_ => new System\Array_(array_slice($items->items, $from, $to - $from), $items->of),
+            $items instanceof System\Collections\Generic\List_ => $items->getRange($from, $to - $from),
+            is_object($items) && method_exists($items, 'slice') => $items->slice($from, $to - $from),
+            default => throw new System\InvalidCastException(),
+        };
+    }
+
+    /**
      * The value for a pattern variable of a struct type (o is Point p): a copy of the struct.
      *
      * @internal

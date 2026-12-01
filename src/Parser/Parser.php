@@ -1025,7 +1025,7 @@ final class Parser
      *
      * @param list<string> $modifiers
      */
-    private function parseOperator(Token $start, array $modifiers, ?string $conversion, TypeRef $type, string $typeName): MethodDecl
+    private function parseOperator(Token $start, array $modifiers, ?string $conversion, TypeRef $type, string $typeName, string $typeKind): MethodDecl
     {
         $token = $this->current();
         $symbol = '';
@@ -1044,7 +1044,7 @@ final class Parser
                 : $this->error('Overloadable operator expected', $token, 'SP1020');
         }
         $shown = $conversion === null ? $symbol : 'conversion';
-        if (!in_array('static', $modifiers, true) || !in_array('public', $modifiers, true)) {
+        if (!in_array('static', $modifiers, true) || (!in_array('public', $modifiers, true) && $typeKind !== 'interface')) {
             throw $this->error("User-defined operator '$typeName.operator $shown' must be declared static and public", $start, 'SP0558');
         }
         foreach ($params as $param) {
@@ -1053,7 +1053,7 @@ final class Parser
             }
         }
         $own = static fn (?TypeRef $t): bool => $t !== null && ($t->name === $typeName || str_ends_with($t->name, '.' . $typeName));
-        $mentions = array_filter($params, static fn (Parameter $p): bool => $own($p->type)) !== [];
+        $mentions = $typeKind === 'interface' || array_filter($params, static fn (Parameter $p): bool => $own($p->type)) !== [];
         if (!$mentions && !($conversion !== null && $own($type))) {
             throw $conversion !== null
                 ? $this->error('User-defined conversion must convert to or from the enclosing type', $start, 'SP0556')
@@ -1244,7 +1244,7 @@ final class Parser
             $this->expect('operator');
             $type = $this->parseType();
 
-            return $this->parseOperator($start, $modifiers, $token->text() === 'implicit' ? 'op_Implicit' : 'op_Explicit', $type, $typeName);
+            return $this->parseOperator($start, $modifiers, $token->text() === 'implicit' ? 'op_Implicit' : 'op_Explicit', $type, $typeName, $typeKind);
         }
 
         // Constructor
@@ -1282,7 +1282,7 @@ final class Parser
         if ($this->check('operator')) {
             $this->advance();
 
-            return $this->parseOperator($start, $modifiers, null, $type, $typeName);
+            return $this->parseOperator($start, $modifiers, null, $type, $typeName, $typeKind);
         }
         if ($this->check('this')) {
             return $this->parseIndexer($start, $modifiers, $type, $typeKind);
@@ -2556,22 +2556,36 @@ final class Parser
      * A unary expression: a prefix operator (+ - ! ~ ++ --), a cast ((int)x, when isCast() says so) or await, which is
      * SP4033 outside async code; otherwise a primary expression with its postfix operators.
      */
+    /** A unary expression, or a range of them: 1..^1, ..2, 3.. */
     private function parseUnary(): Expr
+    {
+        $token = $this->current();
+        $start = $token->is('..') ? null : $this->parseOperand();
+        if ($this->accept('..') === null) {
+            return $start ?? throw new \LogicException('A range has ..');
+        }
+        $next = $this->current();
+        $ends = $next->type === TokenType::EndOfFile || ($next->type === TokenType::Punct && in_array($next->value, [']', ')', ',', ';', '}', ':', '?', '??', '=', '==', '!='], true));
+
+        return (new RangeExpr($start, $ends ? null : $this->parseOperand()))->at($token);
+    }
+
+    private function parseOperand(): Expr
     {
         $token = $this->current();
 
         if ($token->type === TokenType::Punct) {
-            if (in_array($token->value, ['+', '-', '!', '~', '++', '--'], true)) {
+            if (in_array($token->value, ['+', '-', '!', '~', '++', '--', '^'], true)) {
                 $this->advance();
 
-                return (new UnaryExpr($token->text(), $this->parseUnary(), false))->at($token);
+                return (new UnaryExpr($token->text(), $this->parseOperand(), false))->at($token);
             }
             if ($token->value === '(' && $this->isCast()) {
                 $this->advance();
                 $type = $this->parseType();
                 $this->expect(')');
 
-                return (new CastExpr($type, $this->parseUnary()))->at($token);
+                return (new CastExpr($type, $this->parseOperand()))->at($token);
             }
         }
         if ($token->isIdentifier('async') && $this->peek(1)->is('delegate')) {
@@ -2585,7 +2599,7 @@ final class Parser
             }
             $this->advance();
 
-            return (new AwaitExpr($this->parseUnary()))->at($token);
+            return (new AwaitExpr($this->parseOperand()))->at($token);
         }
 
         return $this->parsePostfix($this->parsePrimary());
@@ -2799,6 +2813,17 @@ final class Parser
                 $this->expect(')');
 
                 return (new CheckedExpr($token->value === 'checked', $inner))->at($token);
+            case 'sizeof':
+                $this->advance();
+                $this->expect('(');
+                $type = $this->parseType();
+                $this->expect(')');
+                $size = ['bool' => 1, 'byte' => 1, 'sbyte' => 1, 'short' => 2, 'ushort' => 2, 'char' => 2, 'int' => 4, 'uint' => 4, 'float' => 4, 'long' => 8, 'ulong' => 8, 'double' => 8, 'decimal' => 16][$type->nullable ? '' : $type->name] ?? null;
+                if ($size === null) {
+                    throw $this->error("'{$type->name}' does not have a predefined size, therefore sizeof can only be used in an unsafe context", $token, 'SP0233');
+                }
+
+                return (new LiteralExpr('int', $size))->at($token);
             case 'typeof':
                 $this->advance();
                 $this->expect('(');
@@ -2846,13 +2871,7 @@ final class Parser
         $indexes = [];
         while (!$this->check(']')) {
             $token = $this->current();
-            $start = $this->check('..') ? null : $this->parseIndex();
-            if ($this->accept('..') !== null) {
-                $end = $this->check(']') || $this->check(',') ? null : $this->parseIndex();
-                $indexes[] = (new RangeExpr($start, $end))->at($token);
-            } elseif ($start !== null) {
-                $indexes[] = $start;
-            }
+            $indexes[] = $this->parseExpression();
             if (!$this->accept(',')) {
                 break;
             }
@@ -2860,16 +2879,6 @@ final class Parser
         $this->expect(']');
 
         return $indexes;
-    }
-
-    private function parseIndex(): Expr
-    {
-        $token = $this->current();
-        if ($this->accept('^') !== null) {
-            return (new UnaryExpr('^', $this->parseUnary(), false))->at($token);
-        }
-
-        return $this->parseExpression();
     }
 
     /**

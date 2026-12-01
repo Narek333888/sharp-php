@@ -73,6 +73,9 @@ trait ChecksTypes
         if ($isZero && $this->conversions->isEnum($target)) {
             return Emitted::value($this->classRef((string) $target->class) . '::from(0)', $target->withNullable(false));
         }
+        if ($this->conversions->isIndexConversion($value->type, $target)) {
+            return Emitted::value('new ' . $this->classRef((string) $target->class) . "({$value->code})", $target->withNullable(false));
+        }
         $span = $this->conversions->spanClass($value->type, $target);
         if ($span !== null) {
             return Emitted::value($this->spanOf($value, $span)->code, $target);

@@ -280,6 +280,9 @@ final class TypeResolver
         }
 
         $found = $this->symbols->find(Names::phpClass($dotted));
+        foreach ($found === null && !str_contains($dotted, '.') ? ResolutionContext::FALLBACK_USINGS : [] as $using) {
+            $found ??= $this->symbols->find(Names::phpClass($using . '.' . $dotted));
+        }
         $dot = strrpos($dotted, '.');
         if ($found !== null || $dot === false) {
             return $found;

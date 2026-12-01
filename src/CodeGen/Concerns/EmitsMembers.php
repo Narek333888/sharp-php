@@ -2207,10 +2207,80 @@ trait EmitsMembers
             || ($type->kind === 'iterable' && $type->isCollection('IList'));
     }
 
+    /** a[range]: part of an array, a string, a list, a span, or of a class with a length and Slice(start, length). */
+    private function partOf(ElementAccessExpr $e, Emitted $target, Emitted $range): Emitted
+    {
+        $t = $target->type;
+        $symbol = $t->isClass() ? $this->symbolForType($t) : null;
+        $slice = $symbol !== null ? $this->findMethod($symbol, 'Slice') ?? $this->findMethod($symbol, 'GetRange') : null;
+        if (!$t->isString() && (!$t->isArray() || $t->rank() > 1) && ($slice === null || $this->lengthMember($symbol) === null)) {
+            throw $this->error('SP1503', "Argument 1: cannot convert from 'System.Range' to 'int'", $e);
+        }
+        $type = $slice === null ? $t->withNullable(false) : $slice->type->substitute($symbol->substitutionFor($t));
+
+        return $this->nullSafe($target, $e->nullConditional, fn (string $c): string => $this->runtime('Op') . "::part($c, {$range->code})", $type);
+    }
+
+    /** The property that says how many elements objects of the class have: an index from the end is counted with it. */
+    private function lengthMember(?TypeSymbol $symbol): ?MemberSymbol
+    {
+        foreach ($symbol !== null ? ['Length', 'Count'] : [] as $name) {
+            $member = $this->symbols->findMember($symbol, $name);
+            if ($member !== null && !$member->isStatic && $member->kind !== 'method' && $member->type->isInt()) {
+                return $member;
+            }
+        }
+
+        return null;
+    }
+
+    /** x[^1] and x[i] of an Index: x[x.Length - 1] of what has a length, when no indexer takes an Index. */
+    private function countedIndex(ElementAccessExpr $e, Emitted $target): ?ElementAccessExpr
+    {
+        $index = $e->indexes[0];
+        $fromEnd = $index instanceof UnaryExpr && $index->operator === '^';
+        $symbol = $target->type->isClass() ? $this->symbolForType($target->type) : null;
+        $length = $this->lengthMember($symbol);
+        $isIndex = static fn (Type $t): bool => $t->isClass() && $t->class === Names::RUNTIME_NAMESPACE . '\\System\\Index';
+        if ($fromEnd && ($symbol === null || $length === null || $this->isList($target->type))) {
+            return null;
+        }
+        foreach ($symbol !== null && $length !== null ? $this->indexersOf($symbol) : [] as $indexer) {
+            if ($isIndex($indexer['member']->params[0]->type)) {
+                return null;
+            }
+        }
+        if (!$fromEnd && ($index instanceof \SharpPhp\Syntax\LiteralExpr || $index instanceof \SharpPhp\CodeGen\EmittedExpr || !$isIndex($this->trial(fn (): Emitted => $this->expr($index))->type))) {
+            return null;
+        }
+        if ($target->type->isString() || $target->type->kind === 'array' || $this->isList($target->type)) {
+            $count = ($target->type->isString() ? '\\mb_strlen(' : '\\count(') . ($target->type->isArray() ? $this->itemsOf($target) : $target->code) . ')';
+        } elseif ($length !== null) {
+            $count = $this->wrap($target, Prec::ATOM) . '->' . $length->name;
+        } else {
+            return null;
+        }
+        if (!$target->isRepeatablePath()) {
+            throw $this->error('SP1010', 'An element counted from the end (^1) is taken of a variable, field or property only', $e);
+        }
+        $code = $fromEnd ? "$count - " . $this->wrap($this->convert($index->operand, Type::int()), Prec::ADD + 1) : $this->wrap($this->expr($index), Prec::ATOM) . "->getOffset($count)";
+        $value = Emitted::value($code, Type::int(), $fromEnd ? Prec::ADD : Prec::ATOM);
+
+        return (new ElementAccessExpr($e->target, [(new \SharpPhp\CodeGen\EmittedExpr($value))->at($index)], $e->nullConditional))->at($e);
+    }
+
     /** a[1..^1] of an array or a string (a copy of the part), as Op::slice(). */
     private function rangeAccess(ElementAccessExpr $e, RangeExpr $range, Emitted $target, bool $write): Emitted
     {
         $t = $target->type;
+        $direct = !$write && ($t->isString() || $t->kind === 'array');
+        foreach ($direct ? [$range->start, $range->end] : [] as $bound) {
+            $isIndex = $bound !== null && !($bound instanceof UnaryExpr && $bound->operator === '^') && $this->trial(fn (): Emitted => $this->expr($bound))->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Index';
+            $direct = $direct && !$isIndex;
+        }
+        if (!$write && !$direct) {
+            return $this->partOf($e, $target, $this->rangeValue($range));
+        }
         if ($write || (!$t->isString() && $t->kind !== 'array')) {
             throw $this->error($write ? 'SP0131' : 'SP1503', $write ? 'The left-hand side of an assignment must be a variable, property or indexer' : "Argument 1: cannot convert from 'System.Range' to 'int'", $e);
         }
@@ -2407,6 +2477,13 @@ trait EmitsMembers
      * an array element checks the index first (Op::index()), as a C# array does not grow, and makes lambdas capture
      * the array by reference. SP0022 (several indexes), SP0021 (no indexer), SP0200 (read-only), SP0131 (?[] written).
      */
+    private function mayBeRange(Expr $index): bool
+    {
+        $simple = $index instanceof NameExpr || $index instanceof MemberAccessExpr || $index instanceof InvocationExpr;
+
+        return $simple && $this->trial(fn (): Emitted => $this->expr($index))->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range';
+    }
+
     private function elementAccess(ElementAccessExpr $e, bool $write = false): Emitted
     {
         if ($write && $e->nullConditional) {
@@ -2421,6 +2498,19 @@ trait EmitsMembers
         $target = $this->expr($e->target);
         if ($write && $target->type->isPhpArray()) {
             $this->captureWrittenArray($e);
+        }
+        if (count($e->indexes) === 1) {
+            $counted = $this->countedIndex($e, $target);
+            if ($counted !== null) {
+                return $this->elementAccess($counted, $write);
+            }
+            $takesRange = array_filter($target->type->isClass() ? $this->indexersOf($this->symbolForType($target->type)) : [], static fn (array $i): bool => $i['member']->params[0]->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range') !== [];
+            if ($e->indexes[0] instanceof RangeExpr && !$takesRange && !($target->type->isArray() && $target->type->rank() > 1)) {
+                return $this->rangeAccess($e, $e->indexes[0], $target, $write);
+            }
+            if (!$write && !$takesRange && $this->mayBeRange($e->indexes[0])) {
+                return $this->partOf($e, $target, $this->expr($e->indexes[0]));
+            }
         }
         $indexer = $this->indexerAccess($e, $target, $write);
         if ($indexer !== null) {

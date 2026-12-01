@@ -95,7 +95,7 @@ final class Conversions
         if ($this->isPhpArrayBoundary($from, $to)) {
             return true;
         }
-        if ($this->spanClass($from, $to) !== null) {
+        if ($this->spanClass($from, $to) !== null || $this->isIndexConversion($from, $to)) {
             return true;
         }
 
@@ -120,6 +120,12 @@ final class Conversions
             'class' => $this->isImplicitFromClass($from, $to),
             default => true,
         };
+    }
+
+    /** Index i = 1; */
+    public function isIndexConversion(Type $from, Type $to): bool
+    {
+        return $to->isClass() && $to->class === Names::RUNTIME_NAMESPACE . '\\System\\Index' && $from->isInt() && !$from->nullable && !in_array($from->integralName(), ['long', 'uint', 'ulong'], true);
     }
 
     /** "Span" or "ReadOnlySpan", when an array (a string, a span) converts to that. */

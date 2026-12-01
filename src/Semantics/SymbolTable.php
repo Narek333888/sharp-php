@@ -913,6 +913,18 @@ final class SymbolTable
             return ($this->isRuntime($self) ? Type::array($element) : Type::phpArray($element))->withNullable($nullable);
         }
 
+        // A tuple: object{Offset: int, Length: int}.
+        if (preg_match('/^object\{(.*)\}$/s', $s, $m) === 1) {
+            $elements = $names = [];
+            foreach (self::splitTopLevel($m[1], ',') as $element) {
+                [$name, $of] = array_map(trim(...), [...explode(':', $element, 2), 'mixed']);
+                $names[] = $name;
+                $elements[] = $this->docType($of, $self);
+            }
+
+            return Type::tuple($elements, $names)->withNullable($nullable);
+        }
+
         // PHPStan's refined scalars: int<0, max>, positive-int, non-empty-string, class-string<T>, array-key.
         $base = strtolower((string) preg_replace('/\s*<.*$/s', '', $s));
         $scalar = match (true) {

@@ -108,6 +108,7 @@ trait EmitsExpressions
             $e instanceof AwaitExpr => $this->awaitExpr($e),
             $e instanceof ArrayCreationExpr => $this->arrayCreation($e, $expected),
             $e instanceof TupleExpr => $this->tuple($e, $expected),
+            $e instanceof \SharpPhp\Syntax\RangeExpr => $this->rangeValue($e),
             $e instanceof \SharpPhp\Syntax\StackAllocExpr => $this->spanOf($this->expr($e->array), 'Span'),
             $e instanceof CheckedExpr => $this->withOverflow($e->checked, fn (): Emitted => $this->expr($e->expr, $expected)),
             $e instanceof CollectionExpr => $this->collectionExpr($e, $expected),
@@ -692,9 +693,35 @@ trait EmitsExpressions
      * old value. -, +, ~ and ! are checked (SP0023), promoted as in C# (-x of a uint is a long), folded for constants
      * and lifted for nullable operands; -x of a class calls its negation operator. SP1059 for ++ on a ?. chain.
      */
+    /** ^1 as a value: a System.Index. */
+    private function indexValue(?Expr $e, bool $end = false): Emitted
+    {
+        $type = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Index');
+        $class = $this->classRef((string) $type->class);
+        if ($e === null) {
+            return Emitted::value("new $class(0" . ($end ? ', true' : '') . ')', $type);
+        }
+        if ($e instanceof UnaryExpr && $e->operator === '^') {
+            return Emitted::value("new $class(" . $this->convert($e->operand, Type::int())->code . ', true)', $type);
+        }
+
+        return $this->convert($e, $type);
+    }
+
+    /** 1..^1 as a value: a System.Range. */
+    private function rangeValue(\SharpPhp\Syntax\RangeExpr $e): Emitted
+    {
+        $type = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Range');
+
+        return Emitted::value('new ' . $this->classRef((string) $type->class) . '(' . $this->indexValue($e->start)->code . ', ' . $this->indexValue($e->end, true)->code . ')', $type);
+    }
+
     private function unary(UnaryExpr $e): Emitted
     {
         $op = $e->operator;
+        if ($op === '^') {
+            return $this->indexValue($e);
+        }
 
         if ($op === '++' || $op === '--') {
             // n?.Count++ is not C# 14's null-conditional assignment, which takes = and compound operators only.
@@ -1827,6 +1854,13 @@ trait EmitsExpressions
     private function castValue(Emitted $value, Type $target, Node $e): Emitted
     {
         $source = $value->type;
+        // (int?)null, and (string)null: null, of that type.
+        if ($source->isNull() && ($target->nullable || !$this->isValueType($target)) && $target->kind !== 'typeparam') {
+            return Emitted::value('null', $target->withNullable(), Prec::ATOM);
+        }
+        if ($source->isNull() && $target->kind !== 'typeparam' && !$target->isUnknown()) {
+            throw $this->error('SP0037', "Cannot convert null to '{$target->describe()}' because it is a non-nullable value type", $e);
+        }
         $sourceSymbol = $this->symbolForType($source);
         if (!$this->conversions->isStandardImplicit($source, $target) && !$this->conversions->isExplicit($source, $target, userDefined: false)
             && ($operator = $this->conversions->userConversion($source, $target, explicit: true)) !== null) {

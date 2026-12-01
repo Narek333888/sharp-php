@@ -15,6 +15,9 @@ final class ResolutionContext
     /** As .NET's implicit usings: System, collections, LINQ, tasks and HttpClient need no using directive. */
     public const IMPLICIT_USINGS = ['System', 'System.Collections.Generic', 'System.Linq', 'System.Threading.Tasks', 'System.Net.Http'];
 
+    /** Imported implicitly too, for the names that nothing else gives. */
+    public const FALLBACK_USINGS = ['System.IO', 'System.Threading'];
+
     /**
      * @param list<string> $usings namespaces (dotted)
      * @param array<string, string> $aliases alias => dotted name
@@ -54,6 +57,6 @@ final class ResolutionContext
         }
         $enclosing[] = '';
 
-        return array_values(array_unique([...$enclosing, ...$this->usings, ...self::IMPLICIT_USINGS]));
+        return array_values(array_unique([...$enclosing, ...$this->usings, ...self::IMPLICIT_USINGS, ...self::FALLBACK_USINGS]));
     }
 }
