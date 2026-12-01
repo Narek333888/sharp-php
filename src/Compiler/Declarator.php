@@ -39,6 +39,15 @@ final class Declarator
     /** @var array<string, array<string, \SharpPhp\Syntax\Expr>> */
     private array $usages = [];
 
+    /** @var list<array{0: Node, 1: TypeSymbol}> */
+    private array $topLevelStatements = [];
+
+    /** @var list<array{0: MethodDecl, 1: TypeSymbol}> */
+    private array $topLevelFunctions = [];
+
+    /** @var array<int, array{0: MethodDecl, 1: TypeSymbol, 2: MemberSymbol}> the generic local functions that are closures */
+    private array $genericClosures = [];
+
     /** The program may write JSON. */
     public bool $usesJson = false;
 
@@ -169,6 +178,9 @@ final class Declarator
                 }
             }
         }
+        foreach ($unit->topLevelStatements as $statement) {
+            $this->topLevelStatements[] = [$statement, $this->symbolOf($unit)];
+        }
         if ($unit->localFunctions !== [] && $unit->topLevelStatements !== []) {
             $this->defineTopLevelFunctions($unit);
         }
@@ -200,6 +212,8 @@ final class Declarator
             $method->isLocalFunction = true;
             $method->returnsRef = $function->returnsRef;
             $method->constraints = $this->constraintsOf($function, $ctx, $typeParams);
+            $this->membersByDecl[spl_object_id($function)] = $method;
+            $this->topLevelFunctions[] = [$function, $symbol];
             $this->add($symbol, $method, $unit->file, $function);
         }
     }
@@ -393,7 +407,7 @@ final class Declarator
      * @param array<string, Type> $typeParams
      * @return array<string, list<string|Type>>
      */
-    private function constraintsOf(TypeDecl|MethodDecl $decl, ResolutionContext $ctx, array $typeParams): array
+    public function constraintsOf(TypeDecl|MethodDecl $decl, ResolutionContext $ctx, array $typeParams): array
     {
         $constraints = [];
         foreach ($decl->constraints as $name => $refs) {
@@ -879,8 +893,15 @@ final class Declarator
     {
         /** @var array<string, true> $names methods that take types, by name */
         $names = [];
+        $this->findGenericClosures();
         do {
             $changed = $this->shareReified();
+            foreach ($this->topLevelFunctions as [$function, $type]) {
+                $changed = $this->reify($function, $type, $this->memberOf($function), $names) || $changed;
+            }
+            foreach ($this->genericClosures as [$function, $type, $symbol]) {
+                $changed = $this->reify($function, $type, $symbol, $names) || $changed;
+            }
             foreach ($this->symbols->projectTypes() as $type) {
                 $decl = $this->declarationOf[$type->fqn] ?? null;
                 foreach ($decl->members ?? [] as $member) {
@@ -911,6 +932,36 @@ final class Declarator
                 }
             }
         } while ($changed);
+    }
+
+    private function findGenericClosures(): void
+    {
+        $roots = [];
+        foreach ($this->symbols->projectTypes() as $type) {
+            foreach ($this->declarationOf[$type->fqn]->members ?? [] as $member) {
+                $roots[] = [$member, $type];
+            }
+        }
+        foreach ($this->topLevelFunctions as $function) {
+            $roots[] = $function;
+        }
+        foreach ($this->topLevelStatements as [$statement, $type]) {
+            $roots[] = [$statement, $type];
+        }
+        foreach ($roots as [$root, $type]) {
+            foreach (\SharpPhp\Syntax\NodeFinder::all([$root], static fn (Node $n): bool => $n instanceof \SharpPhp\Syntax\LocalFunctionStmt && ($n->closure->typeParams ?? []) !== []) as $statement) {
+                $function = $statement instanceof \SharpPhp\Syntax\LocalFunctionStmt ? $statement->closure : null;
+                if ($function !== null && ($function->params[array_key_last($function->params) ?? -1]->modifier ?? null) !== 'params') {
+                    $this->genericClosures[spl_object_id($function)] = [$function, $type, new MemberSymbol('method', $function->name, false, Type::void(), $type, [], $function->typeParams)];
+                }
+            }
+        }
+    }
+
+    /** @return array<string, string> the type parameters of a local function that it is passed */
+    public function reifiedOf(MethodDecl $function): array
+    {
+        return ($this->genericClosures[spl_object_id($function)][2] ?? null)->reified ?? [];
     }
 
     /** An override, and the implementation of an interface's method, take the types that the method they stand for takes. */

@@ -2097,7 +2097,10 @@ trait EmitsExpressions
     private function newTypeParam(NewExpr $e, Type $type): Emitted
     {
         $code = $this->reifiedParam((string) $type->param);
-        $constraints = [...($this->class->constraints[(string) $type->param] ?? []), ...($this->fn?->root()->member->constraints[(string) $type->param] ?? [])];
+        $constraints = $this->class->constraints[(string) $type->param] ?? [];
+        for ($fn = $this->fn; $fn !== null; $fn = $fn->parent) {
+            array_push($constraints, ...($fn->member->constraints[(string) $type->param] ?? []));
+        }
         if (!in_array('new()', $constraints, true) && !in_array('struct', $constraints, true) && !in_array('unmanaged', $constraints, true)) {
             throw $this->error('SP0304', "Cannot create an instance of the variable type '{$type->param}' because it does not have the new() constraint", $e);
         }

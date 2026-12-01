@@ -107,6 +107,8 @@ trait EmitsStatements
             'public',
         );
         $member->isLocalFunction = true;
+        $member->reified = $this->declarator->reifiedOf($function);
+        $member->constraints = $this->declarator->constraintsOf($function, $this->ctx, $typeParams);
         $member->returnsRef = $function->returnsRef;
         $member->doc = $function->doc;
         $member->phpName = '$' . $function->name;
@@ -154,6 +156,7 @@ trait EmitsStatements
         $typeParams = $this->declarator->typeParamsOf($function, $this->ctx, $outer->typeParams);
         $inner = new FunctionContext($outer->isStatic, $bodyType, $typeParams, $outer);
         $inner->isAsync = $async;
+        $inner->member = $member;
         $inner->doc = $function->doc;
 
         return $this->inScope(function () use ($function, $member, $inner, $async, $isGenerator, $asyncIterator, $bodyType, $context): array {
@@ -167,8 +170,8 @@ trait EmitsStatements
                 $this->w->indent();
             }
             try {
-                $params = $this->inFunction($inner, function () use ($function, $bodyType): string {
-                    $params = $this->parameters($function->params);
+                $params = $this->inFunction($inner, function () use ($function, $bodyType, $member): string {
+                    $params = $this->withReified($this->parameters($function->params), $member->reified);
                     $this->emitParamConversions();
                     $this->methodBody($function, $bodyType);
                     $this->requireOutParamsAssigned($function);
@@ -187,6 +190,7 @@ trait EmitsStatements
             $use = $captured === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '&$' . $n, $captured)) . ')';
             $static = $inner->isStatic ? 'static ' : '';
             $names = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => ($p->modifier === 'ref' || $p->modifier === 'out' ? '&$' : '$') . $p->name, $function->params);
+            $names = [...$names, ...array_map(static fn (string $n): string => '$' . $n, array_values($member->reified))];
             $innerUse = [...$names, ...array_map(static fn (string $n): string => '&$' . $n, $captured)];
             $innerUse = $innerUse === [] ? '' : ' use (' . implode(', ', $innerUse) . ')';
             if ($async && !$asyncIterator) {

@@ -114,6 +114,10 @@ trait EmitsMembers
             }
 
             $function = $mode === 'invoke' ? $this->scope->function($name) : null;
+            $group = $mode === 'value' ? $this->scope->function($name) : null;
+            if ($group !== null && $group->reified !== []) {
+                return $this->methodGroup(new Emitted('', Type::mixed(), Prec::ATOM, 'method', member: $group), $e->typeArgs);
+            }
             if ($function !== null) {
                 return new Emitted('', $function->type, Prec::ATOM, 'method', member: $function);
             }
@@ -312,7 +316,7 @@ trait EmitsMembers
     {
         return match ($result->kind) {
             'value' => $result,
-            'method' => $this->methodGroup($result),
+            'method' => $this->methodGroup($result, $at instanceof NameExpr || $at instanceof MemberAccessExpr ? $at->typeArgs : []),
             'function' => Emitted::value($result->code . '(...)', Type::closure()),
             'type' => throw $this->error('SP0119', "'" . ($result->symbol?->csharpName() ?? $result->code) . "' is a type, which is not valid in the given context", $at),
             'namespace' => throw $this->namespaceError((string) $result->namespace, $at),
@@ -321,9 +325,27 @@ trait EmitsMembers
     }
 
     /** A method used as a value (list.ForEach(Print)): a first-class callable. */
-    private function methodGroup(Emitted $result): Emitted
+    /** @param list<\SharpPhp\Syntax\TypeRef> $typeArgs */
+    private function methodGroup(Emitted $result, array $typeArgs = []): Emitted
     {
         $member = $this->overloadForDelegate($result->member ?? throw new \LogicException('A method group has a member'), str_starts_with($result->code, '$this') || $result->code === 'self::' ? $this->class : null);
+
+        if ($member->reified !== []) {
+            $subst = count($typeArgs) === count($member->typeParams) ? array_combine($member->typeParams, array_map($this->resolveType(...), $typeArgs)) : [];
+            $specs = '';
+            foreach ($member->reified as $param => $variable) {
+                $spec = isset($subst[$param]) ? $this->typeArgument($subst[$param]) : null;
+                $specs .= $spec !== null ? ", $variable: $spec" : '';
+            }
+            $params = implode(', ', array_map(static fn (ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out'], true) ? '&$' : '$') . $p->name, $member->params));
+            $static = str_starts_with($result->code, '$this') ? '' : 'static ';
+            $static = str_starts_with($member->emittedName(), '$') ? '' : $static;
+
+            return Emitted::value(
+                "{$static}fn ($params) => " . $result->code . $member->emittedName() . '(' . ltrim("$params$specs", ', ') . ')',
+                Type::closure([...array_map(static fn (ParameterSymbol $p): Type => $p->type->substitute($subst), $member->params), $member->type->substitute($subst)]),
+            );
+        }
 
         return Emitted::value(
             $result->code . $member->emittedName() . '(...)',
@@ -1155,6 +1177,9 @@ trait EmitsMembers
         // Generic arguments are erased in PHP; a runtime method that needs one gets its class.
         foreach ($member->reified as $typeParam => $paramName) {
             $argument = $subst[$typeParam] ?? null;
+            if ($argument === null && !$runtime && $member->owner === $this->class && in_array($typeParam, $member->owner->typeParams, true) && !in_array($typeParam, $member->typeParams, true)) {
+                $argument = Type::typeParam($typeParam); // Make() in C<T>: the same T
+            }
             if (!$runtime) {
                 $spec = $argument !== null ? $this->typeArgument($argument) : null;
                 if ($spec !== null) {
