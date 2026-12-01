@@ -73,6 +73,10 @@ trait ChecksTypes
         if ($isZero && $this->conversions->isEnum($target)) {
             return Emitted::value($this->classRef((string) $target->class) . '::from(0)', $target->withNullable(false));
         }
+        $span = $this->conversions->spanClass($value->type, $target);
+        if ($span !== null) {
+            return Emitted::value($this->spanOf($value, $span)->code, $target);
+        }
         if ($this->conversions->isPhpArrayBoundary($value->type, $target)) {
             return $this->convertedAtPhpBoundary($value, $target);
         }

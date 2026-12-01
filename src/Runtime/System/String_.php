@@ -509,6 +509,17 @@ final class String_
     }
 
     /**
+     * text.AsSpan(1, 2): some of its characters.
+     *
+     * @return ReadOnlySpan<mixed>
+     * @sharp-return ReadOnlySpan<char>
+     */
+    public static function asSpan(string $s, int $start = 0, ?int $length = null): ReadOnlySpan
+    {
+        return ReadOnlySpan::of($s)->slice($start, $length);
+    }
+
+    /**
      * @return list<string> one-character strings
      * @sharp-return char[]
      */

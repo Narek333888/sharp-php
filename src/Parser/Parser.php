@@ -66,6 +66,7 @@ use SharpPhp\Syntax\RangeExpr;
 use SharpPhp\Syntax\RefExpr;
 use SharpPhp\Syntax\ReturnStmt;
 use SharpPhp\Syntax\SpreadExpr;
+use SharpPhp\Syntax\StackAllocExpr;
 use SharpPhp\Syntax\Stmt;
 use SharpPhp\Syntax\SwitchArm;
 use SharpPhp\Syntax\SwitchExpr;
@@ -2745,6 +2746,13 @@ final class Parser
                 return (new BaseExpr())->at($token);
             case 'new':
                 return $this->parseNew();
+            case 'stackalloc':
+                $array = $this->parseNew();
+                if (!$array instanceof ArrayCreationExpr) {
+                    throw $this->error('A stackalloc expression requires [] after type', $token, 'SP1575');
+                }
+
+                return (new StackAllocExpr($array))->at($token);
             case 'checked':
             case 'unchecked':
                 $this->advance();

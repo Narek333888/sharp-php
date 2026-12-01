@@ -2220,7 +2220,7 @@ trait EmitsMembers
         $array = $this->symbols->find(Type::ARRAY_CLASS);
         $method = $array !== null ? $this->findMethod($array, $name) : null;
 
-        return $method !== null && !$method->isStatic && in_array($name, ['Clone', 'CopyTo', 'GetLength', 'GetLongLength', 'GetLowerBound', 'GetUpperBound', 'GetValue', 'SetValue'], true) ? $method : null;
+        return $method !== null && !$method->isStatic && in_array($name, ['Clone', 'CopyTo', 'GetLength', 'GetLongLength', 'GetLowerBound', 'GetUpperBound', 'GetValue', 'SetValue', 'AsSpan'], true) ? $method : null;
     }
 
     /** A C# array that a method of the runtime library returns as a PHP array. */
@@ -2439,6 +2439,9 @@ trait EmitsMembers
 
         if ($t->isArray()) {
             return $this->arrayElement($e, $target, [$index], $write);
+        }
+        if ($write && $t->isClass() && $t->class === Names::RUNTIME_NAMESPACE . '\\System\\ReadOnlySpan') {
+            throw $this->error('SP8331', "Cannot assign to property 'this[]' or use it as the right hand side of a ref assignment because it is a readonly variable", $e);
         }
         $type = match (true) {
             $t->kind === 'array', $t->kind === 'iterable' => $t->element(),

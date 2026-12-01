@@ -178,4 +178,63 @@ final class Convert
         }
         throw new InvalidCastException("Unable to cast object of type '" . \SharpPhp\Runtime\TypeName::of($value) . "' to type 'System.IConvertible'.");
     }
+
+    /**
+     * Bytes as base64 text.
+     *
+     * @param Array_<int> $inArray
+     * @sharp-param byte[] $inArray
+     */
+    public static function toBase64String(Array_ $inArray): string
+    {
+        return base64_encode(self::text($inArray));
+    }
+
+    /**
+     * The bytes of base64 text.
+     *
+     * @return Array_<int>
+     * @sharp-return byte[]
+     */
+    public static function fromBase64String(string $s): Array_
+    {
+        $bytes = base64_decode($s, true);
+        if ($bytes === false || strlen((string) preg_replace('/\s+/', '', $s)) % 4 !== 0) {
+            throw new FormatException('The input is not a valid Base-64 string as it contains a non-base 64 character, more than two padding characters, or an illegal character among the padding characters.');
+        }
+
+        return Array_::bytes($bytes);
+    }
+
+    /**
+     * Bytes as hexadecimal text.
+     *
+     * @param Array_<int> $inArray
+     * @sharp-param byte[] $inArray
+     */
+    public static function toHexString(Array_ $inArray): string
+    {
+        return strtoupper(bin2hex(self::text($inArray)));
+    }
+
+    /**
+     * The bytes of hexadecimal text.
+     *
+     * @return Array_<int>
+     * @sharp-return byte[]
+     */
+    public static function fromHexString(string $s): Array_
+    {
+        if (strlen($s) % 2 !== 0 || !ctype_xdigit($s)) {
+            throw new FormatException('The input is not a valid hex string as its length is not a multiple of 2.');
+        }
+
+        return Array_::bytes((string) hex2bin($s));
+    }
+
+    /** @param Array_<int> $bytes */
+    private static function text(Array_ $bytes): string
+    {
+        return $bytes->items === [] ? '' : pack('C*', ...$bytes->items);
+    }
 }

@@ -95,6 +95,9 @@ final class Conversions
         if ($this->isPhpArrayBoundary($from, $to)) {
             return true;
         }
+        if ($this->spanClass($from, $to) !== null) {
+            return true;
+        }
 
         return match ($from->kind) {
             'int' => ($to->kind === 'int' && self::integralConverts($from->integralName(), $to->integralName()))
@@ -117,6 +120,24 @@ final class Conversions
             'class' => $this->isImplicitFromClass($from, $to),
             default => true,
         };
+    }
+
+    /** "Span" or "ReadOnlySpan", when an array (a string, a span) converts to that. */
+    public function spanClass(Type $from, Type $to): ?string
+    {
+        $prefix = Names::RUNTIME_NAMESPACE . '\\System\\';
+        $target = $to->isClass() ? match ($to->class) {
+            $prefix . 'Span' => 'Span',
+            $prefix . 'ReadOnlySpan' => 'ReadOnlySpan',
+            default => null,
+        } : null;
+        $converts = $target !== null && match (true) {
+            $from->isArray() => $from->rank() === 1 && $this->argumentConverts($from->element(), $to->args[0] ?? Type::mixed(), null),
+            $from->isString() => $target === 'ReadOnlySpan' && ($to->args[0] ?? Type::char())->isChar(),
+            default => $target === 'ReadOnlySpan' && $from->isClass() && $from->class === $prefix . 'Span',
+        };
+
+        return $converts ? $target : null;
     }
 
     /**

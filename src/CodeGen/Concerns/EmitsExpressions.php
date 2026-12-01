@@ -108,6 +108,7 @@ trait EmitsExpressions
             $e instanceof AwaitExpr => $this->awaitExpr($e),
             $e instanceof ArrayCreationExpr => $this->arrayCreation($e, $expected),
             $e instanceof TupleExpr => $this->tuple($e, $expected),
+            $e instanceof \SharpPhp\Syntax\StackAllocExpr => $this->spanOf($this->expr($e->array), 'Span'),
             $e instanceof CheckedExpr => $this->withOverflow($e->checked, fn (): Emitted => $this->expr($e->expr, $expected)),
             $e instanceof CollectionExpr => $this->collectionExpr($e, $expected),
             $e instanceof LambdaExpr => $this->lambda($e, $expected),
@@ -2457,6 +2458,15 @@ trait EmitsExpressions
         $spec = $this->arraySpec($element);
 
         return new Emitted('new ' . $this->classRef(Type::ARRAY_CLASS) . "($items" . ($spec !== null ? ", $spec" : '') . ')', Type::array($element), items: $items);
+    }
+
+    /** A Span<T> (or ReadOnlySpan<T>) over an array, a string or another span. */
+    private function spanOf(Emitted $value, string $class): Emitted
+    {
+        $element = $value->type->isString() ? Type::char() : $this->elementTypeOf($value->type);
+        $fqn = Names::RUNTIME_NAMESPACE . '\\System\\' . $class;
+
+        return Emitted::value($this->classRef($fqn) . "::of({$value->code})", Type::class($fqn, [$element]));
     }
 
     /** The PHP array in a C# array: $a->items. */

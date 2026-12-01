@@ -115,6 +115,20 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
+     * A byte[] of the bytes of a PHP string.
+     *
+     * @internal
+     * @return self<int>
+     */
+    public static function bytes(string $bytes): self
+    {
+        /** @var list<int> $items */
+        $items = array_values(unpack('C*', $bytes) ?: []);
+
+        return new self($items, 'byte');
+    }
+
+    /**
      * The PHP array, with the arrays in it as PHP arrays too.
      *
      * @return array<mixed>
@@ -201,6 +215,16 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     public function setValue(mixed $value, int ...$indices): void
     {
         $this->items[$this->at(...$indices)] = $value;
+    }
+
+    /**
+     * A span of the array, or of a part of it.
+     *
+     * @return Span<T>
+     */
+    public function asSpan(int $start = 0, ?int $length = null): Span
+    {
+        return new Span($this, $start, $length);
     }
 
     /** A new array with the same elements. */
@@ -583,7 +607,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     /**
      * Array.Copy(source, target, length), and Array.Copy(source, index, target, index, length).
      *
-     * @param self<mixed>|null $sourceArray
+     * @param self<covariant mixed>|null $sourceArray
      * @sharp-param mixed[] $sourceArray
      */
     public static function copy(?self $sourceArray, mixed $sourceIndexOrTarget, mixed $targetOrLength, ?int $destinationIndex = null, ?int $length = null): void
@@ -669,8 +693,8 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
-     * @param self<mixed> $source
-     * @param self<mixed> $target
+     * @param self<covariant mixed> $source
+     * @param self<covariant mixed> $target
      */
     private static function copyRange(self $source, int $from, self $target, int $to, int $length): void
     {

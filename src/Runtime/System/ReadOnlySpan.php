@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SharpPhp\Runtime\System;
+
+/**
+ * System.ReadOnlySpan<T>: part of an array, or the characters of a string, that can only be read.
+ *
+ * @template T
+ * @sharp-element T
+ * @sharp-struct
+ * @sharp-collection IReadOnlyCollection
+ * @implements \ArrayAccess<int, T>
+ * @implements \IteratorAggregate<int, T>
+ */
+final class ReadOnlySpan implements \ArrayAccess, \IteratorAggregate, \Countable
+{
+    /** The number of elements. */
+    public private(set) int $Length;
+
+    /** Whether it has no elements. */
+    public bool $IsEmpty {
+        get => $this->Length === 0;
+    }
+
+    /** @var Array_<T> */
+    private Array_ $array;
+
+    private int $start;
+
+    /**
+     * @param Array_<T>|null $array
+     * @sharp-param T[] $array
+     */
+    public function __construct(?Array_ $array = null, int $start = 0, ?int $length = null)
+    {
+        $count = $array === null ? 0 : count($array->items);
+        $length ??= $count - $start;
+        if ($start < 0 || $length < 0 || $start + $length > $count) {
+            throw new ArgumentOutOfRangeException();
+        }
+        /** @var Array_<T> $empty */
+        $empty = new Array_();
+        $this->array = $array ?? $empty;
+        $this->start = $start;
+        $this->Length = $length;
+    }
+
+    /**
+     * A span of what converts to one: an array, a span, the characters of a string.
+     *
+     * @internal
+     * @return self<mixed>
+     */
+    public static function of(mixed $source): self
+    {
+        return match (true) {
+            $source === null => new self(),
+            is_string($source) => new self(new Array_(mb_str_split($source), 'char')),
+            $source instanceof Array_ => new self($source),
+            $source instanceof Span, $source instanceof ReadOnlySpan => new self($source->whole(), $source->offset(), $source->Length),
+            default => throw new InvalidCastException(),
+        };
+    }
+
+    /**
+     * @internal
+     * @return Array_<T>
+     */
+    public function whole(): Array_
+    {
+        return $this->array;
+    }
+
+    /** @internal */
+    public function offset(): int
+    {
+        return $this->start;
+    }
+
+    /**
+     * A part of it, from $start on.
+     *
+     * @return self<T>
+     */
+    public function slice(int $start, ?int $length = null): self
+    {
+        $length ??= $this->Length - $start;
+        if ($start < 0 || $length < 0 || $start + $length > $this->Length) {
+            throw new ArgumentOutOfRangeException();
+        }
+
+        return new self($this->array, $this->start + $start, $length);
+    }
+
+    /**
+     * A new array of its elements.
+     *
+     * @return Array_<T>
+     * @sharp-return T[]
+     */
+    public function toArray(): Array_
+    {
+        return new Array_(array_slice($this->array->items, $this->start, $this->Length), $this->array->of);
+    }
+
+    /**
+     * Copies the elements to another span or array.
+     *
+     * @param Span<T>|Array_<T> $destination
+     * @sharp-param object $destination
+     */
+    public function copyTo(Span|Array_ $destination): void
+    {
+        $target = Span::of($destination);
+        if ($target->Length < $this->Length) {
+            throw new ArgumentException("Destination is too short. (Parameter 'destination')");
+        }
+        foreach ($this->toArray()->items as $i => $item) {
+            $target[$i] = $item;
+        }
+    }
+
+    /** Whether both have equal elements. */
+    public function sequenceEqual(mixed $other): bool
+    {
+        $other = ReadOnlySpan::of($other);
+        if ($other->Length !== $this->Length) {
+            return false;
+        }
+        foreach ($this->toArray()->items as $i => $item) {
+            if (!\SharpPhp\Runtime\Op::equals($item, $other[$i])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The index of the first element equal to $value, or -1. */
+    public function indexOf(mixed $value): int
+    {
+        return Array_::indexOf($this->toArray(), $value);
+    }
+
+    /** Whether an element equals $value. */
+    public function contains(mixed $value): bool
+    {
+        return $this->indexOf($value) >= 0;
+    }
+
+    /** The characters as a string; the type's name for other elements. */
+    public function toString(): string
+    {
+        return $this->array->of === 'char' ? implode('', array_map(\SharpPhp\Runtime\Op::str(...), $this->toArray()->items)) : 'System.ReadOnlySpan<' . \SharpPhp\Runtime\TypeName::ofSpec($this->array->of ?? 'mixed') . ">[$this->Length]";
+    }
+
+    public function count(): int
+    {
+        return max(0, $this->Length);
+    }
+
+    /** @return \Iterator<int, T> */
+    public function getIterator(): \Iterator
+    {
+        return new \ArrayIterator($this->toArray()->items);
+    }
+
+    public function offsetExists(mixed $offset): bool
+    {
+        return $offset >= 0 && $offset < $this->Length;
+    }
+
+    /** @return T */
+    public function offsetGet(mixed $offset): mixed
+    {
+        return $this->array->items[$this->at($offset)];
+    }
+
+    public function offsetSet(mixed $offset, mixed $value): void
+    {
+        throw new NotSupportedException();
+    }
+
+    public function offsetUnset(mixed $offset): void
+    {
+        throw new NotSupportedException();
+    }
+
+    private function at(?int $index): int
+    {
+        if ($index === null || $index < 0 || $index >= $this->Length) {
+            throw new IndexOutOfRangeException();
+        }
+
+        return $this->start + $index;
+    }
+}
