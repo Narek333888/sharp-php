@@ -10,6 +10,9 @@ use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\AwaitExpr;
+use SharpPhp\Syntax\LabelStmt;
+use SharpPhp\Syntax\GotoStmt;
+use SharpPhp\Syntax\CheckedStmt;
 use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\CodeGen\LambdaContext;
 use SharpPhp\CodeGen\CodeWriter;
@@ -221,6 +224,9 @@ trait EmitsStatements
             $s instanceof UsingStmt => $this->usingStatement($s),
             $s instanceof LockStmt => $this->lockStatement($s),
             $s instanceof EmitStep => ($s->emit)(),
+            $s instanceof CheckedStmt => $this->withOverflow($s->checked, fn () => $this->blockStatement($s->block)),
+            $s instanceof GotoStmt => $this->gotoStatement($s),
+            $s instanceof LabelStmt => $this->labelStatement($s),
             $s instanceof EmptyStmt, $s instanceof LocalFunctionStmt => null,
             default => throw $this->error('SP1010', 'Unsupported statement', $s),
         };
@@ -720,13 +726,16 @@ trait EmitsStatements
         $before = $this->flow->save();
         $catchAll = false;
         $this->currentFunction()->breakables[] = 'switch';
+        $hasGoto = NodeFinder::contains(new Block(array_merge(...array_map(static fn ($section): array => $section->statements, $s->sections))), static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof GotoStmt && $n->label === null);
+        $switchId = $this->currentFunction()->root()->nextSwitch();
+        $this->currentFunction()->switches[] = ['id' => $switchId, 'sections' => $s->sections];
         $this->flow->enterJumpTarget('switch');
         // The sections are one declaration space: a local of one section is in scope (unassigned) in the next ones.
         $outerScope = $this->scope;
         $block = $this->scope = new \SharpPhp\CodeGen\Scope($outerScope);
         try {
             $this->w->indent();
-            foreach ($s->sections as $section) {
+            foreach ($s->sections as $sectionIndex => $section) {
                 $this->w->sourceLine = $section->line;
                 $this->flow->restore($before);
                 foreach ($block->ownNames() as $name) {
@@ -735,7 +744,7 @@ trait EmitsStatements
                 foreach ($section->labels as $label) {
                     $catchAll = $catchAll || !$label->isConstantCase();
                 }
-                $this->inScope(function () use ($section, $simple, $subject): void {
+                $this->inScope(function () use ($section, $sectionIndex, $simple, $subject, $hasGoto, $switchId): void {
                     foreach ($section->labels as $label) {
                         $this->w->sourceLine = $label->line;
                         if ($label->pattern === null) {
@@ -753,6 +762,9 @@ trait EmitsStatements
                         }
                     }
                     $this->w->indent();
+                    if ($hasGoto) {
+                        $this->w->line("case_{$switchId}_$sectionIndex:");
+                    }
                     $this->scope->isSwitchSection = true;
                     $this->statements($section->statements);
                     $this->w->outdent();
@@ -766,6 +778,7 @@ trait EmitsStatements
         } finally {
             $this->scope = $outerScope;
             array_pop($this->currentFunction()->breakables);
+            array_pop($this->currentFunction()->switches);
         }
         $jumps = $this->flow->exitJumpTarget();
         $catchAll = $catchAll || ($subject->type->isBool() && $this->coversTrueAndFalse($s));
@@ -824,6 +837,44 @@ trait EmitsStatements
         }
         $this->requireOutParamsAssigned($s);
         $this->flow->markUnreachable();
+    }
+
+    /** goto name, goto case and goto default, as PHP's goto. */
+    private function gotoStatement(GotoStmt $s): void
+    {
+        if ($s->label !== null) {
+            if (!in_array($s->label, $this->currentFunction()->root()->labels, true)) {
+                throw $this->error('SP0159', "No such label '{$s->label}' within the scope of the goto statement", $s);
+            }
+            $this->w->line("goto label_{$s->label};");
+            $this->flow->markUnreachable();
+
+            return;
+        }
+        $switches = $this->currentFunction()->switches;
+        $switch = $switches[array_key_last($switches) ?? -1] ?? throw $this->error('SP0153', 'A goto case is only valid inside a switch statement', $s);
+        foreach ($switch['sections'] as $i => $section) {
+            foreach ($section->labels as $label) {
+                $matches = $s->default ? $label->pattern === null : $label->pattern !== null && $label->isConstantCase()
+                    && $label->pattern->expr !== null && $s->case !== null && $this->trial(fn (): string => $this->expr($label->pattern->expr)->code) === $this->trial(fn (): string => $this->expr($s->case)->code);
+                if ($matches) {
+                    $this->w->line("goto case_{$switch['id']}_$i;");
+                    $this->flow->markUnreachable();
+
+                    return;
+                }
+            }
+        }
+        throw $this->error('SP0159', 'No such label ' . ($s->default ? "'default:'" : 'case') . ' within the scope of the goto statement', $s);
+    }
+
+    private function labelStatement(LabelStmt $s): void
+    {
+        if (!$this->flow->isReachable()) {
+            $this->flow->restore([]);
+        }
+        $this->w->line("label_{$s->name}:");
+        $this->statement($s->statement);
     }
 
     private function breakStatement(BreakStmt $s): void

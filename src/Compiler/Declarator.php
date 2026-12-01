@@ -33,6 +33,9 @@ final class Declarator
     /** @var array<int, TypeSymbol> spl_object_id(TypeDecl) => symbol */
     private array $symbolsByDecl = [];
 
+    /** @var list<\SharpPhp\Syntax\UsingDirective> global using X; of any file */
+    private array $globalUsings = [];
+
     /** @var list<array{0: TypeDecl, 1: TypeSymbol}> the types with nested types */
     private array $withNested = [];
 
@@ -67,6 +70,18 @@ final class Declarator
         $this->signatures = new Signatures($symbols);
     }
 
+    /** @param list<CompilationUnit> $units */
+    public function useGlobalUsings(array $units): void
+    {
+        foreach ($units as $unit) {
+            foreach ($unit->usings as $using) {
+                if ($using->isGlobal) {
+                    $this->globalUsings[] = $using;
+                }
+            }
+        }
+    }
+
     /** Phase 1: register type names. */
     public function register(CompilationUnit $unit): void
     {
@@ -82,7 +97,8 @@ final class Declarator
                 };
                 $fqn = ($phpNs === '' ? '' : $phpNs . '\\') . Names::mangle($decl->name);
                 $symbol = new TypeSymbol($kind, $fqn, false);
-                $symbol->isRecord = $decl->kind === 'record';
+                $symbol->isRecord = $decl->kind === 'record' || $decl->isRecordStruct;
+                $symbol->isFlags = $decl->isFlags;
                 $this->recordParamNames[$symbol->fqn] = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => $p->name, $decl->recordParams);
                 $symbol->positional = $this->recordParamNames[$symbol->fqn];
                 $symbol->isStruct = $decl->kind === 'struct';
@@ -284,7 +300,7 @@ final class Declarator
         $namespace = $decl->nested === [] ? $ns->name : ($ns->name === '' ? '' : $ns->name . '.') . $decl->name;
         $class = isset($this->symbolsByDecl[spl_object_id($decl)]) ? $this->symbolOf($decl)->fqn : null;
 
-        return new ResolutionContext($context->file, $namespace, $context->usings, $context->aliases, $class);
+        return new ResolutionContext($context->file, $namespace, $context->usings, $context->aliases, $class, $context->statics, $context->typeAliases);
     }
 
     /** The context of a member that another part of its partial type declares; null for the first part's. */
@@ -299,15 +315,21 @@ final class Declarator
     {
         $usings = [];
         $aliases = [];
-        foreach ([...$unit->usings, ...($ns->usings ?? [])] as $using) {
-            if ($using->alias !== null) {
+        $statics = [];
+        $typeAliases = [];
+        foreach ([...$this->globalUsings, ...$unit->usings, ...($ns->usings ?? [])] as $using) {
+            if ($using->alias !== null && $using->type !== null) {
+                $typeAliases[$using->alias] = $using->type;
+            } elseif ($using->alias !== null) {
                 $aliases[$using->alias] = $using->name;
+            } elseif ($using->isStatic) {
+                $statics[] = $using->name;
             } else {
                 $usings[] = $using->name;
             }
         }
 
-        return new ResolutionContext($unit->file, $ns->name ?? '', $usings, $aliases);
+        return new ResolutionContext($unit->file, $ns->name ?? '', $usings, $aliases, null, $statics, $typeAliases);
     }
 
     public function symbolOf(TypeDecl|CompilationUnit $decl): TypeSymbol
@@ -483,7 +505,8 @@ final class Declarator
                 continue;
             }
             $property = new MemberSymbol('property', $param->name, false, $type, $symbol, visibility: 'public');
-            $property->setter = 'init';
+            // The properties of a record struct can be set, unless it is readonly.
+            $property->setter = $decl->isRecordStruct && !in_array('readonly', $decl->modifiers, true) ? 'public' : 'init';
             $property->isAutoProperty = true;
             $description = $recordDoc?->params[$param->name] ?? '';
             $property->doc = $description !== '' ? $description : null;
@@ -528,6 +551,16 @@ final class Declarator
                     }
                     $this->add($symbol, $field, $file, $declarator);
                 }
+            } elseif ($member instanceof \SharpPhp\Syntax\EventDecl) {
+                $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
+                if ($type->kind !== 'closure') {
+                    throw $this->error('SP0066', "'{$decl->name}.{$member->name}': event must be of a delegate type", $file, $member);
+                }
+                $event = new MemberSymbol('field', $member->name, in_array('static', $member->modifiers, true), $type, $symbol, visibility: self::visibility($member->modifiers, $defaultVisibility));
+                $event->isEvent = true;
+                $event->hasEventAccessors = true;
+                $event->doc = $member->doc;
+                $this->add($symbol, $event, $file, $member);
             } elseif ($member instanceof PropertyDecl) {
                 $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
                 $property = new MemberSymbol(

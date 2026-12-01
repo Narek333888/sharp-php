@@ -70,6 +70,9 @@ final class Emitter
 
     private readonly \SharpPhp\Semantics\Signatures $signatures;
 
+    /** Integer arithmetic is being emitted in checked (true) or unchecked (false) code; null in neither. */
+    private ?bool $overflow = null;
+
     /** The method being emitted can be called by PHP code, which may pass PHP arrays for collections. */
     private bool $phpCallable = true;
 

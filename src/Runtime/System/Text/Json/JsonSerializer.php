@@ -106,6 +106,7 @@ final class JsonSerializer
 
                 return $value;
             case $value instanceof \BackedEnum:
+            case $value instanceof \SharpPhp\Runtime\FlagsValue:
                 return $value->value;
             case $value instanceof \UnitEnum:
                 return $value->name;

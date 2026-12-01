@@ -36,6 +36,12 @@ final class TypeDecl extends Node
     /** @var list<TypeDecl> the types declared in it, which TypeLowering lifts to a namespace */
     public array $nested = [];
 
+    /** A [Flags] enum. */
+    public bool $isFlags = false;
+
+    /** record struct */
+    public bool $isRecordStruct = false;
+
     /** The type it was declared in, dotted ("App.Order"), for a lifted nested type. */
     public ?string $container = null;
 

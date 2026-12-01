@@ -134,6 +134,15 @@ trait EmitsMembers
                 return $outer;
             }
         }
+        if ($name === 'field' && $this->fn?->root()->backingField !== null) {
+            [$code, $type] = $this->fn->root()->backingField;
+
+            return Emitted::value($code, $type);
+        }
+        $static = $this->usingStaticMember($name, $e);
+        if ($static !== null) {
+            return $static;
+        }
 
         $symbol = $this->resolver->findClass($name, $this->ctx, $e);
         // C# names are case-sensitive: url("/") calls the function url(), not the class URL that PHP
@@ -198,6 +207,9 @@ trait EmitsMembers
             }
 
             return new Emitted($member->isStatic ? 'self::' : '$this->', $member->type, Prec::ATOM, 'method', member: $member);
+        }
+        if (($member->kind === 'const' || $member->kind === 'case') && $this->symbolForType($member->type)?->isFlags === true) {
+            return Emitted::value($this->classRef((string) $member->type->class) . '::from(self::' . $member->emittedName() . ')', $member->type);
         }
         if ($member->kind === 'const' || $member->kind === 'case') {
             return new Emitted('self::' . $member->emittedName(), $member->type, intValue: $this->constantInt($member));
@@ -599,6 +611,22 @@ trait EmitsMembers
         return null;
     }
 
+    /** A member of a class in "using static", named without a qualifier. */
+    private function usingStaticMember(string $name, NameExpr $e): ?Emitted
+    {
+        foreach ($this->ctx->statics as $class) {
+            $symbol = $this->resolver->findClass($class, $this->ctx, $e);
+            $member = $symbol !== null ? $this->symbols->findMember($symbol, $name) ?? $this->symbols->findMember($symbol, $name . '()') : null;
+            if ($symbol !== null && $member !== null && $this->anyOverload($member, static: true)->isStatic) {
+                $this->model?->reference($this->file, $e, $name, $member->kind, $member->type, $member);
+
+                return $this->staticMember($this->typeResult($symbol, []), (new MemberAccessExpr(new NameExpr($symbol->shortName(), []), $name, false, []))->at($e));
+            }
+        }
+
+        return null;
+    }
+
     /** Order.Line: the type Line nested in Order, or in a base class of it. */
     private function nestedType(TypeSymbol $symbol, string $name): ?TypeSymbol
     {
@@ -636,6 +664,10 @@ trait EmitsMembers
         $this->requireAccessible($member, $e);
         $this->requireEventAccess($member, $e);
         $memberType = $member->type->substitute($member->owner->substitutionFor($type->type));
+
+        if (in_array($member->kind, ['const', 'case'], true) && $this->symbolForType($memberType)?->isFlags === true) {
+            return Emitted::value($this->classRef((string) $memberType->class) . "::from({$type->code}::" . $member->emittedName() . ')', $memberType);
+        }
 
         return match ($member->kind) {
             'method' => new Emitted($type->code . '::', $memberType, Prec::ATOM, 'method', member: $member),
@@ -1308,6 +1340,11 @@ trait EmitsMembers
             if ($symbol->isEnum() && $name === 'ToString' && $args === []) {
                 return Emitted::value("$recv{$arrow}name", Type::string());
             }
+            if ($symbol->isEnum() && $name === 'HasFlag' && count($args) === 1) {
+                $flag = $this->convert($args[0]->value, $t->withNullable(false));
+
+                return Emitted::value($symbol->isFlags ? "$recv{$arrow}hasFlag({$flag->code})" : "($recv{$arrow}value & " . $this->wrap($flag, Prec::ATOM) . '->value) === ' . $this->wrap($flag, Prec::ATOM) . '->value', Type::bool(), $symbol->isFlags ? Prec::ATOM : Prec::EQ);
+            }
             $this->requireNotNullableStruct($t, $symbol, $name, $callee->nullConditional, $callee);
             $member = $this->findMethod($symbol, $name);
             if ($member !== null && $member->isStatic && $member->instanceVariant !== null) {
@@ -1729,7 +1766,10 @@ trait EmitsMembers
                 }
             }
             $expected = $param?->type->substitute($subst);
-            if ($param?->modifier === 'params' && $expected?->kind === 'array') {
+            $collection = $expected;
+            if ($param?->modifier === 'params' && $expected !== null && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null)) {
+                $expected = $this->elementTypeOf($expected);
+            } elseif ($param?->modifier === 'params' && $expected?->kind === 'array') {
                 $expected = $expected->element();
             }
             if ($arg->value instanceof LambdaExpr && $elementHint !== null && count($arg->value->params) === 1
@@ -1786,7 +1826,12 @@ trait EmitsMembers
                 // Sum(numbers) for Sum(params int[] xs): an array passed alone is the params array itself.
                 $isParamsArray = $param?->modifier === 'params' && $arg->name === null && $value->type->kind === 'array'
                     && count($args) === count($params) && $i === count($params) - 1;
-                if ($isParamsArray) {
+                // Total(list) of Total(params List<int> xs).
+                $isParamsCollection = !$isParamsArray && !$runtime && $param?->modifier === 'params' && $arg->name === null && $collection !== null && !$collection->isArray()
+                    && count($args) === count($params) && $i === count($params) - 1 && $this->conversions->isStandardImplicit($value->type, $collection) && !$value->type->isNull();
+                if ($isParamsCollection) {
+                    $value = Emitted::value('...' . $this->wrap($value, Prec::UNARY), Type::phpArray($expected));
+                } elseif ($isParamsArray) {
                     // text.Trim(chars): the runtime library takes chars as one-character strings.
                     $element = $runtime && $expected?->isString() === true && $value->type->element()->isChar() ? Type::char() : ($expected ?? Type::mixed());
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);

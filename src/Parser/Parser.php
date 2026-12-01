@@ -78,6 +78,11 @@ use SharpPhp\Syntax\TryStmt;
 use SharpPhp\Syntax\TypeDecl;
 use SharpPhp\Syntax\TypeOfExpr;
 use SharpPhp\Syntax\TupleExpr;
+use SharpPhp\Syntax\CheckedExpr;
+use SharpPhp\Syntax\CheckedStmt;
+use SharpPhp\Syntax\GotoStmt;
+use SharpPhp\Syntax\LabelStmt;
+use SharpPhp\Syntax\EventDecl;
 use SharpPhp\Syntax\TypeRef;
 use SharpPhp\Syntax\UnaryExpr;
 use SharpPhp\Syntax\UsingDirective;
@@ -350,19 +355,28 @@ final class Parser
     private function parseUsings(): array
     {
         $usings = [];
-        while ($this->check('using') && !$this->peek(1)->is('(') && !$this->peek(1)->isIdentifier('var')) {
-            $token = $this->advance();
-            if ($this->check('static')) {
-                throw $this->error("'using static' is not supported", $this->current(), 'SP1010');
+        while (($this->check('using') && !$this->peek(1)->is('(') && !$this->peek(1)->isIdentifier('var')) || ($this->current()->isIdentifier('global') && $this->peek(1)->is('using'))) {
+            $global = $this->current()->isIdentifier('global');
+            if ($global) {
+                $this->advance();
             }
+            $token = $this->advance();
+            $static = $this->accept('static') !== null;
             $alias = null;
             if ($this->current()->isIdentifier() && $this->peek(1)->is('=')) {
                 $alias = $this->advance()->text();
                 $this->advance();
             }
-            $name = $this->parseQualifiedName();
+            $type = null;
+            if ($alias !== null) {
+                $type = $this->parseType();
+                $name = $type->name;
+                $type = $type->args !== [] || $type->nullable ? $type : null;
+            } else {
+                $name = $this->parseQualifiedName();
+            }
             $this->expect(';');
-            $usings[] = (new UsingDirective($name, $alias))->at($token);
+            $usings[] = (new UsingDirective($name, $alias, $static, $global, $type))->at($token);
         }
 
         return $usings;
@@ -448,6 +462,22 @@ final class Parser
         }
 
         return $modifiers;
+    }
+
+    /** Whether the attributes at the current token include [$name]. */
+    private function hasAttribute(string $name): bool
+    {
+        for ($i = 0; $this->peek($i)->is('['); ) {
+            $end = $this->skipBalancedFrom($i);
+            for ($j = $i + 1; $j < $end; $j++) {
+                if (($this->peek($j)->isIdentifier($name) || $this->peek($j)->isIdentifier($name . 'Attribute')) && ($this->peek($j - 1)->is('[') || $this->peek($j - 1)->is(',') || $this->peek($j - 1)->is('.'))) {
+                    return true;
+                }
+            }
+            $i = $end;
+        }
+
+        return false;
     }
 
     private function skipAttributes(): void
@@ -563,6 +593,7 @@ final class Parser
     private function parseTypeDecl(): TypeDecl
     {
         $doc = $this->current()->doc;
+        $isFlags = $this->hasAttribute('Flags');
         $this->skipAttributes();
         $start = $this->current();
         $start->doc ??= $doc;
@@ -572,11 +603,13 @@ final class Parser
         if ($kindToken->is('delegate')) {
             return $this->parseDelegate($start, $modifiers);
         }
+        $isRecordStruct = false;
         if ($kindToken->isIdentifier('record')) {
             $this->advance();
             $kind = 'record';
-            if ($this->check('struct')) {
-                throw $this->error("'record struct' is not supported", $this->current(), 'SP1010');
+            if ($this->accept('struct')) {
+                $kind = 'struct';
+                $isRecordStruct = true;
             }
             $this->accept('class');
         } elseif ($kindToken->is('class') || $kindToken->is('struct') || $kindToken->is('interface') || $kindToken->is('enum')) {
@@ -591,7 +624,7 @@ final class Parser
         $name = $nameToken->text();
         $variance = [];
         $typeParams = $this->check('<') ? $this->parseTypeParameterList($kind === 'interface', $variance) : [];
-        $recordParams = $kind === 'record' && $this->check('(') ? $this->parseParameterList() : [];
+        $recordParams = ($kind === 'record' || $isRecordStruct) && $this->check('(') ? $this->parseParameterList() : [];
         // class Service(IRepo repo): a primary constructor.
         $primary = in_array($kind, ['class', 'struct'], true) && $this->check('(') ? $this->parseParameterList() : null;
         $baseArgs = null;
@@ -611,7 +644,7 @@ final class Parser
         $enumMembers = [];
         if ($kind === 'enum') {
             $enumMembers = $this->parseEnumBody();
-        } elseif (($kind === 'record' || $primary !== null) && $this->accept(';')) {
+        } elseif (($kind === 'record' || $isRecordStruct || $primary !== null) && $this->accept(';')) {
             // positional record, or a class with a primary constructor, without body
         } else {
             $this->expect('{');
@@ -639,6 +672,8 @@ final class Parser
         $type = (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance, $kind === 'record' ? $baseArgs : null))->at($start)->named($nameToken);
         $type->doc = $start->doc;
         $type->nested = $nested;
+        $type->isFlags = $isFlags && $kind === 'enum';
+        $type->isRecordStruct = $isRecordStruct;
 
         return $type;
     }
@@ -927,6 +962,29 @@ final class Parser
         ],
     ];
 
+    /** @param list<string> $modifiers */
+    private function parseEventAccessors(Token $start, array $modifiers, TypeRef $type, Token $name): ExtensionBlock
+    {
+        $this->expect('{');
+        $members = [(new EventDecl($modifiers, $type, $name->text()))->at($name)->named($name)];
+        while (!$this->check('}')) {
+            $this->skipAttributes();
+            $kind = $this->expectIdentifier('add or remove');
+            if (!in_array($kind->text(), ['add', 'remove'], true)) {
+                throw $this->error('An add or remove accessor expected', $kind, 'SP1055');
+            }
+            [$body, $exprBody] = $this->parseMethodBody();
+            $value = (new Parameter('value', $type, null, null))->at($kind);
+            $members[] = (new MethodDecl($modifiers, (new TypeRef('void', [], false))->at($kind), $kind->text() . '_' . $name->text(), [], [$value], $body, $exprBody, 'method', null, [], []))->at($kind);
+        }
+        $this->expect('}');
+        if (count($members) < 3) {
+            throw $this->error("'{$name->text()}': event property must have both add and remove accessors", $name, 'SP0065');
+        }
+
+        return (new ExtensionBlock($members))->at($start);
+    }
+
     /**
      * static T operator +(T a, T b) and static implicit operator int(T a): the static method it stands for.
      *
@@ -1120,7 +1178,7 @@ final class Parser
             $eventType = $this->parseType();
             $nameToken = $this->expectIdentifier('event name');
             if ($this->check('{')) {
-                throw $this->error('Events with add and remove accessors are not supported; declare a field-like event (event Action Changed;)', $this->current(), 'SP1010');
+                return $this->parseEventAccessors($start, $modifiers, $eventType, $nameToken);
             }
             $declarators = [];
             $declToken = $nameToken;
@@ -1185,7 +1243,9 @@ final class Parser
         if ($explicit !== null && $this->check('this')) {
             $indexer = $this->parseIndexer($start, $modifiers, $type, $typeKind);
             foreach ($indexer->members as $accessor) {
-                $accessor->explicitInterface = $explicit;
+                if ($accessor instanceof MethodDecl) {
+                    $accessor->explicitInterface = $explicit;
+                }
             }
 
             return $indexer;
@@ -1558,6 +1618,21 @@ final class Parser
     // Statements
     // ------------------------------------------------------------------
 
+    private function parseGoto(): GotoStmt
+    {
+        $token = $this->advance();
+        if ($this->accept('default')) {
+            $goto = new GotoStmt(null, null, true);
+        } elseif ($this->accept('case')) {
+            $goto = new GotoStmt(null, $this->parseExpression());
+        } else {
+            $goto = new GotoStmt($this->expectIdentifier('label')->text());
+        }
+        $this->expect(';');
+
+        return $goto->at($token);
+    }
+
     public function parseBlock(): Block
     {
         $start = $this->expect('{');
@@ -1656,8 +1731,15 @@ final class Parser
                 case 'lock':
                     return $this->parseLock();
                 case 'goto':
+                    return $this->parseGoto();
                 case 'checked':
                 case 'unchecked':
+                    if (!$this->peek(1)->is('{')) {
+                        break;
+                    }
+                    $this->advance();
+
+                    return (new CheckedStmt($token->value === 'checked', $this->parseBlock()))->at($token);
                 case 'unsafe':
                 case 'fixed':
                     throw $this->error("'{$token->text()}' statements are not supported", $token, 'SP1010');
@@ -1666,6 +1748,12 @@ final class Parser
             }
         }
 
+        if ($token->isIdentifier() && $this->peek(1)->is(':') && !$this->peek(2)->is(':')) {
+            $this->advance();
+            $this->advance();
+
+            return (new LabelStmt($token->text(), $this->check('}') ? (new EmptyStmt())->at($token) : $this->parseStatement()))->at($token);
+        }
         if ($token->isIdentifier('yield') && ($this->peek(1)->is('return') || $this->peek(1)->is('break'))) {
             $this->advance();
             if ($this->advance()->value === 'break') {
@@ -2192,7 +2280,8 @@ final class Parser
                 } else {
                     $type = $this->parseType();
                     $name = $this->expectIdentifier('parameter name');
-                    $params[] = (new Parameter($name->text(), $type, null, $modifier))->at($paramStart);
+                    $default = $this->accept('=') ? $this->parseExpression() : null;
+                    $params[] = (new Parameter($name->text(), $type, $default, $modifier))->at($paramStart);
                 }
                 $last = $params[array_key_last($params)];
                 if (($last->type === null) !== ($params[0]->type === null)) {
@@ -2604,6 +2693,14 @@ final class Parser
                 return (new BaseExpr())->at($token);
             case 'new':
                 return $this->parseNew();
+            case 'checked':
+            case 'unchecked':
+                $this->advance();
+                $this->expect('(');
+                $inner = $this->parseExpression();
+                $this->expect(')');
+
+                return (new CheckedExpr($token->value === 'checked', $inner))->at($token);
             case 'typeof':
                 $this->advance();
                 $this->expect('(');
@@ -3087,7 +3184,14 @@ final class Parser
             $this->pos = $start;
         }
 
-        return (new Pattern('constant', $this->parseBinary(7), null, null, null, []))->at($token);
+        $constant = $this->parseBinary(7);
+        while ($this->check('|') || $this->check('&') || $this->check('^')) {
+            // A combination of [Flags] members.
+            $operator = $this->advance();
+            $constant = (new BinaryExpr($operator->text(), $constant, $this->parseBinary(7)))->at($operator);
+        }
+
+        return (new Pattern('constant', $constant, null, null, null, []))->at($token);
     }
 
     /** "{ Name: pattern, Address.City: pattern } designation" after an optional type. */

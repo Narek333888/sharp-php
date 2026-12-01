@@ -389,6 +389,12 @@ trait EmitsDeclarations
             $this->model?->reference($this->file, $declarator, $declarator->name, $member->kind, $member->type, $member);
             $type = $member->type;
 
+            if ($field->isConst && $this->symbolForType($type)?->isFlags === true && $declarator->init !== null) {
+                // Its number: the compiler makes the value where the constant is used.
+                $value = $this->flagsConstant($declarator->init);
+                $this->w->line("$visibility const int " . $member->emittedName() . " = $value;");
+                continue;
+            }
             if ($field->isConst) {
                 if ($declarator->init === null) {
                     throw $this->error('SP0145', 'A const field requires a value to be provided', $declarator);
@@ -601,16 +607,27 @@ trait EmitsDeclarations
             return;
         }
 
-        if ($property->init !== null) {
+        $backed = $this->usesField($property);
+        if ($property->init !== null && !$backed) {
             throw $this->error('SP8050', "Only auto-implemented properties can have initializers ('$name')", $property);
         }
         if ($static) {
+            if ($backed) {
+                [$phpType, $default] = $this->storageFor($type, $property->init, false, true, '', 'self::$' . $name, $instanceInits, $staticInits, $property->line);
+                $this->w->line("private static $phpType \$$name" . ($default !== null ? " = $default" : '') . ';');
+                $this->w->blank();
+            }
             $this->emitStaticAccessors($property, $member, $visibility, $setVisibility);
 
             return;
         }
+        $initial = '';
+        if ($backed) {
+            [$phpType, $default] = $this->storageFor($type, $property->init, false, false, '$this->' . $name, '', $instanceInits, $staticInits, $property->line);
+            $initial = $default !== null ? " = $default" : '';
+        }
 
-        $this->w->line("$visibility$asymmetric $phpType \$$name {");
+        $this->w->line("$visibility$asymmetric $phpType \$$name$initial {");
         $this->w->indent();
 
         foreach ($this->accessorsOf($property) as $accessor) {
@@ -632,13 +649,30 @@ trait EmitsDeclarations
         if ($property->exprBody !== null) {
             return [(new Accessor('get', [], null, $property->exprBody))->at($property->exprBody)];
         }
-        foreach ($property->accessors as $accessor) {
-            if ($accessor->body === null && $accessor->exprBody === null) {
-                throw $this->error('SP0202', "Mixing auto-implemented and custom accessors is not supported ('$property->name')", $accessor);
+        // get; next to set { ... }: the automatic one reads or sets the field.
+        return array_map(static function (Accessor $a): Accessor {
+            if ($a->body !== null || $a->exprBody !== null) {
+                return $a;
             }
-        }
+            $field = (new NameExpr('field', []))->at($a);
 
-        return $property->accessors;
+            return (new Accessor($a->kind, $a->modifiers, null, $a->kind === 'get' ? $field : (new AssignExpr('=', $field, (new NameExpr('value', []))->at($a)))->at($a)))->at($a);
+        }, $property->accessors);
+    }
+
+    /** Whether an accessor uses "field", or one is automatic and another is not: the property has storage. */
+    private function usesField(PropertyDecl $property): bool
+    {
+        $custom = array_filter($property->accessors, static fn (Accessor $a): bool => $a->body !== null || $a->exprBody !== null);
+        if ($custom !== [] && count($custom) < count($property->accessors)) {
+            return true;
+        }
+        if (isset($this->currentClass()->members['field'])) {
+            return false;
+        }
+        $isField = static fn (Node $n): bool => $n instanceof NameExpr && $n->name === 'field';
+
+        return NodeFinder::all([$property->exprBody, ...$property->accessors], $isField) !== [];
     }
 
     /**
@@ -650,6 +684,7 @@ trait EmitsDeclarations
         $isGet = $accessor->kind === 'get';
         $context = new FunctionContext($static, $isGet ? $type : Type::void(), $this->class->typeParamTypes ?? []);
         $context->memberName = $property;
+        $context->backingField = [($static ? 'self::$' : '$this->') . $property, $type];
         self::analyzeCaptures($context, [$accessor]);
         $this->inFunction($context, function () use ($accessor, $isGet, $type, $property, $static): void {
             $this->inScope(function () use ($accessor, $isGet, $type, $property, $static): void {
@@ -771,6 +806,26 @@ trait EmitsDeclarations
             }
             $this->w->line('}');
         }
+    }
+
+    private function isFlagsMember(Expr $e): bool
+    {
+        try {
+            return $this->symbolForType($this->trial(fn (): Emitted => $this->expr($e))->type)?->isFlags === true;
+        } catch (\SharpPhp\Compiler\CompileError) {
+            return false;
+        }
+    }
+
+    /** Access.Read | Access.Write as a number. */
+    private function flagsConstant(Expr $e): string
+    {
+        $value = $this->expr($e);
+        if (preg_match('/::from\((.+)\)$/s', $value->code, $m) !== 1) {
+            throw $this->error('SP0133', 'The expression being assigned must be constant', $e);
+        }
+
+        return (string) preg_replace('/(?:[\w\\\\]+)::from\(([\w\\\\:]+)\)->value/', '$1', $m[1]);
     }
 
     /** The GetEnumerator() that a class implementing IEnumerable<T> declares. */
@@ -899,7 +954,7 @@ trait EmitsDeclarations
                         $own = $symbol->members[$param->name] ?? null;
                         $type = $own !== null ? $own->type : $this->resolveType($param->type ?? throw new \LogicException('Record parameters are typed'));
                         $default = $param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '';
-                        $property = $own !== null ? 'public readonly ' : '';
+                        $property = $own !== null ? ($own->setter === 'public' ? 'public ' : 'public readonly ') : '';
                         if ($signature !== null && $own !== null) {
                             // Several constructors: a property is declared, and this one sets it.
                             $this->w->line($property . $this->signatureTypeDecl($type) . ' $' . $param->name . ';');
@@ -1366,13 +1421,15 @@ trait EmitsDeclarations
             $default = '';
 
             if ($param->modifier === 'params') {
-                if ($type->kind !== 'array') {
-                    throw $this->error('SP0225', 'The params parameter must be a single dimensional array', $param);
+                $collection = $this->conversions->collectionName($type, exact: true);
+                if ((!$type->isArray() || $type->rank() > 1) && $type->kind !== 'iterable' && !in_array($collection, ['List', 'HashSet'], true)) {
+                    throw $this->error('SP0225', 'The params parameter must have a valid collection type', $param);
                 }
-                $type = $type->element();
+                // The method's array (list, sequence) of the arguments.
+                $element = $this->elementTypeOf($type);
+                $this->paramConversions[] = "\${$param->name} = " . ($type->isArray() || $type->kind === 'iterable' ? $this->newArray('$' . $param->name, $element)->code : $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false))->code) . ';';
+                $type = $element;
                 $prefix = '...';
-                // The method's array of the arguments.
-                $this->paramConversions[] = "\${$param->name} = " . $this->newArray('$' . $param->name, $type)->code . ';';
             } elseif ($param->modifier === 'ref') {
                 $prefix = '&';
             } elseif ($param->modifier === 'out') {
@@ -1387,6 +1444,13 @@ trait EmitsDeclarations
                 $default = ' = ' . $this->constantValue($param->default, $type);
             }
 
+            // A [Flags] value is made by a call, which PHP has no place for in a signature.
+            if ($param->default !== null && $this->symbolForType($type)?->isFlags === true && !$type->nullable) {
+                $value = $this->convert($param->default, $type);
+                $this->paramConversions[] = "\${$param->name} ??= {$value->code};";
+                $type = $type->withNullable();
+                $default = ' = null';
+            }
             $decl = $this->signatureTypeDecl($type);
             // PHP code may pass a plain array where a List, Dictionary or HashSet is expected.
             if ($prefix === '' && $this->phpCallable && $this->conversions->collectionName($type, exact: true) !== null) {
@@ -1561,7 +1625,7 @@ trait EmitsDeclarations
     private function emitEnum(TypeDecl $decl, TypeSymbol $symbol): void
     {
         $this->emitDoc($decl);
-        $this->w->line('enum ' . Names::shortName($symbol->fqn) . ': int');
+        $this->w->line($symbol->isFlags ? 'final class ' . Names::shortName($symbol->fqn) . ' extends ' . $this->runtime('FlagsValue') : 'enum ' . Names::shortName($symbol->fqn) . ': int');
         $this->w->line('{');
         $this->w->indent();
         $next = 0;
@@ -1580,6 +1644,11 @@ trait EmitsDeclarations
                         throw $this->error('SP0266', "Enum values must be integer constants ('{$member->name}')", $member->value);
                     }
                     $next = $value;
+                }
+                if ($symbol->isFlags) {
+                    $this->w->line("public const int {$member->name} = $next;");
+                    $this->enumValues[$member->name] = $next++;
+                    continue;
                 }
                 // A second name for a value (A = 1, B = 1) is a constant: PHP's enum cases have distinct values.
                 $this->w->line(isset($cases[$next]) ? "public const {$member->name} = self::{$cases[$next]};" : "case {$member->name} = $next;");
@@ -1689,6 +1758,9 @@ trait EmitsDeclarations
      */
     private function isConstantExpression(Expr $expr): bool
     {
+        if (($expr instanceof MemberAccessExpr || $expr instanceof NameExpr) && $this->isFlagsMember($expr)) {
+            return false; // made by a call
+        }
         if ($this->evaluateConstant($expr) !== self::notConstant()) {
             return true;
         }
@@ -1720,6 +1792,9 @@ trait EmitsDeclarations
             return false;
         }
         if ($this->evaluateConstant($expr) !== self::notConstant()) {
+            return true;
+        }
+        if (($expr instanceof MemberAccessExpr || $expr instanceof NameExpr) && $this->isFlagsMember($expr) && $this->trial(fn (): Emitted => $this->expr($expr))->code[0] !== '$') {
             return true;
         }
 
@@ -1880,6 +1955,10 @@ trait EmitsDeclarations
         }
         $context->reassigned = $reassigned;
         $context->capturedByLambdas = $inLambdas;
+        foreach (NodeFinder::all($roots, static fn (Node $n): bool => $n instanceof \SharpPhp\Syntax\LabelStmt) as $label) {
+            \assert($label instanceof \SharpPhp\Syntax\LabelStmt);
+            $context->labels[] = $label->name;
+        }
     }
 
     /**

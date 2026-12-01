@@ -62,6 +62,7 @@ final class Compiler
             $diagnostics[] = $e->diagnostic;
             $units = [];
         }
+        $declarator->useGlobalUsings($units);
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));
         $declarator->resolvePhpNames();
@@ -120,6 +121,7 @@ final class Compiler
         } catch (CompileError $e) {
             $diagnostics[] = $e->diagnostic;
         }
+        $declarator->useGlobalUsings($units);
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));
         $declarator->resolvePhpNames();

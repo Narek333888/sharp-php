@@ -226,7 +226,7 @@ trait ResolvesOverloads
             $given[$index] = true;
             $type = $param->type;
             if ($expanded && $param === $last) {
-                $type = $type->element();
+                $type = $this->elementTypeOf($type);
             }
             $result[$i] = [$param, $type];
         }

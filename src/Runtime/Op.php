@@ -121,6 +121,7 @@ final class Op
             is_int($value) => (string) $value,
             is_float($value) => self::float($value),
             $value instanceof TypedNumber => $value->text(),
+            $value instanceof FlagsValue => $value->toString(),
             $value instanceof FlagsEnum && $value instanceof \UnitEnum => str_replace('_', ', ', $value->name),
             $value instanceof \UnitEnum => $value->name,
             is_object($value) && method_exists($value, 'ToString') => self::str($value->toString()),
@@ -207,7 +208,13 @@ final class Op
                 }
                 // A field of a struct type: its default too (a runtime struct's is its Zero, Empty or MinValue).
                 $name = $type->getName();
-                if (is_subclass_of($name, ValueType::class)) {
+                if ($type->allowsNull()) {
+                    $property->setValue($struct, null);
+                } elseif (in_array($name, ['int', 'float', 'bool'], true)) {
+                    $property->setValue($struct, ['int' => 0, 'float' => 0.0, 'bool' => false][$name]);
+                } elseif (is_subclass_of($name, FlagsValue::class)) {
+                    $property->setValue($struct, $name::from(0));
+                } elseif (is_subclass_of($name, ValueType::class)) {
                     $property->setValue($struct, self::defaultStruct($name));
                 } elseif (class_exists($name)) {
                     foreach (['Empty', 'Zero', 'MinValue'] as $static) {
@@ -287,6 +294,77 @@ final class Op
         }
 
         return (bool) $operator($a, $b);
+    }
+
+    /**
+     * An integer result in checked code: OverflowException when its type does not hold it.
+     *
+     * @internal
+     */
+    public static function checked(int|float $value, string $type): int
+    {
+        [$min, $max] = match ($type) {
+            'sbyte' => [-128, 127],
+            'byte' => [0, 255],
+            'short' => [-32768, 32767],
+            'ushort' => [0, 65535],
+            'int' => [-2147483648, 2147483647],
+            'uint' => [0, 4294967295],
+            'ulong' => [0, PHP_INT_MAX],
+            default => [PHP_INT_MIN, PHP_INT_MAX],
+        };
+        if (is_float($value) || $value < $min || $value > $max) {
+            throw new System\OverflowException('Arithmetic operation resulted in an overflow.');
+        }
+
+        return $value;
+    }
+
+    /** A float when PHP's integer overflows. */
+    private static function longResult(int $a, string $operator, int $b): int|float
+    {
+        return match ($operator) {
+            '+' => $a + $b,
+            '-' => $a - $b,
+            default => $a * $b,
+        };
+    }
+
+    /**
+     * A 64-bit operation in unchecked code, which wraps (PHP's becomes a float).
+     *
+     * @internal
+     */
+    public static function wrapLong(int $a, string $operator, int $b): int
+    {
+        $result = self::longResult($a, $operator, $b);
+        if (is_int($result)) {
+            return $result;
+        }
+        if ($operator === '-') {
+            return self::wrapLong(self::wrapLong($a, '+', ~$b), '+', 1);
+        }
+        $add = static function (int $x, int $y): int {
+            // In two halves, so that nothing overflows.
+            $low = ($x & 0xFFFFFFFF) + ($y & 0xFFFFFFFF);
+            $high = (($x >> 32) & 0xFFFFFFFF) + (($y >> 32) & 0xFFFFFFFF) + ($low >> 32);
+
+            return (($high & 0xFFFFFFFF) << 32) | ($low & 0xFFFFFFFF);
+        };
+        if ($operator === '+') {
+            return $add($a, $b);
+        }
+        $product = 0;
+        foreach ([0, 16, 32, 48] as $shift) {
+            $part = (($b >> $shift) & 0xFFFF);
+            for ($bit = 0; $bit < 16; $bit++) {
+                if (($part >> $bit & 1) === 1) {
+                    $product = $add($product, $a << ($shift + $bit));
+                }
+            }
+        }
+
+        return $product;
     }
 
     /**
@@ -626,6 +704,7 @@ final class Op
                 ? 'i:' . (int) $value
                 : 'f:' . (is_nan($value) ? 'NaN' : sprintf('%.17g', $value)),
             $value instanceof \UnitEnum => 'e:' . $value::class . '::' . $value->name,
+            $value instanceof FlagsValue => 'e:' . $value::class . '::' . $value->value,
             $value instanceof System\ValueTuple => self::tupleKey($value),
             is_object($value) => !$value instanceof \Closure && method_exists($value, 'GetHashCode') ? null : 'o:' . spl_object_id($value),
             is_array($value) => 'a:' . self::arrayKey($value),
@@ -829,6 +908,7 @@ final class Op
             $a === null => -1,
             $b === null => 1,
             $a instanceof \BackedEnum && $b instanceof \BackedEnum => $a->value <=> $b->value,
+            $a instanceof FlagsValue && $b instanceof FlagsValue => $a->value <=> $b->value,
             is_object($a) && method_exists($a, 'CompareTo') => $a->compareTo($b) <=> 0,
             is_object($b) && method_exists($b, 'CompareTo') => -($b->compareTo($a) <=> 0),
             is_string($a) && is_string($b) => self::compareStrings($a, $b),

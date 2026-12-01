@@ -26,6 +26,22 @@ final class FunctionContext
     /** The documentation of the member being compiled. */
     public ?string $doc = null;
 
+    /** @var list<string> the labels goto may name */
+    public array $labels = [];
+
+    private int $lastSwitch = 0;
+
+    public function nextSwitch(): int
+    {
+        return ++$this->lastSwitch;
+    }
+
+    /** @var array{0: string, 1: Type}|null what "field" is in a property's accessor */
+    public ?array $backingField = null;
+
+    /** @var list<array{id: int, sections: list<\SharpPhp\Syntax\SwitchSection>}> the switches around, for goto case */
+    public array $switches = [];
+
     private int $temp = 0;
 
     /** An async method or lambda: await may be used, returnType is the T of Task<T> (void for Task). */

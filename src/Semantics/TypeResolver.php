@@ -63,6 +63,11 @@ final class TypeResolver
         }
 
         $args = array_map(fn (TypeRef $a): Type => $this->resolve($a, $ctx, $typeParams), $ref->args);
+        if (isset($ctx->typeAliases[$ref->name]) && $args === []) {
+            $type = $this->resolve($ctx->typeAliases[$ref->name], $ctx, $typeParams);
+
+            return $ref->nullable ? $type->withNullable() : $type;
+        }
         if ($ref->name === '()') {
             return Type::tuple($args, $ref->names)->withNullable($ref->nullable);
         }

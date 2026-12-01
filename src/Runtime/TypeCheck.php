@@ -29,7 +29,7 @@ final class TypeCheck
         if ($value === null) {
             // C# reference types (classes, string, arrays, delegates) hold null; value types
             // (numbers, bool, char, enums) do not.
-            return !in_array($spec, ['int', 'float', 'bool', 'char'], true) && !enum_exists($spec);
+            return !in_array($spec, ['int', 'float', 'bool', 'char'], true) && !enum_exists($spec) && !is_subclass_of($spec, FlagsValue::class);
         }
 
         if (str_ends_with($spec, ']')) {

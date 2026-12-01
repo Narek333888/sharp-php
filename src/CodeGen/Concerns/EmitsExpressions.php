@@ -49,6 +49,7 @@ use SharpPhp\Syntax\SwitchExpr;
 use SharpPhp\Syntax\ThisExpr;
 use SharpPhp\Syntax\ThrowExpr;
 use SharpPhp\Syntax\TypeOfExpr;
+use SharpPhp\Syntax\CheckedExpr;
 use SharpPhp\Syntax\TupleExpr;
 use SharpPhp\Syntax\TypeRef;
 use SharpPhp\Syntax\UnaryExpr;
@@ -107,6 +108,7 @@ trait EmitsExpressions
             $e instanceof AwaitExpr => $this->awaitExpr($e),
             $e instanceof ArrayCreationExpr => $this->arrayCreation($e, $expected),
             $e instanceof TupleExpr => $this->tuple($e, $expected),
+            $e instanceof CheckedExpr => $this->withOverflow($e->checked, fn (): Emitted => $this->expr($e->expr, $expected)),
             $e instanceof CollectionExpr => $this->collectionExpr($e, $expected),
             $e instanceof LambdaExpr => $this->lambda($e, $expected),
             $e instanceof ThisExpr => $this->thisExpr($e),
@@ -771,6 +773,17 @@ trait EmitsExpressions
                 return Emitted::value("(($temp = {$target->code}) === null ? null : (($assign) !== null ? $temp : $temp))", $target->type);
             }
 
+            if ($this->overflow !== null && $target->type->isInt() && !$target->type->nullable) {
+                $next = $this->binaryOperation($op === '++' ? '+' : '-', new Emitted($target->code, $target->type), new Emitted('1', $target->type, Prec::ATOM, intValue: 1), $e);
+                $name = $target->type->integralName();
+                $code = in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint' ? $this->runtime('Op') . ($this->overflow ? '::checked(' : '::narrow(') . "{$target->code} " . ($op === '++' ? '+' : '-') . " 1, '$name')" : $next->code;
+                if (!$e->postfix || $this->discarded === $e) {
+                    return Emitted::value("{$target->code} = $code", $target->type, Prec::ASSIGN);
+                }
+                $temp = $this->temp($e);
+
+                return Emitted::value($this->runtime('Op') . "::first($temp = {$target->code}, {$target->code} = $code)", $target->type);
+            }
             $narrow = $target->type->isInt() ? $target->type->withNullable(false)->integralName() : null;
             if ($narrow !== null && in_array($narrow, self::NARROW_INTEGRALS, true)) {
                 // byte 255 + 1 is 0 in C#: the variable keeps its type's range.
@@ -789,6 +802,9 @@ trait EmitsExpressions
         }
 
         $operand = $this->expr($e->operand, $op === '!' ? Type::bool() : null);
+        if ($op === '~' && !$operand->type->nullable && $this->symbolForType($operand->type)?->isFlags === true) {
+            return Emitted::value($this->classRef((string) $operand->type->class) . '::from(~' . $this->wrap($operand, Prec::ATOM) . '->value)', $operand->type);
+        }
         $defined = $this->userOperator(self::UNARY_OPERATORS[$op] ?? '', [$operand], $e);
         if ($defined !== null) {
             return $defined;
@@ -848,7 +864,7 @@ trait EmitsExpressions
             return new Emitted($value->code, $target, $value->prec);
         }
 
-        return Emitted::value($this->runtime('Op') . '::narrow(' . $value->code . ", '$name')", $target);
+        return Emitted::value($this->runtime('Op') . ($this->overflow === true ? '::checked(' : '::narrow(') . $value->code . ", '$name')", $target);
     }
 
     /**
@@ -902,7 +918,36 @@ trait EmitsExpressions
      * (asString()), / is \intdiv() for integers and \fdiv() otherwise, a float result is rounded to single precision,
      * == is strict but for an int with a double and for records. SP0019 (not defined), SP0020 (division by zero).
      */
+    /** Integer arithmetic in checked (an overflow throws) or unchecked (it wraps) code. */
+    private function withOverflow(bool $checked, callable $emit): mixed
+    {
+        $outer = $this->overflow;
+        $this->overflow = $checked;
+        try {
+            return $emit();
+        } finally {
+            $this->overflow = $outer;
+        }
+    }
+
     private function binaryOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
+    {
+        $result = $this->uncheckedOperation($op, $l, $r, $at);
+        if ($this->overflow === null || !in_array($op, ['+', '-', '*'], true) || !$result->type->isInt() || $result->type->nullable || !$l->type->isInt() || !$r->type->isInt()) {
+            return $result;
+        }
+        $type = $result->type->integralName();
+        $runtime = $this->runtime('Op');
+        if ($this->overflow) {
+            return Emitted::value("$runtime::checked({$result->code}, '$type')", $result->type);
+        }
+
+        return in_array($type, ['long', 'ulong', Type::UNSIZED], true)
+            ? Emitted::value("$runtime::wrapLong({$l->code}, '$op', {$r->code})", $result->type)
+            : Emitted::value("$runtime::narrow({$result->code}, '$type')", $result->type);
+    }
+
+    private function uncheckedOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
     {
         $operands = [$l, $r]; // as written, for checkBinaryOperands()
         $userDefined = $this->userOperator(self::BINARY_OPERATORS[$op] ?? '', $operands, $at);
@@ -1016,7 +1061,7 @@ trait EmitsExpressions
             case '^':
                 $prec = ['&' => Prec::BAND, '|' => Prec::BOR, '^' => Prec::BXOR][$op];
                 if ($this->conversions->isEnum($lt) && $lt->withNullable(false)->equals($rt->withNullable(false)) && !$lt->nullable
-                    && $this->symbols->isSubtypeOf((string) $lt->class, Names::RUNTIME_NAMESPACE . '\\FlagsEnum')) {
+                    && ($this->symbolForType($lt)?->isFlags === true || $this->symbols->isSubtypeOf((string) $lt->class, Names::RUNTIME_NAMESPACE . '\\FlagsEnum'))) {
                     // A [Flags] enum of the runtime library: it has a case for each combination.
                     $enum = $this->classRef((string) $lt->class);
 
@@ -1024,7 +1069,7 @@ trait EmitsExpressions
                 }
                 if ($this->conversions->isEnum($lt) || $this->conversions->isEnum($rt)) {
                     // PHP failed at run time ("Unsupported operand types"): an enum value is an object.
-                    throw $this->error('SP1010', "Combining enum values with '$op' ([Flags] enums) is not supported: SharpPHP's enums are PHP enums, which have no combined values; combine their numbers instead: (int)A | (int)B", $at);
+                    throw $this->error('SP1010', "Combining values of an enum without [Flags] with '$op' is not supported: SharpPHP compiles it to a PHP enum, which has no combined values; add [Flags] to the enum", $at);
                 }
                 if ($lt->isBool() && $rt->isBool()) {
                     return Emitted::value('(bool) (' . $this->infix($op, $l, $r, $prec, Type::int())->code . ')', Type::bool(), Prec::UNARY);
@@ -1430,6 +1475,14 @@ trait EmitsExpressions
         $binaryOp = substr($op, 0, -1);
         // Clicked += () => ...: the lambda gets the delegate's parameter types.
         $value = $this->expr($e->value, $type->kind === 'closure' ? $type->withNullable(false) : null);
+        if ($target->member?->hasEventAccessors === true) {
+            if ($binaryOp !== '+' && $binaryOp !== '-') {
+                throw $this->error('SP0079', "The event '{$target->member->owner->csharpName()}.{$target->member->name}' can only appear on the left hand side of += or -=", $e);
+            }
+            $accessor = ($binaryOp === '+' ? 'add' : 'remove') . ucfirst($target->member->name);
+
+            return Emitted::value(preg_replace('/(->|::)\$?' . preg_quote($target->member->name, '/') . '$/', '$1' . $accessor, $target->code) . '(' . $this->converted($value, $type, $e->value)->code . ')', Type::void());
+        }
         $vt = $value->type;
 
         if ($type->isChar() && !$vt->isString()) {
@@ -1455,6 +1508,9 @@ trait EmitsExpressions
         }
         $bothNumeric = $type->isNumeric() && $vt->isNumeric();
         $bothInt = $type->isInt() && $vt->isInt();
+        if ($this->overflow !== null && $bothInt && !$type->nullable && !$vt->nullable && in_array($binaryOp, ['+', '-', '*'], true)) {
+            return Emitted::value($target->code . ' = ' . $this->binaryOperation($binaryOp, $target, $value, $e)->code, $type, Prec::ASSIGN);
+        }
         // i += 1.5, i += aLong: the value must convert to the variable's type (CS0266), as C# stores the
         // result without a cast; a constant that fits it does (ul += 1).
         if ($bothNumeric && !in_array($binaryOp, ['<<', '>>', '>>>'], true)) {
@@ -2492,7 +2548,7 @@ trait EmitsExpressions
                 $type = $param->type !== null ? $this->resolveType($param->type) : ($expectedParams[$i] ?? Type::mixed());
                 $decl = $param->type !== null ? $this->signatureTypeDecl($type) . ' ' : '';
                 $ref = in_array($param->modifier, ['ref', 'out'], true) ? '&' : '';
-                $params[] = $decl . $ref . '$' . $param->name;
+                $params[] = $decl . $ref . '$' . $param->name . ($param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '');
                 $paramTypes[] = $type;
                 $this->declareLocal($param->name, $type, $param, kind: 'parameter');
             }

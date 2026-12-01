@@ -114,7 +114,7 @@ final class Convert
             is_float($value) => is_finite($value) && abs($value) < 9.3e18 ? (int) round($value, 0, PHP_ROUND_HALF_EVEN) : null,
             is_bool($value) => (int) $value,
             $value === null => 0,
-            $value instanceof \BackedEnum => (int) $value->value,
+            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => (int) $value->value,
             default => $parse(Op::str($value)),
         };
         [$min, $max] = self::RANGES[$type];
@@ -134,7 +134,7 @@ final class Convert
         return match (true) {
             is_int($value), is_float($value), is_bool($value) => (float) $value,
             $value === null => 0.0,
-            $value instanceof \BackedEnum => (float) $value->value,
+            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => (float) $value->value,
             $value instanceof \SharpPhp\Runtime\TypedNumber, is_string($value) => Double::parse(Op::str($value)),
             default => self::notConvertible($value, 'Double'),
         };
@@ -149,7 +149,7 @@ final class Convert
         return match (true) {
             is_string($value) => Boolean::parse($value),
             is_int($value), is_float($value), is_bool($value), $value === null => (bool) $value,
-            $value instanceof \BackedEnum => $value->value !== 0,
+            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => $value->value !== 0,
             $value instanceof \SharpPhp\Runtime\TypedNumber => Op::str($value) !== '0',
             default => self::notConvertible($value, 'Boolean'),
         };

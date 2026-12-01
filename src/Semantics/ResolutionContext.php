@@ -26,6 +26,10 @@ final class ResolutionContext
         public readonly array $aliases,
         /** The PHP name of the class the code is in: types nested in it and in its base classes are in scope. */
         public readonly ?string $class = null,
+        /** @var list<string> using static System.Math: the classes whose static members are in scope */
+        public readonly array $statics = [],
+        /** @var array<string, \SharpPhp\Syntax\TypeRef> using Names = List<string> */
+        public readonly array $typeAliases = [],
     ) {
     }
 

@@ -80,6 +80,7 @@ final class TypeLowering
                     $inner->baseArgs,
                 ))->at($inner)->copyNameOf($inner);
                 $lifted->nested = $inner->nested;
+                [$lifted->isFlags, $lifted->isRecordStruct] = [$inner->isFlags, $inner->isRecordStruct];
                 $lifted->outerTypeParams = count($outer->typeParams);
             }
             $lifted->container = $name;
@@ -185,6 +186,7 @@ final class TypeLowering
         $type = (new TypeDecl($first->kind, $first->name, $modifiers, $first->typeParams, $baseTypes, $members, $recordParams, $first->enumMembers, $constraints, $first->variance, $baseArgs))->at($first)->copyNameOf($first);
         $type->doc = $doc;
         $type->container = $first->container;
+        [$type->isFlags, $type->isRecordStruct] = [$first->isFlags, $first->isRecordStruct];
         $type->outerTypeParams = $first->outerTypeParams;
         $type->nested = array_merge(...array_map(static fn (array $p): array => $p[2]->nested, $parts));
 
@@ -221,6 +223,7 @@ final class TypeLowering
         }
         $result = (new TypeDecl($type->kind, $type->name, $type->modifiers, $type->typeParams, $type->baseTypes, $members, $type->recordParams, $type->enumMembers, $type->constraints, $type->variance, $type->baseArgs))->at($type)->copyNameOf($type);
         [$result->doc, $result->container, $result->outerTypeParams, $result->nested] = [$type->doc, $type->container, $type->outerTypeParams, $type->nested];
+        [$result->isFlags, $result->isRecordStruct] = [$type->isFlags, $type->isRecordStruct];
 
         return $result;
     }

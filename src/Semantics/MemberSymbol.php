@@ -34,6 +34,9 @@ final class MemberSymbol
     /** The interface whose member it implements explicitly (void IShape.Draw()): called through that interface only. */
     public ?TypeSymbol $explicitOf = null;
 
+    /** An event with add and remove accessors: += and -= call them. */
+    public bool $hasEventAccessors = false;
+
     /** A private or protected member that a nested type uses: public in PHP. */
     public bool $phpPublic = false;
 
@@ -173,7 +176,7 @@ final class MemberSymbol
             return match (true) {
                 $this->extensionProperty !== null && str_starts_with($this->name, 'get_') => $this->accessorNamed('get', $this->extensionProperty),
                 // Indexers and operators: getItem(), opAddition().
-                preg_match('/^(get|set|op)_([A-Z]\w*)$/', $this->name, $m) === 1 => $m[1] . $m[2],
+                preg_match('/^(get|set|op|add|remove)_(\w+)$/', $this->name, $m) === 1 && ($m[1] !== 'get' && $m[1] !== 'set' || $m[2] === 'Item') => $m[1] . ucfirst($m[2]),
                 default => Names::phpMethod($this->name),
             };
         }

@@ -119,6 +119,9 @@ final class TypeSymbol
     /** The documentation as written (see DocComment::parse()). */
     public ?string $doc = null;
 
+    /** A [Flags] enum: a class, whose values are any numbers (see FlagsValue). */
+    public bool $isFlags = false;
+
     /** The PHP name of the type it is nested in. */
     public ?string $container = null;
 
