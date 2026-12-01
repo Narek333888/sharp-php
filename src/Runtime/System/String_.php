@@ -12,6 +12,9 @@ use SharpPhp\Runtime\Op;
  */
 final class String_
 {
+    /** .NET's white space (char.IsWhiteSpace) as a PCRE class. */
+    public const string WHITE_SPACE = '[\x09-\x0D\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
+
     public const string Empty = '';
 
     // ---- static members ----------------------------------------------
@@ -79,11 +82,11 @@ final class String_
 
     /**
      * string.IsNullOrWhiteSpace(s): true for null, "" and strings of only spaces, tabs, line breaks, \v or \0 (PHP's
-     * trim() set: unlike .NET, \f and Unicode spaces such as U+00A0 do not count, and \0 does).
+     * .NET's set: \t to \r, space and the Unicode spaces).
      */
     public static function IsNullOrWhiteSpace(?string $value): bool
     {
-        return $value === null || trim($value) === '';
+        return $value === null || self::Trim($value) === '';
     }
 
     /**
@@ -228,19 +231,37 @@ final class String_
      */
     public static function Trim(string $s, ?string $chars = null): string
     {
-        return $chars === null ? trim($s) : trim($s, $chars);
+        return self::TrimEnd(self::TrimStart($s, $chars), $chars);
     }
 
     /** text.TrimStart() / text.TrimStart(c): as Trim(), at the start only. */
     public static function TrimStart(string $s, ?string $chars = null): string
     {
-        return $chars === null ? ltrim($s) : ltrim($s, $chars);
+        if ($chars === null || $chars === '') {
+            $s = ltrim($s, " \t\n\r\v\f");
+
+            return $s === '' || ord($s[0]) < 0x80 ? $s : (preg_replace('/^' . self::WHITE_SPACE . '+/u', '', $s) ?? $s);
+        }
+
+        return strlen($chars) === 1 ? ltrim($s, $chars) : (preg_replace('/^' . self::anyOf($chars) . '+/u', '', $s) ?? $s);
     }
 
     /** text.TrimEnd() / text.TrimEnd(c): as Trim(), at the end only. */
     public static function TrimEnd(string $s, ?string $chars = null): string
     {
-        return $chars === null ? rtrim($s) : rtrim($s, $chars);
+        if ($chars === null || $chars === '') {
+            $s = rtrim($s, " \t\n\r\v\f");
+
+            return $s === '' || ord($s[strlen($s) - 1]) < 0x80 ? $s : (preg_replace('/' . self::WHITE_SPACE . '+$/Du', '', $s) ?? $s);
+        }
+
+        return strlen($chars) === 1 ? rtrim($s, $chars) : (preg_replace('/' . self::anyOf($chars) . '+$/Du', '', $s) ?? $s);
+    }
+
+    /** A PCRE group that matches any of the characters of $chars. */
+    private static function anyOf(string $chars): string
+    {
+        return '(?:' . implode('|', array_map(static fn (string $c): string => preg_quote($c, '/'), mb_str_split($chars))) . ')';
     }
 
     /** text.Contains(value): ordinal (case-sensitive), as in .NET; with an IgnoreCase StringComparison, ignoring case. */
@@ -387,6 +408,9 @@ final class String_
      */
     public static function PadLeft(string $s, int $totalWidth, string $paddingChar = ' '): string
     {
+        if ($totalWidth < 0) {
+            throw new ArgumentOutOfRangeException('totalWidth', $totalWidth, "totalWidth ('$totalWidth') must be a non-negative value.");
+        }
         $missing = $totalWidth - mb_strlen($s);
 
         return $missing > 0 ? str_repeat($paddingChar, $missing) . $s : $s;
@@ -398,6 +422,9 @@ final class String_
      */
     public static function PadRight(string $s, int $totalWidth, string $paddingChar = ' '): string
     {
+        if ($totalWidth < 0) {
+            throw new ArgumentOutOfRangeException('totalWidth', $totalWidth, "totalWidth ('$totalWidth') must be a non-negative value.");
+        }
         $missing = $totalWidth - mb_strlen($s);
 
         return $missing > 0 ? $s . str_repeat($paddingChar, $missing) : $s;
@@ -409,6 +436,12 @@ final class String_
      */
     public static function Insert(string $s, int $startIndex, string $value): string
     {
+        $length = mb_strlen($s);
+        if ($startIndex < 0 || $startIndex > $length) {
+            $index = $startIndex & 0xFFFFFFFF; // .NET compares (and shows) it as a uint
+            throw new ArgumentOutOfRangeException('startIndex', $index, "startIndex ('$index') must be less than or equal to '$length'.");
+        }
+
         return mb_substr($s, 0, $startIndex) . $value . mb_substr($s, $startIndex);
     }
 
@@ -418,7 +451,43 @@ final class String_
      */
     public static function Remove(string $s, int $startIndex, ?int $count = null): string
     {
-        return mb_substr($s, 0, $startIndex) . ($count === null ? '' : mb_substr($s, $startIndex + $count));
+        $length = mb_strlen($s);
+        if ($count === null) {
+            if ($startIndex < 0) {
+                throw new ArgumentOutOfRangeException('startIndex', 'StartIndex cannot be less than zero.');
+            }
+            if ($startIndex > $length) {
+                throw new ArgumentOutOfRangeException('startIndex', 'startIndex cannot be larger than length of string.');
+            }
+
+            return mb_substr($s, 0, $startIndex);
+        }
+        foreach (['startIndex' => $startIndex, 'count' => $count] as $name => $value) {
+            if ($value < 0) {
+                throw new ArgumentOutOfRangeException($name, $value, "$name ('$value') must be a non-negative value.");
+            }
+        }
+        if ($count > $length - $startIndex) {
+            $rest = $length - $startIndex;
+            throw new ArgumentOutOfRangeException('count', $count, "count ('$count') must be less than or equal to '$rest'.");
+        }
+
+        return mb_substr($s, 0, $startIndex) . mb_substr($s, $startIndex + $count);
+    }
+
+    /**
+     * text[i]: the character at $index; IndexOutOfRangeException outside the string.
+     *
+     * @internal the compiler calls it for an indexer of a string
+     */
+    public static function at(string $s, int $index): string
+    {
+        $c = $index < 0 ? '' : mb_substr($s, $index, 1);
+        if ($c === '') {
+            throw new IndexOutOfRangeException();
+        }
+
+        return $c;
     }
 
     /**

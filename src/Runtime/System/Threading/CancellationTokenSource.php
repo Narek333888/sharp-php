@@ -6,6 +6,7 @@ namespace SharpPhp\Runtime\System\Threading;
 
 use SharpPhp\Runtime\EventLoop;
 use SharpPhp\Runtime\System\IDisposable;
+use SharpPhp\Runtime\System\ObjectDisposedException;
 
 /**
  * System.Threading.CancellationTokenSource: cancels the operations that got its Token.
@@ -17,6 +18,7 @@ use SharpPhp\Runtime\System\IDisposable;
 class CancellationTokenSource implements IDisposable
 {
     private bool $canceled = false;
+    private bool $disposed = false;
 
     /** @var list<\Closure(): void> */
     private array $callbacks = [];
@@ -33,12 +35,17 @@ class CancellationTokenSource implements IDisposable
     }
 
     public CancellationToken $Token {
-        get => CancellationToken::of($this);
+        get {
+            $this->requireNotDisposed();
+
+            return CancellationToken::of($this);
+        }
     }
 
     /** Cancels: the token's callbacks run (most recently registered first), awaiting operations stop. */
     public function Cancel(): void
     {
+        $this->requireNotDisposed();
         if ($this->canceled) {
             return;
         }
@@ -53,7 +60,12 @@ class CancellationTokenSource implements IDisposable
     /** Cancels after $milliseconds (on the event loop: while the program awaits or waits). */
     public function CancelAfter(int $milliseconds): void
     {
-        EventLoop::delay($milliseconds / 1000, fn () => $this->Cancel());
+        $this->requireNotDisposed();
+        EventLoop::delay($milliseconds / 1000, function (): void {
+            if (!$this->disposed) {
+                $this->Cancel();
+            }
+        });
     }
 
     /** A source canceled when any of the tokens is. */
@@ -68,12 +80,20 @@ class CancellationTokenSource implements IDisposable
     }
 
     /**
-     * cts.Dispose() (a using block): forgets the callbacks registered on its tokens so far, so a later
-     * Cancel runs none of them; the source can still be canceled, also by a pending CancelAfter.
+     * cts.Dispose() (a using block): forgets the callbacks registered on its tokens; Cancel, CancelAfter and Token
+     * throw ObjectDisposedException afterwards, and a pending CancelAfter cancels nothing.
      */
     public function Dispose(): void
     {
         $this->callbacks = [];
+        $this->disposed = true;
+    }
+
+    private function requireNotDisposed(): void
+    {
+        if ($this->disposed) {
+            throw new ObjectDisposedException(null, 'The CancellationTokenSource has been disposed.');
+        }
     }
 
     /**

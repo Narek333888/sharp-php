@@ -187,13 +187,17 @@ final class Path
         if ($path === null) {
             return null;
         }
-        $current = (string) self::GetExtension($path);
-        $base = $current === '' ? rtrim($path, '.') : substr($path, 0, -strlen($current));
+        if ($path === '') {
+            return '';
+        }
+        $slash = strrpos($path, '/');
+        $dot = strrpos($path, '.');
+        $base = $dot === false || ($slash !== false && $dot < $slash) ? $path : substr($path, 0, $dot);
         if ($extension === null) {
             return $base;
         }
 
-        return $base . (str_starts_with($extension, '.') || $extension === '' ? $extension : '.' . $extension);
+        return $base . (str_starts_with($extension, '.') ? '' : '.') . $extension;
     }
 
     /** The absolute path: relative to the current directory, with "." and ".." resolved. */
@@ -219,7 +223,8 @@ final class Path
      */
     public static function IsPathRooted(?string $path): bool
     {
-        return $path !== null && ($path !== '' && ($path[0] === '/' || $path[0] === '\\' || preg_match('#^[A-Za-z]:#', $path) === 1));
+        return $path !== null && $path !== '' && ($path[0] === '/'
+            || (DIRECTORY_SEPARATOR === '\\' && ($path[0] === '\\' || preg_match('#^[A-Za-z]:#', $path) === 1)));
     }
 
     /** The temporary directory, ending with a separator ("/tmp/"). */

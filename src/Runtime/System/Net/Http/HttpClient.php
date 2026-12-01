@@ -87,13 +87,13 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
         return $this->send('DELETE', $requestUri, null);
     }
 
-    /**
-     * http.Dispose() (a using block): nothing to release, as each request opens its own curl
-     * handle; the client can still send requests after it.
-     */
+    /** http.Dispose() (a using block): a later request throws ObjectDisposedException. */
     public function Dispose(): void
     {
+        $this->disposed = true;
     }
+
+    private bool $disposed = false;
 
     /**
      * @param non-empty-string $method
@@ -101,6 +101,9 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
      */
     private function send(string $method, string $uri, ?HttpContent $content): Task
     {
+        if ($this->disposed) {
+            throw new \SharpPhp\Runtime\System\ObjectDisposedException('System.Net.Http.HttpClient');
+        }
         if (!function_exists('curl_init')) {
             throw new NotSupportedException('HttpClient needs the PHP curl extension (ext-curl).');
         }

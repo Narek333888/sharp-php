@@ -79,6 +79,6 @@ final class AnonymousObject implements \JsonSerializable
 
     public function GetHashCode(): int
     {
-        return crc32(serialize(array_map(static fn (mixed $v): mixed => is_object($v) ? spl_object_id($v) : $v, get_object_vars($this))));
+        return Op::hashCode(array_map(Op::hashCode(...), array_values(get_object_vars($this))));
     }
 }

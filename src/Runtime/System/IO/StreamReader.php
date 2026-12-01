@@ -118,6 +118,7 @@ class StreamReader extends TextReader
             fclose($this->handle);
         }
         $this->handle = null;
+        $this->buffer = ''; // what was read ahead cannot be read any more
     }
 
     private function fill(): void
@@ -131,7 +132,7 @@ class StreamReader extends TextReader
     private function more(): bool
     {
         if ($this->handle === null) {
-            throw new ObjectDisposedException('Cannot read from a closed TextReader.');
+            throw new ObjectDisposedException('StreamReader', 'Cannot read from a closed TextReader.');
         }
         if (feof($this->handle)) {
             return false;

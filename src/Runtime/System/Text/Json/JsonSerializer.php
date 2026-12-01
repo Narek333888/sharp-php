@@ -10,7 +10,6 @@ use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
 use SharpPhp\Runtime\System\Collections\Generic\KeyValuePair;
-use SharpPhp\Runtime\System\InvalidOperationException;
 use SharpPhp\Runtime\System\NotSupportedException;
 
 /**
@@ -29,7 +28,7 @@ final class JsonSerializer
     /**
      * JsonSerializer.Serialize(value) or Serialize(value, options): the value as JSON text,
      * compact, or indented by 2 spaces with WriteIndented; PropertyNamingPolicy renames properties
-     * (not dictionary keys). InvalidOperationException for an object cycle (nesting deeper than
+     * (not dictionary keys). JsonException for an object cycle (nesting deeper than
      * 64), ArgumentException for NaN and infinity, NotSupportedException for a delegate.
      */
     public static function Serialize(mixed $value, ?JsonSerializerOptions $options = null): string
@@ -93,7 +92,7 @@ final class JsonSerializer
     private static function toJson(mixed $value, ?string $naming, int $depth): mixed
     {
         if ($depth > self::MAX_DEPTH) {
-            throw new InvalidOperationException('A possible object cycle was detected. This can either be due to a cycle or if the object depth is larger than the maximum allowed depth of ' . self::MAX_DEPTH . '.');
+            throw new JsonException('A possible object cycle was detected. This can either be due to a cycle or if the object depth is larger than the maximum allowed depth of ' . self::MAX_DEPTH . '. Consider using ReferenceHandler.Preserve on JsonSerializerOptions to support cycles.');
         }
         $depth++;
 

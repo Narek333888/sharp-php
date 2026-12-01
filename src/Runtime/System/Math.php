@@ -19,7 +19,27 @@ final class Math
      */
     public static function Abs(int|float $value): int|float
     {
-        return abs($value);
+        $result = abs($value);
+        if (is_float($result) && is_int($value)) {
+            self::absOverflow(); // long.MinValue
+        }
+
+        return $result;
+    }
+
+    /**
+     * Math.Abs(n) of an int, short or sbyte, whose least value has no positive counterpart: OverflowException for it.
+     *
+     * @internal the compiler calls it where the argument is of such a type
+     */
+    public static function absOf(int $value, int $min): int
+    {
+        return $value === $min ? self::absOverflow() : abs($value);
+    }
+
+    private static function absOverflow(): never
+    {
+        throw new OverflowException('Negating the minimum value of a twos complement number is invalid.');
     }
 
     /** As .NET: NaN when either is NaN, and 0.0 is larger than -0.0. */
@@ -90,7 +110,15 @@ final class Math
      */
     public static function Cbrt(float $value): float
     {
-        return $value < 0 ? -((-$value) ** (1 / 3)) : $value ** (1 / 3);
+        if ($value === 0.0 || !is_finite($value)) {
+            return $value;
+        }
+        $x = abs($value);
+        $root = $x ** (1 / 3);
+        // One Newton step takes the power's rounding error away: Cbrt(64) is 4, not 3.9999999999999996.
+        $root -= ($root - $x / ($root * $root)) / 3;
+
+        return $value < 0 ? -$root : $root;
     }
 
     /** Math.Floor(x): the largest whole number not above x (Floor(-2.5) is -3); NaN and ∞ are unchanged. */
@@ -175,7 +203,14 @@ final class Math
      */
     public static function Log(float $value, ?float $base = null): float
     {
-        return $base === null ? log($value) : log($value, $base);
+        if ($base === null || is_nan($value)) {
+            return log($value);
+        }
+        if (is_nan($base) || $base === 1.0 || ($value !== 1.0 && ($base === 0.0 || $base === INF))) {
+            return NAN;
+        }
+
+        return fdiv(log($value), log($base));
     }
 
     /** Math.Log10(x): the base-10 logarithm (Log10(1000) is 3); -∞ for 0, NaN for a negative x. */

@@ -33,7 +33,19 @@ class DirectoryInfo extends FileSystemInfo
      */
     public function CreateSubdirectory(string $path): DirectoryInfo
     {
-        return Directory::CreateDirectory(Path::Combine($this->originalPath, $path));
+        if (trim($path) === '') {
+            throw new \SharpPhp\Runtime\System\ArgumentException('Path cannot be the empty string or all whitespace.', 'path');
+        }
+        if (Path::IsPathRooted($path)) {
+            throw new \SharpPhp\Runtime\System\ArgumentException('Second path fragment must not be a drive or UNC name.', 'path');
+        }
+        $root = rtrim(Path::GetFullPath($this->originalPath), '/');
+        $full = Path::GetFullPath(Path::Combine($root, $path));
+        if ($full !== $root && !str_starts_with($full, $root . '/')) {
+            throw new \SharpPhp\Runtime\System\ArgumentException("The directory specified, '$path', is not a subdirectory of '$root'.", 'path');
+        }
+
+        return Directory::CreateDirectory($full);
     }
 
     /**

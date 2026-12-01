@@ -134,7 +134,9 @@ final class Convert
         return match (true) {
             is_int($value), is_float($value), is_bool($value) => (float) $value,
             $value === null => 0.0,
-            default => Double::Parse(Op::str($value)),
+            $value instanceof \BackedEnum => (float) $value->value,
+            $value instanceof \SharpPhp\Runtime\TypedNumber, is_string($value) => Double::Parse(Op::str($value)),
+            default => self::notConvertible($value, 'Double'),
         };
     }
 
@@ -144,12 +146,36 @@ final class Convert
      */
     public static function ToBoolean(mixed $value): bool
     {
-        return is_string($value) ? Boolean::Parse($value) : (bool) $value;
+        return match (true) {
+            is_string($value) => Boolean::Parse($value),
+            is_int($value), is_float($value), is_bool($value), $value === null => (bool) $value,
+            $value instanceof \BackedEnum => $value->value !== 0,
+            $value instanceof \SharpPhp\Runtime\TypedNumber => Op::str($value) !== '0',
+            default => self::notConvertible($value, 'Boolean'),
+        };
     }
 
     /** @sharp-typed-numbers $value */
     public static function ToString(mixed $value): string
     {
         return Op::str($value);
+    }
+
+    /**
+     * Convert.ToDouble('5'), Convert.ToBoolean('x'): .NET has the overloads, which only throw.
+     *
+     * @internal the compiler calls it for a char argument
+     */
+    public static function invalidCast(string $from, string $to): never
+    {
+        throw new InvalidCastException("Invalid cast from '$from' to '$to'.");
+    }
+
+    private static function notConvertible(mixed $value, string $to): never
+    {
+        if ($value instanceof DateTime) {
+            self::invalidCast('DateTime', $to);
+        }
+        throw new InvalidCastException("Unable to cast object of type '" . \SharpPhp\Runtime\TypeName::of($value) . "' to type 'System.IConvertible'.");
     }
 }

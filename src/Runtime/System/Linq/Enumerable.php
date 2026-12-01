@@ -609,7 +609,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Aggregate(iterable $source, mixed $seedOrFunc, ?\Closure $func = null): mixed
+    public static function Aggregate(iterable $source, mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
     {
         $items = self::materialize($source);
         if ($func === null) {
@@ -628,7 +628,7 @@ final class Enumerable
             $accumulator = $func($accumulator, $item);
         }
 
-        return $accumulator;
+        return $resultSelector === null ? $accumulator : $resultSelector($accumulator);
     }
 
     /**

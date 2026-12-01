@@ -249,9 +249,9 @@ trait EnumerableMethods
      * Aggregate((acc, x) => ...) folds from the first element (InvalidOperationException for no elements);
      * Aggregate(seed, (acc, x) => ...) from the seed, which an empty sequence returns as it is.
      */
-    public function Aggregate(mixed $seedOrFunc, ?\Closure $func = null): mixed
+    public function Aggregate(mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
     {
-        return Enumerable::Aggregate($this->sequence(), $seedOrFunc, $func);
+        return Enumerable::Aggregate($this->sequence(), $seedOrFunc, $func, $resultSelector);
     }
 
     /** @param iterable<mixed> $other */

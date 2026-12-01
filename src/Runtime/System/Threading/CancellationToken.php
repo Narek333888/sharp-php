@@ -26,6 +26,7 @@ final class CancellationToken
     public static CancellationToken $None;
 
     private ?CancellationTokenSource $source = null;
+    private bool $preCanceled = false;
 
     /** new CancellationToken(true): an already canceled token; false: one that never is (CancellationToken.None). */
     public function __construct(bool $canceled = false)
@@ -33,6 +34,7 @@ final class CancellationToken
         if ($canceled) {
             $this->source = new CancellationTokenSource();
             $this->source->Cancel();
+            $this->preCanceled = true;
         }
     }
 
@@ -77,7 +79,26 @@ final class CancellationToken
      */
     public function Equals(mixed $other): bool
     {
-        return $other instanceof self && $other->source === $this->source;
+        // Already canceled tokens (new CancellationToken(true)) are all alike.
+        return $other instanceof self
+            && ($other->source === $this->source || ($this->preCanceled && $other->preCanceled));
+    }
+
+    /**
+     * a == b, a != b: as a.Equals(b).
+     *
+     * @internal
+     * @sharp-operator equality
+     */
+    public static function op_Equality(CancellationToken $left, CancellationToken $right): bool
+    {
+        return $left->Equals($right);
+    }
+
+    /** token.GetHashCode(): equal tokens have equal codes. */
+    public function GetHashCode(): int
+    {
+        return $this->source === null || $this->preCanceled ? 0 : spl_object_id($this->source);
     }
 }
 

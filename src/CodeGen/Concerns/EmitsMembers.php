@@ -774,6 +774,43 @@ trait EmitsMembers
     }
 
     /**
+     * Calls whose .NET result depends on the C# types of the arguments, which PHP values do not know: Math.Abs of an
+     * int, object.ReferenceEquals and object.Equals of value types, Convert of a char.
+     *
+     * @param array<int, Emitted> $values
+     */
+    private function typedRuntimeCall(MemberSymbol $member, string $code, array $values): ?Emitted
+    {
+        $first = $values[0]->type ?? null;
+        if ($first === null || !self::isRuntimeLibrary($member->owner)) {
+            return null;
+        }
+        $class = strtolower(substr($member->owner->fqn, strlen(Names::RUNTIME_NAMESPACE . '\\System\\')));
+        if ($class === 'math' && $member->name === 'Abs' && $first->isInt() && !$first->nullable) {
+            [$min] = Type::INTEGRAL_RANGES[$first->integralName()] ?? [PHP_INT_MIN];
+            if ($min < 0 && $min > PHP_INT_MIN) {
+                return Emitted::value($this->classRef($member->owner->fqn) . "::absOf($code, $min)", $first);
+            }
+        }
+        if ($class === 'object_' && count($values) === 2 && isset($values[1]) && in_array($member->name, ['ReferenceEquals', 'Equals'], true)) {
+            $second = $values[1]->type;
+            $simple = static fn (Type $t): bool => ($t->isNumeric() || $t->isBool() || $t->isChar()) && !$t->nullable;
+            // Boxed separately, or boxes of different types: never the same object, nor equal.
+            $different = $member->name === 'ReferenceEquals'
+                ? $simple($first) || $simple($second)
+                : $simple($first) && $simple($second) && $first->describe() !== $second->describe();
+            if ($different) {
+                return Emitted::value("\\count([$code]) < 0", Type::bool(), Prec::REL); // the arguments are still evaluated
+            }
+        }
+        if ($class === 'convert' && $first->isChar() && in_array($member->name, ['ToDouble', 'ToSingle', 'ToDecimal', 'ToBoolean', 'ToDateTime'], true)) {
+            return Emitted::value($this->classRef($member->owner->fqn) . "::invalidCast('Char', '" . substr($member->name, 2) . "')", $member->type);
+        }
+
+        return null;
+    }
+
+    /**
      * @param InvocationExpr $call the call: its arguments, and its position (the "(")
      * @param list<TypeRef> $typeArgs
      */
@@ -831,6 +868,10 @@ trait EmitsMembers
             }
         }
 
+        $special = $this->typedRuntimeCall($member, $code, $values);
+        if ($special !== null) {
+            return $special;
+        }
         $outDefaults = $this->lastOutDefaults;
         $result = Emitted::value($prefix . ($member->phpName ?? $member->name) . '(' . $code . ')', $this->resultType($member, $subst, $values, $elementHint));
         $this->lastOutDefaults = $outDefaults;
@@ -1727,7 +1768,7 @@ trait EmitsMembers
                 throw $this->error('SP0200', "Property or indexer 'string.this[int]' cannot be assigned to -- it is read only", $e);
             }
 
-            return $this->nullSafe($target, $e->nullConditional, static fn (string $c): string => "\\mb_substr($c, {$index->code}, 1)", Type::char());
+            return $this->nullSafe($target, $e->nullConditional, fn (string $c): string => $this->runtime('System\\String_') . "::at($c, {$index->code})", Type::char());
         }
         if ($t->isNumeric() || $t->isBool() || $t->isChar() || $t->kind === 'closure') {
             throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);

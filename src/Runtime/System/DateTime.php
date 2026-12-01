@@ -172,31 +172,31 @@ final class DateTime implements \JsonSerializable
         return new self($this->Ticks + $value, $this->Kind);
     }
 
-    /** date.AddMilliseconds(-1.5): rounded to the nearest tick (100 ns); ArgumentOutOfRangeException out of range. */
+    /** date.AddMilliseconds(-1.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
     public function AddMilliseconds(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerMillisecond);
     }
 
-    /** date.AddSeconds(-0.25): rounded to the nearest tick (100 ns); ArgumentOutOfRangeException out of range. */
+    /** date.AddSeconds(-0.25): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
     public function AddSeconds(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerSecond);
     }
 
-    /** date.AddMinutes(90.5): rounded to the nearest tick (100 ns); ArgumentOutOfRangeException out of range. */
+    /** date.AddMinutes(90.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
     public function AddMinutes(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerMinute);
     }
 
-    /** date.AddHours(-1.5): rounded to the nearest tick (100 ns); ArgumentOutOfRangeException out of range. */
+    /** date.AddHours(-1.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
     public function AddHours(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerHour);
     }
 
-    /** date.AddDays(1.5): rounded to the nearest tick (100 ns); ArgumentOutOfRangeException out of range. */
+    /** date.AddDays(1.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
     public function AddDays(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerDay);
@@ -205,6 +205,9 @@ final class DateTime implements \JsonSerializable
     /** Months later (or earlier); the day is kept when the month has it, else the month's last day is taken. */
     public function AddMonths(int $months): self
     {
+        if ($months < -120000 || $months > 120000) {
+            throw new ArgumentOutOfRangeException('months', 'Months value must be between +/-120000.');
+        }
         [$year, $month, $day] = $this->civil();
         $total = $year * 12 + ($month - 1) + $months;
         $newYear = intdiv($total, 12);
@@ -223,6 +226,14 @@ final class DateTime implements \JsonSerializable
      */
     public function AddYears(int $value): self
     {
+        if ($value < -10000 || $value > 10000) {
+            throw new ArgumentOutOfRangeException('value', 'Years value must be between +/-10000.');
+        }
+        $year = $this->Year + $value;
+        if ($year < 1 || $year > 9999) {
+            throw new ArgumentOutOfRangeException('value', 'The added or subtracted value results in an un-representable DateTime.');
+        }
+
         return $this->AddMonths($value * 12);
     }
 
@@ -619,12 +630,16 @@ final class DateTime implements \JsonSerializable
 
     private function addUnits(float $value, int $ticksPerUnit): self
     {
-        $ticks = round($value * $ticksPerUnit);
-        if (is_nan($ticks) || abs($ticks) > self::MAX_TICKS) {
-            throw new ArgumentOutOfRangeException('value', 'The added or subtracted value results in an un-representable DateTime.');
+        if (abs($value) > self::MAX_TICKS / $ticksPerUnit) {
+            throw new ArgumentOutOfRangeException('value', 'Value to add was out of range.');
         }
+        if (is_nan($value)) {
+            return $this;
+        }
+        $whole = (int) $value;
 
-        return $this->AddTicks((int) $ticks);
+        // The fraction is cut to whole ticks, as in .NET.
+        return $this->AddTicks($whole * $ticksPerUnit + (int) (($value - $whole) * $ticksPerUnit));
     }
 
     private function timeTicks(): int

@@ -55,7 +55,7 @@ final class IntegerParser
     /** "  +007 " => "+7"; null when $s is not an optionally signed run of digits. */
     private static function digits(string $s): ?string
     {
-        $s = trim($s);
+        $s = trim(rtrim($s, "\0"), " \t\n\r\v\f");
         if (preg_match('/^([+-]?)0*(\d+)$/', $s, $m) !== 1) {
             return null;
         }

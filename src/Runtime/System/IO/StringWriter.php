@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\IO;
 
+use SharpPhp\Runtime\System\ObjectDisposedException;
+
 /**
  * System.IO.StringWriter: a TextWriter that collects the text (writer.ToString()).
  */
 class StringWriter extends TextWriter
 {
     private string $text = '';
+    private bool $closed = false;
 
     protected function append(string $text): void
     {
+        if ($this->closed) {
+            throw new ObjectDisposedException(null, 'Cannot write to a closed TextWriter.');
+        }
         $this->text .= $text;
     }
 
@@ -26,5 +32,11 @@ class StringWriter extends TextWriter
     public function __toString(): string
     {
         return $this->text;
+    }
+
+    /** writer.Dispose() (a using block): a later Write throws ObjectDisposedException; ToString() still has the text. */
+    public function Dispose(): void
+    {
+        $this->closed = true;
     }
 }

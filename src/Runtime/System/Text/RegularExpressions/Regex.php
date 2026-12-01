@@ -173,16 +173,48 @@ final class Regex
     private function toMatch(array $groups, string $input): Match_
     {
         $collection = [];
-        foreach ($groups as $key => [$text, $byteOffset]) {
+        $names = [];
+        foreach (self::numbered($groups) as $key => [$text, $byteOffset, $name]) {
             $index = $text === null ? 0 : mb_strlen(substr($input, 0, $byteOffset));
-            $collection[$key] = new Group($text !== null, $text ?? '', $index, (string) $key);
+            $collection[$key] = new Group($text !== null, $text ?? '', $index, $name ?? (string) $key);
+            if ($name !== null) {
+                $names[$name] = $collection[$key];
+            }
         }
+        $collection += $names;
         [$value, $start] = $groups[0];
         $value ??= '';
         // After an empty match, go on one character later (as .NET does), not at the same place forever.
         $next = $start + strlen($value) + ($value === '' ? max(1, strlen(mb_substr(substr($input, $start), 0, 1))) : 0);
 
         return new Match_(true, $value, $collection[0]->Index, new GroupCollection($collection), $this, $input, $next);
+    }
+
+    /**
+     * The groups by their .NET numbers: the unnamed ones first, then the named ones (PCRE numbers them as they come).
+     *
+     * @param array<int|string, array{0: ?string, 1: int}> $groups as PCRE gives them, a name before its number
+     * @return array<int, array{0: ?string, 1: int, 2: ?string}> text, byte offset and name
+     */
+    private static function numbered(array $groups): array
+    {
+        $result = [[$groups[0][0] ?? null, $groups[0][1] ?? 0, null]];
+        $named = [];
+        $name = null;
+        foreach ($groups as $key => [$text, $offset]) {
+            if (is_string($key)) {
+                $name = $key;
+            } elseif ($key > 0) {
+                if ($name === null) {
+                    $result[] = [$text, $offset, null];
+                } else {
+                    $named[] = [$text, $offset, $name];
+                }
+                $name = null;
+            }
+        }
+
+        return [...$result, ...$named];
     }
 
     /** @param array<int|string, array{0: ?string, 1: int}> $groups */
@@ -197,7 +229,9 @@ final class Regex
                 $key = (int) $key;
             }
 
-            return isset($groups[$key]) ? (string) $groups[$key][0] : $m[0];
+            $group = is_int($key) ? (self::numbered($groups)[$key] ?? null) : ($groups[$key] ?? null);
+
+            return $group !== null ? (string) $group[0] : $m[0];
         }, $replacement);
     }
 

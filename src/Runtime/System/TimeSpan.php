@@ -168,7 +168,11 @@ final class TimeSpan implements \JsonSerializable
      */
     public function Multiply(float $factor): self
     {
-        return self::fromUnits($this->Ticks * $factor, 1);
+        if (is_nan($factor)) {
+            throw new ArgumentException('TimeSpan does not accept floating point Not-a-Number values.', 'factor');
+        }
+
+        return self::checkedTicks(round($this->Ticks * $factor, 0, \RoundingMode::HalfEven));
     }
 
     /** As in .NET, dividing by zero gives an infinite (or, for Zero, an undefined) length: an OverflowException. */
@@ -216,6 +220,46 @@ final class TimeSpan implements \JsonSerializable
 
     /**
      * TimeSpan.Compare(a, b): negative, zero or positive; also what a < b, a == b, ... compile to.
+     *
+     * @sharp-operator *
+     */
+    public static function op_Multiply(TimeSpan $timeSpan, float $factor): TimeSpan
+    {
+        return $timeSpan->Multiply($factor);
+    }
+
+    /**
+     * 2.5 * span, as span.Multiply(2.5).
+     *
+     * @sharp-operator *
+     */
+    public static function op_MultiplyBy(float $factor, TimeSpan $timeSpan): TimeSpan
+    {
+        return $timeSpan->Multiply($factor);
+    }
+
+    /**
+     * span / 2 is a TimeSpan (ticks rounded half to even).
+     *
+     * @sharp-operator /
+     */
+    public static function op_Division(TimeSpan $timeSpan, float $divisor): TimeSpan
+    {
+        return $timeSpan->Divide($divisor);
+    }
+
+    /**
+     * span / span is how many times the second fits in the first.
+     *
+     * @sharp-operator /
+     */
+    public static function op_DivisionRatio(TimeSpan $t1, TimeSpan $t2): float
+    {
+        return fdiv($t1->Ticks, $t2->Ticks);
+    }
+
+    /**
+     * a < b, a <= b, a > b, a >= b.
      *
      * @sharp-operator compare
      */
@@ -348,7 +392,7 @@ final class TimeSpan implements \JsonSerializable
             + $seconds * self::TicksPerSecond + $milliseconds * self::TicksPerMillisecond;
     }
 
-    /** $value units of $ticksPerUnit ticks, rounded to the nearest tick. */
+    /** $value units of $ticksPerUnit ticks, cut to whole ticks as in .NET. */
     private static function fromUnits(float $value, int $ticksPerUnit): self
     {
         if (is_nan($value)) {
@@ -362,7 +406,6 @@ final class TimeSpan implements \JsonSerializable
     private static function checkedTicks(int|float $ticks): self
     {
         if (is_float($ticks)) {
-            $ticks = round($ticks);
             // 2^63 is the first float out of range: PHP_INT_MAX is not exact as a float.
             if (is_nan($ticks) || $ticks >= 9.2233720368547758E18 || $ticks < -9.2233720368547758E18) {
                 throw new OverflowException('TimeSpan overflowed because the duration is too long.');

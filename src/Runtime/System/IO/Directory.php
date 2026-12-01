@@ -108,7 +108,12 @@ final class Directory
      */
     public static function GetParent(string $path): ?DirectoryInfo
     {
-        $parent = Path::GetDirectoryName(Path::GetFullPath($path));
+        if ($path === '') {
+            throw new \SharpPhp\Runtime\System\ArgumentException('The value cannot be an empty string.', 'path');
+        }
+        $full = Path::GetFullPath($path);
+        // "/a/b/" names what is inside /a/b: its parent is /a/b, as in .NET.
+        $parent = strlen($full) > 1 && (str_ends_with($full, '/') || str_ends_with($path, '/')) ? rtrim($full, '/') : Path::GetDirectoryName($full);
 
         return $parent === null ? null : new DirectoryInfo($parent);
     }
@@ -132,12 +137,12 @@ final class Directory
 
     /**
      * Directory.GetLastWriteTime(path): when the directory was last changed, in local time (whole
-     * seconds); DirectoryNotFoundException when there is no directory at path.
+     * seconds); 1601-01-01 UTC when there is no directory at path, as in .NET.
      */
     public static function GetLastWriteTime(string $path): DateTime
     {
         if (!is_dir($path)) {
-            throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
+            return (new DateTime(1601, 1, 1, 0, 0, 0, \SharpPhp\Runtime\System\DateTimeKind::Utc))->ToLocalTime();
         }
 
         return DateTime::$UnixEpoch->AddSeconds((float) filemtime($path))->ToLocalTime();

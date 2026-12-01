@@ -29,11 +29,11 @@ final class Char
 
     /**
      * char.IsWhiteSpace(c): \t to \r, space, U+0085, U+00A0 and the other Unicode space, line and paragraph separators,
-     * as in .NET; PCRE also counts U+180E (Mongolian vowel separator), which .NET does not.
+     * as in .NET.
      */
     public static function IsWhiteSpace(string $c): bool
     {
-        return preg_match('/^\s$/u', $c) === 1;
+        return preg_match('/^' . String_::WHITE_SPACE . '$/Du', $c) === 1;
     }
 
     /** char.IsUpper(c): an upper-case letter (Unicode category Lu), as in .NET; title-case 'ǅ' is not one. */

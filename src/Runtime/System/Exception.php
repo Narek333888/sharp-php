@@ -50,7 +50,13 @@ class Exception extends \Exception
      */
     public function ToString(): string
     {
-        return TypeName::ofClass(static::class) . ': ' . $this->getMessage();
+        $text = TypeName::ofClass(static::class) . ': ' . $this->getMessage();
+        $inner = $this->getPrevious();
+        if ($inner !== null) {
+            $text .= PHP_EOL . ' ---> ' . \SharpPhp\Runtime\Op::str($inner) . PHP_EOL . '   --- End of inner exception stack trace ---';
+        }
+
+        return $text;
     }
 
     /** e.GetType(): the exception's Type, named as in .NET (System.InvalidOperationException, App.NotFoundException). */

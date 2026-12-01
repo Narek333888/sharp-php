@@ -31,7 +31,7 @@ final class Match_ extends Group
     /** A failed match. */
     public static function failed(): self
     {
-        return new self(false, '', 0, new GroupCollection([]));
+        return new self(false, '', 0, new GroupCollection([new Group(false, '', 0, '0')]));
     }
 
     /** The match after this one in the same input (Success false at the end). */

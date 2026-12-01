@@ -41,7 +41,7 @@ class StreamWriter extends TextWriter
     protected function append(string $text): void
     {
         if ($this->handle === null) {
-            throw new ObjectDisposedException('Cannot write to a closed TextWriter.');
+            throw new ObjectDisposedException('StreamWriter', 'Cannot write to a closed TextWriter.');
         }
         $this->pending .= $text;
         if ($this->AutoFlush || strlen($this->pending) > 65536) {
@@ -55,7 +55,10 @@ class StreamWriter extends TextWriter
      */
     public function Flush(): void
     {
-        if ($this->handle !== null && $this->pending !== '') {
+        if ($this->handle === null) {
+            throw new ObjectDisposedException('StreamWriter', 'Cannot write to a closed TextWriter.');
+        }
+        if ($this->pending !== '') {
             fwrite($this->handle, $this->pending);
             fflush($this->handle);
             $this->pending = '';
@@ -68,6 +71,9 @@ class StreamWriter extends TextWriter
      */
     public function Dispose(): void
     {
+        if ($this->handle === null) {
+            return;
+        }
         $this->Flush();
         if (is_resource($this->handle)) {
             fclose($this->handle);

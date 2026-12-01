@@ -1025,19 +1025,22 @@ trait EmitsExpressions
     private function operatorMethod(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): ?Emitted
     {
         $kind = match ($op) {
-            '+', '-' => $op,
+            '+', '-', '*', '/' => $op,
             '<', '>', '<=', '>=', '==', '!=' => 'compare',
             default => null,
         };
         $lt = $l->type->withNullable(false);
         $rt = $r->type->withNullable(false);
-        if ($kind === null || !$lt->isClass() || !$rt->isClass()) {
+        // span * 2.5 and 2.5 * span too: a number is the other operand.
+        $scaling = ($kind === '*' || $kind === '/') && (($lt->isClass() && $rt->isNumeric()) || ($lt->isNumeric() && $rt->isClass()));
+        if ($kind === null || ((!$lt->isClass() || !$rt->isClass()) && !$scaling)) {
             return null;
         }
         $defined = false;
         foreach ([$lt, $rt] as $operand) {
             foreach ($this->symbolForType($operand)->members ?? [] as $member) {
-                if ($member->operator !== $kind || count($member->params) !== 2) {
+                $equality = $member->operator === 'equality' && ($op === '==' || $op === '!=');
+                if (($member->operator !== $kind && !$equality) || count($member->params) !== 2) {
                     continue;
                 }
                 $defined = true;
@@ -1059,6 +1062,9 @@ trait EmitsExpressions
     private function operatorCall(string $op, MemberSymbol $member, Emitted $l, Emitted $r): Emitted
     {
         $call = $this->classRef($member->owner->fqn) . '::' . $member->name . "({$l->code}, {$r->code})";
+        if ($member->operator === 'equality' && $op === '!=') {
+            return Emitted::value('!' . $call, Type::bool(), Prec::UNARY);
+        }
         if ($member->operator !== 'compare') {
             return Emitted::value($call, $member->type);
         }
