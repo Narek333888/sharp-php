@@ -110,6 +110,16 @@ final class Lexer
         $c = $this->text[$this->pos];
         $n = $this->peekChar(1);
 
+        // Raw strings: """...""", with interpolation $"""...""" and $$"""..."""
+        if (preg_match('/\G(\$*)("{3,})/', $this->text, $m, 0, $this->pos) === 1 && ($m[1] === '' || $c === '$')) {
+            $this->advance(strlen($m[1]));
+            $parts = $this->rawString(strlen($m[2]), strlen($m[1]), $line, $column);
+
+            return $m[1] === ''
+                ? $this->token(TokenType::String, is_string($parts[0]) ? $parts[0] : '', $start, $line, $column)
+                : $this->token(TokenType::InterpolatedString, $parts, $start, $line, $column);
+        }
+
         // Interpolated strings: $"..."  $@"..."  @$"..."
         if ($c === '$' && $n === '"') {
             $this->advance(2);
@@ -690,6 +700,82 @@ final class Lexer
             $this->advance(1);
         }
 
+        if ($text !== '' || $parts === []) {
+            $parts[] = $text;
+        }
+
+        return $parts;
+    }
+
+    /**
+     * A raw string literal at its opening quotes: the text as it is, up to as many closing quotes. A multi-line one loses
+     * its first and last line break and the closing line's indentation on every line. With $dollars, holes are as many
+     * braces: {x} for $, {{x}} for $$ (more braces than that are text).
+     *
+     * @return non-empty-list<string|array{expr: string, line: int, column: int, offset: int, format: ?string, alignment: ?int}>
+     */
+    private function rawString(int $quotes, int $dollars, int $line, int $column): array
+    {
+        $this->advance($quotes);
+        $multiline = preg_match('/\G[ \t]*\r?\n/', $this->text, $m, 0, $this->pos) === 1;
+        $end = $this->pos;
+        // The closing quotes: at least as many as the opening ones.
+        if (preg_match('/"{' . $quotes . ',}/', $this->text, $close, PREG_OFFSET_CAPTURE, $multiline ? $this->pos + strlen($m[0]) - 1 : $this->pos) !== 1) {
+            throw $this->error('Unterminated raw string literal.', $line, $column, 'SP8997');
+        }
+        $end = $close[0][1] + strlen($close[0][0]) - $quotes;
+        $indent = '';
+        $bodyEnd = $end;
+        if ($multiline) {
+            $this->advance(strlen($m[0]));
+            $lastLine = strrpos(substr($this->text, 0, $end), "\n");
+            $indent = substr($this->text, (int) $lastLine + 1, $end - (int) $lastLine - 1);
+            if (trim($indent, " \t") !== '') {
+                throw $this->error('Raw string literal delimiter must be on its own line.', $line, $column, 'SP9000');
+            }
+            $bodyEnd = max($this->pos, (int) $lastLine - (($this->text[(int) $lastLine - 1] ?? '') === "\r" ? 1 : 0));
+        }
+
+        $parts = [];
+        $text = '';
+        $lineStart = $multiline;
+        while ($this->pos < $bodyEnd) {
+            if ($lineStart) {
+                $lineStart = false;
+                $blank = preg_match('/\G[ \t]*(?=\r?\n)/', $this->text, $b, 0, $this->pos) === 1;
+                if (substr_compare($this->text, $indent, $this->pos, strlen($indent)) === 0) {
+                    $this->advance(strlen($indent));
+                } elseif ($blank) {
+                    $this->advance(strlen($b[0]));
+                } else {
+                    throw $this->error('Line does not start with the same whitespace as the closing line of the raw string literal.', $this->line, $this->column, 'SP8999');
+                }
+                continue;
+            }
+            $c = $this->text[$this->pos];
+            if ($dollars > 0 && $c === '{') {
+                $braces = strspn($this->text, '{', $this->pos);
+                if ($braces >= $dollars) {
+                    // The innermost braces open the hole.
+                    $text .= str_repeat('{', $braces - $dollars);
+                    $this->advance($braces - 1);
+                    if ($text !== '') {
+                        $parts[] = $text;
+                        $text = '';
+                    }
+                    $parts[] = $this->interpolationHole(true);
+                    $this->advance(min($dollars - 1, strspn($this->text, '}', $this->pos)));
+                    continue;
+                }
+                $text .= str_repeat('{', $braces);
+                $this->advance($braces);
+                continue;
+            }
+            $text .= $c;
+            $lineStart = $multiline && $c === "\n";
+            $this->advance(1);
+        }
+        $this->advance($end + $quotes - $this->pos);
         if ($text !== '' || $parts === []) {
             $parts[] = $text;
         }

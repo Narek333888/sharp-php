@@ -42,6 +42,7 @@ use SharpPhp\Syntax\NameOfExpr;
 use SharpPhp\Syntax\NewExpr;
 use SharpPhp\Syntax\Node;
 use SharpPhp\Syntax\PredefinedTypeExpr;
+use SharpPhp\Syntax\SpreadExpr;
 use SharpPhp\Syntax\SwitchExpr;
 use SharpPhp\Syntax\ThisExpr;
 use SharpPhp\Syntax\ThrowExpr;
@@ -964,6 +965,10 @@ trait EmitsExpressions
                 }
 
                 return Emitted::value("$op_::mod({$l->code}, {$r->code})", Type::mixed());
+            case '>>>':
+                $promoted = self::promotedIntegral($lt, $lt);
+
+                return Emitted::value("$op_::unsignedShift({$l->code}, {$r->code}, '" . $promoted->withNullable(false)->integralName() . "')", $promoted);
             case '<<':
             case '>>':
                 // The type of a shift is the left operand's, promoted: byte << 1 is an int, long << 1 a long.
@@ -1241,7 +1246,7 @@ trait EmitsExpressions
         // when the value converts to that type (b += 1000 is CS0031, b += anInt CS0266).
         $narrow = $type->isInt() ? $type->withNullable(false)->integralName() : null;
         if ($narrow !== null && in_array($narrow, self::NARROW_INTEGRALS, true) && $vt->isInt()) {
-            if ($binaryOp !== '<<' && $binaryOp !== '>>') {
+            if (!in_array($binaryOp, ['<<', '>>', '>>>'], true)) {
                 $this->converted($value, $type->withNullable(false), $e->value);
             }
             $combined = $this->binaryOperation($binaryOp, $target, $value, $e);
@@ -1252,7 +1257,7 @@ trait EmitsExpressions
         $bothInt = $type->isInt() && $vt->isInt();
         // i += 1.5, i += aLong: the value must convert to the variable's type (CS0266), as C# stores the
         // result without a cast; a constant that fits it does (ul += 1).
-        if ($bothNumeric && $binaryOp !== '<<' && $binaryOp !== '>>') {
+        if ($bothNumeric && !in_array($binaryOp, ['<<', '>>', '>>>'], true)) {
             [$min, $max] = $type->isInt() ? Type::INTEGRAL_RANGES[$type->withNullable(false)->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX] : [0, -1];
             $constantFits = $vt->isInt() && $value->intValue !== null && $type->isInt() && $value->intValue >= $min && $value->intValue <= $max;
             if (!$constantFits && !$this->conversions->isImplicit($vt, $type)) {
@@ -1677,7 +1682,8 @@ trait EmitsExpressions
     {
         $target = $this->expr($e->target);
         $symbol = $this->symbolForType($target->type);
-        if ($symbol === null && !$target->type->isUnknown() || $symbol !== null && !$symbol->isRecord && !$symbol->isStruct) {
+        $anonymous = $target->type->isAnonymous();
+        if ($symbol === null && !$target->type->isUnknown() || $symbol !== null && !$symbol->isRecord && !$symbol->isStruct && !$anonymous) {
             throw $this->error('SP8858', "The receiver type '{$target->type->describe()}' is not a valid record type and is not a struct type.", $e);
         }
 
@@ -1690,10 +1696,16 @@ trait EmitsExpressions
                     throw $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$item->name}'", $item);
                 }
                 $this->requireAccessible($member, $item);
-                $this->requireWritable($member, $item, initializer: true);
+                if (!$anonymous) {
+                    $this->requireWritable($member, $item, initializer: true);
+                }
                 $memberType = $member->type->substitute($member->owner->substitutionFor($target->type));
             }
             $pairs[] = self::phpString((string) $item->name) . ' => ' . $this->convert($item->values[0], $memberType)->code;
+        }
+
+        if ($anonymous) {
+            return Emitted::value($this->wrap($target, Prec::ATOM) . '->with([' . implode(', ', $pairs) . '])', $target->type->withNullable(false));
         }
 
         return Emitted::value($this->runtime('Op') . "::with({$target->code}, [" . implode(', ', $pairs) . '])', $target->type->withNullable(false));
@@ -2018,7 +2030,18 @@ trait EmitsExpressions
         $elementType = $expected !== null ? $this->elementTypeOf($expected) : null;
         $elements = [];
         foreach ($e->elements as $element) {
-            $value = $this->copied($this->expr($element, $elementType));
+            if ($element instanceof SpreadExpr) {
+                $items = $this->expr($element->value);
+                $this->requireEnumerable($items, $element->value);
+                $type = $this->elementTypeOf($items->type);
+                if ($elementType !== null && !$this->conversions->isImplicit($type, $elementType)) {
+                    throw $this->error('SP0029', "Cannot implicitly convert type '{$type->describe()}' to '{$elementType->describe()}'", $element);
+                }
+                $elementType ??= $type;
+                $elements[] = '...' . ($items->type->isString() ? '\\mb_str_split(' . $items->code . ')' : $this->wrap($items, Prec::UNARY));
+                continue;
+            }
+            $value = $elementType !== null ? $this->convert($element, $elementType) : $this->copied($this->expr($element));
             $elementType ??= $value->type;
             $elements[] = $value->code;
         }

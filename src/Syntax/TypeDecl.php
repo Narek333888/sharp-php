@@ -28,6 +28,8 @@ final class TypeDecl extends Node
         public readonly array $constraints,
         /** @var array<string, 'in'|'out'> variant type parameters of an interface: IEnumerable<out T> */
         public readonly array $variance = [],
+        /** @var list<Argument>|null record B(int X, int Y) : A(X): the arguments of the base record */
+        public readonly ?array $baseArgs = null,
     ) {
     }
 }

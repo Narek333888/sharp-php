@@ -614,9 +614,10 @@ trait EmitsDeclarations
                     // Positional record: promoted readonly properties.
                     $params = [];
                     foreach ($decl->recordParams as $param) {
-                        $type = $symbol->members[$param->name]->type;
+                        $own = $symbol->members[$param->name] ?? null;
+                        $type = $own !== null ? $own->type : $this->resolveType($param->type ?? throw new \LogicException('Record parameters are typed'));
                         $default = $param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '';
-                        $params[] = 'public readonly ' . $this->signatureTypeDecl($type) . ' $' . $param->name . $default;
+                        $params[] = ($own !== null ? 'public readonly ' : '') . $this->signatureTypeDecl($type) . ' $' . $param->name . $default;
                         $this->scope->declare($param->name, $type, 'parameter');
                     }
                     $this->w->line("$visibility function __construct(");
@@ -657,16 +658,17 @@ trait EmitsDeclarations
         if ($constructor?->initializer === 'this') {
             throw $this->error('SP0111', "Constructor chaining with ': this(...)' is not supported", $constructor);
         }
-        if ($constructor?->initializer === 'base') {
+        $initializerArgs = $decl->baseArgs ?? $constructor->initializerArgs ?? [];
+        if ($constructor?->initializer === 'base' || $decl->baseArgs !== null) {
             if ($symbol->baseClass === null) {
-                throw $this->error('SP0516', "'{$decl->name}' has no base class", $constructor);
+                throw $this->error('SP0516', "'{$decl->name}' has no base class", $constructor ?? $decl);
             }
             $baseParams = $this->baseConstructorParams($symbol);
             if ($baseParams !== null) {
-                $this->checkArguments($constructor->initializerArgs, $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor, constructor: true);
+                $this->checkArguments($initializerArgs, $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
             $base = $this->symbols->find((string) $symbol->baseClass);
-            [$args] = $this->arguments($constructor->initializerArgs, $baseParams ?? [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
+            [$args] = $this->arguments($initializerArgs, $baseParams ?? [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
             $this->w->line("parent::__construct($args);");
         } elseif ($symbol->baseClass !== null && $this->symbols->hasConstructor($symbol->baseClass)) {
             $baseParams = $this->baseConstructorParams($symbol);

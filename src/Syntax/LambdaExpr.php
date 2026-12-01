@@ -16,6 +16,8 @@ final class LambdaExpr extends Expr
         public readonly bool $isStatic,
         /** async x => ...: the lambda returns a Task and may await. */
         public readonly bool $isAsync = false,
+        /** delegate { ... }: fits a delegate with any parameters. */
+        public readonly bool $anyParameters = false,
     ) {
     }
 }

@@ -37,6 +37,25 @@ final class AnonymousObject implements \JsonSerializable
         }
     }
 
+    /**
+     * anonymous with { X = 1 }: a copy with other values.
+     *
+     * @internal
+     * @param array<string, mixed> $changes
+     */
+    public function with(array $changes): self
+    {
+        $copy = clone $this;
+        foreach ($changes as $name => $value) {
+            $copy->{$name} = $value;
+        }
+        if (isset(self::$numberTypes[$this])) {
+            self::$numberTypes[$copy] = self::$numberTypes[$this];
+        }
+
+        return $copy;
+    }
+
     public function toString(): string
     {
         $types = self::$numberTypes[$this] ?? [];

@@ -29,6 +29,8 @@ use SharpPhp\Syntax\PredefinedTypeExpr;
 use SharpPhp\Syntax\ThisExpr;
 use SharpPhp\Syntax\TypeOfExpr;
 use SharpPhp\Syntax\TypeRef;
+use SharpPhp\Syntax\UnaryExpr;
+use SharpPhp\Syntax\RangeExpr;
 
 /**
  * Name lookup, member access and invocation.
@@ -1805,6 +1807,30 @@ trait EmitsMembers
         }
     }
 
+    private function isList(Type $type): bool
+    {
+        return ($type->kind === 'class' && strcasecmp((string) $type->class, Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\List_') === 0)
+            || ($type->kind === 'iterable' && $type->isCollection('IList'));
+    }
+
+    /** a[1..^1] of an array or a string (a copy of the part), as Op::slice(). */
+    private function rangeAccess(ElementAccessExpr $e, RangeExpr $range, Emitted $target, bool $write): Emitted
+    {
+        $t = $target->type;
+        if ($write || (!$t->isString() && $t->kind !== 'array')) {
+            throw $this->error($write ? 'SP0131' : 'SP1503', $write ? 'The left-hand side of an assignment must be a variable, property or indexer' : "Argument 1: cannot convert from 'System.Range' to 'int'", $e);
+        }
+        $bounds = [];
+        foreach ([$range->start, $range->end] as $bound) {
+            $fromEnd = $bound instanceof UnaryExpr && $bound->operator === '^';
+            $bounds[] = $bound === null ? 'null' : $this->convert($fromEnd ? $bound->operand : $bound, Type::int())->code;
+            $bounds[] = $fromEnd ? 'true' : 'false';
+        }
+        $code = fn (string $c): string => $this->runtime('Op') . "::slice($c, " . implode(', ', $bounds) . ')';
+
+        return $this->nullSafe($target, $e->nullConditional, $code, $t->withNullable(false));
+    }
+
     /**
      * target[index]: a string's char (`s[i]` => `\mb_substr($s, $i, 1)`, read-only: SP0200), an array or list element
      * (`$a[$i]`), or a class's indexer through ArrayAccess, keyed by its offsetGet() parameter type. Writing ($write)
@@ -1830,7 +1856,28 @@ trait EmitsMembers
         $keyType = $offsetGet !== null && isset($offsetGet->params[0])
             ? $offsetGet->params[0]->type->substitute($symbol->substitutionFor($t))
             : Type::int();
-        $index = $this->expr($e->indexes[0], $keyType);
+        $ending = $e->indexes[0];
+        if ($ending instanceof RangeExpr) {
+            return $this->rangeAccess($e, $ending, $target, $write);
+        }
+        if ($ending instanceof UnaryExpr && $ending->operator === '^') {
+            // a[^1]: counted from the end.
+            $from = $this->convert($ending->operand, Type::int());
+            if (!$t->isString() && $t->kind !== 'array' && !$this->isList($t)) {
+                throw $this->error('SP1503', "Argument 1: cannot convert from 'System.Index' to '{$keyType->describe()}'", $ending);
+            }
+            if (!$target->isRepeatablePath()) {
+                if ($write) {
+                    throw $this->error('SP1010', 'An element counted from the end (^1) can be assigned only in a variable, field or property', $e);
+                }
+
+                return Emitted::value($this->runtime('Op') . "::fromEnd({$target->code}, {$from->code})", $t->isString() ? Type::char() : $this->elementTypeOf($t));
+            }
+            $length = ($t->isString() ? '\\mb_strlen(' : '\\count(') . $target->code . ')';
+            $index = Emitted::value("$length - " . $this->wrap($from, Prec::ADD + 1), Type::int(), Prec::ADD);
+        } else {
+            $index = $this->expr($ending, $keyType);
+        }
         $this->elementReceiver = $t;
 
         if ($t->isString()) {

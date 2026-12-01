@@ -34,6 +34,9 @@ final class Declarator
     /** @var list<array{type: TypeSymbol, file: SourceFile, node: Node}> */
     private array $entryPoints = [];
 
+    /** @var array<string, list<string>> record => the names of its positional parameters */
+    private array $recordParamNames = [];
+
     public function __construct(
         private readonly SymbolTable $symbols,
         private readonly TypeResolver $resolver,
@@ -56,6 +59,7 @@ final class Declarator
                 $fqn = ($phpNs === '' ? '' : $phpNs . '\\') . Names::mangle($decl->name);
                 $symbol = new TypeSymbol($kind, $fqn, false);
                 $symbol->isRecord = $decl->kind === 'record';
+                $this->recordParamNames[$symbol->fqn] = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => $p->name, $decl->recordParams);
                 $symbol->isStruct = $decl->kind === 'struct';
                 $symbol->isAbstract = in_array('abstract', $decl->modifiers, true);
                 $symbol->isSealed = in_array('sealed', $decl->modifiers, true) || $decl->kind === 'struct';
@@ -380,6 +384,12 @@ final class Declarator
 
         foreach ($decl->recordParams as $param) {
             $type = $this->resolver->resolve($param->type ?? throw new \LogicException('Record parameters are typed'), $ctx, $typeParams);
+            if ($this->inheritsRecordProperty($symbol, $param->name)) {
+                // record B(int X, int Y) : A(X): X is the base record's property.
+                $symbol->hasConstructor = true;
+                $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
+                continue;
+            }
             $property = new MemberSymbol('property', $param->name, false, $type, $symbol, visibility: 'public');
             $property->setter = 'init';
             $property->isAutoProperty = true;
@@ -515,6 +525,23 @@ final class Declarator
                 }
             }
         }
+    }
+
+    private function inheritsRecordProperty(TypeSymbol $symbol, string $name): bool
+    {
+        for ($base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null; $base !== null && !$base->external; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+            if ($base->isRecord && ($base->members[$name] ?? null)?->kind === 'property') {
+                return true;
+            }
+            // Not defined yet (a base declared further down): its parameters are known from its declaration.
+            foreach ($this->recordParamNames[$base->fqn] ?? [] as $param) {
+                if ($param === $name) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

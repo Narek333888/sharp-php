@@ -61,7 +61,9 @@ use SharpPhp\Syntax\Parameter;
 use SharpPhp\Syntax\Pattern;
 use SharpPhp\Syntax\PredefinedTypeExpr;
 use SharpPhp\Syntax\PropertyDecl;
+use SharpPhp\Syntax\RangeExpr;
 use SharpPhp\Syntax\ReturnStmt;
+use SharpPhp\Syntax\SpreadExpr;
 use SharpPhp\Syntax\Stmt;
 use SharpPhp\Syntax\SwitchArm;
 use SharpPhp\Syntax\SwitchExpr;
@@ -414,6 +416,51 @@ final class Parser
     }
 
     /**
+     * A primary constructor as what it stands for: a constructor, and a private field for each parameter that the
+     * members use (field and property initializers see the parameter itself).
+     *
+     * @param list<Parameter> $params
+     * @param list<Argument>|null $baseArgs
+     * @param list<Node> $members
+     * @return list<Node>
+     */
+    private function primaryConstructor(string $type, array $params, ?array $baseArgs, array $members, Token $at): array
+    {
+        $declared = [];
+        $bodies = [];
+        foreach ($members as $member) {
+            if ($member instanceof MethodDecl && $member->kind === 'constructor') {
+                throw $this->error("A constructor declared in a type with parameter list must have 'this' constructor initializer.", $at, 'SP8862');
+            }
+            foreach ($member instanceof FieldDecl ? $member->declarators : [$member] as $declaration) {
+                $declared[] = $declaration->name ?? '';
+            }
+            // Everything but the initializers.
+            if ($member instanceof MethodDecl) {
+                $bodies[] = $member;
+            } elseif ($member instanceof PropertyDecl) {
+                $bodies[] = $member->exprBody;
+                array_push($bodies, ...$member->accessors);
+            }
+        }
+        $fields = [];
+        $assignments = [];
+        foreach ($params as $param) {
+            $used = array_filter($bodies, static fn (?Node $body): bool => $body !== null && NodeFinder::contains($body, static fn (Node $n): bool => $n instanceof NameExpr && $n->name === $param->name, true));
+            if ($used === [] || in_array($param->name, $declared, true)) {
+                continue;
+            }
+            $fieldType = $param->type ?? throw new \LogicException('Parameters are typed');
+            $fields[] = (new FieldDecl(['private'], $fieldType, [(new VarDeclarator($param->name, null))->at($param)], false))->at($param);
+            $target = (new MemberAccessExpr((new ThisExpr())->at($param), $param->name, false, []))->at($param);
+            $assignments[] = (new ExprStmt((new AssignExpr('=', $target, (new NameExpr($param->name, []))->at($param)))->at($param)))->at($param);
+        }
+        $constructor = new MethodDecl(['public'], null, $type, [], $params, (new Block($assignments))->at($at), null, 'constructor', $baseArgs !== null ? 'base' : null, $baseArgs ?? [], []);
+
+        return [...$fields, $constructor->at($at)];
+    }
+
+    /**
      * One type declaration (attributes skipped): its modifiers, then a class, struct, interface, enum, record (record
      * class) or delegate, with type parameters (in/out only on interfaces), a record's positional parameters, the base
      * list, where constraints and the body. Members of extension blocks and local functions become members of the type.
@@ -447,13 +494,16 @@ final class Parser
         $variance = [];
         $typeParams = $this->check('<') ? $this->parseTypeParameterList($kind === 'interface', $variance) : [];
         $recordParams = $kind === 'record' && $this->check('(') ? $this->parseParameterList() : [];
+        // class Service(IRepo repo): a primary constructor.
+        $primary = in_array($kind, ['class', 'struct'], true) && $this->check('(') ? $this->parseParameterList() : null;
+        $baseArgs = null;
 
         $baseTypes = [];
         if ($this->accept(':')) {
             do {
                 $baseTypes[] = $this->parseType();
-                if ($this->check('(')) {
-                    throw $this->error('Passing arguments to a base record is not supported', $this->current(), 'SP1010');
+                if ($this->check('(') && count($baseTypes) === 1 && ($kind === 'record' || $primary !== null)) {
+                    $baseArgs = $this->parseArgumentList(); // record B(int X) : A(X), class B(int x) : A(x)
                 }
             } while ($this->accept(','));
         }
@@ -463,8 +513,8 @@ final class Parser
         $enumMembers = [];
         if ($kind === 'enum') {
             $enumMembers = $this->parseEnumBody();
-        } elseif ($kind === 'record' && $this->accept(';')) {
-            // positional record without body
+        } elseif (($kind === 'record' || $primary !== null) && $this->accept(';')) {
+            // positional record, or a class with a primary constructor, without body
         } else {
             $this->expect('{');
             while (!$this->check('}') && !$this->atEnd()) {
@@ -480,7 +530,11 @@ final class Parser
             $this->accept(';');
         }
 
-        return (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance))->at($start);
+        if ($primary !== null) {
+            $members = [...$this->primaryConstructor($name, $primary, $baseArgs, $members, $start), ...$members];
+        }
+
+        return (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance, $kind === 'record' ? $baseArgs : null))->at($start);
     }
 
     /**
@@ -1602,7 +1656,7 @@ final class Parser
         if ($operator !== null) {
             $opToken = $this->current();
             $this->advance();
-            if ($operator === '>>=') {
+            for ($i = 2; $i < strlen($operator) && str_starts_with($operator, '>>'); $i++) {
                 $this->advance();
             }
             $value = $this->parseExpression();
@@ -1624,6 +1678,9 @@ final class Parser
         }
         if ($token->value === '>' && $this->peek(1)->is('>=') && $token->touches($this->peek(1))) {
             return '>>=';
+        }
+        if ($token->value === '>' && $this->peek(1)->is('>') && $token->touches($this->peek(1)) && $this->peek(2)->is('>=') && $this->peek(1)->touches($this->peek(2))) {
+            return '>>>=';
         }
 
         return null;
@@ -1664,6 +1721,17 @@ final class Parser
         }
 
         return false;
+    }
+
+    /** delegate (int x) { ... }: a lambda; without a parameter list it takes whatever the delegate passes. */
+    private function parseAnonymousMethod(Token $start, bool $isAsync): LambdaExpr
+    {
+        $this->expect('delegate');
+        $anyParameters = !$this->check('(');
+        $params = $anyParameters ? [] : $this->parseParameterList();
+        $body = $this->inAsyncContext($isAsync, fn (): Block => $this->parseBlock());
+
+        return (new LambdaExpr($params, $body, false, $isAsync, $anyParameters))->at($start);
     }
 
     /**
@@ -1778,7 +1846,7 @@ final class Parser
             }
 
             $this->advance();
-            if ($operator === '>>') {
+            for ($i = 1; $i < strlen($operator) && str_starts_with($operator, '>>'); $i++) {
                 $this->advance();
             }
             $right = $this->parseBinary($level + 1);
@@ -1804,7 +1872,10 @@ final class Parser
         }
 
         $isShiftRight = $value === '>' && $this->peek(1)->is('>') && $token->touches($this->peek(1));
-        $isShiftAssign = $value === '>' && $this->peek(1)->is('>=') && $token->touches($this->peek(1));
+        $isUnsignedShift = $isShiftRight && $this->peek(2)->is('>') && $this->peek(1)->touches($this->peek(2));
+        // ">>=" and ">>>=" are assignments.
+        $isShiftAssign = $value === '>' && (($this->peek(1)->is('>=') && $token->touches($this->peek(1)))
+            || ($isShiftRight && $this->peek(2)->is('>=') && $this->peek(1)->touches($this->peek(2))));
 
         return match ($level) {
             0 => $value === '||' ? $value : null,
@@ -1814,7 +1885,7 @@ final class Parser
             4 => $value === '&' ? $value : null,
             5 => in_array($value, ['==', '!='], true) ? $value : null,
             6 => in_array($value, ['<', '<=', '>='], true) || ($value === '>' && !$isShiftRight && !$isShiftAssign) ? $value : null,
-            7 => $value === '<<' ? $value : ($isShiftRight ? '>>' : null),
+            7 => $value === '<<' ? $value : ($isShiftRight && !$isShiftAssign ? ($isUnsignedShift ? '>>>' : '>>') : null),
             8 => in_array($value, ['+', '-'], true) ? $value : null,
             9 => in_array($value, ['*', '/', '%'], true) ? $value : null,
             default => null,
@@ -1896,6 +1967,11 @@ final class Parser
 
                 return (new CastExpr($type, $this->parseUnary()))->at($token);
             }
+        }
+        if ($token->isIdentifier('async') && $this->peek(1)->is('delegate')) {
+            $this->advance();
+
+            return $this->parsePostfix($this->parseAnonymousMethod($token, true));
         }
         if ($token->isIdentifier('await') && $this->startsAwaitOperand($this->peek(1))) {
             if (!$this->inAsync) {
@@ -2048,10 +2124,8 @@ final class Parser
                     $this->advance();
                     $elements = [];
                     while (!$this->check(']')) {
-                        if ($this->check('..')) {
-                            throw $this->error('Spread elements are not supported', $this->current(), 'SP1010');
-                        }
-                        $elements[] = $this->parseExpression();
+                        $spread = $this->accept('..');
+                        $elements[] = $spread !== null ? (new SpreadExpr($this->parseExpression()))->at($spread) : $this->parseExpression();
                         if (!$this->accept(',')) {
                             break;
                         }
@@ -2129,10 +2203,46 @@ final class Parser
         }
 
         if ($token->value === 'delegate') {
-            throw $this->error('Anonymous methods are not supported; use a lambda instead', $token, 'SP1010');
+            return $this->parseAnonymousMethod($token, false);
         }
 
         throw $this->error("Invalid expression term '{$token->text()}'", $token, 'SP1003');
+    }
+
+    /**
+     * The indexes of an element access, after "[": expressions, ^n from the end and ranges (1..^1).
+     *
+     * @return list<Expr>
+     */
+    private function parseIndexes(): array
+    {
+        $indexes = [];
+        while (!$this->check(']')) {
+            $token = $this->current();
+            $start = $this->check('..') ? null : $this->parseIndex();
+            if ($this->accept('..') !== null) {
+                $end = $this->check(']') || $this->check(',') ? null : $this->parseIndex();
+                $indexes[] = (new RangeExpr($start, $end))->at($token);
+            } elseif ($start !== null) {
+                $indexes[] = $start;
+            }
+            if (!$this->accept(',')) {
+                break;
+            }
+        }
+        $this->expect(']');
+
+        return $indexes;
+    }
+
+    private function parseIndex(): Expr
+    {
+        $token = $this->current();
+        if ($this->accept('^') !== null) {
+            return (new UnaryExpr('^', $this->parseUnary(), false))->at($token);
+        }
+
+        return $this->parseExpression();
     }
 
     /**
@@ -2161,13 +2271,13 @@ final class Parser
                     break;
                 case '[':
                     $this->advance();
-                    $expr = (new ElementAccessExpr($expr, $this->parseExpressionList(']'), false))->at($token);
+                    $expr = (new ElementAccessExpr($expr, $this->parseIndexes(), false))->at($token);
                     break;
                 case '?':
                     if ($this->peek(1)->is('[') && $token->touches($this->peek(1))) {
                         $this->advance();
                         $this->advance();
-                        $expr = (new ElementAccessExpr($expr, $this->parseExpressionList(']'), true))->at($token);
+                        $expr = (new ElementAccessExpr($expr, $this->parseIndexes(), true))->at($token);
                         break;
                     }
 

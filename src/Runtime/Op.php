@@ -201,6 +201,64 @@ final class Op
     }
 
     /**
+     * x >>> n: a shift that fills with zeros, in the bits of the left operand's type.
+     *
+     * @internal
+     */
+    public static function unsignedShift(int $value, int $count, string $type): int
+    {
+        if ($type === 'long' || $type === 'ulong') {
+            $count &= 63;
+
+            return $count === 0 ? $value : ($value >> $count) & (PHP_INT_MAX >> ($count - 1));
+        }
+        $shifted = ($value & 0xFFFFFFFF) >> ($count & 31);
+
+        return $type === 'int' && $shifted > 0x7FFFFFFF ? $shifted - 0x100000000 : $shifted;
+    }
+
+    /**
+     * items[^n]: the n-th element from the end of a string, an array or a list.
+     *
+     * @internal
+     */
+    public static function fromEnd(mixed $items, int $n): mixed
+    {
+        if (is_string($items)) {
+            return System\String_::at($items, mb_strlen($items) - $n);
+        }
+        if ($items === null) {
+            throw new System\NullReferenceException();
+        }
+        if (!is_array($items) && !$items instanceof \ArrayAccess) {
+            throw new System\InvalidCastException();
+        }
+
+        return $items[(is_countable($items) ? count($items) : 0) - $n];
+    }
+
+    /**
+     * items[start..end]: the part of a string or an array; a null bound is the beginning or the end.
+     *
+     * @internal
+     */
+    public static function slice(mixed $items, ?int $start, bool $startFromEnd, ?int $end, bool $endFromEnd): mixed
+    {
+        if ($items === null) {
+            throw new System\NullReferenceException();
+        }
+        $text = is_string($items);
+        $length = $text ? mb_strlen($items) : (is_array($items) ? count($items) : 0);
+        $from = $start === null ? 0 : ($startFromEnd ? $length - $start : $start);
+        $to = $end === null ? $length : ($endFromEnd ? $length - $end : $end);
+        if ($from < 0 || $to < $from || $to > $length) {
+            throw new System\ArgumentOutOfRangeException($from < 0 || $from > $length ? 'startIndex' : 'length');
+        }
+
+        return $text ? mb_substr($items, $from, $to - $from) : array_slice(is_array($items) ? $items : [], $from, $to - $from);
+    }
+
+    /**
      * The value for a pattern variable of a struct type (o is Point p): a copy of the struct.
      *
      * @internal
