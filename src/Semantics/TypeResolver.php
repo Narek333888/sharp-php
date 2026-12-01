@@ -121,6 +121,15 @@ final class TypeResolver
             return $this->delegateType($symbol, $args)->withNullable($ref->nullable);
         }
 
+        // Using a generic type without its arguments: C#'s CS0305 (the non-generic types of System.Collections do not exist).
+        $generic = count($symbol->typeParams);
+        $runtimeGeneric = str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\');
+        if ($generic !== count($args) && (!$symbol->external || ($runtimeGeneric && $generic > 0))) {
+            throw $generic > 0
+                ? CompileError::at('SP0305', "Using the generic type '{$symbol->csharpName()}<" . implode(', ', $symbol->typeParams) . ">' requires $generic type arguments", $ctx->file, $ref->line, $ref->column)
+                : CompileError::at('SP0308', "The non-generic type '{$symbol->csharpName()}' cannot be used with type arguments", $ctx->file, $ref->line, $ref->column);
+        }
+
         return Type::class($symbol->fqn, $args, $ref->nullable);
     }
 

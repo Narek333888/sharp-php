@@ -225,19 +225,28 @@ final class String_
     }
 
     /**
-     * text.Trim() removes spaces, tabs, line breaks, \v and \0 from both ends (PHP's trim(): unlike .NET, not \f or
-     * Unicode spaces such as U+00A0). text.Trim(c) removes c; for a non-ASCII c PHP trims each of its UTF-8 bytes,
-     * which can damage other characters at the ends.
+     * text.Trim() removes white space (char.IsWhiteSpace) from both ends; text.Trim('a', 'b') the characters given.
+     *
+     * @param string ...$chars single characters
      */
-    public static function Trim(string $s, ?string $chars = null): string
+    public static function Trim(string $s, string ...$chars): string
     {
-        return self::TrimEnd(self::TrimStart($s, $chars), $chars);
+        return self::trimmedEnd(self::trimmedStart($s, implode('', $chars)), implode('', $chars));
     }
 
-    /** text.TrimStart() / text.TrimStart(c): as Trim(), at the start only. */
-    public static function TrimStart(string $s, ?string $chars = null): string
+    /**
+     * text.TrimStart() / text.TrimStart(c): as Trim(), at the start only.
+     *
+     * @param string ...$chars single characters
+     */
+    public static function TrimStart(string $s, string ...$chars): string
     {
-        if ($chars === null || $chars === '') {
+        return self::trimmedStart($s, implode('', $chars));
+    }
+
+    private static function trimmedStart(string $s, string $chars): string
+    {
+        if ($chars === '') {
             $s = ltrim($s, " \t\n\r\v\f");
 
             return $s === '' || ord($s[0]) < 0x80 ? $s : (preg_replace('/^' . self::WHITE_SPACE . '+/u', '', $s) ?? $s);
@@ -246,10 +255,19 @@ final class String_
         return strlen($chars) === 1 ? ltrim($s, $chars) : (preg_replace('/^' . self::anyOf($chars) . '+/u', '', $s) ?? $s);
     }
 
-    /** text.TrimEnd() / text.TrimEnd(c): as Trim(), at the end only. */
-    public static function TrimEnd(string $s, ?string $chars = null): string
+    /**
+     * text.TrimEnd() / text.TrimEnd(c): as Trim(), at the end only.
+     *
+     * @param string ...$chars single characters
+     */
+    public static function TrimEnd(string $s, string ...$chars): string
     {
-        if ($chars === null || $chars === '') {
+        return self::trimmedEnd($s, implode('', $chars));
+    }
+
+    private static function trimmedEnd(string $s, string $chars): string
+    {
+        if ($chars === '') {
             $s = rtrim($s, " \t\n\r\v\f");
 
             return $s === '' || ord($s[strlen($s) - 1]) < 0x80 ? $s : (preg_replace('/' . self::WHITE_SPACE . '+$/Du', '', $s) ?? $s);

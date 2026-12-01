@@ -184,7 +184,10 @@ final class Op
             $defaults[$class] = $struct;
         }
 
-        return clone $defaults[$class];
+        /** @var T $default */
+        $default = $defaults[$class];
+
+        return clone $default;
     }
 
     /**

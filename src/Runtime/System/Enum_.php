@@ -24,7 +24,15 @@ final class Enum_
      */
     public static function GetNames(?Type $enumType = null, ?string $enumClass = null): array
     {
-        return array_map(static fn (\UnitEnum $case): string => $case->name, self::cases($enumType, $enumClass));
+        $cases = self::cases($enumType, $enumClass);
+        $aliases = self::aliases($enumClass ?? $enumType?->phpClass());
+        $names = [];
+        foreach ($cases as $case) {
+            $names[] = $case->name;
+            array_push($names, ...array_keys($aliases, $case, true));
+        }
+
+        return $names;
     }
 
     /**
@@ -67,7 +75,7 @@ final class Enum_
         } else {
             [$type, $text, $ignore] = [null, $enumTypeOrValue, (bool) $valueOrIgnoreCase];
         }
-        $found = self::match(self::cases($type, $enumClass), $text, $ignore);
+        $found = self::match(self::cases($type, $enumClass), $text, $ignore) ?? self::alias($enumClass ?? $type?->phpClass(), $text, $ignore);
         if ($found === null) {
             throw new ArgumentException("Requested value '$text' was not found.");
         }
@@ -86,7 +94,7 @@ final class Enum_
     public static function TryParse(string $value, mixed &$result, ?string $enumClass = null): bool
     {
         $cases = self::cases(null, $enumClass);
-        $found = self::match($cases, $value, false);
+        $found = self::match($cases, $value, false) ?? self::alias($enumClass, $value, false);
         $result = $found ?? self::find($cases, 0) ?? ($cases[0] ?? null);
 
         return $found !== null;
@@ -131,6 +139,37 @@ final class Enum_
         foreach ($cases as $case) {
             if ($case === $value || (is_string($value) && $case->name === $value)
                 || (is_int($value) && $case instanceof \BackedEnum && $case->value === $value)) {
+                return $case;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Second names of values (A = 1, B = 1), which are constants of the enum.
+     *
+     * @return array<string, \UnitEnum>
+     */
+    private static function aliases(?string $class): array
+    {
+        $aliases = [];
+        if ($class !== null && enum_exists($class)) {
+            foreach ((new \ReflectionEnum($class))->getReflectionConstants() as $constant) {
+                $value = $constant->getValue();
+                if (!$constant->isEnumCase() && $value instanceof \UnitEnum) {
+                    $aliases[$constant->getName()] = $value;
+                }
+            }
+        }
+
+        return $aliases;
+    }
+
+    private static function alias(?string $class, string $text, bool $ignoreCase): ?\UnitEnum
+    {
+        foreach (self::aliases($class) as $name => $case) {
+            if ($ignoreCase ? strcasecmp($name, trim($text)) === 0 : $name === trim($text)) {
                 return $case;
             }
         }

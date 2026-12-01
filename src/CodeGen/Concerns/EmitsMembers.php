@@ -338,6 +338,11 @@ trait EmitsMembers
     private function memberAccess(MemberAccessExpr $e, string $mode): Emitted
     {
         $result = $this->resolveMemberAccess($e, $mode);
+        // (A struct of the project stays a variable where a member of it may be assigned: box.Point.X = 1.)
+        $read = $mode === 'value' || ($mode === 'target' && !$this->isMutableStruct($result->type));
+        if ($read && $result->member !== null && $result->member->isValue() && !$e->nullConditional) {
+            $result = $this->erasedDefault($result->member, $result);
+        }
         $this->recordReference($e, $e->name, $result);
 
         return $result;
@@ -897,12 +902,27 @@ trait EmitsMembers
                 $result = Emitted::value($this->wrap($result, Prec::COALESCE + 1) . ' ?? ' . $this->defaultValue($element)->code, $element, Prec::COALESCE);
             }
         }
+        $result = $this->erasedDefault($member, $result);
         if ($member->phpArrayOf !== null) {
             // rules() returns a PHP array, for Laravel; SharpPHP code gets the Dictionary it declares.
             $result = $this->convertedAtPhpBoundary(Emitted::value($result->code, Type::phpArray()), $result->type);
         }
 
         return $this->valueTypeDefault($member->name, $result, $elementHint);
+    }
+
+    /**
+     * A value of a project class's type parameter T where T is a value type: generic code has no types at run time,
+     * so its default(T) is null, and 0, false or the struct's default here.
+     */
+    private function erasedDefault(MemberSymbol $member, Emitted $result): Emitted
+    {
+        if ($member->owner->external || $member->type->kind !== 'typeparam' || $result->type->kind === 'typeparam'
+            || $result->type->nullable || !$this->isValueType($result->type)) {
+            return $result;
+        }
+
+        return new Emitted($this->wrap($result, Prec::COALESCE + 1) . ' ?? ' . $this->defaultValue($result->type)->code, $result->type, Prec::COALESCE, member: $result->member);
     }
 
     /**
@@ -1325,7 +1345,7 @@ trait EmitsMembers
         $this->model?->reference($this->file, $callee, $callee->name, 'method', $member->type, $member);
 
         // The receiver is the first parameter, so C# code passes the others (a struct by value, unless "this ref").
-        if (!$runtime && ($member->params[0]->modifier ?? null) === null) {
+        if (!$runtime && !in_array($member->params[0]->modifier ?? null, ['ref', 'in', 'out'], true)) {
             $target = $this->copied($target);
         }
         $params = array_slice($member->params, 1);

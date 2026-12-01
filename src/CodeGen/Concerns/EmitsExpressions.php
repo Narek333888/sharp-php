@@ -166,6 +166,9 @@ trait EmitsExpressions
         $first = null;
         for ($node = $e; $node instanceof MemberAccessExpr || $node instanceof InvocationExpr || $node instanceof ElementAccessExpr;
             $node = $node instanceof InvocationExpr ? $node->callee : $node->target) {
+            if ($node->parenthesized && $links !== []) {
+                break; // (a?.b).c: the chain ends at the parenthesis
+            }
             $links[] = $node;
             if (!$node instanceof InvocationExpr && $node->nullConditional) {
                 $first = count($links) - 1;
@@ -1393,7 +1396,7 @@ trait EmitsExpressions
             $e instanceof ElementAccessExpr => $this->elementAccess($e, true),
             default => null,
         };
-        if ($e instanceof MemberAccessExpr && $result !== null && $this->memberReceiver !== null) {
+        if ($e instanceof MemberAccessExpr && $this->memberReceiver !== null) {
             $this->requireStructVariable($e, $this->memberReceiver);
         }
         if ($result?->member?->extensionProperty !== null) {

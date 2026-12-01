@@ -2040,6 +2040,7 @@ final class Parser
                         throw $this->error('Tuples are not supported; use a record or a class instead', $token, 'SP1010');
                     }
                     $this->expect(')');
+                    $expr->parenthesized = true;
 
                     return $expr;
                 }

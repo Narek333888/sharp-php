@@ -303,3 +303,39 @@ impl-ok-interface-in-namespace	compiles	Console.WriteLine(1);	interface BaseRepo
 impl-ok-nullable-generic	compiles	Console.WriteLine(1);	interface BaseRepository<T> { public List<T> GetAll(); public T GetItem(int id); public void Add(T item); public bool Delete(T item); } interface IA { void Add(int item); } interface IP { int Count { get; } } interface IP2 { int Count { get; set; } } interface INg<T> { T? Find(); } class C : INg<string> { public string? Find() => null; }
 impl-ok-nullable-value-generic	compiles	Console.WriteLine(1);	interface BaseRepository<T> { public List<T> GetAll(); public T GetItem(int id); public void Add(T item); public bool Delete(T item); } interface IA { void Add(int item); } interface IP { int Count { get; } } interface IP2 { int Count { get; set; } } interface INv<T> where T : struct { T? Find(); } class C : INv<int> { public int? Find() => null; }
 impl-set-vs-init	SP8854	Console.WriteLine(1);	interface BaseRepository<T> { public List<T> GetAll(); public T GetItem(int id); public void Add(T item); public bool Delete(T item); } interface IA { void Add(int item); } interface IP { int Count { get; } } interface IP2 { int Count { get; set; } } interface II2 { int X { get; set; } } class C : II2 { public int X { get; init; } }
+structs-s-prop-mutate	SP1612	var h = new H(); h.F.X = 5;	struct P { public int X; } class H { public P F { get; set; } }
+structs-s-list-mutate	SP1612	var l = new List<P> { new P() }; l[0].X = 5;	struct P { public int X; }
+structs-s-foreach-modify	SP1654	foreach (var p in new List<P> { new P() }) { p.X = 3; }	struct P { public int X; }
+structs-s-method-return-modify	SP1612	F().X = 3; static P F() { return new P(); }	struct P { public int X; }
+structs-s-own-prop-modify	SP1612	new H().M();	struct P { public int X; } class H { P F { get; set; } public void M() { F.X = 3; } }
+structs-s-dictval	SP1612	var d = new Dictionary<string, P> { ["a"] = new P { X = 1 } }; foreach (var kv in d) { var v = kv.Value; v.X = 7; } foreach (var v2 in d.Values) { var w = v2; w.X = 8; } Console.WriteLine(d["a"].X); d["a"].X = 3;	struct P { public int X; }
+gaps1202-hex-empty	SP1013	int v = 0x; Console.WriteLine(v);	
+gaps1202-dec-big	SP1021	var v = 99999999999999999999; Console.WriteLine(v);	
+gaps1202-esc-U-short	SP1009	Console.WriteLine("\U0041");	
+gaps1202-esc-U-bad	SP1009	Console.WriteLine("\UFFFFFFFF");	
+gaps1202-lambda-mixed	SP0748	Func<int, int, int> f = (a, int b) => a + b; Console.WriteLine(f(1, 2));	
+gaps1202-iequatable-missing	SP0535	Console.WriteLine(1);	class A : IEquatable<A> { }
+gaps1202-icomparable-missing	SP0535	Console.WriteLine(1);	class A : IComparable<A> { }
+gaps1202-circular-base	SP0146	Console.WriteLine(1);	class A : B {} class B : A {}
+gaps1202-circular-self	SP0146	Console.WriteLine(1);	class A : A {}
+gaps1202-circular-iface	SP0529	Console.WriteLine(1);	interface A : B {} interface B : A {}
+gaps1202-cast-bool-int	SP0030	var b = (bool)1;	
+gaps1202-cast-int-bool	SP0030	var b = (int)true;	
+gaps1202-cast-var-bool	SP0030	int n = 1; bool b = (bool)n;	
+gaps1202-static-event-outside	SP0070	Pub.Changed = null;	static class Pub { public static event Action Changed; public static void R() { Changed?.Invoke(); } }
+gaps1202-longlength	SP0266	int x = new int[3].LongLength;	
+gaps1202-finally-return	SP0157	Console.WriteLine(F());static int F() { try { return 1; } finally { return 2; } }	
+gaps1202-finally-break	SP0157	while (true) { try { } finally { break; } }	
+gaps1202-constraint-nested	SP0452	var l = new List<Box<int>>();	class Box<T> where T : class { }
+gaps1202-raw-generic	SP0305	Console.WriteLine(1);	class R<T> { } class U { R r; }
+gaps1202-ts-mul-bad	SP0019	var t = TimeSpan.Zero * TimeSpan.Zero;	
+gaps1202-foreach-bad-type	SP0030	foreach (string s in new[] { 1, 2 }) { }	
+gaps1202-switch-unassigned	SP0165	int k = 2; switch (k) { case 1: int x = 1; Console.WriteLine(x); break; case 2: Console.WriteLine(x); break; }	
+gaps1202-cast-string-int	SP0030	var x = (int)"5";	
+gaps1202-cast-enum-bool	SP0030	var x = (bool)DayOfWeek.Monday;	
+gaps1202-circular-generic	SP0146	Console.WriteLine(1);	class A<T> : B<T> { } class B<T> : A<T> { }
+gaps1202-circular-3	SP0146	Console.WriteLine(1);	class A : C { } class B : A { } class C : B { }
+gaps1202-raw-generic-new	SP0305	var r = new R();	class R<T> { }
+gaps1202-raw-generic-base	SP0305	Console.WriteLine(1);	class R<T> { } class S : R { }
+gaps1202-raw-list	SP0305	List l = null;	
+gaps1202-nongeneric-args	SP0308	A<int> a = null;	class A { }

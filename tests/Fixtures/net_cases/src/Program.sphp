@@ -1,0 +1,1879 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // structs-s-local
+        public static void Run()
+        {
+var a = new P { X = 1 }; var b = a; b.X = 2; Console.WriteLine(a.X + " " + b.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // structs-s-arg
+        public static void Run()
+        {
+var a = new P { X = 1 }; F(a); Console.WriteLine(a.X); static void F(P p) { p.X = 7; }
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // structs-s-ref
+        public static void Run()
+        {
+var a = new P { X = 1 }; F(ref a); Console.WriteLine(a.X); static void F(ref P p) { p.X = 7; }
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // structs-s-return
+        public static void Run()
+        {
+var h = new H(); var p = h.Get(); p.X = 5; Console.WriteLine(h.F.X + " " + p.X);
+        }
+    }
+struct P { public int X; } class H { public P F; public P Get() { return F; } }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // structs-s-field
+        public static void Run()
+        {
+var h = new H(); var p = h.F; p.X = 5; h.F.X = 6; Console.WriteLine(h.F.X + " " + p.X); h.F = p; p.X = 9; Console.WriteLine(h.F.X);
+        }
+    }
+struct P { public int X; } class H { public P F; }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // structs-s-prop
+        public static void Run()
+        {
+var h = new H { F = new P { X = 1 } }; var p = h.F; p.X = 5; Console.WriteLine(h.F.X); h.F = p; p.X = 8; Console.WriteLine(h.F.X);
+        }
+    }
+struct P { public int X; } class H { public P F { get; set; } }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // structs-s-array
+        public static void Run()
+        {
+var a = new[] { new P { X = 1 } }; var b = a[0]; b.X = 9; a[0].X += 1; Console.WriteLine(a[0].X + " " + b.X); a[0] = b; b.X = 3; Console.WriteLine(a[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // structs-s-list
+        public static void Run()
+        {
+var l = new List<P>(); var p = new P { X = 1 }; l.Add(p); p.X = 2; l.Add(p); var q = l[0]; q.X = 50; Console.WriteLine(l[0].X + " " + l[1].X); l[0] = q; q.X = 1; Console.WriteLine(l[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // structs-s-dict
+        public static void Run()
+        {
+var d = new Dictionary<string, P>(); var p = new P { X = 1 }; d["a"] = p; p.X = 2; Console.WriteLine(d["a"].X); var q = d["a"]; q.X = 9; Console.WriteLine(d["a"].X); P o; d.TryGetValue("a", out o); o.X = 4; Console.WriteLine(d["a"].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // structs-s-foreach
+        public static void Run()
+        {
+var l = new List<P> { new P { X = 1 } }; foreach (var p in l) { var q = p; q.X = 5; Console.WriteLine(q.X); } Console.WriteLine(l[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // structs-s-linq
+        public static void Run()
+        {
+var l = new[] { new P { X = 1 }, new P { X = 2 } }; var f = l.First(); f.X = 9; var m = l.Where(p => p.X > 1).ToList(); var z = m[0]; z.X = 7; Console.WriteLine(l[0].X + " " + l[1].X + " " + m[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // structs-s-method
+        public static void Run()
+        {
+var p = new P { X = 1 }; p.Inc(); p.Inc(); Console.WriteLine(p.X); var q = p; q.Inc(); Console.WriteLine(p.X + " " + q.X);
+        }
+    }
+struct P { public int X; public void Inc() { X++; } }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // structs-s-this
+        public static void Run()
+        {
+var p = new P { X = 1 }; var q = p.Copy(); q.X = 5; Console.WriteLine(p.X + " " + q.X);
+        }
+    }
+struct P { public int X; public P Copy() { return this; } }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // structs-s-this-assign
+        public static void Run()
+        {
+var p = new P { X = 1 }; p.Reset(); Console.WriteLine(p.X);
+        }
+    }
+struct P { public int X; public void Reset() { this = new P { X = 42 }; } }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // structs-s-nested
+        public static void Run()
+        {
+var a = new O { I = new P { X = 1 } }; var b = a; b.I.X = 2; Console.WriteLine(a.I.X + " " + b.I.X);
+        }
+    }
+struct P { public int X; } struct O { public P I; }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // structs-s-lambda
+        public static void Run()
+        {
+var p = new P { X = 1 }; Action f = () => { p.X++; }; f(); f(); Console.WriteLine(p.X); Func<P, int> g = q => { q.X = 100; return q.X; }; Console.WriteLine(g(p) + " " + p.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // structs-s-box
+        public static void Run()
+        {
+var p = new P { X = 1 }; object o = p; p.X = 2; Console.WriteLine(((P)o).X + " " + p.X); var q = (P)o; q.X = 3; Console.WriteLine(((P)o).X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // structs-s-nullable
+        public static void Run()
+        {
+P? n = new P { X = 1 }; var v = n.Value; v.X = 5; Console.WriteLine(n.Value.X + " " + v.X); P? m = n; Console.WriteLine(m.HasValue);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // structs-s-ternary
+        public static void Run()
+        {
+var a = new P { X = 1 }; var b = new P { X = 2 }; var c = true ? a : b; c.X = 9; Console.WriteLine(a.X + " " + c.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // structs-s-params
+        public static void Run()
+        {
+var a = new P { X = 1 }; var arr = new[] { a, a }; arr[0].X = 5; Console.WriteLine(a.X + " " + arr[1].X); var t = new List<P> { a }; a.X = 8; Console.WriteLine(t[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // structs-s-ctor-field
+        public static void Run()
+        {
+var p = new P(1); var w = new W(p); p.X = 5; Console.WriteLine(w.P.X);
+        }
+    }
+struct P { public int X; public P(int x) { X = x; } } class W { public P P; public W(P p) { P = p; } }
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // structs-s-default
+        public static void Run()
+        {
+var a = default(P); P b = new P(); P c = default; a.X = 1; b.X = 2; Console.WriteLine(a.X + " " + b.X + " " + c.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // structs-s-equals
+        public static void Run()
+        {
+var a = new P { X = 1 }; var b = a; Console.WriteLine(a.Equals(b)); b.X = 2; Console.WriteLine(a.Equals(b));
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // structs-s-chain
+        public static void Run()
+        {
+P a, b; a = b = new P { X = 1 }; a.X = 5; Console.WriteLine(a.X + " " + b.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // structs-s-switch
+        public static void Run()
+        {
+var a = new P { X = 1 }; var c = 1 switch { 1 => a, _ => default(P) }; c.X = 3; Console.WriteLine(a.X + " " + c.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // structs-s-out
+        public static void Run()
+        {
+P p; F(out p); var q = p; q.X = 2; Console.WriteLine(p.X); static void F(out P o) { o = new P { X = 1 }; }
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // structs-s-queue
+        public static void Run()
+        {
+var s = new Stack<P>(); var p = new P { X = 1 }; s.Push(p); p.X = 5; var t = s.Peek(); t.X = 7; Console.WriteLine(s.Peek().X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // structs-s-record-field
+        public static void Run()
+        {
+var r = new R(new P { X = 1 }); var p = r.P; p.X = 2; Console.WriteLine(r.P.X);
+        }
+    }
+struct P { public int X; } record R(P P);
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // structs-s-yield
+        public static void Run()
+        {
+var p = default(P); foreach (var q in G()) { p = q; p.X = 10; } Console.WriteLine(p.X); static IEnumerable<P> G() { var a = new P { X = 1 }; yield return a; a.X = 2; yield return a; }
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // structs-s-swap
+        public static void Run()
+        {
+var a = new P { X = 1 }; var b = new P { X = 2 }; var t = a; a = b; b = t; a.X = 20; Console.WriteLine(a.X + " " + b.X + " " + t.X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // structs-s-prop-call
+        public static void Run()
+        {
+var h = new H(); h.F.Inc(); Console.WriteLine(h.F.X); h.G.Inc(); Console.WriteLine(h.G.X); var l = new List<P> { new P() }; l[0].Inc(); Console.WriteLine(l[0].X); var a = new P[1]; a[0].Inc(); Console.WriteLine(a[0].X);
+        }
+    }
+struct P { public int X; public void Inc() { X++; } } class H { public P F { get; set; } public P G; }
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // structs-s-static-field
+        public static void Run()
+        {
+H.F.X = 3; var p = H.F; p.X = 4; Console.WriteLine(H.F.X); H.F.Inc(); Console.WriteLine(H.F.X);
+        }
+    }
+struct P { public int X; public void Inc() { X++; } } static class H { public static P F; }
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // structs-s-ctor
+        public static void Run()
+        {
+var p = new P(3); Console.WriteLine(p.X + " " + p.Y + " " + new P().Y);
+        }
+    }
+struct P { public int X; public string Y; public P(int x) { X = x; Y = "s"; } }
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // structs-s-nested-default
+        public static void Run()
+        {
+var o = new O(); o.I.X = 4; var arr = new O[2]; arr[1].I.X = 8; Console.WriteLine(o.I.X + " " + arr[0].I.X + " " + arr[1].I.X + " " + default(O).I.X);
+        }
+    }
+struct P { public int X; } struct O { public P I; public DateTime D; }
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // structs-s-dt-field
+        public static void Run()
+        {
+Console.WriteLine(new H().D.Year + " " + new H().T.Ticks + " " + new H().G);
+        }
+    }
+class H { public DateTime D; public TimeSpan T { get; set; } public Guid G; }
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // structs-s-pattern
+        public static void Run()
+        {
+object o = new P { X = 1 }; if (o is P q) { q.X = 9; } Console.WriteLine(((P)o).X); var r = o switch { P s => s.X, _ => 0 }; Console.WriteLine(r);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // structs-s-ext
+        public static void Run()
+        {
+var p = new P { X = 1 }; p.Bump(); Console.WriteLine(p.X);
+        }
+    }
+struct P { public int X; } static class E { public static void Bump(this P p) { p.X++; } }
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // structs-s-generic-box
+        public static void Run()
+        {
+var b = new Box<P>(); var p = new P { X = 1 }; b.Set(p); p.X = 2; Console.WriteLine(b.Get().X); var q = b.Get(); q.X = 5; Console.WriteLine(b.Get().X);
+        }
+    }
+struct P { public int X; } class Box<T> { T v; public void Set(T x) { v = x; } public T Get() { return v; } }
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // structs-s-iface
+        public static void Run()
+        {
+IInc i = new P { X = 1 }; i.Inc(); Console.WriteLine(i.Get()); P p = new P { X = 1 }; IInc j = p; j.Inc(); Console.WriteLine(p.X + " " + j.Get());
+        }
+    }
+interface IInc { void Inc(); int Get(); } struct P : IInc { public int X; public void Inc() { X++; } public int Get() { return X; } }
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // structs-s-readonly
+        public static void Run()
+        {
+var a = new P(1); var b = a; Console.WriteLine(b.X + " " + a.Equals(b));
+        }
+    }
+readonly struct P { public int X { get; } public P(int x) { X = x; } }
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // structs-s-with
+        public static void Run()
+        {
+var a = new P { X = 1, Y = 2 }; var b = a with { X = 5 }; Console.WriteLine(a.X + " " + b.X + " " + b.Y);
+        }
+    }
+struct P { public int X; public int Y; }
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // structs-s-toarray
+        public static void Run()
+        {
+var l = new List<P> { new P { X = 1 } }; var a = l.ToArray(); a[0].X = 9; Console.WriteLine(l[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // structs-s-arrclone
+        public static void Run()
+        {
+var l = new[] { new P { X = 1 } }; var a = (P[])l.Clone(); a[0].X = 9; Console.WriteLine(l[0].X); var b = l.Select(p => p).ToArray(); b[0].X = 4; Console.WriteLine(l[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // structs-s-lambda-mutate
+        public static void Run()
+        {
+var l = new List<P> { new P { X = 1 } }; l.ForEach(p => { p.X = 100; }); Console.WriteLine(l[0].X); var t = l.Select(p => { p.X++; return p.X; }).First(); Console.WriteLine(t + " " + l[0].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // structs-s-tostring
+        public static void Run()
+        {
+Console.WriteLine(new P { X = 1 }); Console.WriteLine($"{new P { X = 2 }}");
+        }
+    }
+struct P { public int X; public override string ToString() { return "P" + X; } }
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // structs-s-compound
+        public static void Run()
+        {
+var a = new P[2]; a[0].X += 5; a[0].X++; a[1] = a[0]; a[1].X--; Console.WriteLine(a[0].X + " " + a[1].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // structs-s-async
+        public static async Task Run()
+        {
+Console.WriteLine(await T.Run());
+        }
+    }
+struct P { public int X; } static class T { static async Task<P> G(P p) { await Task.Delay(1); p.X = 9; return p; } public static async Task<string> Run() { var p = new P { X = 1 }; var q = await G(p); return p.X + " " + q.X; } }
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // gaps1202-await-interp
+        public static async Task Run()
+        {
+Console.WriteLine(await T.Run());
+        }
+    }
+static class T { static async Task<string> G() { await Task.Delay(1); return "x"; } public static async Task<string> Run() { return $"<{await G()}>"; } }
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // gaps1202-is-int-cond
+        public static void Run()
+        {
+object x = 5; int a = 1, b = 2; Console.WriteLine(x is int ? a : b); Console.WriteLine(x is string ? a : b);
+        }
+    }
+
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // gaps1202-if-else-directive
+        public static void Run()
+        {
+int v = 0;
+#if FOO
+v = 1;
+#else
+v = 2;
+#endif
+Console.WriteLine(v);
+        }
+    }
+
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // gaps1202-prop-typeof
+        public static void Run()
+        {
+Console.WriteLine(new A().T.Name);
+        }
+    }
+class A { public Type T { get; set; } = typeof(A); }
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // gaps1202-prop-default-enum
+        public static void Run()
+        {
+Console.WriteLine(new A().C);
+        }
+    }
+enum Col { Red, Green } class A { public Col C { get; set; } = default(Col); }
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // gaps1202-field-const-concat
+        public static void Run()
+        {
+Console.WriteLine(new A().S + new A().F);
+        }
+    }
+class A { const double Pi = 3.5; public string S { get; set; } = "v" + Pi; public string F = "w" + Pi; }
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // gaps1202-enum-expr
+        public static void Run()
+        {
+Console.WriteLine((int)E.B + " " + E.C);
+        }
+    }
+enum E { A = 1, B = A * 2, C = A + B }
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // gaps1202-enum-alias
+        public static void Run()
+        {
+Console.WriteLine(E.A == E.B); Console.WriteLine((int)E.B); Console.WriteLine(E.C);
+        }
+    }
+enum E { A = 1, B = 1, C }
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // gaps1202-static-string-accessor
+        public static void Run()
+        {
+Console.WriteLine(P.N == null); P.N = "q"; Console.WriteLine(P.N);
+        }
+    }
+static class P { static string n; public static string N { get { return n; } set { n = value; } } }
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // gaps1202-interp-int
+        public static void Run()
+        {
+int n = 5; string s = $"{n}"; Console.WriteLine(s); object o = 3; string t = $"{o}"; Console.WriteLine(t);
+        }
+    }
+
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // gaps1202-struct-array
+        public static void Run()
+        {
+var a = new Pt[3]; a[0].X = 5; Console.WriteLine(a[0].X + " " + a[1].X + " " + a[2].X);
+        }
+    }
+struct Pt { public int X; }
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // gaps1202-cond-float
+        public static void Run()
+        {
+bool c = true; int n = 2; var v = c ? 1.5f : n; Console.WriteLine(v.GetType().Name); int x = 3; var w = c ? (int?)x : null; Console.WriteLine(w);
+        }
+    }
+
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // gaps1202-cond-nullable-double
+        public static void Run()
+        {
+bool c = false; int x = 3; var v = c ? (double?)null : 1.5; Console.WriteLine(v);
+        }
+    }
+
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // gaps1202-longlength-ok
+        public static void Run()
+        {
+long x = new int[3].LongLength; Console.WriteLine(x);
+        }
+    }
+
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // gaps1202-str-index-range
+        public static void Run()
+        {
+string s = "abc"; try { Console.WriteLine(s[5]); } catch (IndexOutOfRangeException) { Console.WriteLine("ioor"); } int i = -1; try { Console.WriteLine(s[i]); } catch (IndexOutOfRangeException) { Console.WriteLine("ioor2"); } Console.WriteLine(s[2]);
+        }
+    }
+
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // gaps1202-switchexpr-assign
+        public static void Run()
+        {
+int total = 0; int i = 3; var r = G() switch { 1 => total += i, 2 => total += 2 * i, _ => 0 }; Console.WriteLine(total + " " + r); static int G() { return 2; }
+        }
+    }
+
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // gaps1202-switchexpr-assign2
+        public static void Run()
+        {
+int total = 0; object o = "x"; var r = o.ToString() switch { "x" => total = 5, _ => total = 7 }; Console.WriteLine(total + " " + r);
+        }
+    }
+
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // gaps1202-switch-char-int
+        public static void Run()
+        {
+int n = 97; switch (n) { case 'a': Console.WriteLine("a"); break; default: Console.WriteLine("no"); break; }
+        }
+    }
+
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // gaps1202-switch-scope
+        public static void Run()
+        {
+int k = 2; switch (k) { case 1: int x = 1; Console.WriteLine(x); break; case 2: x = 2; Console.WriteLine(x); break; }
+        }
+    }
+
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // gaps1202-foreach-convert
+        public static void Run()
+        {
+double[] d = { 1.9, 2.1 }; foreach (int x in d) Console.WriteLine(x);
+        }
+    }
+
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // gaps1202-foreach-convert-obj
+        public static void Run()
+        {
+object[] d = { "a", "b" }; foreach (string x in d) Console.WriteLine(x.Length); try { foreach (int x in new object[] { "z" }) Console.WriteLine(x); } catch (InvalidCastException) { Console.WriteLine("ice"); }
+        }
+    }
+
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // gaps1202-paren-nullcond
+        public static void Run()
+        {
+string s = null; Console.WriteLine((s?.Length).HasValue); Console.WriteLine(s?.Length.ToString() == null); 
+        }
+    }
+
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // gaps1202-math-abs-min
+        public static void Run()
+        {
+try { Console.WriteLine(Math.Abs(int.MinValue)); } catch (OverflowException e) { Console.WriteLine(e.Message); } try { Console.WriteLine(Math.Abs(long.MinValue)); } catch (OverflowException) { Console.WriteLine("ov"); }
+        }
+    }
+
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // gaps1202-math-cbrt
+        public static void Run()
+        {
+Console.WriteLine(Math.Cbrt(64)); Console.WriteLine(Math.Cbrt(-27)); Console.WriteLine(Math.Cbrt(2)); Console.WriteLine(Math.Log(8, -2)); Console.WriteLine(Math.Log(8, 2)); Console.WriteLine(Math.Log(8, 0)); Console.WriteLine(Math.Log(8, 1));
+        }
+    }
+
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // gaps1202-dt-truncate
+        public static void Run()
+        {
+var d = new DateTime(2024, 1, 1); Console.WriteLine(d.AddMilliseconds(0.00019).Ticks - d.Ticks); Console.WriteLine(d.AddSeconds(0.00000019).Ticks - d.Ticks); Console.WriteLine(TimeSpan.FromMilliseconds(0.00019).Ticks); Console.WriteLine(TimeSpan.FromSeconds(1.23456789).Ticks);
+        }
+    }
+
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // gaps1202-ts-multiply
+        public static void Run()
+        {
+Console.WriteLine(new TimeSpan(5).Multiply(0.5).Ticks); Console.WriteLine(new TimeSpan(3).Multiply(0.5).Ticks); Console.WriteLine((new TimeSpan(7) * 0.5).Ticks);
+        }
+    }
+
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // gaps1202-addyears-name
+        public static void Run()
+        {
+try { new DateTime(2024, 1, 1).AddYears(20000); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } try { new DateTime(2024, 1, 1).AddMonths(200000); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); }
+        }
+    }
+
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // gaps1202-trim-set
+        public static void Run()
+        {
+Console.WriteLine(" x\f ".Trim().Length); Console.WriteLine("\0x".Trim().Length); Console.WriteLine(string.IsNullOrWhiteSpace(" \f")); Console.WriteLine(string.IsNullOrWhiteSpace("\0")); Console.WriteLine("éaé".Trim('é')); Console.WriteLine("　a ".TrimStart().Length + " " + "a　".TrimEnd().Length);
+        }
+    }
+
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // gaps1202-pad-neg
+        public static void Run()
+        {
+try { Console.WriteLine("a".PadLeft(-1)); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } try { Console.WriteLine("a".PadRight(-1)); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); }
+        }
+    }
+
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // gaps1202-insert-range
+        public static void Run()
+        {
+try { Console.WriteLine("abc".Insert(5, "x")); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } try { Console.WriteLine("abc".Remove(5)); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } try { Console.WriteLine("abc".Remove(1, 9)); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } try { Console.WriteLine("abc".Insert(-1, "x")); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } Console.WriteLine("abc".Remove(1) + "abc".Remove(1, 1) + "abc".Insert(3, "d"));
+        }
+    }
+
+}
+
+namespace N77
+{
+    public static class Case
+    {
+        // gaps1202-char-ws
+        public static void Run()
+        {
+Console.WriteLine(char.IsWhiteSpace('᠎')); Console.WriteLine(char.IsWhiteSpace(' ')); Console.WriteLine(char.IsWhiteSpace('\u0085')); Console.WriteLine(char.IsWhiteSpace('​')); Console.WriteLine(int.Parse("\f12\f")); Console.WriteLine(bool.Parse("\ftrue "));
+        }
+    }
+
+}
+
+namespace N78
+{
+    public static class Case
+    {
+        // gaps1202-refequals
+        public static void Run()
+        {
+Console.WriteLine(object.ReferenceEquals(1, 1)); Console.WriteLine(object.Equals(1, 1.0)); Console.WriteLine(object.Equals(1, 1)); Console.WriteLine(object.Equals("a", "a")); object a = 1, b = a; Console.WriteLine(object.Equals(a, b));
+        }
+    }
+
+}
+
+namespace N79
+{
+    public static class Case
+    {
+        // gaps1202-convert-char-double
+        public static void Run()
+        {
+try { Console.WriteLine(Convert.ToDouble('5')); } catch (InvalidCastException) { Console.WriteLine("ice"); } Console.WriteLine(Convert.ToDouble(E.B)); 
+        }
+    }
+enum E { A, B }
+}
+
+namespace N80
+{
+    public static class Case
+    {
+        // gaps1202-convert-bool-obj
+        public static void Run()
+        {
+try { Console.WriteLine(Convert.ToBoolean(new object())); } catch (InvalidCastException) { Console.WriteLine("ice"); }
+        }
+    }
+
+}
+
+namespace N81
+{
+    public static class Case
+    {
+        // gaps1202-exc-tostring
+        public static void Run()
+        {
+var e = new Exception("outer", new InvalidOperationException("inner")); Console.WriteLine(e.ToString());
+        }
+    }
+
+}
+
+namespace N82
+{
+    public static class Case
+    {
+        // gaps1202-anon-hash
+        public static void Run()
+        {
+var a = new { X = new { Y = 1 } }; var b = new { X = new { Y = 1 } }; Console.WriteLine(a.Equals(b)); Console.WriteLine(a.GetHashCode() == b.GetHashCode()); Console.WriteLine(new[] { a, b }.Distinct().Count()); var h = new HashSet<object> { a, b }; Console.WriteLine(h.Count);
+        }
+    }
+
+}
+
+namespace N83
+{
+    public static class Case
+    {
+        // gaps1202-dir-missing
+        public static void Run()
+        {
+Console.WriteLine(System.IO.Directory.GetLastWriteTime("/nonexistent-zz").ToUniversalTime().Year); Console.WriteLine(System.IO.Directory.GetParent("/a/b/")); Console.WriteLine(System.IO.Path.ChangeExtension("a/b.txt", "")); Console.WriteLine(System.IO.Path.IsPathRooted("C:")); Console.WriteLine(System.IO.Path.ChangeExtension("a/b.txt", null));
+        }
+    }
+
+}
+
+namespace N84
+{
+    public static class Case
+    {
+        // gaps1202-ct-equal
+        public static void Run()
+        {
+Console.WriteLine(new System.Threading.CancellationToken(true) == new System.Threading.CancellationToken(true)); Console.WriteLine(new System.Threading.CancellationToken(true).Equals(new System.Threading.CancellationToken(true)));
+        }
+    }
+
+}
+
+namespace N85
+{
+    public static class Case
+    {
+        // gaps1202-regex-groups
+        public static void Run()
+        {
+var m = System.Text.RegularExpressions.Regex.Match("abc", "x(y)"); Console.WriteLine(m.Groups.Count + " " + m.Groups[0].Success); var k = System.Text.RegularExpressions.Regex.Match("ab12", "(?<w>[a-z]+)([0-9]+)"); Console.WriteLine(k.Groups[1].Value + " " + k.Groups[2].Value + " " + k.Groups["w"].Value);
+        }
+    }
+
+}
+
+namespace N86
+{
+    public static class Case
+    {
+        // gaps1202-json-cycle
+        public static void Run()
+        {
+var n = new N(); n.Next = n; try { System.Text.Json.JsonSerializer.Serialize(n); Console.WriteLine("?"); } catch (System.Text.Json.JsonException) { Console.WriteLine("json"); }
+        }
+    }
+class N { public N Next { get; set; } }
+}
+
+namespace N87
+{
+    public static class Case
+    {
+        // gaps1202-aggregate-sel
+        public static void Run()
+        {
+Console.WriteLine(new[] { 1, 2, 3 }.Aggregate(0, (a, b) => a + b, r => "sum " + r));
+        }
+    }
+
+}
+
+namespace N88
+{
+    public static class Case
+    {
+        // gaps1202-dispose-reader
+        public static void Run()
+        {
+var r = new System.IO.StringReader("abc"); r.Dispose(); try { Console.WriteLine(r.Read()); } catch (ObjectDisposedException) { Console.WriteLine("disposed"); } var w = new System.IO.StringWriter(); w.Dispose(); try { w.Write("x"); Console.WriteLine("ok"); } catch (ObjectDisposedException) { Console.WriteLine("disposed"); }
+        }
+    }
+
+}
+
+namespace N89
+{
+    public static class Case
+    {
+        // gaps1202-cts-dispose
+        public static void Run()
+        {
+var c = new System.Threading.CancellationTokenSource(); c.Dispose(); try { c.Cancel(); Console.WriteLine("ok"); } catch (ObjectDisposedException) { Console.WriteLine("disposed"); }
+        }
+    }
+
+}
+
+namespace N90
+{
+    public static class Case
+    {
+        // gaps1202-generic-default
+        public static void Run()
+        {
+Console.WriteLine(new R<int>().Get()); Console.WriteLine(new R<string>().Get() == null); Console.WriteLine(new R<bool>().Get());
+        }
+    }
+class R<T> { public T Get() { return default; } }
+}
+
+namespace N91
+{
+    public static class Case
+    {
+        // gaps1202-foreach-char-int
+        public static void Run()
+        {
+foreach (int c in "AB") Console.WriteLine(c);
+        }
+    }
+
+}
+
+namespace N92
+{
+    public static class Case
+    {
+        // gaps1202-switchexpr-pattern-assign
+        public static void Run()
+        {
+int total = 0; int i = 3; var r = G() switch { > 1 => total += i, _ => 0 }; Console.WriteLine(total + " " + r); static int G() { return 2; }
+        }
+    }
+
+}
+
+namespace N93
+{
+    public static class Case
+    {
+        // gaps1202-switchexpr-string
+        public static void Run()
+        {
+int n = 0; string s = Get(); var r = s.ToUpper() switch { "A" when n == 0 => ++n, _ => -1 }; Console.WriteLine(n + " " + r); static string Get() { return "a"; }
+        }
+    }
+
+}
+
+namespace N94
+{
+    public static class Case
+    {
+        // gaps1202-ts-ops
+        public static void Run()
+        {
+var t = TimeSpan.FromSeconds(10); Console.WriteLine(t * 2); Console.WriteLine(2 * t); Console.WriteLine(t / 4); Console.WriteLine(t / TimeSpan.FromSeconds(4)); Console.WriteLine((t * 1.5).Ticks);
+        }
+    }
+
+}
+
+namespace N95
+{
+    public static class Case
+    {
+        // gaps1202-aoor-3
+        public static void Run()
+        {
+var e = new ArgumentOutOfRangeException("n", 5, "too big"); Console.WriteLine(e.Message); Console.WriteLine(e.ActualValue); Console.WriteLine(new ArgumentOutOfRangeException("n", "m").Message); Console.WriteLine(new ArgumentOutOfRangeException("m", new Exception("i")).InnerException.Message); Console.WriteLine(new ArgumentOutOfRangeException("n").Message);
+        }
+    }
+
+}
+
+namespace N96
+{
+    public static class Case
+    {
+        // gaps1202-disposed-ctor
+        public static void Run()
+        {
+Console.WriteLine(new ObjectDisposedException("Thing").Message); Console.WriteLine(new ObjectDisposedException("Thing", "gone").Message); Console.WriteLine(new ObjectDisposedException("Thing").ObjectName); try { ObjectDisposedException.ThrowIf(true, new object()); } catch (ObjectDisposedException e) { Console.WriteLine(e.Message); }
+        }
+    }
+
+}
+
+namespace N97
+{
+    public static class Case
+    {
+        // gaps1202-if-elif
+        public static void Run()
+        {
+;
+#if B && A
+Console.WriteLine("b");
+#elif (!A || B) && true
+Console.WriteLine("a");
+#if X
+Console.WriteLine("x");
+#else
+Console.WriteLine("notx");
+#endif
+#else
+Console.WriteLine("else");
+#endif
+Console.WriteLine("end");
+        }
+    }
+
+}
+
+namespace N98
+{
+    public static class Case
+    {
+        // gaps1202-error-directive
+        public static void Run()
+        {
+;
+#if SHARPX
+#error never
+#endif
+Console.WriteLine(1);
+        }
+    }
+
+}
+
+namespace N99
+{
+    public static class Case
+    {
+        // gaps1202-interp-char
+        public static void Run()
+        {
+char c = 'x'; string s = $"{c}"; Console.WriteLine(s + $"{1.5}" + $"{true}" + $"{(object)null}"); Console.WriteLine($"{5}".Length);
+        }
+    }
+
+}
+
+namespace N100
+{
+    public static class Case
+    {
+        // gaps1202-enum-flags-names
+        public static void Run()
+        {
+Console.WriteLine(P.ReadWrite); Console.WriteLine((int)P.All);
+        }
+    }
+[Flags] enum P { None = 0, Read = 1, Write = 2, ReadWrite = Read | Write, All = ReadWrite | 1 << 2 }
+}
+
+namespace N101
+{
+    public static class Case
+    {
+        // gaps1202-enum-char
+        public static void Run()
+        {
+Console.WriteLine((int)E.A + " " + (int)E.B);
+        }
+    }
+enum E { A = 'a', B }
+}
+
+namespace N102
+{
+    public static class Case
+    {
+        // gaps1202-enum-alias-switch
+        public static void Run()
+        {
+var e = E.B; switch (e) { case E.A: Console.WriteLine("a"); break; } Console.WriteLine(Enum.GetNames(typeof(E)).Length); Console.WriteLine(Enum.Parse<E>("B"));
+        }
+    }
+enum E { A = 1, B = 1 }
+}
+
+namespace N103
+{
+    public static class Case
+    {
+        // gaps1202-field-null-string
+        public static void Run()
+        {
+var a = new A(); a.S = null; a.P = null; Console.WriteLine(a.S == null && a.P == null);
+        }
+    }
+class A { public string S = "x"; public string P { get; set; } = "y"; public static string Q = "z"; }
+}
+
+namespace N104
+{
+    public static class Case
+    {
+        // gaps1202-static-null-string
+        public static void Run()
+        {
+A.Q = null; A.R = null; Console.WriteLine(A.Q == null && A.R == null);
+        }
+    }
+class A { public static string Q = "z"; public static string R { get; set; } = "w"; }
+}
+
+namespace N105
+{
+    public static class Case
+    {
+        // gaps1202-foreach-long
+        public static void Run()
+        {
+int[] a = { 1, 2 }; foreach (long x in a) Console.WriteLine(x + 1); foreach (var c in "ab") Console.Write(c); foreach (double d in a) Console.WriteLine(d / 2);
+        }
+    }
+
+}
+
+namespace N106
+{
+    public static class Case
+    {
+        // gaps1202-foreach-nullable
+        public static void Run()
+        {
+var l = new List<int?> { 1, null }; foreach (var x in l) Console.WriteLine(x.HasValue); foreach (int? y in l) Console.WriteLine(y);
+        }
+    }
+
+}
+
+namespace N107
+{
+    public static class Case
+    {
+        // gaps1202-foreach-class
+        public static void Run()
+        {
+foreach (B b in new List<A> { new B() }) Console.WriteLine(b.N); try { foreach (B b in new List<A> { new A() }) Console.WriteLine(b.N); } catch (InvalidCastException e) { Console.WriteLine(e.Message); }
+        }
+    }
+class A { } class B : A { public int N = 4; }
+}
+
+namespace N108
+{
+    public static class Case
+    {
+        // gaps1202-nested-switch
+        public static void Run()
+        {
+int a = 1, b = 2; switch (a) { case 1: switch (b) { case 2: int q = 5; Console.WriteLine(q); break; } break; default: int z = 1; Console.WriteLine(z); break; } 
+        }
+    }
+
+}
+
+namespace N109
+{
+    public static class Case
+    {
+        // gaps1202-finally-loop-ok
+        public static void Run()
+        {
+try { } finally { for (int i = 0; i < 3; i++) { if (i == 1) break; Console.WriteLine(i); } foreach (var x in new[] { 1, 2 }) { if (x == 1) continue; Console.WriteLine(x); } }
+        }
+    }
+
+}
+
+namespace N110
+{
+    public static class Case
+    {
+        // gaps1202-finally-lambda
+        public static void Run()
+        {
+try { } finally { Func<int> f = () => { return 3; }; Console.WriteLine(f()); }
+        }
+    }
+
+}
+
+namespace N111
+{
+    public static class Case
+    {
+        // gaps1202-cast-double-char
+        public static void Run()
+        {
+Console.WriteLine((char)65.7); Console.WriteLine((double)'a'); Console.WriteLine((int)'a');
+        }
+    }
+
+}
+
+namespace N112
+{
+    public static class Case
+    {
+        // gaps1202-iequatable-ok
+        public static void Run()
+        {
+Console.WriteLine(new A { N = 1 }.Equals(new A { N = 1 }));
+        }
+    }
+class A : IEquatable<A> { public int N; public bool Equals(A o) { return o != null && o.N == N; } }
+}
+
+namespace N113
+{
+    public static class Case
+    {
+        // gaps1202-abs-types
+        public static void Run()
+        {
+long l = -5; short s = -3; double d = -1.5; Console.WriteLine(Math.Abs(l) + " " + Math.Abs(s) + " " + Math.Abs(d) + " " + Math.Abs(-7) + " " + Math.Abs(-1.5m)); int n = Math.Abs(-3); Console.WriteLine(n);
+        }
+    }
+
+}
+
+namespace N114
+{
+    public static class Case
+    {
+        // gaps1202-regex-names
+        public static void Run()
+        {
+var r = new System.Text.RegularExpressions.Regex("(?<y>[0-9]{4})-(?<m>[0-9]+)"); var m = r.Match("on 2024-05"); foreach (System.Text.RegularExpressions.Group g in m.Groups) Console.WriteLine(g.Name + "=" + g.Value); Console.WriteLine(r.Replace("2024-05", "$2/$1 ${y}")); Console.WriteLine(m.Groups["m"].Index);
+        }
+    }
+
+}
+
+namespace N115
+{
+    public static class Case
+    {
+        // gaps1202-struct-array-nested
+        public static void Run()
+        {
+var a = new Pt[2]; a[0].X = 1; var b = a[0]; b.X = 9; Console.WriteLine(a[0].X + " " + a[1].X + " " + a.Length); var l = new List<Pt> { a[0] }; Console.WriteLine(l[0].X); int[] z = new int[3]; Console.WriteLine(z[2]);
+        }
+    }
+struct Pt { public int X; public int Y { get; set; } }
+}
+
+namespace N116
+{
+    public static class Case
+    {
+        // gaps1202-gd-prop
+        public static void Run()
+        {
+var b = new B<int>(); Console.WriteLine(b.V + 1); Console.WriteLine(b.P); Console.WriteLine(new B<DayOfWeek>().P); Console.WriteLine(new B<DateTime>().V.Year); Console.WriteLine(new B<string>().P == null); b.V = 4; b.V += 2; b.V++; Console.WriteLine(b.V); int x = new B<int>().V; Console.WriteLine(x);
+        }
+    }
+class B<T> { public T V; public T P { get; set; } }
+}
+
+namespace N117
+{
+    public static class Case
+    {
+        // gaps1202-gd-nullable
+        public static void Run()
+        {
+var b = new B<int?>(); Console.WriteLine(b.P == null); Console.WriteLine(new B<bool>().P ? "t" : "f");
+        }
+    }
+class B<T> { public T P { get; set; } }
+}
+
+namespace N118
+{
+    public static class Case
+    {
+        // gaps1202-gd-method
+        public static void Run()
+        {
+Console.WriteLine(U.Def<int>() + U.Def<double>()); Console.WriteLine(U.Def<char>() == '\0'); string s = U.Def<string>(); Console.WriteLine(s == null); Console.WriteLine(U.First(new List<int>()));
+        }
+    }
+static class U { public static T Def<T>() { return default(T); } public static T First<T>(List<T> l) { return l.Count > 0 ? l[0] : default; } }
+}
+
+namespace N119
+{
+    public static class Case
+    {
+        // gaps1202-gd-repo
+        public static void Run()
+        {
+IRepo<int> r = new Repo<int>(); Console.WriteLine(r.Get(5)); r.Add(3); Console.WriteLine(r.Get(0));
+        }
+    }
+interface IRepo<T> { T Get(int i); void Add(T x); } class Repo<T> : IRepo<T> { List<T> l = new List<T>(); public T Get(int i) { return i < l.Count ? l[i] : default(T); } public void Add(T x) { l.Add(x); } }
+}
+
+namespace N120
+{
+    public static class Case
+    {
+        // gaps1202-paren-chain
+        public static void Run()
+        {
+string s = null; Console.WriteLine((s?.ToUpper()) == null); Console.WriteLine((s?.Length) ?? -1); try { Console.WriteLine((s?.ToUpper()).Length); } catch (NullReferenceException) { Console.WriteLine("nre"); } Console.WriteLine(s?.ToUpper().Length == null); string t = "ab"; Console.WriteLine((t?.Length).HasValue + " " + (t?.Length).Value);
+        }
+    }
+
+}
+
+namespace N121
+{
+    public static class Case
+    {
+        // gaps1202-enum-alias-names
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", Enum.GetNames(typeof(E)))); Console.WriteLine(Enum.TryParse<E>("C", out var e) + " " + e); Console.WriteLine(Enum.IsDefined(typeof(E), 1));
+        }
+    }
+enum E { A = 1, B = 2, C = 1 }
+}
+
+namespace N122
+{
+    public static class Case
+    {
+        // gaps1202-trim-string
+        public static void Run()
+        {
+Console.WriteLine("ab".Trim("a"));
+        }
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== structs-s-local");
+        N0.Case.Run();
+        Console.WriteLine("== structs-s-arg");
+        N1.Case.Run();
+        Console.WriteLine("== structs-s-ref");
+        N2.Case.Run();
+        Console.WriteLine("== structs-s-return");
+        N3.Case.Run();
+        Console.WriteLine("== structs-s-field");
+        N4.Case.Run();
+        Console.WriteLine("== structs-s-prop");
+        N5.Case.Run();
+        Console.WriteLine("== structs-s-array");
+        N6.Case.Run();
+        Console.WriteLine("== structs-s-list");
+        N7.Case.Run();
+        Console.WriteLine("== structs-s-dict");
+        N8.Case.Run();
+        Console.WriteLine("== structs-s-foreach");
+        N9.Case.Run();
+        Console.WriteLine("== structs-s-linq");
+        N10.Case.Run();
+        Console.WriteLine("== structs-s-method");
+        N11.Case.Run();
+        Console.WriteLine("== structs-s-this");
+        N12.Case.Run();
+        Console.WriteLine("== structs-s-this-assign");
+        N13.Case.Run();
+        Console.WriteLine("== structs-s-nested");
+        N14.Case.Run();
+        Console.WriteLine("== structs-s-lambda");
+        N15.Case.Run();
+        Console.WriteLine("== structs-s-box");
+        N16.Case.Run();
+        Console.WriteLine("== structs-s-nullable");
+        N17.Case.Run();
+        Console.WriteLine("== structs-s-ternary");
+        N18.Case.Run();
+        Console.WriteLine("== structs-s-params");
+        N19.Case.Run();
+        Console.WriteLine("== structs-s-ctor-field");
+        N20.Case.Run();
+        Console.WriteLine("== structs-s-default");
+        N21.Case.Run();
+        Console.WriteLine("== structs-s-equals");
+        N22.Case.Run();
+        Console.WriteLine("== structs-s-chain");
+        N23.Case.Run();
+        Console.WriteLine("== structs-s-switch");
+        N24.Case.Run();
+        Console.WriteLine("== structs-s-out");
+        N25.Case.Run();
+        Console.WriteLine("== structs-s-queue");
+        N26.Case.Run();
+        Console.WriteLine("== structs-s-record-field");
+        N27.Case.Run();
+        Console.WriteLine("== structs-s-yield");
+        N28.Case.Run();
+        Console.WriteLine("== structs-s-swap");
+        N29.Case.Run();
+        Console.WriteLine("== structs-s-prop-call");
+        N30.Case.Run();
+        Console.WriteLine("== structs-s-static-field");
+        N31.Case.Run();
+        Console.WriteLine("== structs-s-ctor");
+        N32.Case.Run();
+        Console.WriteLine("== structs-s-nested-default");
+        N33.Case.Run();
+        Console.WriteLine("== structs-s-dt-field");
+        N34.Case.Run();
+        Console.WriteLine("== structs-s-pattern");
+        N35.Case.Run();
+        Console.WriteLine("== structs-s-ext");
+        N36.Case.Run();
+        Console.WriteLine("== structs-s-generic-box");
+        N37.Case.Run();
+        Console.WriteLine("== structs-s-iface");
+        N38.Case.Run();
+        Console.WriteLine("== structs-s-readonly");
+        N39.Case.Run();
+        Console.WriteLine("== structs-s-with");
+        N40.Case.Run();
+        Console.WriteLine("== structs-s-toarray");
+        N41.Case.Run();
+        Console.WriteLine("== structs-s-arrclone");
+        N42.Case.Run();
+        Console.WriteLine("== structs-s-lambda-mutate");
+        N43.Case.Run();
+        Console.WriteLine("== structs-s-tostring");
+        N44.Case.Run();
+        Console.WriteLine("== structs-s-compound");
+        N45.Case.Run();
+        Console.WriteLine("== structs-s-async");
+        await N46.Case.Run();
+        Console.WriteLine("== gaps1202-await-interp");
+        await N47.Case.Run();
+        Console.WriteLine("== gaps1202-is-int-cond");
+        N48.Case.Run();
+        Console.WriteLine("== gaps1202-if-else-directive");
+        N49.Case.Run();
+        Console.WriteLine("== gaps1202-prop-typeof");
+        N50.Case.Run();
+        Console.WriteLine("== gaps1202-prop-default-enum");
+        N51.Case.Run();
+        Console.WriteLine("== gaps1202-field-const-concat");
+        N52.Case.Run();
+        Console.WriteLine("== gaps1202-enum-expr");
+        N53.Case.Run();
+        Console.WriteLine("== gaps1202-enum-alias");
+        N54.Case.Run();
+        Console.WriteLine("== gaps1202-static-string-accessor");
+        N55.Case.Run();
+        Console.WriteLine("== gaps1202-interp-int");
+        N56.Case.Run();
+        Console.WriteLine("== gaps1202-struct-array");
+        N57.Case.Run();
+        Console.WriteLine("== gaps1202-cond-float");
+        N58.Case.Run();
+        Console.WriteLine("== gaps1202-cond-nullable-double");
+        N59.Case.Run();
+        Console.WriteLine("== gaps1202-longlength-ok");
+        N60.Case.Run();
+        Console.WriteLine("== gaps1202-str-index-range");
+        N61.Case.Run();
+        Console.WriteLine("== gaps1202-switchexpr-assign");
+        N62.Case.Run();
+        Console.WriteLine("== gaps1202-switchexpr-assign2");
+        N63.Case.Run();
+        Console.WriteLine("== gaps1202-switch-char-int");
+        N64.Case.Run();
+        Console.WriteLine("== gaps1202-switch-scope");
+        N65.Case.Run();
+        Console.WriteLine("== gaps1202-foreach-convert");
+        N66.Case.Run();
+        Console.WriteLine("== gaps1202-foreach-convert-obj");
+        N67.Case.Run();
+        Console.WriteLine("== gaps1202-paren-nullcond");
+        N68.Case.Run();
+        Console.WriteLine("== gaps1202-math-abs-min");
+        N69.Case.Run();
+        Console.WriteLine("== gaps1202-math-cbrt");
+        N70.Case.Run();
+        Console.WriteLine("== gaps1202-dt-truncate");
+        N71.Case.Run();
+        Console.WriteLine("== gaps1202-ts-multiply");
+        N72.Case.Run();
+        Console.WriteLine("== gaps1202-addyears-name");
+        N73.Case.Run();
+        Console.WriteLine("== gaps1202-trim-set");
+        N74.Case.Run();
+        Console.WriteLine("== gaps1202-pad-neg");
+        N75.Case.Run();
+        Console.WriteLine("== gaps1202-insert-range");
+        N76.Case.Run();
+        Console.WriteLine("== gaps1202-char-ws");
+        N77.Case.Run();
+        Console.WriteLine("== gaps1202-refequals");
+        N78.Case.Run();
+        Console.WriteLine("== gaps1202-convert-char-double");
+        N79.Case.Run();
+        Console.WriteLine("== gaps1202-convert-bool-obj");
+        N80.Case.Run();
+        Console.WriteLine("== gaps1202-exc-tostring");
+        N81.Case.Run();
+        Console.WriteLine("== gaps1202-anon-hash");
+        N82.Case.Run();
+        Console.WriteLine("== gaps1202-dir-missing");
+        N83.Case.Run();
+        Console.WriteLine("== gaps1202-ct-equal");
+        N84.Case.Run();
+        Console.WriteLine("== gaps1202-regex-groups");
+        N85.Case.Run();
+        Console.WriteLine("== gaps1202-json-cycle");
+        N86.Case.Run();
+        Console.WriteLine("== gaps1202-aggregate-sel");
+        N87.Case.Run();
+        Console.WriteLine("== gaps1202-dispose-reader");
+        N88.Case.Run();
+        Console.WriteLine("== gaps1202-cts-dispose");
+        N89.Case.Run();
+        Console.WriteLine("== gaps1202-generic-default");
+        N90.Case.Run();
+        Console.WriteLine("== gaps1202-foreach-char-int");
+        N91.Case.Run();
+        Console.WriteLine("== gaps1202-switchexpr-pattern-assign");
+        N92.Case.Run();
+        Console.WriteLine("== gaps1202-switchexpr-string");
+        N93.Case.Run();
+        Console.WriteLine("== gaps1202-ts-ops");
+        N94.Case.Run();
+        Console.WriteLine("== gaps1202-aoor-3");
+        N95.Case.Run();
+        Console.WriteLine("== gaps1202-disposed-ctor");
+        N96.Case.Run();
+        Console.WriteLine("== gaps1202-if-elif");
+        N97.Case.Run();
+        Console.WriteLine("== gaps1202-error-directive");
+        N98.Case.Run();
+        Console.WriteLine("== gaps1202-interp-char");
+        N99.Case.Run();
+        Console.WriteLine("== gaps1202-enum-flags-names");
+        N100.Case.Run();
+        Console.WriteLine("== gaps1202-enum-char");
+        N101.Case.Run();
+        Console.WriteLine("== gaps1202-enum-alias-switch");
+        N102.Case.Run();
+        Console.WriteLine("== gaps1202-field-null-string");
+        N103.Case.Run();
+        Console.WriteLine("== gaps1202-static-null-string");
+        N104.Case.Run();
+        Console.WriteLine("== gaps1202-foreach-long");
+        N105.Case.Run();
+        Console.WriteLine("== gaps1202-foreach-nullable");
+        N106.Case.Run();
+        Console.WriteLine("== gaps1202-foreach-class");
+        N107.Case.Run();
+        Console.WriteLine("== gaps1202-nested-switch");
+        N108.Case.Run();
+        Console.WriteLine("== gaps1202-finally-loop-ok");
+        N109.Case.Run();
+        Console.WriteLine("== gaps1202-finally-lambda");
+        N110.Case.Run();
+        Console.WriteLine("== gaps1202-cast-double-char");
+        N111.Case.Run();
+        Console.WriteLine("== gaps1202-iequatable-ok");
+        N112.Case.Run();
+        Console.WriteLine("== gaps1202-abs-types");
+        N113.Case.Run();
+        Console.WriteLine("== gaps1202-regex-names");
+        N114.Case.Run();
+        Console.WriteLine("== gaps1202-struct-array-nested");
+        N115.Case.Run();
+        Console.WriteLine("== gaps1202-gd-prop");
+        N116.Case.Run();
+        Console.WriteLine("== gaps1202-gd-nullable");
+        N117.Case.Run();
+        Console.WriteLine("== gaps1202-gd-method");
+        N118.Case.Run();
+        Console.WriteLine("== gaps1202-gd-repo");
+        N119.Case.Run();
+        Console.WriteLine("== gaps1202-paren-chain");
+        N120.Case.Run();
+        Console.WriteLine("== gaps1202-enum-alias-names");
+        N121.Case.Run();
+        Console.WriteLine("== gaps1202-trim-string");
+        N122.Case.Run();
+    }
+}

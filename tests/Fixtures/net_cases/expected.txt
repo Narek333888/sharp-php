@@ -1,0 +1,384 @@
+== structs-s-local
+1 2
+== structs-s-arg
+1
+== structs-s-ref
+7
+== structs-s-return
+0 5
+== structs-s-field
+6 5
+5
+== structs-s-prop
+1
+5
+== structs-s-array
+2 9
+9
+== structs-s-list
+1 2
+50
+== structs-s-dict
+1
+1
+1
+== structs-s-foreach
+5
+1
+== structs-s-linq
+1 2 2
+== structs-s-method
+3
+3 4
+== structs-s-this
+1 5
+== structs-s-this-assign
+42
+== structs-s-nested
+1 2
+== structs-s-lambda
+3
+100 3
+== structs-s-box
+1 2
+1
+== structs-s-nullable
+1 5
+True
+== structs-s-ternary
+1 9
+== structs-s-params
+1 1
+1
+== structs-s-ctor-field
+1
+== structs-s-default
+1 2 0
+== structs-s-equals
+True
+False
+== structs-s-chain
+5 1
+== structs-s-switch
+1 3
+== structs-s-out
+1
+== structs-s-queue
+1
+== structs-s-record-field
+1
+== structs-s-yield
+10
+== structs-s-swap
+20 1 1
+== structs-s-prop-call
+0
+1
+0
+1
+== structs-s-static-field
+3
+4
+== structs-s-ctor
+3 s 
+== structs-s-nested-default
+4 0 8 0
+== structs-s-dt-field
+1 0 00000000-0000-0000-0000-000000000000
+== structs-s-pattern
+1
+1
+== structs-s-ext
+1
+== structs-s-generic-box
+1
+1
+== structs-s-iface
+2
+1 2
+== structs-s-readonly
+1 True
+== structs-s-with
+1 5 2
+== structs-s-toarray
+1
+== structs-s-arrclone
+1
+1
+== structs-s-lambda-mutate
+1
+2 1
+== structs-s-tostring
+P1
+P2
+== structs-s-compound
+6 5
+== structs-s-async
+1 9
+== gaps1202-await-interp
+<x>
+== gaps1202-is-int-cond
+1
+2
+== gaps1202-if-else-directive
+2
+== gaps1202-prop-typeof
+A
+== gaps1202-prop-default-enum
+Red
+== gaps1202-field-const-concat
+v3.5w3.5
+== gaps1202-enum-expr
+2 C
+== gaps1202-enum-alias
+True
+1
+C
+== gaps1202-static-string-accessor
+True
+q
+== gaps1202-interp-int
+5
+3
+== gaps1202-struct-array
+5 0 0
+== gaps1202-cond-float
+Single
+3
+== gaps1202-cond-nullable-double
+1.5
+== gaps1202-longlength-ok
+3
+== gaps1202-str-index-range
+ioor
+ioor2
+c
+== gaps1202-switchexpr-assign
+6 6
+== gaps1202-switchexpr-assign2
+5 5
+== gaps1202-switch-char-int
+a
+== gaps1202-switch-scope
+2
+== gaps1202-foreach-convert
+1
+2
+== gaps1202-foreach-convert-obj
+1
+1
+ice
+== gaps1202-paren-nullcond
+False
+True
+== gaps1202-math-abs-min
+Negating the minimum value of a twos complement number is invalid.
+ov
+== gaps1202-math-cbrt
+4
+-3
+1.2599210498948732
+NaN
+3
+NaN
+NaN
+== gaps1202-dt-truncate
+1
+1
+1
+12345678
+== gaps1202-ts-multiply
+2
+2
+4
+== gaps1202-addyears-name
+value
+months
+== gaps1202-trim-set
+1
+2
+True
+False
+a
+2 1
+== gaps1202-pad-neg
+totalWidth
+totalWidth
+== gaps1202-insert-range
+startIndex
+startIndex
+count
+startIndex
+aacabcd
+== gaps1202-char-ws
+False
+True
+True
+False
+12
+True
+== gaps1202-refequals
+False
+False
+True
+True
+True
+== gaps1202-convert-char-double
+ice
+1
+== gaps1202-convert-bool-obj
+ice
+== gaps1202-exc-tostring
+System.Exception: outer
+ ---> System.InvalidOperationException: inner
+   --- End of inner exception stack trace ---
+== gaps1202-anon-hash
+True
+True
+1
+1
+== gaps1202-dir-missing
+1601
+/a/b
+a/b.
+False
+a/b
+== gaps1202-ct-equal
+True
+True
+== gaps1202-regex-groups
+1 False
+12 ab ab
+== gaps1202-json-cycle
+json
+== gaps1202-aggregate-sel
+sum 6
+== gaps1202-dispose-reader
+disposed
+disposed
+== gaps1202-cts-dispose
+disposed
+== gaps1202-generic-default
+0
+True
+False
+== gaps1202-foreach-char-int
+65
+66
+== gaps1202-switchexpr-pattern-assign
+3 3
+== gaps1202-switchexpr-string
+1 1
+== gaps1202-ts-ops
+00:00:20
+00:00:20
+00:00:02.5000000
+2.5
+150000000
+== gaps1202-aoor-3
+too big (Parameter 'n')
+Actual value was 5.
+5
+m (Parameter 'n')
+i
+Specified argument was out of the range of valid values. (Parameter 'n')
+== gaps1202-disposed-ctor
+Cannot access a disposed object.
+Object name: 'Thing'.
+gone
+Object name: 'Thing'.
+Thing
+Cannot access a disposed object.
+Object name: 'System.Object'.
+== gaps1202-if-elif
+a
+notx
+end
+== gaps1202-error-directive
+1
+== gaps1202-interp-char
+x1.5True
+1
+== gaps1202-enum-flags-names
+ReadWrite
+7
+== gaps1202-enum-char
+97 98
+== gaps1202-enum-alias-switch
+a
+2
+A
+== gaps1202-field-null-string
+True
+== gaps1202-static-null-string
+True
+== gaps1202-foreach-long
+2
+3
+ab0.5
+1
+== gaps1202-foreach-nullable
+True
+False
+1
+
+== gaps1202-foreach-class
+4
+Unable to cast object of type 'N107.A' to type 'N107.B'.
+== gaps1202-nested-switch
+5
+== gaps1202-finally-loop-ok
+0
+2
+== gaps1202-finally-lambda
+3
+== gaps1202-cast-double-char
+A
+97
+97
+== gaps1202-iequatable-ok
+True
+== gaps1202-abs-types
+5 3 1.5 7 1.5
+3
+== gaps1202-regex-names
+0=2024-05
+y=2024
+m=05
+05/2024 2024
+8
+== gaps1202-struct-array-nested
+1 0 2
+1
+0
+== gaps1202-gd-prop
+1
+0
+Sunday
+1
+True
+7
+0
+== gaps1202-gd-nullable
+True
+f
+== gaps1202-gd-method
+0
+True
+True
+0
+== gaps1202-gd-repo
+0
+3
+== gaps1202-paren-chain
+True
+-1
+nre
+True
+True 2
+== gaps1202-enum-alias-names
+A,C,B
+True A
+True
+== gaps1202-trim-string
+b
