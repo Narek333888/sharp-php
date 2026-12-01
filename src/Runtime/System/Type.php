@@ -35,7 +35,11 @@ final class Type
     {
     }
 
-    /** typeof(Person): the C# type of a PHP class. */
+    /**
+     * typeof(Person): the C# type of a PHP class.
+     *
+     * @internal
+     */
     public static function ofClass(string $class): self
     {
         $type = self::named(TypeName::ofClass($class));
@@ -64,13 +68,21 @@ final class Type
         return $this->class ?? $this->FullName;
     }
 
-    /** typeof(long), typeof(int[]): a type without a PHP class, by its .NET name ("System.Int64"). */
+    /**
+     * typeof(long), typeof(int[]): a type without a PHP class, by its .NET name ("System.Int64").
+     *
+     * @internal
+     */
     public static function named(string $fullName): self
     {
         return self::$types[$fullName] ??= new self($fullName);
     }
 
-    /** value.GetType() */
+    /**
+     * value.GetType()
+     *
+     * @internal
+     */
     public static function fromValue(mixed $value): self
     {
         if ($value === null) {
@@ -81,19 +93,19 @@ final class Type
     }
 
     /** type.Equals(other): true for the same type; there is one Type per name, so this compares identity. */
-    public function Equals(mixed $other): bool
+    public function equals(mixed $other): bool
     {
         return $other === $this;
     }
 
     /** From the full name, as Equals: the same type always has the same hash code. */
-    public function GetHashCode(): int
+    public function getHashCode(): int
     {
         return crc32($this->FullName);
     }
 
     /** type.ToString(): its FullName ("System.Int32", "App.Models.Person"). */
-    public function ToString(): string
+    public function toString(): string
     {
         return $this->FullName;
     }

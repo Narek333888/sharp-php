@@ -18,7 +18,7 @@ final class JsonSerializerOptions
     public ?string $PropertyNamingPolicy = null;
 
     /** The options ASP.NET Core uses for web APIs: camelCase property names. */
-    public static function Web(): self
+    public static function web(): self
     {
         $options = new self();
         $options->PropertyNamingPolicy = JsonNamingPolicy::CamelCase;

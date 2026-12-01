@@ -37,37 +37,37 @@ final class WebApp
      * WebApp.Create(): a new application without routes; map them with MapGet, MapPost, ... and
      * start it with Run().
      */
-    public static function Create(): self
+    public static function create(): self
     {
         return new self();
     }
 
     /** @param \Closure(HttpRequest): mixed $handler */
-    public function MapGet(string $pattern, \Closure $handler): self
+    public function mapGet(string $pattern, \Closure $handler): self
     {
         return $this->add(['GET'], $pattern, $handler);
     }
 
     /** @param \Closure(HttpRequest): mixed $handler */
-    public function MapPost(string $pattern, \Closure $handler): self
+    public function mapPost(string $pattern, \Closure $handler): self
     {
         return $this->add(['POST'], $pattern, $handler);
     }
 
     /** @param \Closure(HttpRequest): mixed $handler */
-    public function MapPut(string $pattern, \Closure $handler): self
+    public function mapPut(string $pattern, \Closure $handler): self
     {
         return $this->add(['PUT'], $pattern, $handler);
     }
 
     /** @param \Closure(HttpRequest): mixed $handler */
-    public function MapPatch(string $pattern, \Closure $handler): self
+    public function mapPatch(string $pattern, \Closure $handler): self
     {
         return $this->add(['PATCH'], $pattern, $handler);
     }
 
     /** @param \Closure(HttpRequest): mixed $handler */
-    public function MapDelete(string $pattern, \Closure $handler): self
+    public function mapDelete(string $pattern, \Closure $handler): self
     {
         return $this->add(['DELETE'], $pattern, $handler);
     }
@@ -77,7 +77,7 @@ final class WebApp
      *
      * @param \Closure(HttpRequest): mixed $handler
      */
-    public function Map(string $pattern, \Closure $handler): self
+    public function map(string $pattern, \Closure $handler): self
     {
         return $this->add([], $pattern, $handler);
     }
@@ -87,7 +87,7 @@ final class WebApp
      *
      * @param \Closure(HttpRequest): mixed $handler
      */
-    public function MapFallback(\Closure $handler): self
+    public function mapFallback(\Closure $handler): self
     {
         $this->fallback = $handler;
 
@@ -98,7 +98,7 @@ final class WebApp
      * Under a web server: answers the current request. From the command line: serves the project
      * with PHP's built-in web server at $url (default http://localhost:8000) until Ctrl+C.
      */
-    public function Run(?string $url = null): void
+    public function run(?string $url = null): void
     {
         if (!Host::isWebRequest()) {
             $root = Host::projectRoot() ?? throw new InvalidOperationException('WebApp.Run() can start a web server only for a SharpPHP project (SharpPhp\Project::run() or "sharp run").');
@@ -107,18 +107,18 @@ final class WebApp
             return;
         }
 
-        $request = HttpRequest::FromGlobals();
+        $request = HttpRequest::fromGlobals();
         // Like ASP.NET Core, Console output of handlers goes to the server's terminal/log, not to the page.
         ob_start();
         try {
-            $response = $this->Handle($request);
+            $response = $this->handle($request);
         } finally {
             $console = (string) ob_get_clean();
             if ($console !== '') {
                 Host::log($console);
             }
         }
-        $response->Send($request->Method !== 'HEAD');
+        $response->send($request->Method !== 'HEAD');
     }
 
     /**
@@ -127,7 +127,7 @@ final class WebApp
      *   var response = app.Handle(new HttpRequest("GET", "/hello/Ann"));
      *   Console.WriteLine(response.Body); // Hello, Ann!
      */
-    public function Handle(HttpRequest $request): HttpResponse
+    public function handle(HttpRequest $request): HttpResponse
     {
         $best = null;
         $bestValues = [];
@@ -153,10 +153,10 @@ final class WebApp
             return self::toResponse(($this->fallback)($request));
         }
         if ($allowed !== []) {
-            return Results::StatusCode(405)->WithHeader('Allow', implode(', ', array_values(array_unique($allowed))));
+            return Results::statusCode(405)->withHeader('Allow', implode(', ', array_values(array_unique($allowed))));
         }
 
-        return Results::NotFound();
+        return Results::notFound();
     }
 
     /** @param list<string> $methods */
@@ -186,10 +186,10 @@ final class WebApp
     private static function toResponse(mixed $result): HttpResponse
     {
         return match (true) {
-            $result instanceof IResult => $result->ToResponse(),
+            $result instanceof IResult => $result->toResponse(),
             $result === null => new HttpResponse(200),
-            is_string($result) => Results::Text($result),
-            default => Results::Json($result),
+            is_string($result) => Results::text($result),
+            default => Results::json($result),
         };
     }
 }

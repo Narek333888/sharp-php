@@ -12,19 +12,19 @@ use SharpPhp\Runtime\Op;
 final class Array_
 {
     /** @param array<mixed> $array */
-    public static function Sort(array &$array, ?\Closure $comparison = null): void
+    public static function sort(array &$array, ?\Closure $comparison = null): void
     {
         usort($array, $comparison ?? Op::compare(...));
     }
 
     /** @param array<mixed> $array */
-    public static function Reverse(array &$array): void
+    public static function reverse(array &$array): void
     {
         $array = array_reverse($array);
     }
 
     /** @param array<mixed> $array */
-    public static function IndexOf(array $array, mixed $value): int
+    public static function indexOf(array $array, mixed $value): int
     {
         foreach ($array as $i => $item) {
             if (Op::equals($item, $value)) {
@@ -36,7 +36,7 @@ final class Array_
     }
 
     /** @param array<mixed> $array */
-    public static function Exists(array $array, \Closure $match): bool
+    public static function exists(array $array, \Closure $match): bool
     {
         foreach ($array as $item) {
             if ($match($item)) {
@@ -48,7 +48,7 @@ final class Array_
     }
 
     /** @param array<mixed> $array */
-    public static function Find(array $array, \Closure $match): mixed
+    public static function find(array $array, \Closure $match): mixed
     {
         foreach ($array as $item) {
             if ($match($item)) {
@@ -60,7 +60,7 @@ final class Array_
     }
 
     /** @param array<mixed> $array */
-    public static function Fill(array &$array, mixed $value): void
+    public static function fill(array &$array, mixed $value): void
     {
         $array = array_fill(0, count($array), $value);
     }
@@ -70,7 +70,7 @@ final class Array_
      * @param-out list<mixed> $array
      * @param mixed $fill the elements' default value: the compiler passes 0 for an int[], ... (C#'s default(T))
      */
-    public static function Resize(?array &$array, int $newSize, mixed $fill = null): void
+    public static function resize(?array &$array, int $newSize, mixed $fill = null): void
     {
         $array ??= [];
         $array = array_values(count($array) >= $newSize ? array_slice($array, 0, $newSize) : array_pad($array, $newSize, $fill));

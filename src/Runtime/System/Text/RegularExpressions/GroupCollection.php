@@ -31,7 +31,7 @@ final class GroupCollection implements \ArrayAccess, \IteratorAggregate, \Counta
      * groups.ContainsKey("year"): whether the pattern has a group of that name (or number: "1"), also
      * one that captured nothing; false for every name on a failed match, whose Groups are empty.
      */
-    public function ContainsKey(string $name): bool
+    public function containsKey(string $name): bool
     {
         return isset($this->groups[$name]);
     }
@@ -73,7 +73,11 @@ final class GroupCollection implements \ArrayAccess, \IteratorAggregate, \Counta
         }
     }
 
-    /** PHP's count(groups), which LINQ's Count() uses too: the number of groups, as Count (a named one counts once). */
+    /**
+     * PHP's count(groups), which LINQ's Count() uses too: the number of groups, as Count (a named one counts once).
+     *
+     * @internal
+     */
     public function count(): int
     {
         return $this->Count;

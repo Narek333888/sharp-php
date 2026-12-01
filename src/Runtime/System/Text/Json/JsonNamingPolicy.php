@@ -15,6 +15,7 @@ final class JsonNamingPolicy
      * The name as a naming policy writes it (.NET's policy.ConvertName(name)):
      * JsonNamingPolicy.CamelCase lowers the leading capitals, "FirstName" to "firstName",
      * "URLValue" to "urlValue", "ID" to "id" (ASCII letters only); no policy keeps the name.
+     * @internal
      */
     public static function apply(?string $policy, string $name): string
     {

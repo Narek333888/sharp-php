@@ -40,7 +40,7 @@ final class Parallel
     }
 
     /** @param \Closure(): mixed ...$actions */
-    public static function Invoke(\Closure ...$actions): void
+    public static function invoke(\Closure ...$actions): void
     {
         foreach ($actions as $action) {
             $action();
@@ -55,7 +55,7 @@ final class Parallel
      * @return Task<mixed>
      * @sharp-return Task
      */
-    public static function ForEachAsync(iterable $source, \Closure $body, ?CancellationToken $cancellationToken = null): Task
+    public static function forEachAsync(iterable $source, \Closure $body, ?CancellationToken $cancellationToken = null): Task
     {
         $token = $cancellationToken ?? CancellationToken::$None;
         $tasks = [];
@@ -63,6 +63,6 @@ final class Parallel
             $tasks[] = $body($item, $token);
         }
 
-        return Task::WhenAll($tasks);
+        return Task::whenAll($tasks);
     }
 }

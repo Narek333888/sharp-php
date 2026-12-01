@@ -20,7 +20,7 @@ final class Delegate
     private static ?\WeakMap $lists = null;
 
     /** a + b: null when both are null. */
-    public static function Combine(?\Closure $a, ?\Closure $b): ?\Closure
+    public static function combine(?\Closure $a, ?\Closure $b): ?\Closure
     {
         if ($a === null) {
             return $b;
@@ -29,17 +29,17 @@ final class Delegate
             return $a;
         }
 
-        return self::of([...self::GetInvocationList($a), ...self::GetInvocationList($b)]);
+        return self::of([...self::getInvocationList($a), ...self::getInvocationList($b)]);
     }
 
     /** a - b: a without the last occurrence of b's list of delegates; null when nothing is left. */
-    public static function Remove(?\Closure $source, ?\Closure $value): ?\Closure
+    public static function remove(?\Closure $source, ?\Closure $value): ?\Closure
     {
         if ($source === null || $value === null) {
             return $source;
         }
-        $list = self::GetInvocationList($source);
-        $remove = self::GetInvocationList($value);
+        $list = self::getInvocationList($source);
+        $remove = self::getInvocationList($value);
         $count = count($remove);
         for ($start = count($list) - $count; $start >= 0; $start--) {
             $matches = true;
@@ -61,7 +61,7 @@ final class Delegate
      *
      * @return list<\Closure>
      */
-    public static function GetInvocationList(\Closure $delegate): array
+    public static function getInvocationList(\Closure $delegate): array
     {
         return self::$lists[$delegate] ?? [$delegate];
     }

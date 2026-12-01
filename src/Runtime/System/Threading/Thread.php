@@ -42,33 +42,37 @@ class Thread
         get => $this->task !== null && !$this->task->IsCompleted;
     }
 
-    /** Thread.CurrentThread: the thread running now (the main one: SharpPHP has one). */
-    public static function get_CurrentThread(): self
+    /**
+     * Thread.CurrentThread: the thread running now (the main one: SharpPHP has one).
+     *
+     * @sharp-property
+     */
+    public static function getCurrentThread(): self
     {
         return self::$main ??= new self();
     }
 
     /** Starts the thread (ThreadStateException when it was started before). */
-    public function Start(): void
+    public function start(): void
     {
         if ($this->start === null || $this->task !== null) {
             throw new InvalidOperationException('Thread is running or terminated; it cannot restart.');
         }
-        $this->task = Task::Run($this->start);
+        $this->task = Task::run($this->start);
     }
 
     /** Waits until the thread has finished (other threads and tasks run meanwhile). */
-    public function Join(int $millisecondsTimeout = -1): bool
+    public function join(int $millisecondsTimeout = -1): bool
     {
         if ($this->task === null) {
             throw new InvalidOperationException('Thread has not been started.');
         }
         if ($millisecondsTimeout < 0) {
-            $this->task->Wait();
+            $this->task->wait();
 
             return true;
         }
-        Task::await(Task::WhenAny($this->task, Task::Delay($millisecondsTimeout)));
+        Task::await(Task::whenAny($this->task, Task::delay($millisecondsTimeout)));
 
         return $this->task->IsCompleted;
     }
@@ -77,13 +81,13 @@ class Thread
      * Pauses the current thread; other threads and tasks run meanwhile (an await inside async code,
      * a wait on the event loop elsewhere).
      */
-    public static function Sleep(int $millisecondsTimeout): void
+    public static function sleep(int $millisecondsTimeout): void
     {
         if ($millisecondsTimeout === 0) {
-            EventLoop::currentAsyncFiber() !== null ? Task::await(Task::Delay(0)) : null;
+            EventLoop::currentAsyncFiber() !== null ? Task::await(Task::delay(0)) : null;
 
             return;
         }
-        Task::await(Task::Delay($millisecondsTimeout));
+        Task::await(Task::delay($millisecondsTimeout));
     }
 }

@@ -13,5 +13,5 @@ interface IDisposable
      * obj.Dispose(): releases what the object holds (a file, a connection, ...). A using statement
      * or declaration calls it when its scope is left, also by an exception.
      */
-    public function Dispose(): void;
+    public function dispose(): void;
 }

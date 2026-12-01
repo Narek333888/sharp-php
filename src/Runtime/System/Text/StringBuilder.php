@@ -61,7 +61,7 @@ final class StringBuilder implements \ArrayAccess
      *
      * @sharp-typed-numbers $value
      */
-    public function Append(mixed $value): self
+    public function append(mixed $value): self
     {
         $this->text .= Op::str($value);
 
@@ -73,7 +73,7 @@ final class StringBuilder implements \ArrayAccess
      *
      * @sharp-typed-numbers $value
      */
-    public function AppendLine(mixed $value = ''): self
+    public function appendLine(mixed $value = ''): self
     {
         $this->text .= Op::str($value) . PHP_EOL;
 
@@ -85,9 +85,9 @@ final class StringBuilder implements \ArrayAccess
      *
      * @sharp-typed-numbers $args
      */
-    public function AppendFormat(string $format, mixed ...$args): self
+    public function appendFormat(string $format, mixed ...$args): self
     {
-        $this->text .= String_::Format($format, ...$args);
+        $this->text .= String_::format($format, ...$args);
 
         return $this;
     }
@@ -97,15 +97,15 @@ final class StringBuilder implements \ArrayAccess
      *
      * @sharp-typed-numbers $values elements
      */
-    public function AppendJoin(string $separator, mixed ...$values): self
+    public function appendJoin(string $separator, mixed ...$values): self
     {
-        $this->text .= String_::Join($separator, ...$values);
+        $this->text .= String_::join($separator, ...$values);
 
         return $this;
     }
 
     /** @sharp-typed-numbers $value */
-    public function Insert(int $index, mixed $value): self
+    public function insert(int $index, mixed $value): self
     {
         $this->checkRange($index, 0, 'index');
         $this->text = mb_substr($this->text, 0, $index) . Op::str($value) . mb_substr($this->text, $index);
@@ -117,7 +117,7 @@ final class StringBuilder implements \ArrayAccess
      * sb.Remove(startIndex, length): removes length characters from startIndex and returns the
      * builder; ArgumentOutOfRangeException when they are not all inside the text.
      */
-    public function Remove(int $startIndex, int $length): self
+    public function remove(int $startIndex, int $length): self
     {
         $this->checkRange($startIndex, $length, 'startIndex');
         $this->text = mb_substr($this->text, 0, $startIndex) . mb_substr($this->text, $startIndex + $length);
@@ -126,15 +126,15 @@ final class StringBuilder implements \ArrayAccess
     }
 
     /** Replaces every occurrence of a string (or a char) with another. */
-    public function Replace(string $oldValue, ?string $newValue): self
+    public function replace(string $oldValue, ?string $newValue): self
     {
-        $this->text = String_::Replace($this->text, $oldValue, $newValue);
+        $this->text = String_::replace($this->text, $oldValue, $newValue);
 
         return $this;
     }
 
     /** sb.Clear(): empties the text (Length 0, the Capacity stays) and returns the builder. */
-    public function Clear(): self
+    public function clear(): self
     {
         $this->text = '';
 
@@ -142,7 +142,7 @@ final class StringBuilder implements \ArrayAccess
     }
 
     /** The text, or the part of it from startIndex with the given length. */
-    public function ToString(int $startIndex = 0, ?int $length = null): string
+    public function toString(int $startIndex = 0, ?int $length = null): string
     {
         if ($startIndex === 0 && $length === null) {
             return $this->text;

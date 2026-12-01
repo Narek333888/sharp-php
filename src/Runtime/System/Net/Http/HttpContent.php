@@ -22,9 +22,9 @@ class HttpContent implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<string>
      */
-    public function ReadAsStringAsync(): Task
+    public function readAsStringAsync(): Task
     {
-        return Task::FromResult($this->body);
+        return Task::fromResult($this->body);
     }
 
     /** @internal */
@@ -34,7 +34,7 @@ class HttpContent implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** As .NET's: nothing to release in PHP. */
-    public function Dispose(): void
+    public function dispose(): void
     {
     }
 }

@@ -56,7 +56,7 @@ final class ParameterCollection implements \ArrayAccess, \IteratorAggregate, \Co
      * The values of a query string ("a=1&tag=x&tag=y", with or without "?"). Unlike PHP's $_GET,
      * a key given several times keeps every value; "tag[]=x" is read as "tag".
      */
-    public static function FromQueryString(string $query): self
+    public static function fromQueryString(string $query): self
     {
         $values = [];
         foreach (explode('&', ltrim($query, '?')) as $pair) {
@@ -99,13 +99,13 @@ final class ParameterCollection implements \ArrayAccess, \IteratorAggregate, \Co
     }
 
     /** req.Query.ContainsKey(key): whether the key is there, ignoring case. */
-    public function ContainsKey(string $key): bool
+    public function containsKey(string $key): bool
     {
         return isset($this->items[strtolower($key)]);
     }
 
     /** @param-out string $value */
-    public function TryGetValue(string $key, mixed &$value): bool
+    public function tryGetValue(string $key, mixed &$value): bool
     {
         $found = $this->offsetGet($key);
         $value = $found ?? '';
@@ -114,7 +114,7 @@ final class ParameterCollection implements \ArrayAccess, \IteratorAggregate, \Co
     }
 
     /** @return List_<string> every value of the key (an empty list when it is missing) */
-    public function GetValues(string $key): List_
+    public function getValues(string $key): List_
     {
         return new List_($this->items[strtolower($key)][1] ?? [], of: 'string');
     }
@@ -122,6 +122,8 @@ final class ParameterCollection implements \ArrayAccess, \IteratorAggregate, \Co
     /**
      * PHP's count(collection), which LINQ's Count() uses too: the number of keys, as Count (a key
      * given several times counts once).
+     *
+     * @internal
      */
     public function count(): int
     {
@@ -140,7 +142,7 @@ final class ParameterCollection implements \ArrayAccess, \IteratorAggregate, \Co
      * query.ToString(): "key=value&key=value", every value of a key in turn, the keys as first
      * given; not URL-encoded.
      */
-    public function ToString(): string
+    public function toString(): string
     {
         $parts = [];
         foreach ($this->items as [$key, $values]) {

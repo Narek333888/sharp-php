@@ -171,10 +171,10 @@ trait EmitsMembers
             return new Emitted($member->isStatic ? 'self::' : '$this->', $member->type, Prec::ATOM, 'method', member: $member);
         }
         if ($member->kind === 'const' || $member->kind === 'case') {
-            return Emitted::value('self::' . $member->name, $member->type);
+            return Emitted::value('self::' . $member->emittedName(), $member->type);
         }
         if ($member->isStaticAccessor) {
-            return new Emitted('self::get_' . $member->name . '()', $member->type, member: $member, receiver: 'self::');
+            return new Emitted('self::' . $member->accessorName('get') . '()', $member->type, member: $member, receiver: 'self::');
         }
         if ($member->isStatic) {
             return new Emitted('self::$' . $member->name, $member->type, member: $member);
@@ -241,7 +241,7 @@ trait EmitsMembers
         $member = $result->member ?? throw new \LogicException('A method group has a member');
 
         return Emitted::value(
-            $result->code . ($member->phpName ?? $member->name) . '(...)',
+            $result->code . $member->emittedName() . '(...)',
             Type::closure([...array_map(static fn (ParameterSymbol $p): Type => $p->type, $member->params), $member->type]),
         );
     }
@@ -543,9 +543,9 @@ trait EmitsMembers
 
         return match ($member->kind) {
             'method' => new Emitted($type->code . '::', $memberType, Prec::ATOM, 'method', member: $member),
-            'const', 'case' => Emitted::value("{$type->code}::$name", $memberType),
+            'const', 'case' => Emitted::value("{$type->code}::" . $member->emittedName(), $memberType),
             default => $member->isStaticAccessor
-                ? new Emitted("{$type->code}::get_$name()", $memberType, member: $member, receiver: "{$type->code}::")
+                ? new Emitted("{$type->code}::" . $member->accessorName('get') . '()', $memberType, member: $member, receiver: "{$type->code}::")
                 : new Emitted("{$type->code}::\$$name", $memberType, member: $member),
         };
     }
@@ -619,7 +619,7 @@ trait EmitsMembers
             if ($method !== null) {
                 $this->requireAccessible($method, $e);
 
-                return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . ($method->phpName ?? $name) . '(...)', Type::closure());
+                return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
             }
             if ($member !== null) {
                 throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
@@ -890,7 +890,7 @@ trait EmitsMembers
             return $special;
         }
         $outDefaults = $this->lastOutDefaults;
-        $result = Emitted::value($prefix . ($member->phpName ?? $member->name) . '(' . $code . ')', $this->resultType($member, $subst, $values, $elementHint));
+        $result = Emitted::value($prefix . $member->emittedName() . '(' . $code . ')', $this->resultType($member, $subst, $values, $elementHint));
         $this->lastOutDefaults = $outDefaults;
         $result = $this->linqAggregate($member, $this->withOutDefaults($result), $elementHint, $values);
         // list.Find(...) and dict.GetValueOrDefault(key) return T (declared T|null for PHP): for a value
@@ -1348,6 +1348,7 @@ trait EmitsMembers
     {
         $args = $call->args;
         $name = $member->name;
+        $phpName = $member->emittedName();
         $this->model?->reference($this->file, $callee, $callee->name, 'method', $member->type, $member);
 
         // The receiver is the first parameter, so C# code passes the others (a struct by value, unless "this ref").
@@ -1379,10 +1380,10 @@ trait EmitsMembers
         }
         $type = $this->resultType($member, $subst, $values, $elementType);
         if (in_array($name, ['Min', 'Max', 'Average', 'Sum'], true) && !$callee->nullConditional) {
-            return $this->linqAggregate($member, Emitted::value("$classRef::$name({$target->code}" . ($code !== '' ? ", $code" : '') . ')', $type), $elementType, $values);
+            return $this->linqAggregate($member, Emitted::value("$classRef::$phpName({$target->code}" . ($code !== '' ? ", $code" : '') . ')', $type), $elementType, $values);
         }
         if ($this->lastOutDefaults !== []) {
-            $call = $this->withOutDefaults(Emitted::value("$classRef::$name({$target->code}" . ($code !== '' ? ", $code" : '') . ')', $type));
+            $call = $this->withOutDefaults(Emitted::value("$classRef::$phpName({$target->code}" . ($code !== '' ? ", $code" : '') . ')', $type));
 
             return $call;
         }
@@ -1390,7 +1391,7 @@ trait EmitsMembers
         return $this->valueTypeDefault($name, $this->nullSafe(
             $target,
             $callee->nullConditional,
-            static fn (string $c): string => "$classRef::$name($c" . ($code !== '' ? ", $code" : '') . ')',
+            static fn (string $c): string => "$classRef::$phpName($c" . ($code !== '' ? ", $code" : '') . ')',
             $type,
         ), $callee->nullConditional ? null : $elementType);
     }

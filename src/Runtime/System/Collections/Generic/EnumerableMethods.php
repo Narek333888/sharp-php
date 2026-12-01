@@ -30,144 +30,144 @@ trait EnumerableMethods
     }
 
     /** @return iterable<T> */
-    public function Where(\Closure $predicate): iterable
+    public function where(\Closure $predicate): iterable
     {
-        return Enumerable::Where($this, $predicate);
+        return Enumerable::where($this, $predicate);
     }
 
     /** @return T|null */
-    public function MinBy(\Closure $keySelector): mixed
+    public function minBy(\Closure $keySelector): mixed
     {
-        return Enumerable::MinBy($this->sequence(), $keySelector);
+        return Enumerable::minBy($this->sequence(), $keySelector);
     }
 
     /** @return T|null */
-    public function MaxBy(\Closure $keySelector): mixed
+    public function maxBy(\Closure $keySelector): mixed
     {
-        return Enumerable::MaxBy($this->sequence(), $keySelector);
+        return Enumerable::maxBy($this->sequence(), $keySelector);
     }
 
     /** @return iterable<T> */
-    public function DistinctBy(\Closure $keySelector): iterable
+    public function distinctBy(\Closure $keySelector): iterable
     {
-        return Enumerable::DistinctBy($this, $keySelector);
+        return Enumerable::distinctBy($this, $keySelector);
     }
 
     /** @return iterable<T[]> */
-    public function Chunk(int $size): iterable
+    public function chunk(int $size): iterable
     {
-        return Enumerable::Chunk($this, $size);
+        return Enumerable::chunk($this, $size);
     }
 
     /** @return iterable<mixed> */
-    public function Select(\Closure $selector): iterable
+    public function select(\Closure $selector): iterable
     {
-        return Enumerable::Select($this, $selector);
+        return Enumerable::select($this, $selector);
     }
 
     /** @return iterable<mixed> */
-    public function SelectMany(\Closure $selector): iterable
+    public function selectMany(\Closure $selector): iterable
     {
-        return Enumerable::SelectMany($this, $selector);
+        return Enumerable::selectMany($this, $selector);
     }
 
     /** source.Any() or source.Any(x => ...): whether there is an element (one that matches); stops at the first. */
-    public function Any(?\Closure $predicate = null): bool
+    public function any(?\Closure $predicate = null): bool
     {
-        return Enumerable::Any($this->sequence(), $predicate);
+        return Enumerable::any($this->sequence(), $predicate);
     }
 
     /** source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements. */
-    public function All(\Closure $predicate): bool
+    public function all(\Closure $predicate): bool
     {
-        return Enumerable::All($this->sequence(), $predicate);
+        return Enumerable::all($this->sequence(), $predicate);
     }
 
     // No Count() here: PHP method names ignore case, so it would clash with Countable's count();
     // each collection declares Count(?Closure $predicate = null), which is both.
 
     /** @return T */
-    public function First(?\Closure $predicate = null): mixed
+    public function first(?\Closure $predicate = null): mixed
     {
-        return Enumerable::First($this->sequence(), $predicate);
+        return Enumerable::first($this->sequence(), $predicate);
     }
 
     /** @return T|null */
-    public function FirstOrDefault(?\Closure $predicate = null, mixed $defaultValue = null): mixed
+    public function firstOrDefault(?\Closure $predicate = null, mixed $defaultValue = null): mixed
     {
-        return Enumerable::FirstOrDefault($this->sequence(), $predicate, $defaultValue);
+        return Enumerable::firstOrDefault($this->sequence(), $predicate, $defaultValue);
     }
 
     /** @return T */
-    public function Last(?\Closure $predicate = null): mixed
+    public function last(?\Closure $predicate = null): mixed
     {
-        return Enumerable::Last($this->sequence(), $predicate);
+        return Enumerable::last($this->sequence(), $predicate);
     }
 
     /** @return T|null */
-    public function LastOrDefault(?\Closure $predicate = null): mixed
+    public function lastOrDefault(?\Closure $predicate = null): mixed
     {
-        return Enumerable::LastOrDefault($this->sequence(), $predicate);
+        return Enumerable::lastOrDefault($this->sequence(), $predicate);
     }
 
     /** @return T */
-    public function Single(?\Closure $predicate = null): mixed
+    public function single(?\Closure $predicate = null): mixed
     {
-        return Enumerable::Single($this->sequence(), $predicate);
+        return Enumerable::single($this->sequence(), $predicate);
     }
 
     /** @return T */
-    public function ElementAt(int $index): mixed
+    public function elementAt(int $index): mixed
     {
-        return Enumerable::ElementAt($this->sequence(), $index);
+        return Enumerable::elementAt($this->sequence(), $index);
     }
 
     /**
      * Sum() and Sum(x => ...): 0 for no elements; nulls are skipped. A sum of ints or longs is
      * checked, as in .NET: OverflowException past the type's range.
      */
-    public function Sum(?\Closure $selector = null): int|float
+    public function sum(?\Closure $selector = null): int|float
     {
-        return Enumerable::Sum($this->sequence(), $selector);
+        return Enumerable::sum($this->sequence(), $selector);
     }
 
     /**
      * Average() and Average(x => ...): the mean as a double, nulls skipped. No values: InvalidOperationException
      * for a non-nullable type (int, double, ...), null for int?, double?, ..., as in .NET.
      */
-    public function Average(?\Closure $selector = null): ?float
+    public function average(?\Closure $selector = null): ?float
     {
-        return Enumerable::Average($this->sequence(), $selector);
+        return Enumerable::average($this->sequence(), $selector);
     }
 
     /**
      * Min() and Min(x => ...): the smallest value in Comparer<T>.Default's order; nulls are skipped. With no
      * values: InvalidOperationException for a non-nullable value type (int, double, ...), else null, as in .NET.
      */
-    public function Min(?\Closure $selector = null): mixed
+    public function min(?\Closure $selector = null): mixed
     {
-        return Enumerable::Min($this->sequence(), $selector);
+        return Enumerable::min($this->sequence(), $selector);
     }
 
     /**
      * Max() and Max(x => ...): the largest value in Comparer<T>.Default's order; nulls are skipped. With no
      * values: InvalidOperationException for a non-nullable value type (int, double, ...), else null, as in .NET.
      */
-    public function Max(?\Closure $selector = null): mixed
+    public function max(?\Closure $selector = null): mixed
     {
-        return Enumerable::Max($this->sequence(), $selector);
+        return Enumerable::max($this->sequence(), $selector);
     }
 
     /** @return IOrderedEnumerable<T> */
-    public function OrderBy(?\Closure $keySelector = null): IOrderedEnumerable
+    public function orderBy(?\Closure $keySelector = null): IOrderedEnumerable
     {
-        return Enumerable::OrderBy($this, $keySelector);
+        return Enumerable::orderBy($this, $keySelector);
     }
 
     /** @return IOrderedEnumerable<T> */
-    public function OrderByDescending(?\Closure $keySelector = null): IOrderedEnumerable
+    public function orderByDescending(?\Closure $keySelector = null): IOrderedEnumerable
     {
-        return Enumerable::OrderByDescending($this, $keySelector);
+        return Enumerable::orderByDescending($this, $keySelector);
     }
 
     /**
@@ -177,86 +177,86 @@ trait EnumerableMethods
      * @param \Closure(T, TSecond): TResult $resultSelector
      * @return iterable<TResult>
      */
-    public function Zip(iterable $second, \Closure $resultSelector): iterable
+    public function zip(iterable $second, \Closure $resultSelector): iterable
     {
-        return Enumerable::Zip($this, $second, $resultSelector);
+        return Enumerable::zip($this, $second, $resultSelector);
     }
 
     /** @return iterable<T> */
-    public function Take(int $count): iterable
+    public function take(int $count): iterable
     {
-        return Enumerable::Take($this, $count);
+        return Enumerable::take($this, $count);
     }
 
     /** @return iterable<T> */
-    public function Skip(int $count): iterable
+    public function skip(int $count): iterable
     {
-        return Enumerable::Skip($this, $count);
+        return Enumerable::skip($this, $count);
     }
 
     /** @return iterable<T> */
-    public function TakeWhile(\Closure $predicate): iterable
+    public function takeWhile(\Closure $predicate): iterable
     {
-        return Enumerable::TakeWhile($this, $predicate);
+        return Enumerable::takeWhile($this, $predicate);
     }
 
     /** @return iterable<T> */
-    public function SkipWhile(\Closure $predicate): iterable
+    public function skipWhile(\Closure $predicate): iterable
     {
-        return Enumerable::SkipWhile($this, $predicate);
+        return Enumerable::skipWhile($this, $predicate);
     }
 
     /** @return iterable<T> */
-    public function Distinct(): iterable
+    public function distinct(): iterable
     {
-        return Enumerable::Distinct($this);
+        return Enumerable::distinct($this);
     }
 
     /**
      * @param iterable<T> $second
      * @return iterable<T>
      */
-    public function Concat(iterable $second): iterable
+    public function concat(iterable $second): iterable
     {
-        return Enumerable::Concat($this, $second);
+        return Enumerable::concat($this, $second);
     }
 
     /** @return List_<T> */
-    public function ToList(): List_
+    public function toList(): List_
     {
-        return Enumerable::ToList($this->sequence());
+        return Enumerable::toList($this->sequence());
     }
 
     /** @return T[] */
-    public function ToArray(): array
+    public function toArray(): array
     {
-        return Enumerable::ToArray($this->sequence());
+        return Enumerable::toArray($this->sequence());
     }
 
     /** @phpstan-return Dictionary<mixed, mixed> */
-    public function ToDictionary(\Closure $keySelector, ?\Closure $elementSelector = null): Dictionary
+    public function toDictionary(\Closure $keySelector, ?\Closure $elementSelector = null): Dictionary
     {
-        return Enumerable::ToDictionary($this->sequence(), $keySelector, $elementSelector);
+        return Enumerable::toDictionary($this->sequence(), $keySelector, $elementSelector);
     }
 
     /** @return iterable<\SharpPhp\Runtime\System\Linq\Grouping> */
-    public function GroupBy(\Closure $keySelector): iterable
+    public function groupBy(\Closure $keySelector): iterable
     {
-        return Enumerable::GroupBy($this, $keySelector);
+        return Enumerable::groupBy($this, $keySelector);
     }
 
     /**
      * Aggregate((acc, x) => ...) folds from the first element (InvalidOperationException for no elements);
      * Aggregate(seed, (acc, x) => ...) from the seed, which an empty sequence returns as it is.
      */
-    public function Aggregate(mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
+    public function aggregate(mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
     {
-        return Enumerable::Aggregate($this->sequence(), $seedOrFunc, $func, $resultSelector);
+        return Enumerable::aggregate($this->sequence(), $seedOrFunc, $func, $resultSelector);
     }
 
     /** @param iterable<mixed> $other */
-    public function SequenceEqual(iterable $other): bool
+    public function sequenceEqual(iterable $other): bool
     {
-        return Enumerable::SequenceEqual($this->sequence(), $other);
+        return Enumerable::sequenceEqual($this->sequence(), $other);
     }
 }

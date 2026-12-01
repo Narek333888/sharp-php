@@ -21,13 +21,13 @@ final class Double
      * As .NET's double.Parse (NumberStyles.Float | AllowThousands, en-US): white space around, a leading
      * sign, group separators in the integer part ("1,234.5"), an exponent, "NaN", "∞" and "-∞".
      */
-    public static function Parse(string $s): float
+    public static function parse(string $s): float
     {
         return self::read($s) ?? throw new FormatException("The input string '$s' was not in a correct format.");
     }
 
     /** @param-out float $result */
-    public static function TryParse(?string $s, ?float &$result): bool
+    public static function tryParse(?string $s, ?float &$result): bool
     {
         $value = $s === null ? null : self::read($s);
         $result = $value ?? 0.0;
@@ -56,13 +56,13 @@ final class Double
     }
 
     /** double.IsNaN(x): true only for NaN; test with it, as x == double.NaN is false even when x is NaN. */
-    public static function IsNaN(float $value): bool
+    public static function isNaN(float $value): bool
     {
         return is_nan($value);
     }
 
     /** double.IsInfinity(x): true for PositiveInfinity and NegativeInfinity, false for NaN. */
-    public static function IsInfinity(float $value): bool
+    public static function isInfinity(float $value): bool
     {
         return is_infinite($value);
     }

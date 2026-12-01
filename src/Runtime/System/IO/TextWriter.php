@@ -27,62 +27,62 @@ abstract class TextWriter implements IDisposable
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
      */
-    public function Write(mixed $value = '', mixed ...$args): void
+    public function write(mixed $value = '', mixed ...$args): void
     {
-        $this->append($args !== [] && is_string($value) ? \SharpPhp\Runtime\System\String_::Format($value, ...$args) : Op::str($value));
+        $this->append($args !== [] && is_string($value) ? \SharpPhp\Runtime\System\String_::format($value, ...$args) : Op::str($value));
     }
 
     /**
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
      */
-    public function WriteLine(mixed $value = '', mixed ...$args): void
+    public function writeLine(mixed $value = '', mixed ...$args): void
     {
-        $this->Write($value, ...$args);
+        $this->write($value, ...$args);
         $this->append($this->NewLine);
     }
 
     /** @return Task<mixed> */
-    public function WriteAsync(mixed $value = ''): Task
+    public function writeAsync(mixed $value = ''): Task
     {
-        $this->Write($value);
+        $this->write($value);
 
-        return Task::FromResult(null);
+        return Task::fromResult(null);
     }
 
     /** @return Task<mixed> */
-    public function WriteLineAsync(mixed $value = ''): Task
+    public function writeLineAsync(mixed $value = ''): Task
     {
-        $this->WriteLine($value);
+        $this->writeLine($value);
 
-        return Task::FromResult(null);
+        return Task::fromResult(null);
     }
 
     /**
      * writer.Flush(): passes buffered text on to the destination; StreamWriter writes it to the
      * file, a StringWriter has nothing to flush.
      */
-    public function Flush(): void
+    public function flush(): void
     {
     }
 
     /** @return Task<mixed> */
-    public function FlushAsync(): Task
+    public function flushAsync(): Task
     {
-        $this->Flush();
+        $this->flush();
 
-        return Task::FromResult(null);
+        return Task::fromResult(null);
     }
 
     /** writer.Close(): the same as Dispose(). */
-    public function Close(): void
+    public function close(): void
     {
-        $this->Dispose();
+        $this->dispose();
     }
 
     /** writer.Dispose() (a using block): flushes the writer; StreamWriter also closes its file. */
-    public function Dispose(): void
+    public function dispose(): void
     {
-        $this->Flush();
+        $this->flush();
     }
 }

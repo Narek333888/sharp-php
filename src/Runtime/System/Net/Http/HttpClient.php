@@ -30,7 +30,7 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
     private array $defaultHeaders = [];
 
     /** Adds a header sent with every request ("Authorization", "Bearer ..."). */
-    public function AddDefaultHeader(string $name, string $value): void
+    public function addDefaultHeader(string $name, string $value): void
     {
         $this->defaultHeaders[$name] = $value;
     }
@@ -39,15 +39,15 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<string> the body; fails with HttpRequestException unless the status is 2xx
      */
-    public function GetStringAsync(string $requestUri): Task
+    public function getStringAsync(string $requestUri): Task
     {
         return Task::async(function () use ($requestUri): string {
-            $response = Task::await($this->GetAsync($requestUri));
+            $response = Task::await($this->getAsync($requestUri));
             if (!$response instanceof HttpResponseMessage) {
                 throw new HttpRequestException();
             }
 
-            return $response->EnsureSuccessStatusCode()->Content->bytes();
+            return $response->ensureSuccessStatusCode()->Content->bytes();
         });
     }
 
@@ -55,7 +55,7 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<HttpResponseMessage>
      */
-    public function GetAsync(string $requestUri): Task
+    public function getAsync(string $requestUri): Task
     {
         return $this->send('GET', $requestUri, null);
     }
@@ -64,7 +64,7 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<HttpResponseMessage>
      */
-    public function PostAsync(string $requestUri, ?HttpContent $content): Task
+    public function postAsync(string $requestUri, ?HttpContent $content): Task
     {
         return $this->send('POST', $requestUri, $content);
     }
@@ -73,7 +73,7 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<HttpResponseMessage>
      */
-    public function PutAsync(string $requestUri, ?HttpContent $content): Task
+    public function putAsync(string $requestUri, ?HttpContent $content): Task
     {
         return $this->send('PUT', $requestUri, $content);
     }
@@ -82,13 +82,13 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<HttpResponseMessage>
      */
-    public function DeleteAsync(string $requestUri): Task
+    public function deleteAsync(string $requestUri): Task
     {
         return $this->send('DELETE', $requestUri, null);
     }
 
     /** http.Dispose() (a using block): a later request throws ObjectDisposedException. */
-    public function Dispose(): void
+    public function dispose(): void
     {
         $this->disposed = true;
     }

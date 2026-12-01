@@ -47,7 +47,7 @@ final class HttpResponse implements IResult
     }
 
     /** A copy with the header set (an existing header with that name is replaced). */
-    public function WithHeader(string $name, string $value): self
+    public function withHeader(string $name, string $value): self
     {
         if (preg_match('/[\r\n:]/', $name) === 1 || $name === '' || preg_match('/[\r\n]/', $value) === 1) {
             throw new ArgumentException("Invalid header: $name");
@@ -63,7 +63,7 @@ final class HttpResponse implements IResult
      * response.WithStatusCode(404): a copy with that status code, the body, headers and cookies
      * kept; ArgumentException outside 100 to 599.
      */
-    public function WithStatusCode(int $statusCode): self
+    public function withStatusCode(int $statusCode): self
     {
         $copy = new self($statusCode, $this->Body);
         $copy->headers = $this->headers;
@@ -76,7 +76,7 @@ final class HttpResponse implements IResult
      * A copy that sets a cookie in the browser. $maxAgeSeconds null: until the browser is closed;
      * 0 or less: delete the cookie.
      */
-    public function WithCookie(
+    public function withCookie(
         string $name,
         string $value,
         ?int $maxAgeSeconds = null,
@@ -105,7 +105,7 @@ final class HttpResponse implements IResult
     }
 
     /** response.ToResponse(), for IResult: the response itself. */
-    public function ToResponse(): self
+    public function toResponse(): self
     {
         return $this;
     }
@@ -115,7 +115,7 @@ final class HttpResponse implements IResult
      *
      * @internal used by WebApp.Run()
      */
-    public function Send(bool $includeBody = true): void
+    public function send(bool $includeBody = true): void
     {
         if (!headers_sent()) {
             http_response_code($this->StatusCode);

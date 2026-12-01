@@ -22,72 +22,72 @@ final class Convert
      *
      * @sharp-char-as-int $value Convert.ToInt32('A') is 65, as in C#
      */
-    public static function ToInt32(mixed $value): int
+    public static function toInt32(mixed $value): int
     {
-        return self::integral($value, 'int', 'an Int32', Int32::Parse(...));
+        return self::integral($value, 'int', 'an Int32', Int32::parse(...));
     }
 
     /**
      * @sharp-return byte
      * @sharp-char-as-int $value
      */
-    public static function ToByte(mixed $value): int
+    public static function toByte(mixed $value): int
     {
-        return self::integral($value, 'byte', 'an unsigned byte', Byte::Parse(...));
+        return self::integral($value, 'byte', 'an unsigned byte', Byte::parse(...));
     }
 
     /**
      * @sharp-return sbyte
      * @sharp-char-as-int $value
      */
-    public static function ToSByte(mixed $value): int
+    public static function toSByte(mixed $value): int
     {
-        return self::integral($value, 'sbyte', 'a signed byte', SByte::Parse(...));
+        return self::integral($value, 'sbyte', 'a signed byte', SByte::parse(...));
     }
 
     /**
      * @sharp-return short
      * @sharp-char-as-int $value
      */
-    public static function ToInt16(mixed $value): int
+    public static function toInt16(mixed $value): int
     {
-        return self::integral($value, 'short', 'an Int16', Int16::Parse(...));
+        return self::integral($value, 'short', 'an Int16', Int16::parse(...));
     }
 
     /**
      * @sharp-return ushort
      * @sharp-char-as-int $value
      */
-    public static function ToUInt16(mixed $value): int
+    public static function toUInt16(mixed $value): int
     {
-        return self::integral($value, 'ushort', 'a UInt16', UInt16::Parse(...));
+        return self::integral($value, 'ushort', 'a UInt16', UInt16::parse(...));
     }
 
     /**
      * @sharp-return uint
      * @sharp-char-as-int $value
      */
-    public static function ToUInt32(mixed $value): int
+    public static function toUInt32(mixed $value): int
     {
-        return self::integral($value, 'uint', 'a UInt32', UInt32::Parse(...));
+        return self::integral($value, 'uint', 'a UInt32', UInt32::parse(...));
     }
 
     /**
      * @sharp-return long
      * @sharp-char-as-int $value
      */
-    public static function ToInt64(mixed $value): int
+    public static function toInt64(mixed $value): int
     {
-        return self::integral($value, 'long', 'an Int64', Int64::Parse(...));
+        return self::integral($value, 'long', 'an Int64', Int64::parse(...));
     }
 
     /**
      * @sharp-return ulong
      * @sharp-char-as-int $value
      */
-    public static function ToUInt64(mixed $value): int
+    public static function toUInt64(mixed $value): int
     {
-        return self::integral($value, 'ulong', 'a UInt64', UInt64::Parse(...));
+        return self::integral($value, 'ulong', 'a UInt64', UInt64::parse(...));
     }
 
     /**
@@ -96,7 +96,7 @@ final class Convert
      * @sharp-return char
      * @sharp-char-as-int $value
      */
-    public static function ToChar(mixed $value): string
+    public static function toChar(mixed $value): string
     {
         if (is_string($value)) {
             return mb_strlen($value) === 1 ? $value : throw new FormatException('String must be exactly one character long.');
@@ -129,13 +129,13 @@ final class Convert
      * Convert.ToDouble(value): a number as a double, true as 1 and false as 0, null as 0. Anything else (a char or an
      * enum too) is turned into text and read by double.Parse ("1,234.5"): FormatException when it is no number.
      */
-    public static function ToDouble(mixed $value): float
+    public static function toDouble(mixed $value): float
     {
         return match (true) {
             is_int($value), is_float($value), is_bool($value) => (float) $value,
             $value === null => 0.0,
             $value instanceof \BackedEnum => (float) $value->value,
-            $value instanceof \SharpPhp\Runtime\TypedNumber, is_string($value) => Double::Parse(Op::str($value)),
+            $value instanceof \SharpPhp\Runtime\TypedNumber, is_string($value) => Double::parse(Op::str($value)),
             default => self::notConvertible($value, 'Double'),
         };
     }
@@ -144,10 +144,10 @@ final class Convert
      * Convert.ToBoolean(value): a string by bool.Parse ("true" or "false" in any case, else FormatException), a number is
      * true when it is not 0 (NaN too), null is false; any other value by PHP's (bool) cast (an object is true).
      */
-    public static function ToBoolean(mixed $value): bool
+    public static function toBoolean(mixed $value): bool
     {
         return match (true) {
-            is_string($value) => Boolean::Parse($value),
+            is_string($value) => Boolean::parse($value),
             is_int($value), is_float($value), is_bool($value), $value === null => (bool) $value,
             $value instanceof \BackedEnum => $value->value !== 0,
             $value instanceof \SharpPhp\Runtime\TypedNumber => Op::str($value) !== '0',
@@ -156,7 +156,7 @@ final class Convert
     }
 
     /** @sharp-typed-numbers $value */
-    public static function ToString(mixed $value): string
+    public static function toString(mixed $value): string
     {
         return Op::str($value);
     }

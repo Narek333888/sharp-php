@@ -13,7 +13,7 @@ final class Boolean
     public const string FalseString = 'False';
 
     /** bool.Parse(s): "true" or "false" in any case, with spaces, tabs or line breaks around; else FormatException. */
-    public static function Parse(string $s): bool
+    public static function parse(string $s): bool
     {
         return match (strtolower(self::trimmed($s))) {
             'true' => true,
@@ -23,7 +23,7 @@ final class Boolean
     }
 
     /** @param-out bool $result */
-    public static function TryParse(?string $s, ?bool &$result): bool
+    public static function tryParse(?string $s, ?bool &$result): bool
     {
         $normalized = strtolower(self::trimmed((string) $s));
         $result = $normalized === 'true';

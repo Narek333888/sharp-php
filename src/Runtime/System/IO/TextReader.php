@@ -17,25 +17,25 @@ use SharpPhp\Runtime\System\Threading\Tasks\Task;
 abstract class TextReader implements IDisposable
 {
     /** The next character's code without reading it, or -1 at the end. */
-    abstract public function Peek(): int;
+    abstract public function peek(): int;
 
     /** The next character's code, or -1 at the end. */
-    abstract public function Read(): int;
+    abstract public function read(): int;
 
     /** The next line without its line break (\n, \r\n or \r), or null at the end. */
-    public function ReadLine(): ?string
+    public function readLine(): ?string
     {
-        if ($this->Peek() === -1) {
+        if ($this->peek() === -1) {
             return null;
         }
         $line = '';
-        while (($c = $this->Read()) !== -1) {
+        while (($c = $this->read()) !== -1) {
             if ($c === 10) {
                 break;
             }
             if ($c === 13) {
-                if ($this->Peek() === 10) {
-                    $this->Read();
+                if ($this->peek() === 10) {
+                    $this->read();
                 }
                 break;
             }
@@ -46,10 +46,10 @@ abstract class TextReader implements IDisposable
     }
 
     /** The rest of the text. */
-    public function ReadToEnd(): string
+    public function readToEnd(): string
     {
         $text = '';
-        while (($c = $this->Read()) !== -1) {
+        while (($c = $this->read()) !== -1) {
             $text .= mb_chr($c);
         }
 
@@ -60,31 +60,31 @@ abstract class TextReader implements IDisposable
      * @return Task<mixed>
      * @sharp-return Task<string?>
      */
-    public function ReadLineAsync(): Task
+    public function readLineAsync(): Task
     {
-        return Task::FromResult($this->ReadLine());
+        return Task::fromResult($this->readLine());
     }
 
     /**
      * @return Task<mixed>
      * @sharp-return Task<string>
      */
-    public function ReadToEndAsync(): Task
+    public function readToEndAsync(): Task
     {
-        return Task::FromResult($this->ReadToEnd());
+        return Task::fromResult($this->readToEnd());
     }
 
     /** reader.Close(): the same as Dispose(). */
-    public function Close(): void
+    public function close(): void
     {
-        $this->Dispose();
+        $this->dispose();
     }
 
     /**
      * reader.Dispose() (a using block): releases what the reader holds: StreamReader closes its
      * file, a StringReader holds nothing.
      */
-    public function Dispose(): void
+    public function dispose(): void
     {
     }
 }

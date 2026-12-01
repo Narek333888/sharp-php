@@ -96,4 +96,30 @@ final class Names
 
         return $pos === false ? '' : substr($fqn, 0, $pos);
     }
+
+    /**
+     * A C# method name as PSR-1 writes PHP methods: GetTotal => getTotal, URLValue => urlValue. (PHP's method names
+     * are case-insensitive, so PHP code may call it by either name.) Magic methods and names like _name are kept.
+     */
+    public static function phpMethod(string $name): string
+    {
+        if (preg_match('/^[A-Z]+/', $name, $m) !== 1) {
+            return $name;
+        }
+        // The leading capitals, without the one that starts the next word.
+        $run = strlen($m[0]);
+        if ($run > 1 && $run < strlen($name) && ctype_lower($name[$run])) {
+            $run--;
+        }
+
+        return strtolower(substr($name, 0, $run)) . substr($name, $run);
+    }
+
+    /** A C# constant name as PSR-1 writes class constants: MaxItems => MAX_ITEMS, DefaultURL => DEFAULT_URL. */
+    public static function phpConstant(string $name): string
+    {
+        $words = preg_replace(['/([a-z0-9])([A-Z])/', '/([A-Z]+)([A-Z][a-z])/'], '$1_$2', $name) ?? $name;
+
+        return strtoupper($words);
+    }
 }

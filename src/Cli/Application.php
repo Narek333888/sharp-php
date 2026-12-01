@@ -131,7 +131,7 @@ TXT;
         $project = $this->project($args);
         $started = microtime(true);
         $manifest = $project->build(in_array('--force', $args, true));
-        $files = count($manifest['sourcemap']);
+        $files = count(array_unique(array_column($manifest['sourcemap'], 'source')));
         $elapsed = number_format(microtime(true) - $started, 2);
 
         return $this->out("Build succeeded: $files file(s) -> " . $this->relative($project->buildDir) . " ({$elapsed}s)");
@@ -154,8 +154,8 @@ TXT;
             return $this->fail('Usage: sharp compile <file.sphp>');
         }
         $result = (new Compiler())->compile([SourceFile::fromPath($path)]);
-        foreach ($result->files as $file) {
-            fwrite(STDOUT, $file->code);
+        foreach ($result->files as $i => $file) {
+            fwrite(STDOUT, ($i > 0 ? PHP_EOL : '') . $file->code);
         }
 
         return 0;

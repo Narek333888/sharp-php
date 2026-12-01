@@ -29,8 +29,8 @@ class Memory
         a = null;
         Console.WriteLine("after a = null");
 
-        var x = new Node("x");
-        var y = new Node("y");
+        var x = new Node("node");
+        var y = new Node("node");
         x.Other = y;
         y.Other = x;
         x = null;

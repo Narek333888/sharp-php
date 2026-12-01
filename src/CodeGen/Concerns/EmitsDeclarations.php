@@ -218,7 +218,7 @@ trait EmitsDeclarations
                 $this->w->blank();
                 $this->w->line('public function __toString(): string');
                 $this->w->line('{');
-                $this->w->line('    return $this->ToString();');
+                $this->w->line('    return $this->toString();');
                 $this->w->line('}');
             }
         }
@@ -226,7 +226,7 @@ trait EmitsDeclarations
         if ($staticInits !== [] || $staticConstructor !== null) {
             $this->w->blank();
             $this->emitStaticInitializer($staticInits, $staticConstructor);
-            $this->staticInitCalls[] = Names::shortName($symbol->fqn) . '::__sharpStatic();';
+            $this->staticInitCalls[] = Names::shortName($symbol->fqn) . '::sharpStaticConstructor();';
         }
 
         $this->w->outdent();
@@ -283,7 +283,7 @@ trait EmitsDeclarations
                 }
                 $value = $this->constantValue($declarator->init, $type);
                 $decl = $type->isUnknown() ? '' : $this->typeDecl($type) . ' ';
-                $this->w->line("$visibility const {$decl}{$declarator->name} = $value;");
+                $this->w->line("$visibility const {$decl}" . $member->emittedName() . " = $value;");
                 continue;
             }
 
@@ -573,8 +573,8 @@ trait EmitsDeclarations
 
     /**
      * A static property with accessors as a pair of static methods, as PHP has no hooks on static properties:
-     * `static int Count => _items.Count;` => `public static function get_Count(): int`, and a setter
-     * `set_Count(int $value): void` with the set accessor's visibility. Uses of the property call them.
+     * `static int Count => _items.Count;` => `public static function getCount(): int`, and a setter
+     * `setCount(int $value): void` with the set accessor's visibility. Uses of the property call them.
      */
     private function emitStaticAccessors(PropertyDecl $property, \SharpPhp\Semantics\MemberSymbol $member, string $visibility, string $setVisibility): void
     {
@@ -584,9 +584,10 @@ trait EmitsDeclarations
                 $this->w->blank();
             }
             $this->w->sourceLine = $accessor->line;
+            $this->methodNames[$member->owner->fqn . '::' . $member->accessorName($accessor->kind)] = $accessor->kind . '_' . $property->name;
             $this->w->line($accessor->kind === 'get'
-                ? "$visibility static function get_{$property->name}(): $phpType"
-                : "$setVisibility static function set_{$property->name}($phpType \$value): void");
+                ? "$visibility static function " . $member->accessorName('get') . "(): $phpType"
+                : "$setVisibility static function " . $member->accessorName('set') . "($phpType \$value): void");
             $this->w->line('{');
             $this->w->indent();
             $this->emitAccessor($accessor, $member->type, $property->name, static: true);
@@ -703,7 +704,7 @@ trait EmitsDeclarations
     private function emitStaticInitializer(array $staticInits, ?MethodDecl $staticConstructor): void
     {
         $this->w->line('/** @internal Runs static field initializers and the static constructor. */');
-        $this->w->line('public static function __sharpStatic(): void');
+        $this->w->line('public static function sharpStaticConstructor(): void');
         $this->w->line('{');
         $this->w->indent();
         $staticContext = new FunctionContext(true, Type::void(), isConstructor: true);
@@ -809,7 +810,10 @@ trait EmitsDeclarations
                 // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
                 $returnNullable = ($inherited === null || !$inherited->owner->external) && $method->name !== 'ToString';
                 $return = $isGenerator ? 'iterable' : ($member->phpArrayOf !== null ? ($member->type->nullable ? '?array' : 'array') : ($returnNullable ? $this->signatureTypeDecl($member->type) : $this->typeDecl($member->type)));
-                $signature = "$prefix function " . ($member->phpName ?? $method->name) . "($params)" . ($return !== null ? ": $return" : '');
+                if (ucfirst($member->emittedName()) !== $method->name) {
+                    $this->methodNames[$member->owner->fqn . '::' . $member->emittedName()] = $method->name;
+                }
+                $signature = "$prefix function " . $member->emittedName() . "($params)" . ($return !== null ? ": $return" : '');
 
                 if ($method->body === null && $method->exprBody === null) {
                     $this->w->line($signature . ';');
@@ -1104,9 +1108,9 @@ trait EmitsDeclarations
     private function emitObjectMember(string $name, string $body): void
     {
         $this->w->line(match ($name) {
-            'ToString' => 'public function ToString(): string',
-            'Equals' => 'public function Equals(mixed $other): bool',
-            default => 'public function GetHashCode(): int',
+            'ToString' => 'public function toString(): string',
+            'Equals' => 'public function equals(mixed $other): bool',
+            default => 'public function getHashCode(): int',
         });
         $this->w->line('{');
         $this->w->line('    ' . $body);
@@ -1151,7 +1155,7 @@ trait EmitsDeclarations
             }
             $code .= self::phpString(' }');
         }
-        $this->w->line('public function ToString(): string');
+        $this->w->line('public function toString(): string');
         $this->w->line('{');
         $this->w->line("    return $code;");
         $this->w->line('}');
@@ -1264,7 +1268,7 @@ trait EmitsDeclarations
         $this->w->line('final class ' . Declarator::TOP_LEVEL_CLASS);
         $this->w->line('{');
         $this->w->indent();
-        $this->w->line('public static function Main(array $args): ' . ($async ? $this->classRef(self::TASK_CLASS) : $returnType->kind));
+        $this->w->line('public static function main(array $args): ' . ($async ? $this->classRef(self::TASK_CLASS) : $returnType->kind));
         $this->w->line('{');
         $this->w->indent();
         $context = new FunctionContext(true, $returnType);

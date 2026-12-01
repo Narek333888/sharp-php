@@ -97,7 +97,7 @@ final class ImplementationVerifier
                 // Without override the method hides the abstract one, which stays unimplemented (CS0534).
                 throw $this->error('SP0534', "'{$symbol->csharpName()}' does not implement inherited abstract member '{$hidden->displayName()}'", $file, $decl);
             } elseif (!isset($interfaceMembers[strtolower($member->name)])) {
-                $member->phpName = $member->name . '__' . $symbol->shortName();
+                $member->phpName = Names::phpMethod($member->name) . 'In' . $symbol->shortName();
             }
         }
     }

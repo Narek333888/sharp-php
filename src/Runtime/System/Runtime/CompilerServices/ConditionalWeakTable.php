@@ -27,7 +27,7 @@ final class ConditionalWeakTable
      * @param TKey $key
      * @param TValue $value
      */
-    public function Add(object $key, mixed $value): void
+    public function add(object $key, mixed $value): void
     {
         if (isset($this->map[$key])) {
             throw new ArgumentException('An entry with the same key already exists.');
@@ -39,7 +39,7 @@ final class ConditionalWeakTable
      * @param TKey $key
      * @param TValue $value
      */
-    public function AddOrUpdate(object $key, mixed $value): void
+    public function addOrUpdate(object $key, mixed $value): void
     {
         $this->map[$key] = $value;
     }
@@ -48,7 +48,7 @@ final class ConditionalWeakTable
      * @param TKey $key
      * @param-out TValue|null $value null (the default) when there is no entry
      */
-    public function TryGetValue(object $key, mixed &$value): bool
+    public function tryGetValue(object $key, mixed &$value): bool
     {
         if (!$this->map->offsetExists($key)) {
             $value = null;
@@ -67,7 +67,7 @@ final class ConditionalWeakTable
      * @param \Closure(TKey): TValue $createValueCallback
      * @return TValue
      */
-    public function GetValue(object $key, \Closure $createValueCallback): mixed
+    public function getValue(object $key, \Closure $createValueCallback): mixed
     {
         if (!$this->map->offsetExists($key)) {
             $this->map[$key] = $createValueCallback($key);
@@ -77,7 +77,7 @@ final class ConditionalWeakTable
     }
 
     /** @param TKey $key */
-    public function Remove(object $key): bool
+    public function remove(object $key): bool
     {
         if (!$this->map->offsetExists($key)) {
             return false;
@@ -88,7 +88,7 @@ final class ConditionalWeakTable
     }
 
     /** table.Clear(): removes every entry. */
-    public function Clear(): void
+    public function clear(): void
     {
         $this->map = new \WeakMap();
     }

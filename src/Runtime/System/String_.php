@@ -20,7 +20,7 @@ final class String_
     // ---- static members ----------------------------------------------
 
     /** @sharp-typed-numbers $values elements */
-    public static function Join(string $separator, mixed ...$values): string
+    public static function join(string $separator, mixed ...$values): string
     {
         if (count($values) === 1 && is_iterable($values[0])) {
             $values = $values[0];
@@ -65,7 +65,7 @@ final class String_
      *
      * @sharp-typed-numbers $values elements
      */
-    public static function Concat(mixed ...$values): string
+    public static function concat(mixed ...$values): string
     {
         if (count($values) === 1 && is_iterable($values[0])) {
             $values = is_array($values[0]) ? $values[0] : iterator_to_array($values[0], false);
@@ -75,7 +75,7 @@ final class String_
     }
 
     /** string.IsNullOrEmpty(s): true for null and "" only; a string of spaces is not empty (see IsNullOrWhiteSpace). */
-    public static function IsNullOrEmpty(?string $value): bool
+    public static function isNullOrEmpty(?string $value): bool
     {
         return $value === null || $value === '';
     }
@@ -84,9 +84,9 @@ final class String_
      * string.IsNullOrWhiteSpace(s): true for null, "" and strings of only spaces, tabs, line breaks, \v or \0 (PHP's
      * .NET's set: \t to \r, space and the Unicode spaces).
      */
-    public static function IsNullOrWhiteSpace(?string $value): bool
+    public static function isNullOrWhiteSpace(?string $value): bool
     {
-        return $value === null || self::Trim($value) === '';
+        return $value === null || self::trim($value) === '';
     }
 
     /**
@@ -94,7 +94,7 @@ final class String_
      *
      * @sharp-typed-numbers $args
      */
-    public static function Format(string $format, mixed ...$args): string
+    public static function format(string $format, mixed ...$args): string
     {
         $result = preg_replace_callback('/\{\{|\}\}|\{(\d+)(?:,(-?\d+))?(?::([^}]*))?\}/', static function (array $m) use ($args): string {
             if ($m[0] === '{{') {
@@ -122,7 +122,7 @@ final class String_
      * string.Compare(a, b), string.Compare(a, b, ignoreCase) and string.Compare(a, b, StringComparison):
      * negative, zero or positive; null comes first.
      */
-    public static function Compare(?string $a, ?string $b, bool|StringComparison $ignoreCase = false): int
+    public static function compare(?string $a, ?string $b, bool|StringComparison $ignoreCase = false): int
     {
         if ($a === null || $b === null) {
             return ($a === null ? 0 : 1) - ($b === null ? 0 : 1);
@@ -178,7 +178,7 @@ final class String_
     }
 
     /** string.Equals(a, b) and a.Equals(b), optionally with a StringComparison. */
-    public static function Equals(?string $a, ?string $b, ?StringComparison $comparisonType = null): bool
+    public static function equals(?string $a, ?string $b, ?StringComparison $comparisonType = null): bool
     {
         if ($a === null || $b === null || $comparisonType?->ignoresCase() !== true) {
             return $a === $b;
@@ -189,7 +189,7 @@ final class String_
 
     // ---- instance members (receiver first) ---------------------------
 
-    public static function ToString(string $s): string
+    public static function toString(string $s): string
     {
         return $s;
     }
@@ -198,7 +198,7 @@ final class String_
      * text.ToUpper(): the simple Unicode mapping, one char for one char ("ß" stays "ß"). Culture-independent, as
      * ToUpperInvariant: "i" is always "I", never the Turkish "İ".
      */
-    public static function ToUpper(string $s): string
+    public static function toUpper(string $s): string
     {
         return self::upper($s);
     }
@@ -207,19 +207,19 @@ final class String_
      * text.ToLower(): the simple Unicode mapping, one char for one char ("ΣΑΣ" is "σασ"). Culture-independent, as
      * ToLowerInvariant: "I" is always "i", never the Turkish "ı".
      */
-    public static function ToLower(string $s): string
+    public static function toLower(string $s): string
     {
         return self::lower($s);
     }
 
     /** text.ToUpperInvariant(): as ToUpper(), which does not depend on a culture in SharpPHP ("ß" stays "ß"). */
-    public static function ToUpperInvariant(string $s): string
+    public static function toUpperInvariant(string $s): string
     {
         return self::upper($s);
     }
 
     /** text.ToLowerInvariant(): as ToLower(), which does not depend on a culture in SharpPHP ("ΣΑΣ" is "σασ"). */
-    public static function ToLowerInvariant(string $s): string
+    public static function toLowerInvariant(string $s): string
     {
         return self::lower($s);
     }
@@ -229,7 +229,7 @@ final class String_
      *
      * @param string ...$chars single characters
      */
-    public static function Trim(string $s, string ...$chars): string
+    public static function trim(string $s, string ...$chars): string
     {
         return self::trimmedEnd(self::trimmedStart($s, implode('', $chars)), implode('', $chars));
     }
@@ -239,7 +239,7 @@ final class String_
      *
      * @param string ...$chars single characters
      */
-    public static function TrimStart(string $s, string ...$chars): string
+    public static function trimStart(string $s, string ...$chars): string
     {
         return self::trimmedStart($s, implode('', $chars));
     }
@@ -260,7 +260,7 @@ final class String_
      *
      * @param string ...$chars single characters
      */
-    public static function TrimEnd(string $s, string ...$chars): string
+    public static function trimEnd(string $s, string ...$chars): string
     {
         return self::trimmedEnd($s, implode('', $chars));
     }
@@ -283,13 +283,13 @@ final class String_
     }
 
     /** text.Contains(value): ordinal (case-sensitive), as in .NET; with an IgnoreCase StringComparison, ignoring case. */
-    public static function Contains(string $s, string $value, ?StringComparison $comparisonType = null): bool
+    public static function contains(string $s, string $value, ?StringComparison $comparisonType = null): bool
     {
         return $comparisonType?->ignoresCase() === true ? mb_stripos($s, $value) !== false : str_contains($s, $value);
     }
 
     /** text.StartsWith(value): ordinal (.NET compares by culture); ignoring case with an IgnoreCase StringComparison. */
-    public static function StartsWith(string $s, string $value, ?StringComparison $comparisonType = null): bool
+    public static function startsWith(string $s, string $value, ?StringComparison $comparisonType = null): bool
     {
         if ($comparisonType?->ignoresCase() === true) {
             return self::upper(mb_substr($s, 0, mb_strlen($value))) === self::upper($value);
@@ -299,7 +299,7 @@ final class String_
     }
 
     /** text.EndsWith(value): ordinal (.NET compares by culture); ignoring case with an IgnoreCase StringComparison. */
-    public static function EndsWith(string $s, string $value, ?StringComparison $comparisonType = null): bool
+    public static function endsWith(string $s, string $value, ?StringComparison $comparisonType = null): bool
     {
         if ($comparisonType?->ignoresCase() === true) {
             $length = mb_strlen($value);
@@ -314,7 +314,7 @@ final class String_
      * text.IndexOf(value), (value, startIndex), (value, StringComparison) and
      * (value, startIndex, StringComparison): the position of the first match, or -1.
      */
-    public static function IndexOf(string $s, string $value, int|StringComparison $startIndex = 0, ?StringComparison $comparisonType = null): int
+    public static function indexOf(string $s, string $value, int|StringComparison $startIndex = 0, ?StringComparison $comparisonType = null): int
     {
         if ($startIndex instanceof StringComparison) {
             [$comparisonType, $startIndex] = [$startIndex, 0];
@@ -328,7 +328,7 @@ final class String_
      * text.LastIndexOf(value): the position of the last match, or -1. Ordinal (.NET's LastIndexOf(string) compares by
      * culture); ignoring case with an IgnoreCase StringComparison.
      */
-    public static function LastIndexOf(string $s, string $value, ?StringComparison $comparisonType = null): int
+    public static function lastIndexOf(string $s, string $value, ?StringComparison $comparisonType = null): int
     {
         $pos = $comparisonType?->ignoresCase() === true ? mb_strripos($s, $value) : mb_strrpos($s, $value);
 
@@ -336,7 +336,7 @@ final class String_
     }
 
     /** text.Substring(start[, length]): ArgumentOutOfRangeException for a range outside the string, as in .NET. */
-    public static function Substring(string $s, int $startIndex, ?int $length = null): string
+    public static function substring(string $s, int $startIndex, ?int $length = null): string
     {
         $total = mb_strlen($s);
         if ($startIndex < 0 || $startIndex > $total) {
@@ -353,7 +353,7 @@ final class String_
      * text.Replace(oldValue, newValue): every occurrence, ordinal as in .NET (a null newValue removes them);
      * ArgumentException for an empty oldValue. With an IgnoreCase StringComparison it matches ignoring case.
      */
-    public static function Replace(string $s, string $oldValue, ?string $newValue, ?StringComparison $comparisonType = null): string
+    public static function replace(string $s, string $oldValue, ?string $newValue, ?StringComparison $comparisonType = null): string
     {
         if ($oldValue === '') {
             throw new ArgumentException('String cannot be of zero length.', 'oldValue');
@@ -373,7 +373,7 @@ final class String_
      * @param string|list<string>|null $separator
      * @return string[]
      */
-    public static function Split(string $s, string|array|null $separator = null, StringSplitOptions|int $countOrOptions = PHP_INT_MAX, ?StringSplitOptions $options = null): array
+    public static function split(string $s, string|array|null $separator = null, StringSplitOptions|int $countOrOptions = PHP_INT_MAX, ?StringSplitOptions $options = null): array
     {
         [$count, $options] = $countOrOptions instanceof StringSplitOptions ? [PHP_INT_MAX, $countOrOptions] : [$countOrOptions, $options ?? StringSplitOptions::None];
         if ($count < 0) {
@@ -388,7 +388,7 @@ final class String_
         $pattern = $separator === null || ((array) $separator === [] )
             ? '/[\s\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]/u' // char.IsWhiteSpace
             : ($separators === [] ? null : '/' . implode('|', array_map(static fn (string $p): string => preg_quote($p, '/'), $separators)) . '/u');
-        $finish = static fn (string $p): string => $trim ? self::Trim($p) : $p;
+        $finish = static fn (string $p): string => $trim ? self::trim($p) : $p;
         if ($pattern === null || $count === 1) {
             $only = $finish($s);
 
@@ -424,7 +424,7 @@ final class String_
      * text.PadLeft(width[, c]): c (a space by default) added on the left up to width chars; unlike .NET, a
      * negative width is no ArgumentOutOfRangeException.
      */
-    public static function PadLeft(string $s, int $totalWidth, string $paddingChar = ' '): string
+    public static function padLeft(string $s, int $totalWidth, string $paddingChar = ' '): string
     {
         if ($totalWidth < 0) {
             throw new ArgumentOutOfRangeException('totalWidth', $totalWidth, "totalWidth ('$totalWidth') must be a non-negative value.");
@@ -438,7 +438,7 @@ final class String_
      * text.PadRight(width[, c]): c (a space by default) added on the right up to width chars; unlike .NET, a
      * negative width is no ArgumentOutOfRangeException.
      */
-    public static function PadRight(string $s, int $totalWidth, string $paddingChar = ' '): string
+    public static function padRight(string $s, int $totalWidth, string $paddingChar = ' '): string
     {
         if ($totalWidth < 0) {
             throw new ArgumentOutOfRangeException('totalWidth', $totalWidth, "totalWidth ('$totalWidth') must be a non-negative value.");
@@ -452,7 +452,7 @@ final class String_
      * text.Insert(index, value): value inserted before the char at index. Not checked as in .NET (no
      * ArgumentOutOfRangeException): an index past the end appends, a negative one counts from the end.
      */
-    public static function Insert(string $s, int $startIndex, string $value): string
+    public static function insert(string $s, int $startIndex, string $value): string
     {
         $length = mb_strlen($s);
         if ($startIndex < 0 || $startIndex > $length) {
@@ -467,7 +467,7 @@ final class String_
      * text.Remove(start) drops the chars from start on, text.Remove(start, count) count chars. Not checked as in .NET (no
      * ArgumentOutOfRangeException): a negative start counts from the end, and a count past the end stops there.
      */
-    public static function Remove(string $s, int $startIndex, ?int $count = null): string
+    public static function remove(string $s, int $startIndex, ?int $count = null): string
     {
         $length = mb_strlen($s);
         if ($count === null) {
@@ -512,7 +512,7 @@ final class String_
      * @return list<string> one-character strings
      * @sharp-return char[]
      */
-    public static function ToCharArray(string $s): array
+    public static function toCharArray(string $s): array
     {
         return mb_str_split($s);
     }
@@ -532,13 +532,13 @@ final class String_
      * text.CompareTo(other): as string.Compare(text, other): by the lower-case forms, then lowercase before
      * uppercase ("a" < "A" < "b"); any string is after null.
      */
-    public static function CompareTo(string $s, ?string $other): int
+    public static function compareTo(string $s, ?string $other): int
     {
-        return self::Compare($s, $other);
+        return self::compare($s, $other);
     }
 
     /** text.GetHashCode(): the crc32 of the text, the same in every run (.NET's string hash changes from run to run). */
-    public static function GetHashCode(string $s): int
+    public static function getHashCode(string $s): int
     {
         return crc32($s);
     }

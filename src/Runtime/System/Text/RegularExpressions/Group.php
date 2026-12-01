@@ -28,7 +28,7 @@ class Group
     }
 
     /** group.ToString(): the captured text, as Value ("" when the group did not take part in the match). */
-    public function ToString(): string
+    public function toString(): string
     {
         return $this->Value;
     }

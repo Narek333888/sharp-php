@@ -71,11 +71,11 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
 
             return;
         }
-        $this->AddRange($collection);
+        $this->addRange($collection);
     }
 
     /** @param T $item */
-    public function Add(mixed $item): void
+    public function add(mixed $item): void
     {
         $this->items[] = $this->of === null ? $item : $this->checked($item);
         // grow(), inlined: Add is the hot path of every list.
@@ -96,7 +96,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** @param iterable<T> $collection */
-    public function AddRange(iterable $collection): void
+    public function addRange(iterable $collection): void
     {
         if ($collection instanceof self) {
             $collection = $collection->items; // also list.AddRange(list), which .NET allows
@@ -107,14 +107,14 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
             $this->grow(count($this->items) + count($collection));
         }
         foreach ($collection as $item) {
-            $this->Add($item);
+            $this->add($item);
         }
     }
 
     /**
      * Makes room for at least $capacity elements and returns the new capacity.
      */
-    public function EnsureCapacity(int $capacity): int
+    public function ensureCapacity(int $capacity): int
     {
         if ($capacity < 0) {
             throw new ArgumentOutOfRangeException('capacity', 'Non-negative number required.');
@@ -125,7 +125,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** Lowers the capacity to the count when less than 90% of it is used, as .NET does. */
-    public function TrimExcess(): void
+    public function trimExcess(): void
     {
         if (count($this->items) < (int) ($this->capacity * 0.9)) {
             $this->capacity = count($this->items);
@@ -151,7 +151,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** @param T $item */
-    public function Insert(int $index, mixed $item): void
+    public function insert(int $index, mixed $item): void
     {
         if ($index < 0 || $index > count($this->items)) {
             throw new ArgumentOutOfRangeException('index', 'Index must be within the bounds of the List.');
@@ -162,9 +162,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** @param T $item */
-    public function Remove(mixed $item): bool
+    public function remove(mixed $item): bool
     {
-        $index = $this->IndexOf($item);
+        $index = $this->indexOf($item);
         if ($index < 0) {
             return false;
         }
@@ -178,7 +178,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * list.RemoveAt(index): removes the element there, the later ones move down;
      * ArgumentOutOfRangeException unless 0 <= index < Count.
      */
-    public function RemoveAt(int $index): void
+    public function removeAt(int $index): void
     {
         $this->assertIndex($index);
         array_splice($this->items, $index, 1);
@@ -186,7 +186,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** list.RemoveAll(x => ...): removes every element that matches and returns how many were removed. */
-    public function RemoveAll(\Closure $match): int
+    public function removeAll(\Closure $match): int
     {
         $before = count($this->items);
         $this->items = array_values(array_filter($this->items, static fn (mixed $item): bool => !$match($item)));
@@ -202,20 +202,20 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * list.Clear(): removes every element; the Capacity stays. A foreach running over the list throws
      * InvalidOperationException at its next step, as in .NET.
      */
-    public function Clear(): void
+    public function clear(): void
     {
         $this->items = [];
         $this->version++;
     }
 
     /** @param T $item */
-    public function Contains(mixed $item): bool
+    public function contains(mixed $item): bool
     {
-        return $this->IndexOf($item) >= 0;
+        return $this->indexOf($item) >= 0;
     }
 
     /** @param T $item */
-    public function IndexOf(mixed $item): int
+    public function indexOf(mixed $item): int
     {
         foreach ($this->items as $i => $existing) {
             if (Op::equals($existing, $item)) {
@@ -227,7 +227,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** @return T|null */
-    public function Find(\Closure $match): mixed
+    public function find(\Closure $match): mixed
     {
         foreach ($this->items as $item) {
             if ($match($item)) {
@@ -239,13 +239,13 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** @return List_<T> */
-    public function FindAll(\Closure $match): List_
+    public function findAll(\Closure $match): List_
     {
         return new self(array_filter($this->items, static fn (mixed $item): bool => (bool) $match($item)), $this->of);
     }
 
     /** list.FindIndex(x => ...): the index of the first element that matches, or -1. */
-    public function FindIndex(\Closure $match): int
+    public function findIndex(\Closure $match): int
     {
         foreach ($this->items as $i => $item) {
             if ($match($item)) {
@@ -257,13 +257,13 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** list.Exists(x => ...): whether any element matches. */
-    public function Exists(\Closure $match): bool
+    public function exists(\Closure $match): bool
     {
-        return $this->FindIndex($match) >= 0;
+        return $this->findIndex($match) >= 0;
     }
 
     /** list.TrueForAll(x => ...): whether every element matches; true for an empty list. */
-    public function TrueForAll(\Closure $match): bool
+    public function trueForAll(\Closure $match): bool
     {
         foreach ($this->items as $item) {
             if (!$match($item)) {
@@ -284,21 +284,21 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** Sorts in place, optionally with a Comparison<T> (a, b) => int. */
-    public function Sort(?\Closure $comparison = null): void
+    public function sort(?\Closure $comparison = null): void
     {
         usort($this->items, $comparison ?? Op::compare(...));
         $this->version++;
     }
 
     /** Reverses in place (C# List.Reverse()). */
-    public function Reverse(): void
+    public function reverse(): void
     {
         $this->items = array_reverse($this->items);
         $this->version++;
     }
 
     /** @return List_<T> */
-    public function GetRange(int $index, int $count): List_
+    public function getRange(int $index, int $count): List_
     {
         if ($index < 0 || $count < 0 || $index + $count > count($this->items)) {
             throw new ArgumentOutOfRangeException('index');
@@ -308,7 +308,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     }
 
     /** @return T[] */
-    public function ToArray(): array
+    public function toArray(): array
     {
         return $this->items;
     }
@@ -317,7 +317,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * list.ToString(): the .NET type name, System.Collections.Generic.List`1[System.Int32]
      * (System.Object when the element type is not known).
      */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Collections.Generic.List`1[' . TypeName::ofSpec($this->of ?? 'mixed') . ']';
     }
@@ -352,9 +352,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
      */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count($this->items) : Enumerable::Count($this->items, $predicate);
+        return $predicate === null ? count($this->items) : Enumerable::count($this->items, $predicate);
     }
 
     /** @param mixed $offset any value: only valid indexes exist */
@@ -382,7 +382,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     public function offsetSet(mixed $offset, mixed $value): void
     {
         if ($offset === null) {
-            $this->Add($value);
+            $this->add($value);
 
             return;
         }
@@ -396,7 +396,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     /** PHP's unset(list[i]): removes the element, as list.RemoveAt(i). */
     public function offsetUnset(mixed $offset): void
     {
-        $this->RemoveAt($offset);
+        $this->removeAt($offset);
     }
 
     /** @phpstan-assert int<0, max> $index */

@@ -17,7 +17,7 @@ class ArgumentNullException extends ArgumentException
     }
 
     /** @sharp-caller-argument-expression $paramName argument */
-    public static function ThrowIfNull(mixed $argument, ?string $paramName = null): void
+    public static function throwIfNull(mixed $argument, ?string $paramName = null): void
     {
         if ($argument === null) {
             throw new self($paramName); // (paramName, message), as in C#

@@ -25,6 +25,9 @@ final class MemberSymbol
      */
     public ?string $phpName = null;
 
+    /** A static property with accessors whose getName()/setName() some class of the project has as a method already. */
+    public bool $accessorNameTaken = false;
+
     /** Project properties: visibility of the set accessor, 'init', or null when there is none. */
     public ?string $setter = null;
 
@@ -127,5 +130,38 @@ final class MemberSymbol
         $name = $this->owner->csharpName() . '.' . ($this->csharpName ?? $this->name);
 
         return $this->kind === 'method' ? $name . '(' . ParameterSymbol::describeTypes($this->params) . ')' : $name;
+    }
+
+    /**
+     * The member's name in the generated PHP: methods and constants of the project follow PSR-1 (getTotal, MAX_ITEMS),
+     * PHP's own members keep theirs.
+     */
+    public function emittedName(): string
+    {
+        if ($this->phpName !== null || $this->owner->external) {
+            return $this->phpName ?? $this->name;
+        }
+        if ($this->kind === 'method') {
+            return Names::phpMethod($this->name);
+        }
+        if ($this->kind === 'const' && !$this->owner->isEnum()) {
+            $name = Names::phpConstant($this->name);
+
+            // const int MaxItems and const int MAX_ITEMS in one class: the first keeps its name.
+            return $name === $this->name || !isset($this->owner->members[$name]) ? $name : $this->name;
+        }
+
+        return $this->name;
+    }
+
+    /** The PHP method of a static property's accessor: getTitle, or getTitleProperty when a method is called that. */
+    public function accessorName(string $kind): string
+    {
+        $name = $kind . ucfirst($this->name);
+        if ($this->owner->external) {
+            return $name;
+        }
+
+        return isset(array_change_key_case($this->owner->members)[strtolower($name)]) || $this->accessorNameTaken ? $name . 'Property' : $name;
     }
 }

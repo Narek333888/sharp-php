@@ -117,7 +117,7 @@ final class DateTime implements \JsonSerializable
         if ($millisecond instanceof DateTimeKind) {
             [$kind, $millisecond] = [$millisecond, 0];
         }
-        if ($year < 1 || $year > 9999 || $month < 1 || $month > 12 || $day < 1 || $day > self::DaysInMonth($year, $month)) {
+        if ($year < 1 || $year > 9999 || $month < 1 || $month > 12 || $day < 1 || $day > self::daysInMonth($year, $month)) {
             throw new ArgumentOutOfRangeException(null, 'Year, Month, and Day parameters describe an un-representable DateTime.');
         }
         if ($hour < 0 || $hour > 23 || $minute < 0 || $minute > 59 || $second < 0 || $second > 59) {
@@ -133,36 +133,48 @@ final class DateTime implements \JsonSerializable
 
     // ---- now ------------------------------------------------------------
 
-    /** DateTime.Now: the local date and time (PHP's default time zone). */
-    public static function get_Now(): self
+    /**
+     * DateTime.Now: the local date and time (PHP's default time zone).
+     *
+     * @sharp-property
+     */
+    public static function getNow(): self
     {
         return self::fromPhp(new \DateTimeImmutable('now', self::localZone()), DateTimeKind::Local);
     }
 
-    /** DateTime.UtcNow */
-    public static function get_UtcNow(): self
+    /**
+     * DateTime.UtcNow
+     *
+     * @sharp-property
+     */
+    public static function getUtcNow(): self
     {
         return self::fromPhp(new \DateTimeImmutable('now', new \DateTimeZone('UTC')), DateTimeKind::Utc);
     }
 
-    /** DateTime.Today: the local date at 00:00. */
-    public static function get_Today(): self
+    /**
+     * DateTime.Today: the local date at 00:00.
+     *
+     * @sharp-property
+     */
+    public static function getToday(): self
     {
-        return self::get_Now()->Date;
+        return self::getNow()->Date;
     }
 
     // ---- arithmetic -----------------------------------------------------
 
-    public function Add(TimeSpan $value): self
+    public function add(TimeSpan $value): self
     {
-        return $this->AddTicks($value->Ticks);
+        return $this->addTicks($value->Ticks);
     }
 
     /**
      * date.AddTicks(n): n ticks of 100 ns later (earlier when negative), with the same Kind; ArgumentOutOfRangeException
      * when the result is before MinValue or after MaxValue, as in .NET.
      */
-    public function AddTicks(int $value): self
+    public function addTicks(int $value): self
     {
         // Checked before adding, so that the sum cannot overflow.
         if ($value > self::MAX_TICKS - $this->Ticks || $value < -$this->Ticks) {
@@ -173,37 +185,37 @@ final class DateTime implements \JsonSerializable
     }
 
     /** date.AddMilliseconds(-1.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
-    public function AddMilliseconds(float $value): self
+    public function addMilliseconds(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerMillisecond);
     }
 
     /** date.AddSeconds(-0.25): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
-    public function AddSeconds(float $value): self
+    public function addSeconds(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerSecond);
     }
 
     /** date.AddMinutes(90.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
-    public function AddMinutes(float $value): self
+    public function addMinutes(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerMinute);
     }
 
     /** date.AddHours(-1.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
-    public function AddHours(float $value): self
+    public function addHours(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerHour);
     }
 
     /** date.AddDays(1.5): cut to whole ticks (100 ns), as in .NET; ArgumentOutOfRangeException out of range. */
-    public function AddDays(float $value): self
+    public function addDays(float $value): self
     {
         return $this->addUnits($value, TimeSpan::TicksPerDay);
     }
 
     /** Months later (or earlier); the day is kept when the month has it, else the month's last day is taken. */
-    public function AddMonths(int $months): self
+    public function addMonths(int $months): self
     {
         if ($months < -120000 || $months > 120000) {
             throw new ArgumentOutOfRangeException('months', 'Months value must be between +/-120000.');
@@ -215,7 +227,7 @@ final class DateTime implements \JsonSerializable
         if ($total < 12 || $newYear > 9999) {
             throw new ArgumentOutOfRangeException('months', 'The added or subtracted value results in an un-representable DateTime.');
         }
-        $newDay = min($day, self::DaysInMonth($newYear, $newMonth));
+        $newDay = min($day, self::daysInMonth($newYear, $newMonth));
 
         return new self(self::daysFromCivil($newYear, $newMonth, $newDay) * TimeSpan::TicksPerDay + $this->timeTicks(), $this->Kind);
     }
@@ -224,7 +236,7 @@ final class DateTime implements \JsonSerializable
      * date.AddYears(n): AddMonths(12 * n), so Feb 29 becomes Feb 28 in a common year; ArgumentOutOfRangeException
      * outside years 1 to 9999.
      */
-    public function AddYears(int $value): self
+    public function addYears(int $value): self
     {
         if ($value < -10000 || $value > 10000) {
             throw new ArgumentOutOfRangeException('value', 'Years value must be between +/-10000.');
@@ -234,13 +246,13 @@ final class DateTime implements \JsonSerializable
             throw new ArgumentOutOfRangeException('value', 'The added or subtracted value results in an un-representable DateTime.');
         }
 
-        return $this->AddMonths($value * 12);
+        return $this->addMonths($value * 12);
     }
 
     /** date.Subtract(other) is the TimeSpan between them; date.Subtract(span) the date that much earlier. */
-    public function Subtract(DateTime|TimeSpan $value): DateTime|TimeSpan
+    public function subtract(DateTime|TimeSpan $value): DateTime|TimeSpan
     {
-        return $value instanceof self ? new TimeSpan($this->Ticks - $value->Ticks) : $this->AddTicks(-$value->Ticks);
+        return $value instanceof self ? new TimeSpan($this->Ticks - $value->Ticks) : $this->addTicks(-$value->Ticks);
     }
 
     /**
@@ -249,9 +261,9 @@ final class DateTime implements \JsonSerializable
      * @internal
      * @sharp-operator +
      */
-    public static function op_Addition(DateTime $d, TimeSpan $t): DateTime
+    public static function opAddition(DateTime $d, TimeSpan $t): DateTime
     {
-        return $d->Add($t);
+        return $d->add($t);
     }
 
     /**
@@ -260,7 +272,7 @@ final class DateTime implements \JsonSerializable
      * @internal
      * @sharp-operator -
      */
-    public static function op_Subtraction(DateTime $d1, DateTime $d2): TimeSpan
+    public static function opSubtraction(DateTime $d1, DateTime $d2): TimeSpan
     {
         return new TimeSpan($d1->Ticks - $d2->Ticks);
     }
@@ -271,9 +283,9 @@ final class DateTime implements \JsonSerializable
      * @internal
      * @sharp-operator -
      */
-    public static function op_SubtractTimeSpan(DateTime $d, TimeSpan $t): DateTime
+    public static function opSubtractTimeSpan(DateTime $d, TimeSpan $t): DateTime
     {
-        return $d->AddTicks(-$t->Ticks);
+        return $d->addTicks(-$t->Ticks);
     }
 
     // ---- comparison -----------------------------------------------------
@@ -283,7 +295,7 @@ final class DateTime implements \JsonSerializable
      *
      * @sharp-operator compare
      */
-    public static function Compare(DateTime $t1, DateTime $t2): int
+    public static function compare(DateTime $t1, DateTime $t2): int
     {
         return $t1->Ticks <=> $t2->Ticks;
     }
@@ -292,7 +304,7 @@ final class DateTime implements \JsonSerializable
      * date.CompareTo(other): -1, 0 or 1 by the ticks, not the Kind; 1 for null, ArgumentException for a value that is not
      * a DateTime, as in .NET.
      */
-    public function CompareTo(mixed $value): int
+    public function compareTo(mixed $value): int
     {
         if ($value === null) {
             return 1;
@@ -305,30 +317,30 @@ final class DateTime implements \JsonSerializable
     }
 
     /** date.Equals(other): true for a DateTime with the same ticks; the Kind is not compared, as in .NET. */
-    public function Equals(mixed $value): bool
+    public function equals(mixed $value): bool
     {
         return $value instanceof self && $value->Ticks === $this->Ticks;
     }
 
     /** From the ticks only, as Equals: equal dates of different Kinds have the same hash code. */
-    public function GetHashCode(): int
+    public function getHashCode(): int
     {
         return $this->Ticks ^ ($this->Ticks >> 32);
     }
 
     // ---- calendar -------------------------------------------------------
 
-    public static function DaysInMonth(int $year, int $month): int
+    public static function daysInMonth(int $year, int $month): int
     {
         if ($month < 1 || $month > 12) {
             throw new ArgumentOutOfRangeException('month', 'Month must be between one and twelve.');
         }
 
-        return $month === 2 ? (self::IsLeapYear($year) ? 29 : 28) : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][$month - 1];
+        return $month === 2 ? (self::isLeapYear($year) ? 29 : 28) : [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][$month - 1];
     }
 
     /** DateTime.IsLeapYear(year): Gregorian (2000 is one, 1900 not); ArgumentOutOfRangeException outside 1 to 9999. */
-    public static function IsLeapYear(int $year): bool
+    public static function isLeapYear(int $year): bool
     {
         if ($year < 1 || $year > 9999) {
             throw new ArgumentOutOfRangeException('year', 'Year must be between 1 and 9999.');
@@ -338,13 +350,13 @@ final class DateTime implements \JsonSerializable
     }
 
     /** The same date and time, with another Kind. */
-    public static function SpecifyKind(DateTime $value, DateTimeKind $kind): self
+    public static function specifyKind(DateTime $value, DateTimeKind $kind): self
     {
         return new self($value->Ticks, $kind);
     }
 
     /** The UTC time; a local or unspecified one is taken as local. */
-    public function ToUniversalTime(): self
+    public function toUniversalTime(): self
     {
         if ($this->Kind === DateTimeKind::Utc) {
             return $this;
@@ -355,7 +367,7 @@ final class DateTime implements \JsonSerializable
     }
 
     /** The local time; a UTC or unspecified one is taken as UTC. */
-    public function ToLocalTime(): self
+    public function toLocalTime(): self
     {
         if ($this->Kind === DateTimeKind::Local) {
             return $this;
@@ -371,7 +383,7 @@ final class DateTime implements \JsonSerializable
      * "M/d/yyyy h:mm:ss tt" by default; a standard format (d, D, f, F, g, G, M, o, R, s, t, T, u, U, Y)
      * or a custom one (yyyy, MM, MMM, dd, ddd, HH, hh, mm, ss, fff, tt, zzz, K, 'literal', \c).
      */
-    public function ToString(?string $format = null, mixed $provider = null): string
+    public function toString(?string $format = null, mixed $provider = null): string
     {
         if ($format === null || $format === '') {
             $format = 'G';
@@ -379,47 +391,47 @@ final class DateTime implements \JsonSerializable
         if (strlen($format) === 1) {
             [$pattern, $utc] = self::standardFormat($format);
 
-            return ($utc ? $this->ToUniversalTime() : $this)->formatCustom($pattern);
+            return ($utc ? $this->toUniversalTime() : $this)->formatCustom($pattern);
         }
 
         return $this->formatCustom($format);
     }
 
     /** date.ToShortDateString(): ToString("d"), en-US as all SharpPHP formatting: "1/5/2024". */
-    public function ToShortDateString(): string
+    public function toShortDateString(): string
     {
-        return $this->ToString('d');
+        return $this->toString('d');
     }
 
     /** date.ToLongDateString(): ToString("D"), en-US: "Friday, January 5, 2024". */
-    public function ToLongDateString(): string
+    public function toLongDateString(): string
     {
-        return $this->ToString('D');
+        return $this->toString('D');
     }
 
     /** date.ToShortTimeString(): ToString("t"), en-US: "2:03 PM". */
-    public function ToShortTimeString(): string
+    public function toShortTimeString(): string
     {
-        return $this->ToString('t');
+        return $this->toString('t');
     }
 
     /** date.ToLongTimeString(): ToString("T"), en-US: "2:03:09 PM". */
-    public function ToLongTimeString(): string
+    public function toLongTimeString(): string
     {
-        return $this->ToString('T');
+        return $this->toString('T');
     }
 
     /**
      * DateTime.Parse("2024-01-15"), ("2024-01-15T10:30:00"), ("1/15/2024 10:30 AM"), ("January 15, 2024")...
      * A time with an offset or "Z" is converted to local time, as in .NET.
      */
-    public static function Parse(string $s, mixed $provider = null): self
+    public static function parse(string $s, mixed $provider = null): self
     {
         return self::tryParseText($s) ?? throw new FormatException("String '$s' was not recognized as a valid DateTime.");
     }
 
     /** @param-out DateTime $result DateTime.MinValue when the text is not a date */
-    public static function TryParse(?string $s, ?DateTime &$result): bool
+    public static function tryParse(?string $s, ?DateTime &$result): bool
     {
         $parsed = $s === null ? null : self::tryParseText($s);
         $result = $parsed ?? self::$MinValue;
@@ -428,7 +440,7 @@ final class DateTime implements \JsonSerializable
     }
 
     /** DateTime.ParseExact("15.01.2024", "dd.MM.yyyy", null) */
-    public static function ParseExact(string $s, string $format, mixed $provider = null): self
+    public static function parseExact(string $s, string $format, mixed $provider = null): self
     {
         $pattern = self::phpPattern($format);
         $parsed = \DateTimeImmutable::createFromFormat($pattern . '|', $s, self::localZone());
@@ -639,7 +651,7 @@ final class DateTime implements \JsonSerializable
         $whole = (int) $value;
 
         // The fraction is cut to whole ticks, as in .NET.
-        return $this->AddTicks($whole * $ticksPerUnit + (int) (($value - $whole) * $ticksPerUnit));
+        return $this->addTicks($whole * $ticksPerUnit + (int) (($value - $whole) * $ticksPerUnit));
     }
 
     private function timeTicks(): int

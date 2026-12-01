@@ -29,7 +29,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function Where(iterable $source, \Closure $predicate): iterable
+    public static function where(iterable $source, \Closure $predicate): iterable
     {
         return new Sequence(static function () use ($source, $predicate): \Generator {
             $i = 0;
@@ -46,7 +46,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<mixed>
      */
-    public static function Select(iterable $source, \Closure $selector): iterable
+    public static function select(iterable $source, \Closure $selector): iterable
     {
         return new Sequence(static function () use ($source, $selector): \Generator {
             $i = 0;
@@ -62,7 +62,7 @@ final class Enumerable
      * @param \Closure(TSource, int): mixed $selector returns a sequence (or a string: its chars)
      * @return iterable<mixed>
      */
-    public static function SelectMany(iterable $source, \Closure $selector): iterable
+    public static function selectMany(iterable $source, \Closure $selector): iterable
     {
         return new Sequence(static function () use ($source, $selector): \Generator {
             $i = 0;
@@ -79,7 +79,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Any(iterable $source, ?\Closure $predicate = null): bool
+    public static function any(iterable $source, ?\Closure $predicate = null): bool
     {
         foreach ($source as $item) {
             if ($predicate === null || $predicate($item)) {
@@ -94,7 +94,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function All(iterable $source, \Closure $predicate): bool
+    public static function all(iterable $source, \Closure $predicate): bool
     {
         foreach ($source as $item) {
             if (!$predicate($item)) {
@@ -110,7 +110,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return int<0, max>
      */
-    public static function Count(iterable $source, ?\Closure $predicate = null): int
+    public static function count(iterable $source, ?\Closure $predicate = null): int
     {
         if ($predicate === null && (is_array($source) || $source instanceof \Countable)) {
             return count($source);
@@ -129,7 +129,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Contains(iterable $source, mixed $value): bool
+    public static function contains(iterable $source, mixed $value): bool
     {
         foreach ($source as $item) {
             if (Op::equals($item, $value)) {
@@ -145,7 +145,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource
      */
-    public static function First(iterable $source, ?\Closure $predicate = null): mixed
+    public static function first(iterable $source, ?\Closure $predicate = null): mixed
     {
         foreach ($source as $item) {
             if ($predicate === null || $predicate($item)) {
@@ -161,7 +161,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource|null
      */
-    public static function FirstOrDefault(iterable $source, ?\Closure $predicate = null, mixed $defaultValue = null): mixed
+    public static function firstOrDefault(iterable $source, ?\Closure $predicate = null, mixed $defaultValue = null): mixed
     {
         foreach ($source as $item) {
             if ($predicate === null || $predicate($item)) {
@@ -177,7 +177,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource
      */
-    public static function Last(iterable $source, ?\Closure $predicate = null): mixed
+    public static function last(iterable $source, ?\Closure $predicate = null): mixed
     {
         $last = []; // [item] once a match is found (the item itself may be null)
         foreach ($source as $item) {
@@ -197,7 +197,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource|null
      */
-    public static function LastOrDefault(iterable $source, ?\Closure $predicate = null): mixed
+    public static function lastOrDefault(iterable $source, ?\Closure $predicate = null): mixed
     {
         $last = null;
         foreach ($source as $item) {
@@ -214,7 +214,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource
      */
-    public static function Single(iterable $source, ?\Closure $predicate = null): mixed
+    public static function single(iterable $source, ?\Closure $predicate = null): mixed
     {
         // Stops at a second match, as LINQ does (so it ends on an endless sequence that has two).
         $found = false;
@@ -240,7 +240,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource
      */
-    public static function ElementAt(iterable $source, int $index): mixed
+    public static function elementAt(iterable $source, int $index): mixed
     {
         $i = 0;
         foreach ($source as $item) {
@@ -256,7 +256,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Sum(iterable $source, ?\Closure $selector = null): int|float
+    public static function sum(iterable $source, ?\Closure $selector = null): int|float
     {
         $sum = 0;
         foreach ($source as $item) {
@@ -270,7 +270,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Average(iterable $source, ?\Closure $selector = null): ?float
+    public static function average(iterable $source, ?\Closure $selector = null): ?float
     {
         // As .NET: nulls (of int?, double?, ...) are skipped; no value at all gives null, which the
         // compiler turns into InvalidOperationException for a sequence of a non-nullable type.
@@ -321,7 +321,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Min(iterable $source, ?\Closure $selector = null): mixed
+    public static function min(iterable $source, ?\Closure $selector = null): mixed
     {
         return self::extreme($source, $selector, -1);
     }
@@ -330,7 +330,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Max(iterable $source, ?\Closure $selector = null): mixed
+    public static function max(iterable $source, ?\Closure $selector = null): mixed
     {
         return self::extreme($source, $selector, 1);
     }
@@ -365,7 +365,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return IOrderedEnumerable<TSource>
      */
-    public static function OrderBy(iterable $source, ?\Closure $keySelector = null): IOrderedEnumerable
+    public static function orderBy(iterable $source, ?\Closure $keySelector = null): IOrderedEnumerable
     {
         return IOrderedEnumerable::orderedBy($source, $keySelector, 1);
     }
@@ -377,7 +377,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return IOrderedEnumerable<TSource>
      */
-    public static function OrderByDescending(iterable $source, ?\Closure $keySelector = null): IOrderedEnumerable
+    public static function orderByDescending(iterable $source, ?\Closure $keySelector = null): IOrderedEnumerable
     {
         return IOrderedEnumerable::orderedBy($source, $keySelector, -1);
     }
@@ -394,7 +394,7 @@ final class Enumerable
      * @param \Closure(TFirst, TSecond): TResult $resultSelector
      * @return iterable<TResult>
      */
-    public static function Zip(iterable $first, iterable $second, \Closure $resultSelector): iterable
+    public static function zip(iterable $first, iterable $second, \Closure $resultSelector): iterable
     {
         return new Sequence(static function () use ($first, $second, $resultSelector): \Generator {
             $other = self::iterator($second);
@@ -414,7 +414,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function Take(iterable $source, int $count): iterable
+    public static function take(iterable $source, int $count): iterable
     {
         return new Sequence(static function () use ($source, $count): \Generator {
             if ($count <= 0) {
@@ -435,7 +435,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function Skip(iterable $source, int $count): iterable
+    public static function skip(iterable $source, int $count): iterable
     {
         return new Sequence(static function () use ($source, $count): \Generator {
             $skipped = 0;
@@ -454,7 +454,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function TakeWhile(iterable $source, \Closure $predicate): iterable
+    public static function takeWhile(iterable $source, \Closure $predicate): iterable
     {
         return new Sequence(static function () use ($source, $predicate): \Generator {
             $i = 0;
@@ -472,7 +472,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function SkipWhile(iterable $source, \Closure $predicate): iterable
+    public static function skipWhile(iterable $source, \Closure $predicate): iterable
     {
         return new Sequence(static function () use ($source, $predicate): \Generator {
             $skipping = true;
@@ -494,12 +494,12 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function Distinct(iterable $source): iterable
+    public static function distinct(iterable $source): iterable
     {
         return new Sequence(static function () use ($source): \Generator {
             $seen = new HashSet();
             foreach (self::read($source) as $item) {
-                if ($seen->Add($item)) {
+                if ($seen->add($item)) {
                     yield $item;
                 }
             }
@@ -511,7 +511,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function Reverse(iterable $source): iterable
+    public static function reverse(iterable $source): iterable
     {
         return new Sequence(static function () use ($source): \Generator {
             yield from array_reverse(self::materialize(self::read($source)));
@@ -524,7 +524,7 @@ final class Enumerable
      * @param iterable<TSource> $second
      * @return iterable<TSource>
      */
-    public static function Concat(iterable $first, iterable $second): iterable
+    public static function concat(iterable $first, iterable $second): iterable
     {
         return new Sequence(static function () use ($first, $second): \Generator {
             foreach (self::read($first) as $item) {
@@ -541,7 +541,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return List_<TSource>
      */
-    public static function ToList(iterable $source): List_
+    public static function toList(iterable $source): List_
     {
         return new List_(self::materialize($source));
     }
@@ -551,7 +551,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource[]
      */
-    public static function ToArray(iterable $source): array
+    public static function toArray(iterable $source): array
     {
         return self::materialize($source);
     }
@@ -561,11 +561,11 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @phpstan-return Dictionary<mixed, mixed>
      */
-    public static function ToDictionary(iterable $source, \Closure $keySelector, ?\Closure $elementSelector = null): Dictionary
+    public static function toDictionary(iterable $source, \Closure $keySelector, ?\Closure $elementSelector = null): Dictionary
     {
         $dictionary = new Dictionary();
         foreach ($source as $item) {
-            $dictionary->Add($keySelector($item), $elementSelector === null ? $item : $elementSelector($item));
+            $dictionary->add($keySelector($item), $elementSelector === null ? $item : $elementSelector($item));
         }
 
         return $dictionary;
@@ -578,7 +578,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<Grouping>
      */
-    public static function GroupBy(iterable $source, \Closure $keySelector): iterable
+    public static function groupBy(iterable $source, \Closure $keySelector): iterable
     {
         return new Sequence(static function () use ($source, $keySelector): \Generator {
             /** @var Dictionary<mixed, int> $index */
@@ -589,7 +589,7 @@ final class Enumerable
                 $key = $keySelector($item);
                 if ($key === null) {
                     $i = $nullGroup ??= count($keys);
-                } elseif (!$index->TryGetValue($key, $i)) {
+                } elseif (!$index->tryGetValue($key, $i)) {
                     $i = count($keys);
                     $index[$key] = $i;
                 }
@@ -609,7 +609,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource> $source
      */
-    public static function Aggregate(iterable $source, mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
+    public static function aggregate(iterable $source, mixed $seedOrFunc, ?\Closure $func = null, ?\Closure $resultSelector = null): mixed
     {
         $items = self::materialize($source);
         if ($func === null) {
@@ -636,7 +636,7 @@ final class Enumerable
      * @param iterable<TSource> $first
      * @param iterable<mixed> $second
      */
-    public static function SequenceEqual(iterable $first, iterable $second): bool
+    public static function sequenceEqual(iterable $first, iterable $second): bool
     {
         $a = self::materialize($first);
         $b = self::materialize($second);
@@ -659,7 +659,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource|null
      */
-    public static function MinBy(iterable $source, \Closure $keySelector): mixed
+    public static function minBy(iterable $source, \Closure $keySelector): mixed
     {
         return self::extremeBy($source, $keySelector, -1);
     }
@@ -671,7 +671,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return TSource|null
      */
-    public static function MaxBy(iterable $source, \Closure $keySelector): mixed
+    public static function maxBy(iterable $source, \Closure $keySelector): mixed
     {
         return self::extremeBy($source, $keySelector, 1);
     }
@@ -703,12 +703,12 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource>
      */
-    public static function DistinctBy(iterable $source, \Closure $keySelector): iterable
+    public static function distinctBy(iterable $source, \Closure $keySelector): iterable
     {
         return new Sequence(static function () use ($source, $keySelector): \Generator {
             $seen = new HashSet();
             foreach (self::read($source) as $item) {
-                if ($seen->Add($keySelector($item))) {
+                if ($seen->add($keySelector($item))) {
                     yield $item;
                 }
             }
@@ -722,7 +722,7 @@ final class Enumerable
      * @param iterable<TSource> $source
      * @return iterable<TSource[]>
      */
-    public static function Chunk(iterable $source, int $size): iterable
+    public static function chunk(iterable $source, int $size): iterable
     {
         if ($size < 1) {
             throw new ArgumentOutOfRangeException('size');
@@ -744,7 +744,7 @@ final class Enumerable
     }
 
     /** @return iterable<int> */
-    public static function Range(int $start, int $count): iterable
+    public static function range(int $start, int $count): iterable
     {
         if ($count < 0 || $start + $count - 1 > 2147483647) {
             throw new ArgumentOutOfRangeException('count');
@@ -758,7 +758,7 @@ final class Enumerable
     }
 
     /** @return iterable<mixed> */
-    public static function Repeat(mixed $element, int $count): iterable
+    public static function repeat(mixed $element, int $count): iterable
     {
         if ($count < 0) {
             throw new ArgumentOutOfRangeException('count');

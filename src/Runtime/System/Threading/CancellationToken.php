@@ -33,7 +33,7 @@ final class CancellationToken
     {
         if ($canceled) {
             $this->source = new CancellationTokenSource();
-            $this->source->Cancel();
+            $this->source->cancel();
             $this->preCanceled = true;
         }
     }
@@ -56,7 +56,7 @@ final class CancellationToken
     }
 
     /** OperationCanceledException when cancellation was requested. */
-    public function ThrowIfCancellationRequested(): void
+    public function throwIfCancellationRequested(): void
     {
         if ($this->IsCancellationRequested) {
             throw new OperationCanceledException();
@@ -68,7 +68,7 @@ final class CancellationToken
      *
      * @param \Closure(): void $callback
      */
-    public function Register(\Closure $callback): void
+    public function register(\Closure $callback): void
     {
         $this->source?->register($callback);
     }
@@ -77,7 +77,7 @@ final class CancellationToken
      * token.Equals(other): true when both come from the same CancellationTokenSource, or neither
      * can be canceled (CancellationToken.None, default).
      */
-    public function Equals(mixed $other): bool
+    public function equals(mixed $other): bool
     {
         // Already canceled tokens (new CancellationToken(true)) are all alike.
         return $other instanceof self
@@ -90,13 +90,13 @@ final class CancellationToken
      * @internal
      * @sharp-operator equality
      */
-    public static function op_Equality(CancellationToken $left, CancellationToken $right): bool
+    public static function opEquality(CancellationToken $left, CancellationToken $right): bool
     {
-        return $left->Equals($right);
+        return $left->equals($right);
     }
 
     /** token.GetHashCode(): equal tokens have equal codes. */
-    public function GetHashCode(): int
+    public function getHashCode(): int
     {
         return $this->source === null || $this->preCanceled ? 0 : spl_object_id($this->source);
     }

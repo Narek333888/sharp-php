@@ -50,7 +50,7 @@ final class Sequence implements \IteratorAggregate, \Countable, \JsonSerializabl
      * LINQ's Count() and Count(x => ...): enumerates the sequence. Also PHP's count() (Countable), so that
      * PHP code (a Blade view) can count a query it is given.
      */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
         // Not Enumerable::Count(), which would ask count() of a Countable: this method.
         $count = 0;
@@ -63,7 +63,7 @@ final class Sequence implements \IteratorAggregate, \Countable, \JsonSerializabl
         return $count;
     }
 
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Collections.Generic.IEnumerable`1';
     }

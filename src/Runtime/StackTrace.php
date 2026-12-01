@@ -14,11 +14,14 @@ use SharpPhp\Paths;
  */
 final class StackTrace
 {
-    /** @var array<string, array{source: string, lines: array<int, int>}> generated PHP file (with "/" separators) => map */
+    /** @var array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}> generated PHP file (with "/" separators) => map */
     private readonly array $sourceMap;
 
+    /** @var array<string, string> "class::method" => C# name */
+    private array $names = [];
+
     /**
-     * @param array<string, array{source: string, lines: array<int, int>}> $sourceMap absolute PHP file => map
+     * @param array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}> $sourceMap absolute PHP file => map
      */
     public function __construct(array $sourceMap = [])
     {
@@ -27,6 +30,7 @@ final class StackTrace
         $normalized = [];
         foreach ($sourceMap as $file => $map) {
             $normalized[Paths::normalize($file)] = $map;
+            $this->names += $map['names'] ?? [];
         }
         $this->sourceMap = $normalized;
     }
@@ -101,7 +105,10 @@ final class StackTrace
             $function = '<lambda>';
         }
         if (is_string($frame['class'] ?? null)) {
-            return TypeName::ofClass($frame['class']) . '.' . $function . '()';
+            // getTotal() is GetTotal() in the source.
+            $name = $this->names[$frame['class'] . '::' . $function] ?? ucfirst($function);
+
+            return TypeName::ofClass($frame['class']) . '.' . $name . '()';
         }
 
         return $function . '()';

@@ -707,7 +707,7 @@ trait EmitsExpressions
             }
             if ($target->member?->isStaticAccessor) {
                 $step = $op === '++' ? '+' : '-';
-                $setter = $target->receiver . 'set_' . $target->member->name;
+                $setter = $target->receiver . $target->member->accessorName('set');
                 $char = $target->type->isChar();
                 if ($e->postfix && $this->discarded !== $e) {
                     // The old value: (set_X(($t = get_X()) + 1) ?? $t)
@@ -1015,8 +1015,8 @@ trait EmitsExpressions
 
     /**
      * An operator that a class of the runtime library defines with a static method tagged
-     * "@sharp-operator" (MemberSymbol::$operator): end - start is DateTime::op_Subtraction($end, $start),
-     * a TimeSpan, and a < b is DateTime::Compare($a, $b) < 0. Only for two operands of class types, so
+     * "@sharp-operator" (MemberSymbol::$operator): end - start is DateTime::opSubtraction($end, $start),
+     * a TimeSpan, and a < b is DateTime::compare($a, $b) < 0. Only for two operands of class types, so
      * text + date stays a concatenation and date == null the default equality.
      *
      * With a nullable operand (DateTime?) the operator is C#'s lifted one: == and != compare the values
@@ -1061,10 +1061,10 @@ trait EmitsExpressions
         return null;
     }
 
-    /** Class::op_Addition($l, $r), or Class::Compare($l, $r) <op> 0 for a comparison. */
+    /** Class::opAddition($l, $r), or Class::compare($l, $r) <op> 0 for a comparison. */
     private function operatorCall(string $op, MemberSymbol $member, Emitted $l, Emitted $r): Emitted
     {
-        $call = $this->classRef($member->owner->fqn) . '::' . $member->name . "({$l->code}, {$r->code})";
+        $call = $this->classRef($member->owner->fqn) . '::' . $member->emittedName() . "({$l->code}, {$r->code})";
         if ($member->operator === 'equality' && $op === '!=') {
             return Emitted::value('!' . $call, Type::bool(), Prec::UNARY);
         }
@@ -1079,7 +1079,7 @@ trait EmitsExpressions
     private function liftedOperator(string $op, MemberSymbol $member, Emitted $l, Emitted $r): Emitted
     {
         $op_ = $this->runtime('Op');
-        $method = $this->classRef($member->owner->fqn) . '::' . $member->name . '(...)';
+        $method = $this->classRef($member->owner->fqn) . '::' . $member->emittedName() . '(...)';
         if ($op === '==' || $op === '!=') {
             $equals = "$op_::equals({$l->code}, {$r->code})";
 
@@ -1094,7 +1094,7 @@ trait EmitsExpressions
 
     /**
      * -span: the negation a class of the runtime library defines with a one-parameter
-     * "@sharp-operator -" method (TimeSpan::op_UnaryNegation), lifted for a nullable operand.
+     * "@sharp-operator -" method (TimeSpan::opUnaryNegation), lifted for a nullable operand.
      * C#'s CS0023 for a project class and for a runtime class with other operators but not this
      * one (-date); null for other PHP classes, which may overload operators themselves (GMP).
      */
@@ -1297,7 +1297,7 @@ trait EmitsExpressions
      */
     private function callStaticSetter(Emitted $target, Emitted $value, Expr $at): Emitted
     {
-        $setter = $target->receiver . 'set_' . $target->member?->name;
+        $setter = $target->receiver . $target->member?->accessorName('set');
         if ($this->discarded === $at) {
             return Emitted::value("$setter({$value->code})", Type::void());
         }

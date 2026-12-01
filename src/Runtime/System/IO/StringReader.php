@@ -23,7 +23,7 @@ class StringReader extends TextReader
     }
 
     /** reader.Peek(): the next character's code without reading it, or -1 at the end of the string. */
-    public function Peek(): int
+    public function peek(): int
     {
         $this->requireOpen();
 
@@ -34,7 +34,7 @@ class StringReader extends TextReader
      * reader.Read(): the next character's code, or -1 at the end. A character above U+FFFF is one
      * code point here, not two UTF-16 chars as in .NET.
      */
-    public function Read(): int
+    public function read(): int
     {
         $this->requireOpen();
 
@@ -42,7 +42,7 @@ class StringReader extends TextReader
     }
 
     /** reader.ReadToEnd(): the rest of the string ("" at the end). */
-    public function ReadToEnd(): string
+    public function readToEnd(): string
     {
         $this->requireOpen();
 
@@ -53,7 +53,7 @@ class StringReader extends TextReader
     }
 
     /** reader.Dispose() (a using block): a later read throws ObjectDisposedException. */
-    public function Dispose(): void
+    public function dispose(): void
     {
         $this->closed = true;
     }

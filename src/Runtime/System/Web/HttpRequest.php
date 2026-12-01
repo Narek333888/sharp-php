@@ -85,7 +85,7 @@ final class HttpRequest
         $query = parse_url($url, PHP_URL_QUERY);
         $this->Path = rawurldecode(is_string($path) && $path !== '' ? $path : '/');
         $this->QueryString = is_string($query) && $query !== '' ? '?' . $query : '';
-        $this->Query = ParameterCollection::FromQueryString(is_string($query) ? $query : '');
+        $this->Query = ParameterCollection::fromQueryString(is_string($query) ? $query : '');
         $this->Form = new ParameterCollection($form);
         $this->Route = new ParameterCollection();
         $this->Headers = new ParameterCollection($headers);
@@ -97,7 +97,7 @@ final class HttpRequest
     }
 
     /** The request PHP is answering now ($_SERVER, $_GET, $_POST, $_COOKIE, php://input). */
-    public static function FromGlobals(): self
+    public static function fromGlobals(): self
     {
         $server = $_SERVER;
         $request = new self(
@@ -110,7 +110,7 @@ final class HttpRequest
         // A urlencoded form is read from the body itself, so repeated fields keep all their values
         // (PHP's $_POST keeps only the last one); multipart forms (file uploads) come from $_POST.
         if (str_starts_with(strtolower($request->ContentType ?? ''), 'application/x-www-form-urlencoded')) {
-            $request->Form = ParameterCollection::FromQueryString((string) file_get_contents('php://input'));
+            $request->Form = ParameterCollection::fromQueryString((string) file_get_contents('php://input'));
         }
         $https = $server['HTTPS'] ?? '';
         $request->Scheme = (is_string($https) && $https !== '' && strtolower($https) !== 'off') ? 'https' : 'http';

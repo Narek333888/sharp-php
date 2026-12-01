@@ -59,7 +59,7 @@ class Random
     /**
      * Next() => [0, int.MaxValue), Next(max) => [0, max), Next(min, max) => [min, max)
      */
-    public function Next(?int $minOrMax = null, ?int $max = null): int
+    public function next(?int $minOrMax = null, ?int $max = null): int
     {
         [$min, $max] = match (true) {
             $minOrMax === null => [0, Int32::MaxValue],
@@ -86,7 +86,7 @@ class Random
     }
 
     /** [0.0, 1.0) */
-    public function NextDouble(): float
+    public function nextDouble(): float
     {
         return $this->randomizer !== null ? $this->randomizer->getFloat(0, 1) : $this->sample();
     }

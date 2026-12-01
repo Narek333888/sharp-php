@@ -49,7 +49,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      *
      * @return IOrderedEnumerable<T>
      */
-    public function ThenBy(?\Closure $keySelector = null): self
+    public function thenBy(?\Closure $keySelector = null): self
     {
         return new self($this->source, [...$this->keys, [$keySelector, 1]]);
     }
@@ -59,7 +59,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      *
      * @return IOrderedEnumerable<T>
      */
-    public function ThenByDescending(?\Closure $keySelector = null): self
+    public function thenByDescending(?\Closure $keySelector = null): self
     {
         return new self($this->source, [...$this->keys, [$keySelector, -1]]);
     }
@@ -72,7 +72,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      */
     public function sequence(): array
     {
-        $items = array_values(Enumerable::ToArray(Enumerable::read($this->source)));
+        $items = array_values(Enumerable::toArray(Enumerable::read($this->source)));
         // Each key is computed once per element (a column per key), and the positions are sorted: less
         // memory than an array per element, and numbers and strings compare without Op::compare().
         $columns = [];
@@ -139,9 +139,9 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
     }
 
     /** LINQ's Count() and Count(x => ...), and PHP's count() (Countable). */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count(Enumerable::ToArray(Enumerable::read($this->source))) : Enumerable::Count($this->sequence(), $predicate);
+        return $predicate === null ? count(Enumerable::toArray(Enumerable::read($this->source))) : Enumerable::count($this->sequence(), $predicate);
     }
 
     /** @return list<T> */
@@ -151,7 +151,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
     }
 
     /** ordered.ToString(): the type name "System.Linq.OrderedEnumerable`2", without .NET's type arguments. */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Linq.OrderedEnumerable`2';
     }

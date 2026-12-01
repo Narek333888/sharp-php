@@ -34,19 +34,19 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
     public function __construct(iterable $collection = [], private readonly ?string $of = null)
     {
         foreach ($collection as $item) {
-            $this->Push($item);
+            $this->push($item);
         }
     }
 
     /** @param T $item */
-    public function Push(mixed $item): void
+    public function push(mixed $item): void
     {
         $this->items[] = $this->of === null ? $item : TypeCheck::check($item, $this->of);
         $this->version++;
     }
 
     /** @return T */
-    public function Pop(): mixed
+    public function pop(): mixed
     {
         if ($this->items === []) {
             throw new InvalidOperationException('Stack empty.');
@@ -58,7 +58,7 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /** @return T */
-    public function Peek(): mixed
+    public function peek(): mixed
     {
         if ($this->items === []) {
             throw new InvalidOperationException('Stack empty.');
@@ -71,7 +71,7 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
      * stack.Clear(): removes every element. A foreach running over the stack throws
      * InvalidOperationException at its next step, as in .NET.
      */
-    public function Clear(): void
+    public function clear(): void
     {
         $this->items = [];
         $this->version++;
@@ -81,7 +81,7 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
      * stack.ToString(): the .NET type name, System.Collections.Generic.Stack`1[System.Int32]
      * (System.Object when the element type is not known).
      */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Collections.Generic.Stack`1[' . \SharpPhp\Runtime\TypeName::ofSpec($this->of ?? 'mixed') . ']';
     }
@@ -106,9 +106,9 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
      */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count($this->items) : Enumerable::Count($this, $predicate);
+        return $predicate === null ? count($this->items) : Enumerable::count($this, $predicate);
     }
 
     /**

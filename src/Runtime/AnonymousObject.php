@@ -37,7 +37,7 @@ final class AnonymousObject implements \JsonSerializable
         }
     }
 
-    public function ToString(): string
+    public function toString(): string
     {
         $types = self::$numberTypes[$this] ?? [];
         $parts = [];
@@ -53,7 +53,7 @@ final class AnonymousObject implements \JsonSerializable
      * C#'s equality of anonymous objects: true for an anonymous object with the same property names, in the same order,
      * whose values are equal one by one (by Equals).
      */
-    public function Equals(mixed $other): bool
+    public function equals(mixed $other): bool
     {
         if (!$other instanceof self) {
             return false;
@@ -77,7 +77,7 @@ final class AnonymousObject implements \JsonSerializable
         return (object) get_object_vars($this);
     }
 
-    public function GetHashCode(): int
+    public function getHashCode(): int
     {
         return Op::hashCode(array_map(Op::hashCode(...), array_values(get_object_vars($this))));
     }

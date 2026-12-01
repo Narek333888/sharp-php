@@ -62,9 +62,9 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
         $this->valueType = $of[1] ?? null;
         foreach ($collection as $key => $value) {
             if ($value instanceof KeyValuePair) {
-                $this->Add($value->Key, $value->Value);
+                $this->add($value->Key, $value->Value);
             } else {
-                $this->Add($key, $value);
+                $this->add($key, $value);
             }
         }
     }
@@ -73,7 +73,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * @param TKey $key
      * @param TValue $value
      */
-    public function Add(mixed $key, mixed $value): void
+    public function add(mixed $key, mixed $value): void
     {
         $hash = $this->hash($key);
         if (array_key_exists($hash, $this->keys)) {
@@ -86,7 +86,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * dict.TryAdd(key, value): adds the entry and returns true; returns false, keeping the stored
      * value, when the key is already there. ArgumentNullException for a null key.
      */
-    public function TryAdd(mixed $key, mixed $value): bool
+    public function tryAdd(mixed $key, mixed $value): bool
     {
         $hash = $this->hash($key);
         if (array_key_exists($hash, $this->keys)) {
@@ -98,13 +98,13 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     }
 
     /** @param TKey $key */
-    public function ContainsKey(mixed $key): bool
+    public function containsKey(mixed $key): bool
     {
         return array_key_exists($this->hash($key), $this->keys);
     }
 
     /** @param TValue $value */
-    public function ContainsValue(mixed $value): bool
+    public function containsValue(mixed $value): bool
     {
         foreach ($this->values as $existing) {
             if (Op::equals($existing, $value)) {
@@ -116,7 +116,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     }
 
     /** @param TKey $key */
-    public function Remove(mixed $key): bool
+    public function remove(mixed $key): bool
     {
         $hash = $this->hash($key);
         if (!array_key_exists($hash, $this->keys)) {
@@ -133,7 +133,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * @param TKey $key
      * @param-out TValue|null $value
      */
-    public function TryGetValue(mixed $key, mixed &$value): bool
+    public function tryGetValue(mixed $key, mixed &$value): bool
     {
         $hash = $this->hash($key);
         if (array_key_exists($hash, $this->keys)) {
@@ -147,7 +147,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     }
 
     /** @return TValue|null */
-    public function GetValueOrDefault(mixed $key, mixed $defaultValue = null): mixed
+    public function getValueOrDefault(mixed $key, mixed $defaultValue = null): mixed
     {
         $hash = $this->hash($key);
 
@@ -155,7 +155,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     }
 
     /** dict.Clear(): removes every entry; like Remove, allowed while a foreach runs over the dictionary, as in .NET. */
-    public function Clear(): void
+    public function clear(): void
     {
         $this->keys = [];
         $this->values = [];
@@ -167,7 +167,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * dict.ToString(): the .NET type name, System.Collections.Generic.Dictionary`2[System.String,System.Int32]
      * (System.Object where a type is not known).
      */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Collections.Generic.Dictionary`2[' . TypeName::ofSpec($this->keyType ?? 'mixed') . ',' . TypeName::ofSpec($this->valueType ?? 'mixed') . ']';
     }
@@ -211,15 +211,15 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
      */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count($this->keys) : Enumerable::Count($this, $predicate);
+        return $predicate === null ? count($this->keys) : Enumerable::count($this, $predicate);
     }
 
     /** PHP's isset(dict[key]): whether the key is there, as dict.ContainsKey(key). */
     public function offsetExists(mixed $offset): bool
     {
-        return $this->ContainsKey($offset);
+        return $this->containsKey($offset);
     }
 
     /** @return TValue */
@@ -245,7 +245,7 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     /** PHP's unset(dict[key]): removes the entry, as dict.Remove(key); nothing happens when the key is missing. */
     public function offsetUnset(mixed $offset): void
     {
-        $this->Remove($offset);
+        $this->remove($offset);
     }
 
     private function store(string $hash, mixed $key, mixed $value): void

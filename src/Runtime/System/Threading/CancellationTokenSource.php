@@ -26,7 +26,7 @@ class CancellationTokenSource implements IDisposable
     public function __construct(int $millisecondsDelay = -1)
     {
         if ($millisecondsDelay >= 0) {
-            $this->CancelAfter($millisecondsDelay);
+            $this->cancelAfter($millisecondsDelay);
         }
     }
 
@@ -43,7 +43,7 @@ class CancellationTokenSource implements IDisposable
     }
 
     /** Cancels: the token's callbacks run (most recently registered first), awaiting operations stop. */
-    public function Cancel(): void
+    public function cancel(): void
     {
         $this->requireNotDisposed();
         if ($this->canceled) {
@@ -58,22 +58,22 @@ class CancellationTokenSource implements IDisposable
     }
 
     /** Cancels after $milliseconds (on the event loop: while the program awaits or waits). */
-    public function CancelAfter(int $milliseconds): void
+    public function cancelAfter(int $milliseconds): void
     {
         $this->requireNotDisposed();
         EventLoop::delay($milliseconds / 1000, function (): void {
             if (!$this->disposed) {
-                $this->Cancel();
+                $this->cancel();
             }
         });
     }
 
     /** A source canceled when any of the tokens is. */
-    public static function CreateLinkedTokenSource(CancellationToken ...$tokens): self
+    public static function createLinkedTokenSource(CancellationToken ...$tokens): self
     {
         $linked = new self();
         foreach ($tokens as $token) {
-            $token->Register(static fn () => $linked->Cancel());
+            $token->register(static fn () => $linked->cancel());
         }
 
         return $linked;
@@ -83,7 +83,7 @@ class CancellationTokenSource implements IDisposable
      * cts.Dispose() (a using block): forgets the callbacks registered on its tokens; Cancel, CancelAfter and Token
      * throw ObjectDisposedException afterwards, and a pending CancelAfter cancels nothing.
      */
-    public function Dispose(): void
+    public function dispose(): void
     {
         $this->callbacks = [];
         $this->disposed = true;

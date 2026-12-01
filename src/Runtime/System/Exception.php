@@ -48,7 +48,7 @@ class Exception extends \Exception
      * e.ToString(): the .NET type name and the message ("System.InvalidOperationException: boom"); unlike .NET, without
      * the inner exception and the stack trace.
      */
-    public function ToString(): string
+    public function toString(): string
     {
         $text = TypeName::ofClass(static::class) . ': ' . $this->getMessage();
         $inner = $this->getPrevious();
@@ -60,7 +60,7 @@ class Exception extends \Exception
     }
 
     /** e.GetType(): the exception's Type, named as in .NET (System.InvalidOperationException, App.NotFoundException). */
-    public function GetType(): Type
+    public function getType(): Type
     {
         return Type::fromValue($this);
     }

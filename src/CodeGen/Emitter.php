@@ -69,6 +69,9 @@ final class Emitter
     /** @var list<string> */
     private array $staticInitCalls = [];
 
+    /** @var array<string, string> "class::method" of the file being emitted => its C# name, where that is not ucfirst() of it */
+    private array $methodNames = [];
+
     /** @var array<string, bool> struct => whether it can change (see isMutableStruct()) */
     private array $mutableStructs = [];
 
@@ -107,14 +110,12 @@ final class Emitter
      * (a static constructor or static fields with initializers), which runs when that class is first
      * used, as in C#.
      *
-     * @return non-empty-list<GeneratedFile>
+     * @return list<GeneratedFile>
      */
     public function emit(CompilationUnit $unit): array
     {
         $this->file = $unit->file;
-        $blocks = [];
-        $classes = [];
-        $separate = [];
+        $files = [];
 
         $namespaces = $unit->namespaces;
         $hasProgram = $unit->topLevelStatements !== [];
@@ -129,55 +130,44 @@ final class Emitter
                 $declared[] = Declarator::TOP_LEVEL_CLASS;
             }
             $this->imports = new Imports($phpNs, $declared);
-            $main = new CodeWriter();
-            $this->staticInitCalls = [];
-
+            // Each class has a file of its own (PSR-1, PSR-4): the autoloader includes it, and runs its static
+            // initialization, at the class's first use.
             foreach ($types as $decl) {
-                $this->w = new CodeWriter();
+                $this->startFile();
                 $this->tolerating(fn () => $this->emitType($decl));
-                $fqn = $this->declarator->symbolOf($decl)->fqn;
-                if ($this->staticInitCalls !== []) {
-                    // Its own file: the autoloader includes it, and runs the static initialization, at
-                    // the class's first use.
-                    $this->appendStaticInitCalls();
-                    $this->staticInitCalls = [];
-                    $separate[] = [$fqn, [[$phpNs, $this->imports, $this->w]]];
-                    continue;
-                }
-                if ($main->code() !== '') {
-                    $main->blank();
-                }
-                $main->append($this->w);
-                $classes[] = $fqn;
+                $files[] = $this->finishFile($unit->file, $phpNs, $this->declarator->symbolOf($decl)->fqn);
             }
-            $this->w = $main;
             if ($hasProgram && $phpNs === '') {
-                $this->w->blank();
+                $this->startFile();
                 $this->emitTopLevelProgram($unit);
-                $classes[] = Declarator::TOP_LEVEL_CLASS;
+                $files[] = $this->finishFile($unit->file, $phpNs, Declarator::TOP_LEVEL_CLASS);
                 $hasProgram = false;
             }
-            $this->appendStaticInitCalls();
-
-            $blocks[] = [$phpNs, $this->imports, $this->w];
         }
 
         if ($hasProgram) {
             $this->ctx = $this->declarator->contextFor($unit, null);
             $this->imports = new Imports('', [Declarator::TOP_LEVEL_CLASS]);
-            $this->w = new CodeWriter();
-            $this->staticInitCalls = [];
+            $this->startFile();
             $this->emitTopLevelProgram($unit);
-            $classes[] = Declarator::TOP_LEVEL_CLASS;
-            $blocks[] = ['', $this->imports, $this->w];
-        }
-
-        $files = [new GeneratedFile($unit->file->path, ...$this->assemble($blocks, $unit->file), classes: $classes)];
-        foreach ($separate as [$fqn, $parts]) {
-            $files[] = new GeneratedFile($unit->file->path, ...$this->assemble($parts, $unit->file), classes: [$fqn], part: Names::shortName($fqn));
+            $files[] = $this->finishFile($unit->file, '', Declarator::TOP_LEVEL_CLASS);
         }
 
         return $files;
+    }
+
+    private function startFile(): void
+    {
+        $this->w = new CodeWriter();
+        $this->staticInitCalls = [];
+        $this->methodNames = [];
+    }
+
+    private function finishFile(SourceFile $source, string $phpNamespace, string $class): GeneratedFile
+    {
+        $this->appendStaticInitCalls();
+
+        return new GeneratedFile($source->path, ...$this->assemble([[$phpNamespace, $this->imports, $this->w]], $source), classes: [$class], names: $this->methodNames);
     }
 
     /**

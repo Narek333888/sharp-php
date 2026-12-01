@@ -45,7 +45,7 @@ class StreamWriter extends TextWriter
         }
         $this->pending .= $text;
         if ($this->AutoFlush || strlen($this->pending) > 65536) {
-            $this->Flush();
+            $this->flush();
         }
     }
 
@@ -53,7 +53,7 @@ class StreamWriter extends TextWriter
      * writer.Flush(): writes the pending text to the file (Write collects it until Flush, Dispose
      * or 64 KB, or writes at once with AutoFlush).
      */
-    public function Flush(): void
+    public function flush(): void
     {
         if ($this->handle === null) {
             throw new ObjectDisposedException('StreamWriter', 'Cannot write to a closed TextWriter.');
@@ -69,12 +69,12 @@ class StreamWriter extends TextWriter
      * writer.Dispose() (a using block): writes the pending text and closes the file; Write then
      * throws ObjectDisposedException. A second Dispose does nothing.
      */
-    public function Dispose(): void
+    public function dispose(): void
     {
         if ($this->handle === null) {
             return;
         }
-        $this->Flush();
+        $this->flush();
         if (is_resource($this->handle)) {
             fclose($this->handle);
         }
@@ -89,6 +89,6 @@ class StreamWriter extends TextWriter
     {
         // A writer that was never disposed still writes what it has, as .NET's finalizer would not:
         // PHP frees it at a known point, so nothing is lost.
-        $this->Dispose();
+        $this->dispose();
     }
 }

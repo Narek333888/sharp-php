@@ -20,13 +20,13 @@ final class Decimal
      * As .NET's decimal.Parse (NumberStyles.Number, en-US): white space around, a leading sign, group
      * separators in the integer part ("1,234.50"); no exponent.
      */
-    public static function Parse(string $s): float
+    public static function parse(string $s): float
     {
         return self::read($s) ?? throw new FormatException("The input string '$s' was not in a correct format.");
     }
 
     /** @param-out float $result */
-    public static function TryParse(?string $s, ?float &$result): bool
+    public static function tryParse(?string $s, ?float &$result): bool
     {
         $value = $s === null ? null : self::read($s);
         $result = $value ?? 0.0;

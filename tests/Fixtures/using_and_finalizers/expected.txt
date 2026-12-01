@@ -23,9 +23,9 @@ a finalized
 Base finalized
 after a = null
 cycle unreachable
-x finalized
+node finalized
 Base finalized
-y finalized
+node finalized
 Base finalized
 after GC.Collect
 Handle disposed

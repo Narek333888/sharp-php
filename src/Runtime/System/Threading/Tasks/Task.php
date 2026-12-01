@@ -93,7 +93,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<TResult>
      */
-    public static function Run(\Closure $function, ?CancellationToken $cancellationToken = null): self
+    public static function run(\Closure $function, ?CancellationToken $cancellationToken = null): self
     {
         $task = new self();
         if ($cancellationToken?->IsCancellationRequested === true) {
@@ -112,14 +112,14 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task
      */
-    public static function Delay(int $milliseconds, ?CancellationToken $cancellationToken = null): self
+    public static function delay(int $milliseconds, ?CancellationToken $cancellationToken = null): self
     {
         if ($milliseconds < -1) {
             throw new ArgumentException("The value needs to be either -1 (signifying an infinite timeout), 0 or a positive integer. (Parameter 'millisecondsDelay')");
         }
         $task = new self();
         // A canceled token ends the delay with TaskCanceledException; -1 (Timeout.Infinite) waits for that.
-        $cancellationToken?->Register(static fn () => $task->fail(new TaskCanceledException()));
+        $cancellationToken?->register(static fn () => $task->fail(new TaskCanceledException()));
         if ($milliseconds >= 0 && $task->state === self::PENDING) {
             EventLoop::delay($milliseconds / 1000, static fn () => $task->succeed(null));
         }
@@ -135,7 +135,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<TResult>
      */
-    public static function FromResult(mixed $result): self
+    public static function fromResult(mixed $result): self
     {
         $task = new self();
         $task->succeed($result);
@@ -144,7 +144,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** @return Task<mixed> */
-    public static function FromException(\Throwable $exception): self
+    public static function fromException(\Throwable $exception): self
     {
         $task = new self();
         $task->fail($exception);
@@ -160,7 +160,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<object[]>
      */
-    public static function WhenAll(mixed ...$tasks): self
+    public static function whenAll(mixed ...$tasks): self
     {
         $tasks = self::taskList($tasks);
         $all = new self();
@@ -208,7 +208,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @return Task<mixed>
      * @sharp-return Task<Task>
      */
-    public static function WhenAny(mixed ...$tasks): self
+    public static function whenAny(mixed ...$tasks): self
     {
         $tasks = self::taskList($tasks);
         if ($tasks === []) {
@@ -227,7 +227,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** Waits (blocking) until the task has finished; a failed task throws an AggregateException around its exceptions. */
-    public function Wait(): void
+    public function wait(): void
     {
         $this->waitFor();
     }
@@ -246,7 +246,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** task.ToString(): "System.Threading.Tasks.Task", also for a Task<T> (without .NET's type argument). */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Threading.Tasks.Task';
     }
@@ -385,7 +385,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** As .NET's: nothing to release in PHP. */
-    public function Dispose(): void
+    public function dispose(): void
     {
     }
 }

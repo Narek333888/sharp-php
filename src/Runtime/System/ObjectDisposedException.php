@@ -24,7 +24,7 @@ class ObjectDisposedException extends InvalidOperationException
     }
 
     /** ObjectDisposedException.ThrowIf(disposed, this): throws when the condition is true. */
-    public static function ThrowIf(bool $condition, mixed $instance): void
+    public static function throwIf(bool $condition, mixed $instance): void
     {
         if ($condition) {
             throw new self(\SharpPhp\Runtime\TypeName::of($instance));

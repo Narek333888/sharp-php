@@ -21,13 +21,13 @@ final class GC
     private static ?\WeakMap $suppressed = null;
 
     /** Frees unreachable objects that reference each other (gc_collect_cycles()). */
-    public static function Collect(int $generation = 0): void
+    public static function collect(int $generation = 0): void
     {
         gc_collect_cycles();
     }
 
     /** Bytes of memory the script uses (memory_get_usage()), after a collection when asked. */
-    public static function GetTotalMemory(bool $forceFullCollection): int
+    public static function getTotalMemory(bool $forceFullCollection): int
     {
         if ($forceFullCollection) {
             gc_collect_cycles();
@@ -37,30 +37,30 @@ final class GC
     }
 
     /** How many times the cycle collector has run. */
-    public static function CollectionCount(int $generation): int
+    public static function collectionCount(int $generation): int
     {
         return gc_status()['runs'];
     }
 
     /** Finalizers run when an object is freed, so there are none pending. */
-    public static function WaitForPendingFinalizers(): void
+    public static function waitForPendingFinalizers(): void
     {
     }
 
     /** Keeps $obj referenced up to this call (it is, as a parameter). */
-    public static function KeepAlive(mixed $obj): void
+    public static function keepAlive(mixed $obj): void
     {
     }
 
     /** The finalizer of $obj will not run: Dispose() already released what it would. */
-    public static function SuppressFinalize(object $obj): void
+    public static function suppressFinalize(object $obj): void
     {
         self::$suppressed ??= new \WeakMap();
         self::$suppressed[$obj] = true;
     }
 
     /** Undoes SuppressFinalize(). */
-    public static function ReRegisterForFinalize(object $obj): void
+    public static function reRegisterForFinalize(object $obj): void
     {
         if (self::$suppressed !== null) {
             unset(self::$suppressed[$obj]);

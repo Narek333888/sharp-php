@@ -11,19 +11,19 @@ namespace SharpPhp\Runtime\System\Threading;
 final class Interlocked
 {
     /** Adds 1; returns the new value. */
-    public static function Increment(int &$location): int
+    public static function increment(int &$location): int
     {
         return ++$location;
     }
 
     /** Subtracts 1; returns the new value. */
-    public static function Decrement(int &$location): int
+    public static function decrement(int &$location): int
     {
         return --$location;
     }
 
     /** Adds $value; returns the new value. */
-    public static function Add(int &$location, int $value): int
+    public static function add(int &$location, int $value): int
     {
         return $location += $value;
     }
@@ -36,7 +36,7 @@ final class Interlocked
      * @param T $value
      * @return T
      */
-    public static function Exchange(mixed &$location, mixed $value): mixed
+    public static function exchange(mixed &$location, mixed $value): mixed
     {
         $old = $location;
         $location = $value;
@@ -53,7 +53,7 @@ final class Interlocked
      * @param T $comparand
      * @return T
      */
-    public static function CompareExchange(mixed &$location, mixed $value, mixed $comparand): mixed
+    public static function compareExchange(mixed &$location, mixed $value, mixed $comparand): mixed
     {
         $old = $location;
         if ($old === $comparand) {

@@ -21,46 +21,46 @@ final class Single
     public const float NegativeInfinity = -INF;
 
     /** As double.Parse, then rounded to single precision. */
-    public static function Parse(string $s): float
+    public static function parse(string $s): float
     {
-        return (float) Op::single(Double::Parse($s));
+        return (float) Op::single(Double::parse($s));
     }
 
     /** @param-out float $result */
-    public static function TryParse(?string $s, ?float &$result): bool
+    public static function tryParse(?string $s, ?float &$result): bool
     {
-        $ok = Double::TryParse($s, $value);
+        $ok = Double::tryParse($s, $value);
         $result = (float) Op::single($value);
 
         return $ok;
     }
 
     /** float.IsNaN(x): true only for NaN; test with it, as x == float.NaN is false even when x is NaN. */
-    public static function IsNaN(float $value): bool
+    public static function isNaN(float $value): bool
     {
         return is_nan($value);
     }
 
     /** float.IsInfinity(x): true for PositiveInfinity and NegativeInfinity, false for NaN. */
-    public static function IsInfinity(float $value): bool
+    public static function isInfinity(float $value): bool
     {
         return is_infinite($value);
     }
 
     /** float.IsPositiveInfinity(x): true only for PositiveInfinity (not for NegativeInfinity or NaN). */
-    public static function IsPositiveInfinity(float $value): bool
+    public static function isPositiveInfinity(float $value): bool
     {
         return $value === INF;
     }
 
     /** float.IsNegativeInfinity(x): true only for NegativeInfinity (not for PositiveInfinity or NaN). */
-    public static function IsNegativeInfinity(float $value): bool
+    public static function isNegativeInfinity(float $value): bool
     {
         return $value === -INF;
     }
 
     /** float.IsFinite(x): true unless x is NaN or an infinity. */
-    public static function IsFinite(float $value): bool
+    public static function isFinite(float $value): bool
     {
         return is_finite($value);
     }

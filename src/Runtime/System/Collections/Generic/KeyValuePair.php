@@ -25,7 +25,7 @@ final class KeyValuePair implements \ArrayAccess
     }
 
     /** pair.ToString(): "[key, value]", as in .NET. */
-    public function ToString(): string
+    public function toString(): string
     {
         return '[' . Op::str($this->Key) . ', ' . Op::str($this->Value) . ']';
     }

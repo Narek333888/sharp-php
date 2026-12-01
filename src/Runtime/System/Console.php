@@ -21,7 +21,7 @@ final class Console
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
      */
-    public static function WriteLine(mixed $value = '', mixed ...$args): void
+    public static function writeLine(mixed $value = '', mixed ...$args): void
     {
         echo self::text($value, array_values($args)), PHP_EOL;
     }
@@ -30,13 +30,13 @@ final class Console
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
      */
-    public static function Write(mixed $value, mixed ...$args): void
+    public static function write(mixed $value, mixed ...$args): void
     {
         echo self::text($value, array_values($args));
     }
 
     /** Null at the end of input, and in a web request (there is no terminal to read from). */
-    public static function ReadLine(): ?string
+    public static function readLine(): ?string
     {
         if (Host::isWebRequest()) {
             return null;
@@ -50,6 +50,6 @@ final class Console
     /** @param list<mixed> $args */
     private static function text(mixed $value, array $args): string
     {
-        return $args !== [] && is_string($value) ? String_::Format($value, ...$args) : Op::str($value);
+        return $args !== [] && is_string($value) ? String_::format($value, ...$args) : Op::str($value);
     }
 }

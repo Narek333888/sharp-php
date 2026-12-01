@@ -31,7 +31,7 @@ final class JsonSerializer
      * (not dictionary keys). JsonException for an object cycle (nesting deeper than
      * 64), ArgumentException for NaN and infinity, NotSupportedException for a delegate.
      */
-    public static function Serialize(mixed $value, ?JsonSerializerOptions $options = null): string
+    public static function serialize(mixed $value, ?JsonSerializerOptions $options = null): string
     {
         $options ??= new JsonSerializerOptions();
 

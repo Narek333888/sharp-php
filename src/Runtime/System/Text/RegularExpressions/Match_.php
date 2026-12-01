@@ -28,14 +28,18 @@ final class Match_ extends Group
         parent::__construct($success, $value, $index, '0');
     }
 
-    /** A failed match. */
+    /**
+     * A failed match.
+     *
+     * @internal
+     */
     public static function failed(): self
     {
         return new self(false, '', 0, new GroupCollection([new Group(false, '', 0, '0')]));
     }
 
     /** The match after this one in the same input (Success false at the end). */
-    public function NextMatch(): self
+    public function nextMatch(): self
     {
         return $this->Success && $this->regex !== null ? $this->regex->matchAt($this->input, $this->next) : self::failed();
     }

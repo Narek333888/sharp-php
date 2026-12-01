@@ -38,7 +38,7 @@ final class BuildCommand extends Command
         }
         $this->info(sprintf(
             'SharpPHP: %d file(s) compiled to %s (%.2fs)',
-            count($manifest['sourcemap']),
+            count(array_unique(array_column($manifest['sourcemap'], 'source'))),
             $project->buildDir,
             microtime(true) - $started,
         ));

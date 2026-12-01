@@ -32,7 +32,7 @@ final class Stopwatch
     }
 
     public TimeSpan $Elapsed {
-        get => TimeSpan::FromTicks(intdiv($this->nanoseconds(), 100));
+        get => TimeSpan::fromTicks(intdiv($this->nanoseconds(), 100));
     }
 
     public int $ElapsedMilliseconds {
@@ -44,16 +44,16 @@ final class Stopwatch
     }
 
     /** Stopwatch.StartNew(): a new stopwatch, already running. */
-    public static function StartNew(): self
+    public static function startNew(): self
     {
         $watch = new self();
-        $watch->Start();
+        $watch->start();
 
         return $watch;
     }
 
     /** The current time in ticks, for measuring without a Stopwatch object. */
-    public static function GetTimestamp(): int
+    public static function getTimestamp(): int
     {
         return intdiv(hrtime(true), 100);
     }
@@ -62,7 +62,7 @@ final class Stopwatch
      * watch.Start(): starts measuring, or goes on after a Stop (the time adds to what earlier runs
      * measured); nothing happens while it runs.
      */
-    public function Start(): void
+    public function start(): void
     {
         $this->started ??= hrtime(true);
     }
@@ -71,7 +71,7 @@ final class Stopwatch
      * watch.Stop(): stops measuring and keeps the elapsed time, which Start goes on from; nothing
      * happens when it is not running.
      */
-    public function Stop(): void
+    public function stop(): void
     {
         if ($this->started !== null) {
             $this->elapsed += hrtime(true) - $this->started;
@@ -80,14 +80,14 @@ final class Stopwatch
     }
 
     /** Stops and sets the elapsed time to zero. */
-    public function Reset(): void
+    public function reset(): void
     {
         $this->elapsed = 0;
         $this->started = null;
     }
 
     /** Sets the elapsed time to zero and starts again. */
-    public function Restart(): void
+    public function restart(): void
     {
         $this->elapsed = 0;
         $this->started = hrtime(true);

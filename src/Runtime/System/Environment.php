@@ -17,15 +17,19 @@ final class Environment
     }
 
     /** Environment.GetEnvironmentVariable("HOME"): its value (PHP's getenv()), or null when it is not set. */
-    public static function GetEnvironmentVariable(string $name): ?string
+    public static function getEnvironmentVariable(string $name): ?string
     {
         $value = getenv($name);
 
         return $value === false ? null : $value;
     }
 
-    /** Environment.TickCount: milliseconds since an arbitrary start (for measuring durations). */
-    public static function get_TickCount(): int
+    /**
+     * Environment.TickCount: milliseconds since an arbitrary start (for measuring durations).
+     *
+     * @sharp-property
+     */
+    public static function getTickCount(): int
     {
         return (int) (hrtime(true) / 1_000_000);
     }

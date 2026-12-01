@@ -42,7 +42,7 @@ final class HttpResponseMessage implements \SharpPhp\Runtime\System\IDisposable
     public readonly ParameterCollection $Headers;
 
     /** Throws HttpRequestException unless the status code is 2xx. */
-    public function EnsureSuccessStatusCode(): self
+    public function ensureSuccessStatusCode(): self
     {
         if (!$this->IsSuccessStatusCode) {
             $e = new HttpRequestException("Response status code does not indicate success: {$this->StatusCode} ({$this->ReasonPhrase}).");
@@ -54,7 +54,7 @@ final class HttpResponseMessage implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** As .NET's: nothing to release in PHP. */
-    public function Dispose(): void
+    public function dispose(): void
     {
     }
 }

@@ -16,7 +16,7 @@ final class Host
     private static ?string $projectRoot = null;
 
     /**
-     * @param array{entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>}>} $manifest
+     * @param array{entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}>} $manifest
      * @param list<string> $args
      */
     public static function run(array $manifest, string $buildDir, array $args = [], ?string $projectRoot = null): int

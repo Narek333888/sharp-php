@@ -22,13 +22,13 @@ final class File
      * File.Exists(path): whether a file is there; false (never an exception) for null, "", a
      * directory or a missing path.
      */
-    public static function Exists(?string $path): bool
+    public static function exists(?string $path): bool
     {
         return $path !== null && $path !== '' && is_file($path);
     }
 
     /** FileNotFoundException when the file does not exist. */
-    public static function ReadAllText(string $path, ?Encoding $encoding = null): string
+    public static function readAllText(string $path, ?Encoding $encoding = null): string
     {
         $text = self::decode(self::read($path), $encoding);
 
@@ -40,9 +40,9 @@ final class File
      *
      * @return list<string>
      */
-    public static function ReadAllLines(string $path, ?Encoding $encoding = null): array
+    public static function readAllLines(string $path, ?Encoding $encoding = null): array
     {
-        return self::lines(self::ReadAllText($path, $encoding));
+        return self::lines(self::readAllText($path, $encoding));
     }
 
     /**
@@ -51,15 +51,15 @@ final class File
      * @return \Generator<int, string>
      * @sharp-return IEnumerable<string>
      */
-    public static function ReadLines(string $path): \Generator
+    public static function readLines(string $path): \Generator
     {
         $reader = new StreamReader($path);
         try {
-            while (($line = $reader->ReadLine()) !== null) {
+            while (($line = $reader->readLine()) !== null) {
                 yield $line;
             }
         } finally {
-            $reader->Dispose();
+            $reader->dispose();
         }
     }
 
@@ -67,25 +67,25 @@ final class File
      * @return list<int>
      * @sharp-return byte[]
      */
-    public static function ReadAllBytes(string $path): array
+    public static function readAllBytes(string $path): array
     {
         return Encoding::bytesOf(self::read($path));
     }
 
     /** Creates or replaces the file. DirectoryNotFoundException when its directory does not exist. */
-    public static function WriteAllText(string $path, ?string $contents, ?Encoding $encoding = null): void
+    public static function writeAllText(string $path, ?string $contents, ?Encoding $encoding = null): void
     {
         self::write($path, self::encode($contents ?? '', $encoding), 0);
     }
 
     /** @param iterable<string> $contents each line is followed by a line break */
-    public static function WriteAllLines(string $path, iterable $contents, ?Encoding $encoding = null): void
+    public static function writeAllLines(string $path, iterable $contents, ?Encoding $encoding = null): void
     {
         self::write($path, self::encode(self::joinLines($contents), $encoding), 0);
     }
 
     /** @param array<int> $bytes */
-    public static function WriteAllBytes(string $path, array $bytes): void
+    public static function writeAllBytes(string $path, array $bytes): void
     {
         self::write($path, pack('C*', ...$bytes), 0);
     }
@@ -94,13 +94,13 @@ final class File
      * File.AppendAllText(path, text): adds the text to the end of the file, creating it, in UTF-8
      * unless an Encoding is given; DirectoryNotFoundException when its directory does not exist.
      */
-    public static function AppendAllText(string $path, ?string $contents, ?Encoding $encoding = null): void
+    public static function appendAllText(string $path, ?string $contents, ?Encoding $encoding = null): void
     {
         self::write($path, self::encode($contents ?? '', $encoding), FILE_APPEND);
     }
 
     /** @param iterable<string> $contents */
-    public static function AppendAllLines(string $path, iterable $contents, ?Encoding $encoding = null): void
+    public static function appendAllLines(string $path, iterable $contents, ?Encoding $encoding = null): void
     {
         self::write($path, self::encode(self::joinLines($contents), $encoding), FILE_APPEND);
     }
@@ -109,25 +109,25 @@ final class File
      * File.OpenText(path): a StreamReader over the file (UTF-8, a byte order mark is skipped);
      * FileNotFoundException when the file does not exist.
      */
-    public static function OpenText(string $path): StreamReader
+    public static function openText(string $path): StreamReader
     {
         return new StreamReader($path);
     }
 
     /** A writer to a new (or emptied) file. */
-    public static function CreateText(string $path): StreamWriter
+    public static function createText(string $path): StreamWriter
     {
         return new StreamWriter($path);
     }
 
     /** A writer that adds to the end of the file (creating it). */
-    public static function AppendText(string $path): StreamWriter
+    public static function appendText(string $path): StreamWriter
     {
         return new StreamWriter($path, append: true);
     }
 
     /** Deletes the file; nothing happens when it does not exist, as in .NET. */
-    public static function Delete(string $path): void
+    public static function delete(string $path): void
     {
         if (is_file($path) && !@unlink($path)) {
             throw new IOException("Access to the path '$path' is denied.");
@@ -135,7 +135,7 @@ final class File
     }
 
     /** IOException when $destination exists and $overwrite is false. */
-    public static function Copy(string $source, string $destination, bool $overwrite = false): void
+    public static function copy(string $source, string $destination, bool $overwrite = false): void
     {
         self::requireFile($source);
         if (!$overwrite && file_exists($destination)) {
@@ -150,7 +150,7 @@ final class File
      * File.Move(source, dest) or Move(source, dest, overwrite: true): moves or renames the file;
      * IOException when dest exists (unless overwrite), FileNotFoundException when source does not.
      */
-    public static function Move(string $source, string $destination, bool $overwrite = false): void
+    public static function move(string $source, string $destination, bool $overwrite = false): void
     {
         self::requireFile($source);
         if (!$overwrite && file_exists($destination)) {
@@ -162,47 +162,47 @@ final class File
     }
 
     /** When the file was last changed (local time); FileNotFoundException when it does not exist. */
-    public static function GetLastWriteTime(string $path): DateTime
+    public static function getLastWriteTime(string $path): DateTime
     {
         self::requireFile($path);
 
-        return DateTime::$UnixEpoch->AddSeconds((float) filemtime($path))->ToLocalTime();
+        return DateTime::$UnixEpoch->addSeconds((float) filemtime($path))->toLocalTime();
     }
 
     /**
      * @return Task<mixed>
      * @sharp-return Task<string>
      */
-    public static function ReadAllTextAsync(string $path, ?Encoding $encoding = null): Task
+    public static function readAllTextAsync(string $path, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn (): string => self::ReadAllText($path, $encoding));
+        return self::now(static fn (): string => self::readAllText($path, $encoding));
     }
 
     /**
      * @return Task<mixed>
      * @sharp-return Task<string[]>
      */
-    public static function ReadAllLinesAsync(string $path, ?Encoding $encoding = null): Task
+    public static function readAllLinesAsync(string $path, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn (): array => self::ReadAllLines($path, $encoding));
+        return self::now(static fn (): array => self::readAllLines($path, $encoding));
     }
 
     /**
      * @return Task<mixed>
      * @sharp-return Task<byte[]>
      */
-    public static function ReadAllBytesAsync(string $path): Task
+    public static function readAllBytesAsync(string $path): Task
     {
-        return self::now(static fn (): array => self::ReadAllBytes($path));
+        return self::now(static fn (): array => self::readAllBytes($path));
     }
 
     /**
      * @return Task<mixed>
      * @sharp-return Task
      */
-    public static function WriteAllTextAsync(string $path, ?string $contents, ?Encoding $encoding = null): Task
+    public static function writeAllTextAsync(string $path, ?string $contents, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn () => self::WriteAllText($path, $contents, $encoding));
+        return self::now(static fn () => self::writeAllText($path, $contents, $encoding));
     }
 
     /**
@@ -210,9 +210,9 @@ final class File
      * @return Task<mixed>
      * @sharp-return Task
      */
-    public static function WriteAllLinesAsync(string $path, iterable $contents, ?Encoding $encoding = null): Task
+    public static function writeAllLinesAsync(string $path, iterable $contents, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn () => self::WriteAllLines($path, $contents, $encoding));
+        return self::now(static fn () => self::writeAllLines($path, $contents, $encoding));
     }
 
     /**
@@ -220,18 +220,18 @@ final class File
      * @return Task<mixed>
      * @sharp-return Task
      */
-    public static function WriteAllBytesAsync(string $path, array $bytes): Task
+    public static function writeAllBytesAsync(string $path, array $bytes): Task
     {
-        return self::now(static fn () => self::WriteAllBytes($path, $bytes));
+        return self::now(static fn () => self::writeAllBytes($path, $bytes));
     }
 
     /**
      * @return Task<mixed>
      * @sharp-return Task
      */
-    public static function AppendAllTextAsync(string $path, ?string $contents, ?Encoding $encoding = null): Task
+    public static function appendAllTextAsync(string $path, ?string $contents, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn () => self::AppendAllText($path, $contents, $encoding));
+        return self::now(static fn () => self::appendAllText($path, $contents, $encoding));
     }
 
     /**
@@ -244,9 +244,9 @@ final class File
     private static function now(\Closure $work): Task
     {
         try {
-            return Task::FromResult($work());
+            return Task::fromResult($work());
         } catch (\Throwable $e) {
-            return Task::FromException($e);
+            return Task::fromException($e);
         }
     }
 
@@ -283,12 +283,12 @@ final class File
 
     private static function encode(string $text, ?Encoding $encoding): string
     {
-        return $encoding === null || $encoding === Encoding::$UTF8 ? $text : pack('C*', ...$encoding->GetBytes($text));
+        return $encoding === null || $encoding === Encoding::$UTF8 ? $text : pack('C*', ...$encoding->getBytes($text));
     }
 
     private static function decode(string $bytes, ?Encoding $encoding): string
     {
-        return $encoding === null || $encoding === Encoding::$UTF8 ? $bytes : $encoding->GetString(Encoding::bytesOf($bytes));
+        return $encoding === null || $encoding === Encoding::$UTF8 ? $bytes : $encoding->getString(Encoding::bytesOf($bytes));
     }
 
     /** @return list<string> */

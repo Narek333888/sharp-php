@@ -33,7 +33,7 @@ abstract class TestCase extends BaseTestCase
     /** Compiles a single source and returns the generated PHP. */
     protected function compile(string $source): string
     {
-        return (new Compiler())->compileString($source)->files[0]->code;
+        return implode("\n", array_map(static fn (\SharpPhp\Compiler\GeneratedFile $f): string => $f->code, (new Compiler())->compileString($source)->files));
     }
 
     /** Compiles and returns the first diagnostic (fails if compilation succeeds). */

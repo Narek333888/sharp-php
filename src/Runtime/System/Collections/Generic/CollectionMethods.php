@@ -23,7 +23,7 @@ final class CollectionMethods
      * @param iterable<T> $collection
      * @param T $item
      */
-    public static function Add(iterable $collection, mixed $item): void
+    public static function add(iterable $collection, mixed $item): void
     {
         self::call($collection, 'Add', $item);
     }
@@ -33,7 +33,7 @@ final class CollectionMethods
      * @param iterable<T> $collection
      * @param T $item
      */
-    public static function Remove(iterable $collection, mixed $item): bool
+    public static function remove(iterable $collection, mixed $item): bool
     {
         return (bool) self::call($collection, 'Remove', $item);
     }
@@ -42,7 +42,7 @@ final class CollectionMethods
      * @template T
      * @param iterable<T> $collection
      */
-    public static function Clear(iterable $collection): void
+    public static function clear(iterable $collection): void
     {
         self::call($collection, 'Clear');
     }
@@ -52,10 +52,10 @@ final class CollectionMethods
      * @param iterable<T> $collection
      * @param T $item
      */
-    public static function Contains(iterable $collection, mixed $item): bool
+    public static function contains(iterable $collection, mixed $item): bool
     {
         if (is_object($collection) && method_exists($collection, 'Contains')) {
-            return (bool) $collection->Contains($item);
+            return (bool) $collection->contains($item);
         }
         foreach ($collection as $element) {
             if (Op::equals($element, $item)) {
@@ -71,10 +71,10 @@ final class CollectionMethods
      * @param iterable<T> $list
      * @param T $item
      */
-    public static function IndexOf(iterable $list, mixed $item): int
+    public static function indexOf(iterable $list, mixed $item): int
     {
         if (is_object($list) && method_exists($list, 'IndexOf')) {
-            $index = $list->IndexOf($item);
+            $index = $list->indexOf($item);
 
             return is_int($index) ? $index : -1;
         }
@@ -94,7 +94,7 @@ final class CollectionMethods
      * @param iterable<T> $list
      * @param T $item
      */
-    public static function Insert(iterable $list, int $index, mixed $item): void
+    public static function insert(iterable $list, int $index, mixed $item): void
     {
         self::call($list, 'Insert', $index, $item);
     }
@@ -103,7 +103,7 @@ final class CollectionMethods
      * @template T
      * @param iterable<T> $list
      */
-    public static function RemoveAt(iterable $list, int $index): void
+    public static function removeAt(iterable $list, int $index): void
     {
         self::call($list, 'RemoveAt', $index);
     }

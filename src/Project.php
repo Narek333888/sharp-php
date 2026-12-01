@@ -70,7 +70,7 @@ final class Project
     /**
      * Compiles the project if needed and returns the build manifest.
      *
-     * @return array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>}>}
+     * @return array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}>}
      * @throws CompilationFailed
      */
     public function build(bool $force = false): array
@@ -82,7 +82,7 @@ final class Project
         if (!$force && is_file($manifestFile)) {
             $manifest = include $manifestFile;
             if (is_array($manifest) && ($manifest['fingerprint'] ?? null) === $fingerprint) {
-                /** @var array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>}>} $manifest written by build() */
+                /** @var array{version: string, fingerprint: string, entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>}>} $manifest written by build() */
                 return $manifest;
             }
         }
@@ -95,13 +95,12 @@ final class Project
         $classmap = [];
         $sourcemap = [];
         foreach ($result->files as $file) {
-            $relative = 'classes/' . self::relativePath($file->sourcePath, $this->sourceDir);
-            $relative = preg_replace('/\.' . Compiler::EXTENSION . '$/i', ($file->part !== '' ? '.' . $file->part : '') . '.php', $relative) ?? $relative;
+            $relative = 'classes/' . $file->path();
             self::write($this->buildDir . '/' . $relative, $file->code);
             foreach ($file->classes as $class) {
                 $classmap[strtolower($class)] = $relative;
             }
-            $sourcemap[$relative] = ['source' => $file->sourcePath, 'lines' => $file->lineMap];
+            $sourcemap[$relative] = ['source' => $file->sourcePath, 'lines' => $file->lineMap] + ($file->names !== [] ? ['names' => $file->names] : []);
         }
 
         $manifest = [

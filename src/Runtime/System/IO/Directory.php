@@ -19,13 +19,13 @@ final class Directory
      * Directory.Exists(path): whether a directory is there; false (never an exception) for null,
      * "", a file or a missing path.
      */
-    public static function Exists(?string $path): bool
+    public static function exists(?string $path): bool
     {
         return $path !== null && $path !== '' && is_dir($path);
     }
 
     /** Creates the directory and any missing parents; nothing happens when it exists. */
-    public static function CreateDirectory(string $path): DirectoryInfo
+    public static function createDirectory(string $path): DirectoryInfo
     {
         if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
             throw new IOException("Could not create the directory '$path'.");
@@ -40,37 +40,37 @@ final class Directory
      *
      * @return list<string>
      */
-    public static function GetFiles(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
+    public static function getFiles(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
         return self::entries($path, $searchPattern, $searchOption, files: true, directories: false);
     }
 
     /** @return list<string> */
-    public static function GetDirectories(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
+    public static function getDirectories(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
         return self::entries($path, $searchPattern, $searchOption, files: false, directories: true);
     }
 
     /** @return list<string> files and directories */
-    public static function GetFileSystemEntries(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
+    public static function getFileSystemEntries(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
         return self::entries($path, $searchPattern, $searchOption, files: true, directories: true);
     }
 
     /** @return list<string> */
-    public static function EnumerateFiles(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
+    public static function enumerateFiles(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
-        return self::GetFiles($path, $searchPattern, $searchOption);
+        return self::getFiles($path, $searchPattern, $searchOption);
     }
 
     /** @return list<string> */
-    public static function EnumerateDirectories(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
+    public static function enumerateDirectories(string $path, string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
-        return self::GetDirectories($path, $searchPattern, $searchOption);
+        return self::getDirectories($path, $searchPattern, $searchOption);
     }
 
     /** IOException when the directory is not empty, unless $recursive. */
-    public static function Delete(string $path, bool $recursive = false): void
+    public static function delete(string $path, bool $recursive = false): void
     {
         if (!is_dir($path)) {
             throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
@@ -81,7 +81,7 @@ final class Directory
         }
         foreach ($entries as $entry) {
             $full = $path . DIRECTORY_SEPARATOR . $entry;
-            is_dir($full) && !is_link($full) ? self::Delete($full, true) : @unlink($full);
+            is_dir($full) && !is_link($full) ? self::delete($full, true) : @unlink($full);
         }
         if (!@rmdir($path)) {
             throw new IOException("Could not delete the directory '$path'.");
@@ -89,7 +89,7 @@ final class Directory
     }
 
     /** IOException when the destination exists. */
-    public static function Move(string $sourceDirName, string $destDirName): void
+    public static function move(string $sourceDirName, string $destDirName): void
     {
         if (!is_dir($sourceDirName)) {
             throw new DirectoryNotFoundException("Could not find a part of the path '$sourceDirName'.");
@@ -106,20 +106,20 @@ final class Directory
      * Directory.GetParent(path): the directory that contains path (made absolute first, a trailing
      * separator dropped); null for a root.
      */
-    public static function GetParent(string $path): ?DirectoryInfo
+    public static function getParent(string $path): ?DirectoryInfo
     {
         if ($path === '') {
             throw new \SharpPhp\Runtime\System\ArgumentException('The value cannot be an empty string.', 'path');
         }
-        $full = Path::GetFullPath($path);
+        $full = Path::getFullPath($path);
         // "/a/b/" names what is inside /a/b: its parent is /a/b, as in .NET.
-        $parent = strlen($full) > 1 && (str_ends_with($full, '/') || str_ends_with($path, '/')) ? rtrim($full, '/') : Path::GetDirectoryName($full);
+        $parent = strlen($full) > 1 && (str_ends_with($full, '/') || str_ends_with($path, '/')) ? rtrim($full, '/') : Path::getDirectoryName($full);
 
         return $parent === null ? null : new DirectoryInfo($parent);
     }
 
     /** Directory.GetCurrentDirectory(): the working directory of the PHP process, as an absolute path. */
-    public static function GetCurrentDirectory(): string
+    public static function getCurrentDirectory(): string
     {
         return (string) getcwd();
     }
@@ -128,7 +128,7 @@ final class Directory
      * Directory.SetCurrentDirectory(path): changes the working directory of the PHP process, which
      * relative paths start from; DirectoryNotFoundException when it cannot.
      */
-    public static function SetCurrentDirectory(string $path): void
+    public static function setCurrentDirectory(string $path): void
     {
         if (!@chdir($path)) {
             throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
@@ -139,13 +139,13 @@ final class Directory
      * Directory.GetLastWriteTime(path): when the directory was last changed, in local time (whole
      * seconds); 1601-01-01 UTC when there is no directory at path, as in .NET.
      */
-    public static function GetLastWriteTime(string $path): DateTime
+    public static function getLastWriteTime(string $path): DateTime
     {
         if (!is_dir($path)) {
-            return (new DateTime(1601, 1, 1, 0, 0, 0, \SharpPhp\Runtime\System\DateTimeKind::Utc))->ToLocalTime();
+            return (new DateTime(1601, 1, 1, 0, 0, 0, \SharpPhp\Runtime\System\DateTimeKind::Utc))->toLocalTime();
         }
 
-        return DateTime::$UnixEpoch->AddSeconds((float) filemtime($path))->ToLocalTime();
+        return DateTime::$UnixEpoch->addSeconds((float) filemtime($path))->toLocalTime();
     }
 
     /** @return list<string> */

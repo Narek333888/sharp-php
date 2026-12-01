@@ -86,7 +86,7 @@ final class Op
             $value instanceof TypedNumber => $value->text(),
             $value instanceof FlagsEnum && $value instanceof \UnitEnum => str_replace('_', ', ', $value->name),
             $value instanceof \UnitEnum => $value->name,
-            is_object($value) && method_exists($value, 'ToString') => self::str($value->ToString()),
+            is_object($value) && method_exists($value, 'ToString') => self::str($value->toString()),
             $value instanceof \Throwable => TypeName::of($value) . ': ' . $value->getMessage(),
             $value instanceof \Stringable => (string) $value,
             $value instanceof \DateTimeInterface => $value->format('n/j/Y g:i:s A'),
@@ -422,7 +422,7 @@ final class Op
             $first = (new \ReflectionMethod($value, 'ToString'))->getParameters()[0] ?? null;
             $type = $first?->getType();
             if ($type instanceof \ReflectionNamedType && $type->getName() === 'string') {
-                return self::str($value->ToString($format));
+                return self::str($value->toString($format));
             }
         }
         if (!is_int($value) && !is_float($value)) {
@@ -451,7 +451,7 @@ final class Op
     public static function equals(mixed $a, mixed $b): bool
     {
         if (is_object($a) && method_exists($a, 'Equals')) {
-            return (bool) $a->Equals($b);
+            return (bool) $a->equals($b);
         }
         if ((is_int($a) || is_float($a)) && (is_int($b) || is_float($b))) {
             return $a == $b;
@@ -526,7 +526,7 @@ final class Op
             is_string($value) => self::int32(crc32($value)),
             $value instanceof \BackedEnum => self::hashCode($value->value),
             $value instanceof \UnitEnum => self::int32(crc32($value::class . '::' . $value->name)),
-            is_object($value) => !$value instanceof \Closure && method_exists($value, 'GetHashCode') ? self::int32(self::intOf($value->GetHashCode())) : spl_object_id($value),
+            is_object($value) => !$value instanceof \Closure && method_exists($value, 'GetHashCode') ? self::int32(self::intOf($value->getHashCode())) : spl_object_id($value),
             is_array($value) => self::combine($value),
             default => 0,
         };
@@ -666,8 +666,8 @@ final class Op
             $a === null => -1,
             $b === null => 1,
             $a instanceof \BackedEnum && $b instanceof \BackedEnum => $a->value <=> $b->value,
-            is_object($a) && method_exists($a, 'CompareTo') => $a->CompareTo($b) <=> 0,
-            is_object($b) && method_exists($b, 'CompareTo') => -($b->CompareTo($a) <=> 0),
+            is_object($a) && method_exists($a, 'CompareTo') => $a->compareTo($b) <=> 0,
+            is_object($b) && method_exists($b, 'CompareTo') => -($b->compareTo($a) <=> 0),
             is_string($a) && is_string($b) => self::compareStrings($a, $b),
             default => $a <=> $b,
         };
@@ -868,7 +868,7 @@ final class Op
             throw new System\InvalidOperationException('A collection initializer needs an Add method on ' . TypeName::of($collection));
         }
         foreach ($items as $item) {
-            $collection->Add($item);
+            $collection->add($item);
         }
 
         return $collection;
@@ -888,7 +888,7 @@ final class Op
             throw new System\InvalidOperationException('A collection initializer needs an Add method on ' . TypeName::of($collection));
         }
         foreach ($pairs as $pair) {
-            $collection->Add(...$pair);
+            $collection->add(...$pair);
         }
 
         return $collection;

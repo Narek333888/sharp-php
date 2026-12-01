@@ -133,7 +133,7 @@ final class InteropTest extends TestCase
 
         $post = "$ns\\Post";
         $this->assertSame('HELLO! 3 |where on posts|save()', $post::Demo(), 'static, instance and property magic; $fillable and $table redeclared');
-        $code = (string) file_get_contents("$root/var/sharp/classes/Post.php");
+        $code = (string) file_get_contents("$root/var/sharp/classes/$ns/Post.php");
         $this->assertStringContainsString('protected $fillable = [\'title\'];', $code, 'untyped, like the PHP property it redeclares');
         $this->assertStringContainsString('protected $table = \'posts\';', $code);
     }

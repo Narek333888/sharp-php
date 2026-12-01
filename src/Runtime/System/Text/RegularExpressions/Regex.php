@@ -32,7 +32,7 @@ final class Regex
      * Regex.IsMatch(input, pattern) or IsMatch(input, pattern, options): whether the pattern
      * matches somewhere in input; ArgumentException for an invalid pattern.
      */
-    public static function IsMatch(string $input, string $pattern, RegexOptions|int $options = RegexOptions::None): bool
+    public static function isMatch(string $input, string $pattern, RegexOptions|int $options = RegexOptions::None): bool
     {
         return (new self($pattern, $options))->instanceIsMatch($input);
     }
@@ -47,7 +47,7 @@ final class Regex
      * and not overlapping (after an empty match the search goes on one character later); empty when
      * nothing matches. ArgumentException for an invalid pattern.
      */
-    public static function Matches(string $input, string $pattern, RegexOptions|int $options = RegexOptions::None): MatchCollection
+    public static function matches(string $input, string $pattern, RegexOptions|int $options = RegexOptions::None): MatchCollection
     {
         return (new self($pattern, $options))->instanceMatches($input);
     }
@@ -57,7 +57,7 @@ final class Regex
      *
      * @param string|\Closure(Match_): string $replacement
      */
-    public static function Replace(string $input, string $pattern, string|\Closure $replacement, RegexOptions|int $options = RegexOptions::None): string
+    public static function replace(string $input, string $pattern, string|\Closure $replacement, RegexOptions|int $options = RegexOptions::None): string
     {
         return (new self($pattern, $options))->instanceReplace($input, $replacement);
     }
@@ -67,13 +67,13 @@ final class Regex
      *
      * @return string[]
      */
-    public static function Split(string $input, string $pattern, RegexOptions|int $options = RegexOptions::None): array
+    public static function split(string $input, string $pattern, RegexOptions|int $options = RegexOptions::None): array
     {
         return (new self($pattern, $options))->instanceSplit($input);
     }
 
     /** Escapes \ * + ? | { [ ( ) ^ $ . # and white space, so the text matches itself. */
-    public static function Escape(string $str): string
+    public static function escape(string $str): string
     {
         return (string) preg_replace_callback('/[\\\\*+?|{\[()^$.#\s]/u', static fn (array $m): string => match ($m[0]) {
             "\n" => '\n', "\r" => '\r', "\t" => '\t', "\f" => '\f', ' ' => '\ ',
@@ -97,7 +97,7 @@ final class Regex
     public function instanceMatches(string $input): MatchCollection
     {
         $matches = [];
-        for ($m = $this->matchAt($input, 0); $m->Success; $m = $m->NextMatch()) {
+        for ($m = $this->matchAt($input, 0); $m->Success; $m = $m->nextMatch()) {
             $matches[] = $m;
         }
 
@@ -130,7 +130,7 @@ final class Regex
     }
 
     /** regex.ToString(): the pattern given to the constructor, as in .NET. */
-    public function ToString(): string
+    public function toString(): string
     {
         return $this->pattern;
     }

@@ -30,7 +30,7 @@ final class WeakReference
     public ?object $Target {
         get => $this->reference?->get();
         set {
-            $this->SetTarget($value);
+            $this->setTarget($value);
         }
     }
 
@@ -38,13 +38,13 @@ final class WeakReference
     public function __construct(?object $target, bool $trackResurrection = false)
     {
         $this->TrackResurrection = $trackResurrection;
-        $this->SetTarget($target);
+        $this->setTarget($target);
     }
 
     /**
      * @param-out T|null $target
      */
-    public function TryGetTarget(mixed &$target): bool
+    public function tryGetTarget(mixed &$target): bool
     {
         $target = $this->reference?->get();
 
@@ -52,7 +52,7 @@ final class WeakReference
     }
 
     /** @param T|null $target */
-    public function SetTarget(?object $target): void
+    public function setTarget(?object $target): void
     {
         $this->reference = $target === null ? null : \WeakReference::create($target);
     }

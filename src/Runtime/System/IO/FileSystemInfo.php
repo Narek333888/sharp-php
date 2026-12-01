@@ -21,17 +21,17 @@ abstract class FileSystemInfo
 
     /** "app.log" */
     public string $Name {
-        get => (string) Path::GetFileName(rtrim($this->originalPath, '/' . DIRECTORY_SEPARATOR));
+        get => (string) Path::getFileName(rtrim($this->originalPath, '/' . DIRECTORY_SEPARATOR));
     }
 
     /** The absolute path. */
     public string $FullName {
-        get => Path::GetFullPath($this->originalPath);
+        get => Path::getFullPath($this->originalPath);
     }
 
     /** ".log" (with the dot), or "". */
     public string $Extension {
-        get => (string) Path::GetExtension($this->originalPath);
+        get => (string) Path::getExtension($this->originalPath);
     }
 
     abstract public bool $Exists { get; }
@@ -39,12 +39,12 @@ abstract class FileSystemInfo
     /** When the file or directory was last changed (local time). */
     public DateTime $LastWriteTime {
         get => file_exists($this->originalPath)
-            ? DateTime::$UnixEpoch->AddSeconds((float) filemtime($this->originalPath))->ToLocalTime()
-            : DateTime::$UnixEpoch->ToLocalTime();
+            ? DateTime::$UnixEpoch->addSeconds((float) filemtime($this->originalPath))->toLocalTime()
+            : DateTime::$UnixEpoch->toLocalTime();
     }
 
     /** info.ToString(): the path as it was given (new FileInfo("logs/app.log") gives "logs/app.log"), as in .NET. */
-    public function ToString(): string
+    public function toString(): string
     {
         return $this->originalPath;
     }

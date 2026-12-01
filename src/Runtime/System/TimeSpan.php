@@ -95,55 +95,55 @@ final class TimeSpan implements \JsonSerializable
     }
 
     /** TimeSpan.FromDays(1.5): to the nearest tick; ArgumentException for NaN, OverflowException out of range. */
-    public static function FromDays(float $value): self
+    public static function fromDays(float $value): self
     {
         return self::fromUnits($value, self::TicksPerDay);
     }
 
     /** TimeSpan.FromHours(1.5): to the nearest tick; ArgumentException for NaN, OverflowException out of range. */
-    public static function FromHours(float $value): self
+    public static function fromHours(float $value): self
     {
         return self::fromUnits($value, self::TicksPerHour);
     }
 
     /** TimeSpan.FromMinutes(90): to the nearest tick; ArgumentException for NaN, OverflowException out of range. */
-    public static function FromMinutes(float $value): self
+    public static function fromMinutes(float $value): self
     {
         return self::fromUnits($value, self::TicksPerMinute);
     }
 
     /** TimeSpan.FromSeconds(0.5): to the nearest tick; ArgumentException for NaN, OverflowException out of range. */
-    public static function FromSeconds(float $value): self
+    public static function fromSeconds(float $value): self
     {
         return self::fromUnits($value, self::TicksPerSecond);
     }
 
     /** TimeSpan.FromMilliseconds(2.5): to the nearest tick; ArgumentException for NaN, OverflowException out of range. */
-    public static function FromMilliseconds(float $value): self
+    public static function fromMilliseconds(float $value): self
     {
         return self::fromUnits($value, self::TicksPerMillisecond);
     }
 
     /** TimeSpan.FromTicks(n): a length of n ticks of 100 ns, as new TimeSpan(n). */
-    public static function FromTicks(int $value): self
+    public static function fromTicks(int $value): self
     {
         return new self($value);
     }
 
     /** span.Add(other), also span + other: OverflowException beyond MinValue or MaxValue, as in .NET. */
-    public function Add(TimeSpan $ts): self
+    public function add(TimeSpan $ts): self
     {
         return self::checkedTicks($this->Ticks + $ts->Ticks);
     }
 
     /** span.Subtract(other), also span - other: OverflowException beyond MinValue or MaxValue, as in .NET. */
-    public function Subtract(TimeSpan $ts): self
+    public function subtract(TimeSpan $ts): self
     {
         return self::checkedTicks($this->Ticks - $ts->Ticks);
     }
 
     /** The same length, the other way round (-span in C#). MinValue has no positive counterpart, as in .NET. */
-    public function Negate(): self
+    public function negate(): self
     {
         if ($this->Ticks === PHP_INT_MIN) {
             throw new OverflowException('Negating the minimum value of a twos complement number is invalid.');
@@ -153,7 +153,7 @@ final class TimeSpan implements \JsonSerializable
     }
 
     /** The absolute length. MinValue has none, as in .NET. */
-    public function Duration(): self
+    public function duration(): self
     {
         if ($this->Ticks === PHP_INT_MIN) {
             throw new OverflowException('The duration cannot be returned for TimeSpan.MinValue because the absolute value of TimeSpan.MinValue exceeds the value of TimeSpan.MaxValue.');
@@ -166,7 +166,7 @@ final class TimeSpan implements \JsonSerializable
      * span.Multiply(factor): rounded to the nearest tick (half away from zero); ArgumentException for a NaN factor,
      * OverflowException out of range.
      */
-    public function Multiply(float $factor): self
+    public function multiply(float $factor): self
     {
         if (is_nan($factor)) {
             throw new ArgumentException('TimeSpan does not accept floating point Not-a-Number values.', 'factor');
@@ -176,7 +176,7 @@ final class TimeSpan implements \JsonSerializable
     }
 
     /** As in .NET, dividing by zero gives an infinite (or, for Zero, an undefined) length: an OverflowException. */
-    public function Divide(float $divisor): self
+    public function divide(float $divisor): self
     {
         if (is_nan($divisor)) {
             throw new ArgumentException('TimeSpan does not accept floating point Not-a-Number values.', 'divisor');
@@ -191,9 +191,9 @@ final class TimeSpan implements \JsonSerializable
      * @internal
      * @sharp-operator +
      */
-    public static function op_Addition(TimeSpan $a, TimeSpan $b): TimeSpan
+    public static function opAddition(TimeSpan $a, TimeSpan $b): TimeSpan
     {
-        return $a->Add($b);
+        return $a->add($b);
     }
 
     /**
@@ -202,9 +202,9 @@ final class TimeSpan implements \JsonSerializable
      * @internal
      * @sharp-operator -
      */
-    public static function op_Subtraction(TimeSpan $a, TimeSpan $b): TimeSpan
+    public static function opSubtraction(TimeSpan $a, TimeSpan $b): TimeSpan
     {
-        return $a->Subtract($b);
+        return $a->subtract($b);
     }
 
     /**
@@ -213,47 +213,51 @@ final class TimeSpan implements \JsonSerializable
      * @internal
      * @sharp-operator -
      */
-    public static function op_UnaryNegation(TimeSpan $t): TimeSpan
+    public static function opUnaryNegation(TimeSpan $t): TimeSpan
     {
-        return $t->Negate();
+        return $t->negate();
     }
 
     /**
      * TimeSpan.Compare(a, b): negative, zero or positive; also what a < b, a == b, ... compile to.
      *
      * @sharp-operator *
+     * @internal
      */
-    public static function op_Multiply(TimeSpan $timeSpan, float $factor): TimeSpan
+    public static function opMultiply(TimeSpan $timeSpan, float $factor): TimeSpan
     {
-        return $timeSpan->Multiply($factor);
+        return $timeSpan->multiply($factor);
     }
 
     /**
      * 2.5 * span, as span.Multiply(2.5).
      *
      * @sharp-operator *
+     * @internal
      */
-    public static function op_MultiplyBy(float $factor, TimeSpan $timeSpan): TimeSpan
+    public static function opMultiplyBy(float $factor, TimeSpan $timeSpan): TimeSpan
     {
-        return $timeSpan->Multiply($factor);
+        return $timeSpan->multiply($factor);
     }
 
     /**
      * span / 2 is a TimeSpan (ticks rounded half to even).
      *
      * @sharp-operator /
+     * @internal
      */
-    public static function op_Division(TimeSpan $timeSpan, float $divisor): TimeSpan
+    public static function opDivision(TimeSpan $timeSpan, float $divisor): TimeSpan
     {
-        return $timeSpan->Divide($divisor);
+        return $timeSpan->divide($divisor);
     }
 
     /**
      * span / span is how many times the second fits in the first.
      *
      * @sharp-operator /
+     * @internal
      */
-    public static function op_DivisionRatio(TimeSpan $t1, TimeSpan $t2): float
+    public static function opDivisionRatio(TimeSpan $t1, TimeSpan $t2): float
     {
         return fdiv($t1->Ticks, $t2->Ticks);
     }
@@ -263,7 +267,7 @@ final class TimeSpan implements \JsonSerializable
      *
      * @sharp-operator compare
      */
-    public static function Compare(TimeSpan $t1, TimeSpan $t2): int
+    public static function compare(TimeSpan $t1, TimeSpan $t2): int
     {
         return $t1->Ticks <=> $t2->Ticks;
     }
@@ -272,7 +276,7 @@ final class TimeSpan implements \JsonSerializable
      * span.CompareTo(other): -1, 0 or 1 by length; 1 for null, ArgumentException for a value that is not a TimeSpan, as
      * in .NET.
      */
-    public function CompareTo(mixed $value): int
+    public function compareTo(mixed $value): int
     {
         if ($value === null) {
             return 1;
@@ -285,13 +289,13 @@ final class TimeSpan implements \JsonSerializable
     }
 
     /** span.Equals(other): true for a TimeSpan of the same length in ticks. */
-    public function Equals(mixed $obj): bool
+    public function equals(mixed $obj): bool
     {
         return $obj instanceof self && $obj->Ticks === $this->Ticks;
     }
 
     /** From the ticks, as Equals: equal spans have the same hash code. */
-    public function GetHashCode(): int
+    public function getHashCode(): int
     {
         return $this->Ticks ^ ($this->Ticks >> 32);
     }
@@ -300,7 +304,7 @@ final class TimeSpan implements \JsonSerializable
      * "c" (the default): [-][d.]hh:mm:ss[.fffffff]; "g": [-][d:]h:mm:ss[.FFFFFFF]; "G": [-]d:hh:mm:ss.fffffff;
      * or a custom format of d, hh, h, mm, m, ss, s, f.., F.. and literals ('text', \c).
      */
-    public function ToString(?string $format = null): string
+    public function toString(?string $format = null): string
     {
         $sign = $this->Ticks < 0 ? '-' : '';
         // |MinValue| is one tick more than an int holds: it is shown one tick short.
@@ -323,13 +327,13 @@ final class TimeSpan implements \JsonSerializable
     }
 
     /** TimeSpan.Parse("1.02:03:04.5"), ("02:30"), ("00:00:01.25"), ("3") for 3 days. */
-    public static function Parse(string $s): self
+    public static function parse(string $s): self
     {
         return self::tryParseText($s) ?? throw new FormatException("String '$s' was not recognized as a valid TimeSpan.");
     }
 
     /** @param-out TimeSpan $result TimeSpan.Zero when the text is not a TimeSpan */
-    public static function TryParse(?string $s, ?TimeSpan &$result): bool
+    public static function tryParse(?string $s, ?TimeSpan &$result): bool
     {
         $parsed = $s === null ? null : self::tryParseText($s);
         $result = $parsed ?? self::$Zero;
@@ -340,7 +344,7 @@ final class TimeSpan implements \JsonSerializable
     /** "00:01:30" in JSON, as System.Text.Json writes TimeSpans. */
     public function jsonSerialize(): string
     {
-        return $this->ToString();
+        return $this->toString();
     }
 
     private static function tryParseText(string $s): ?self

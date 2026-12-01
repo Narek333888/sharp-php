@@ -22,7 +22,7 @@ final class Enum_
      * @sharp-reified TEnum $enumClass
      * @return list<string>
      */
-    public static function GetNames(?Type $enumType = null, ?string $enumClass = null): array
+    public static function getNames(?Type $enumType = null, ?string $enumClass = null): array
     {
         $cases = self::cases($enumType, $enumClass);
         $aliases = self::aliases($enumClass ?? $enumType?->phpClass());
@@ -41,19 +41,19 @@ final class Enum_
      * @sharp-return TEnum[]
      * @return list<\UnitEnum>
      */
-    public static function GetValues(?Type $enumType = null, ?string $enumClass = null): array
+    public static function getValues(?Type $enumType = null, ?string $enumClass = null): array
     {
         return self::cases($enumType, $enumClass);
     }
 
     /** The name of a value of the enum, or null when no member has it. */
-    public static function GetName(Type $enumType, mixed $value): ?string
+    public static function getName(Type $enumType, mixed $value): ?string
     {
         return self::find(self::cases($enumType, null), $value)?->name;
     }
 
     /** Whether the enum has a member with that value (a number, a member, or a name). */
-    public static function IsDefined(Type $enumType, mixed $value): bool
+    public static function isDefined(Type $enumType, mixed $value): bool
     {
         return self::find(self::cases($enumType, null), $value) !== null;
     }
@@ -68,7 +68,7 @@ final class Enum_
      * @param string|bool $valueOrIgnoreCase
      * @sharp-return TEnum
      */
-    public static function Parse(Type|string $enumTypeOrValue, string|bool $valueOrIgnoreCase = false, bool $ignoreCase = false, ?string $enumClass = null): \UnitEnum
+    public static function parse(Type|string $enumTypeOrValue, string|bool $valueOrIgnoreCase = false, bool $ignoreCase = false, ?string $enumClass = null): \UnitEnum
     {
         if ($enumTypeOrValue instanceof Type) {
             [$type, $text, $ignore] = [$enumTypeOrValue, (string) $valueOrIgnoreCase, $ignoreCase];
@@ -91,7 +91,7 @@ final class Enum_
      * @sharp-param-out TEnum $result
      * @param-out \UnitEnum|null $result
      */
-    public static function TryParse(string $value, mixed &$result, ?string $enumClass = null): bool
+    public static function tryParse(string $value, mixed &$result, ?string $enumClass = null): bool
     {
         $cases = self::cases(null, $enumClass);
         $found = self::match($cases, $value, false) ?? self::alias($enumClass, $value, false);

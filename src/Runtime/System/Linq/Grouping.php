@@ -34,13 +34,13 @@ final class Grouping implements \IteratorAggregate, \Countable
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
      */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count($this->items) : Enumerable::Count($this, $predicate);
+        return $predicate === null ? count($this->items) : Enumerable::count($this, $predicate);
     }
 
     /** group.ToString(): the type name "System.Linq.Grouping", without .NET's type arguments. */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Linq.Grouping';
     }

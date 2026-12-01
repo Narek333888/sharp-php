@@ -23,7 +23,7 @@ class StringWriter extends TextWriter
     }
 
     /** writer.ToString(): all the text written so far. */
-    public function ToString(): string
+    public function toString(): string
     {
         return $this->text;
     }
@@ -35,7 +35,7 @@ class StringWriter extends TextWriter
     }
 
     /** writer.Dispose() (a using block): a later Write throws ObjectDisposedException; ToString() still has the text. */
-    public function Dispose(): void
+    public function dispose(): void
     {
         $this->closed = true;
     }

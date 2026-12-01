@@ -405,6 +405,28 @@ final class SymbolTable
         return $params;
     }
 
+    /**
+     * The C# name of a runtime library method: WriteLine for writeLine. Methods of PHP's own interfaces and internal
+     * ones have none and keep theirs; get_Now is the getter of the static property Now (getNow, "@sharp-property").
+     */
+    private static function csharpMethod(ReflectionMethod $method, string $doc): string
+    {
+        $name = $method->getName();
+        if (str_contains($doc, '@sharp-property')) {
+            return 'get_' . substr($name, 3);
+        }
+        if (str_contains($doc, '@internal')) {
+            return $name;
+        }
+        foreach ([\ArrayAccess::class, \IteratorAggregate::class, \JsonSerializable::class] as $interface) {
+            if (is_subclass_of($method->class, $interface) && method_exists($interface, $name)) {
+                return $name;
+            }
+        }
+
+        return ucfirst($name);
+    }
+
     /** Classes of the SharpPHP runtime library keep C# arrays; other PHP code has PHP arrays. */
     private function isRuntime(TypeSymbol $self): bool
     {
@@ -522,7 +544,9 @@ final class SymbolTable
                 }
                 $params = array_values(array_filter($params, static fn (ParameterSymbol $p): bool => !in_array($p->name, $reified, true)));
             }
-            $member = new MemberSymbol('method', $method->getName(), $method->isStatic(), $type, $symbol, $params, $this->methodTemplates);
+            $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
+            $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates);
+            $member->phpName = $method->getName();
             $member->reified = $reified;
             if ($method->getFileName() !== false) {
                 $member->location = [$method->getFileName(), (int) $method->getStartLine(), 1];
@@ -538,7 +562,7 @@ final class SymbolTable
                 continue;
             }
             // Properties and methods live in different PHP namespaces (List.Count vs. list.Count()).
-            $symbol->members[isset($symbol->members[$method->getName()]) ? $method->getName() . '()' : $method->getName()] = $member;
+            $symbol->members[isset($symbol->members[$name]) ? $name . '()' : $name] = $member;
         }
         foreach ($instanceVariants as $name => $variant) {
             $static = $symbol->members[$name . '()'] ?? $symbol->members[$name] ?? null;
@@ -547,7 +571,7 @@ final class SymbolTable
             }
         }
 
-        // A static method get_Name() is the static property Name (Environment.TickCount), as for project
+        // A static method tagged "@sharp-property" (getTickCount) is the static property TickCount, as for project
         // classes: PHP has no static property hooks.
         foreach ($symbol->members as $member) {
             if ($member->kind === 'method' && $member->isStatic && str_starts_with($member->name, 'get_') && strlen($member->name) > 4

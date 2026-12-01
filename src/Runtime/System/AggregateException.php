@@ -57,7 +57,7 @@ class AggregateException extends Exception
     }
 
     /** The inner exceptions, with those of inner AggregateExceptions in their place. */
-    public function Flatten(): AggregateException
+    public function flatten(): AggregateException
     {
         $flat = [];
         $pending = $this->inner;
@@ -79,7 +79,7 @@ class AggregateException extends Exception
      *
      * @param \Closure(\Throwable): bool $predicate
      */
-    public function Handle(\Closure $predicate): void
+    public function handle(\Closure $predicate): void
     {
         $unhandled = array_values(array_filter($this->inner, static fn (\Throwable $e): bool => !$predicate($e)));
         if ($unhandled !== []) {
@@ -89,7 +89,7 @@ class AggregateException extends Exception
     }
 
     /** The innermost exception that is not an AggregateException with exactly one inner exception. */
-    public function GetBaseException(): \Throwable
+    public function getBaseException(): \Throwable
     {
         $current = $this;
         while ($current instanceof self && count($current->inner) === 1) {

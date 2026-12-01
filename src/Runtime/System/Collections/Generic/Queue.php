@@ -34,19 +34,19 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
     public function __construct(iterable $collection = [], private readonly ?string $of = null)
     {
         foreach ($collection as $item) {
-            $this->Enqueue($item);
+            $this->enqueue($item);
         }
     }
 
     /** @param T $item */
-    public function Enqueue(mixed $item): void
+    public function enqueue(mixed $item): void
     {
         $this->items[] = $this->of === null ? $item : TypeCheck::check($item, $this->of);
         $this->version++;
     }
 
     /** @return T */
-    public function Dequeue(): mixed
+    public function dequeue(): mixed
     {
         if ($this->items === []) {
             throw new InvalidOperationException('Queue empty.');
@@ -58,7 +58,7 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /** @return T */
-    public function Peek(): mixed
+    public function peek(): mixed
     {
         if ($this->items === []) {
             throw new InvalidOperationException('Queue empty.');
@@ -68,7 +68,7 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /** @param-out T|null $result */
-    public function TryDequeue(mixed &$result): bool
+    public function tryDequeue(mixed &$result): bool
     {
         if ($this->items === []) {
             $result = null;
@@ -85,7 +85,7 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
      * queue.Clear(): removes every element. A foreach running over the queue throws
      * InvalidOperationException at its next step, as in .NET.
      */
-    public function Clear(): void
+    public function clear(): void
     {
         $this->items = [];
         $this->version++;
@@ -95,7 +95,7 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
      * queue.ToString(): the .NET type name, System.Collections.Generic.Queue`1[System.Int32]
      * (System.Object when the element type is not known).
      */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Collections.Generic.Queue`1[' . \SharpPhp\Runtime\TypeName::ofSpec($this->of ?? 'mixed') . ']';
     }
@@ -116,9 +116,9 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
      */
-    public function Count(?\Closure $predicate = null): int
+    public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count($this->items) : Enumerable::Count($this, $predicate);
+        return $predicate === null ? count($this->items) : Enumerable::count($this, $predicate);
     }
 
     /**

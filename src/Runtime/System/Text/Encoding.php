@@ -31,7 +31,7 @@ final class Encoding
      * @return list<int>
      * @sharp-return byte[]
      */
-    public function GetBytes(string $s): array
+    public function getBytes(string $s): array
     {
         if ($this->php === 'ASCII') {
             $s = (string) preg_replace('/[^\x00-\x7F]/u', '?', $s);
@@ -53,7 +53,7 @@ final class Encoding
     }
 
     /** @param array<int> $bytes */
-    public function GetString(array $bytes, int $index = 0, ?int $count = null): string
+    public function getString(array $bytes, int $index = 0, ?int $count = null): string
     {
         $raw = pack('C*', ...array_slice($bytes, $index, $count));
 
@@ -61,16 +61,16 @@ final class Encoding
     }
 
     /** encoding.GetByteCount(s): how many bytes GetBytes(s) gives (UTF-8: 3 for "€"), without a byte order mark. */
-    public function GetByteCount(string $s): int
+    public function getByteCount(string $s): int
     {
-        return count($this->GetBytes($s));
+        return count($this->getBytes($s));
     }
 
     /**
      * encoding.ToString(): "System.Text." + EncodingName without spaces + "Encoding":
      * "System.Text.UnicodeEncoding" for Encoding.Unicode, "System.Text.Unicode(UTF-8)Encoding" for UTF8.
      */
-    public function ToString(): string
+    public function toString(): string
     {
         return 'System.Text.' . str_replace(' ', '', $this->EncodingName) . 'Encoding';
     }
