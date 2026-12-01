@@ -429,7 +429,7 @@ final class Parser
         $declared = [];
         $bodies = [];
         foreach ($members as $member) {
-            if ($member instanceof MethodDecl && $member->kind === 'constructor') {
+            if ($member instanceof MethodDecl && $member->kind === 'constructor' && $member->initializer !== 'this') {
                 throw $this->error("A constructor declared in a type with parameter list must have 'this' constructor initializer.", $at, 'SP8862');
             }
             foreach ($member instanceof FieldDecl ? $member->declarators : [$member] as $declaration) {
@@ -446,7 +446,8 @@ final class Parser
         $fields = [];
         $assignments = [];
         foreach ($params as $param) {
-            $used = array_filter($bodies, static fn (?Node $body): bool => $body !== null && NodeFinder::contains($body, static fn (Node $n): bool => $n instanceof NameExpr && $n->name === $param->name, true));
+            $used = array_filter($bodies, static fn (?Node $body): bool => $body !== null && NodeFinder::contains($body, static fn (Node $n): bool => $n instanceof NameExpr && $n->name === $param->name, true)
+                && !($body instanceof MethodDecl && in_array($param->name, array_map(static fn (Parameter $p): string => $p->name, $body->params), true)));
             if ($used === [] || in_array($param->name, $declared, true)) {
                 continue;
             }

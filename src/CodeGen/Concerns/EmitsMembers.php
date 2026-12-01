@@ -92,6 +92,11 @@ trait EmitsMembers
                 }
             }
 
+            $constant = $this->scope->constant($name);
+            if ($constant !== null && $type->isInt()) {
+                return new Emitted('$' . $name, $type, Prec::ATOM, intValue: $constant);
+            }
+
             return Emitted::value('$' . $name, $type, Prec::ATOM, $name);
         }
         // A local's scope is its whole block: before its declaration the name is not a field's or a type's.
@@ -167,13 +172,17 @@ trait EmitsMembers
         $this->requireEventAccess($member, $at);
         if ($member->kind === 'method') {
             if (!$member->isStatic) {
+                // F("a") in a static method, of an instance F(int) and a static F(string).
+                $member = $this->fn === null || $this->fn->isStatic ? $this->anyOverload($member, static: true) : $member;
+            }
+            if (!$member->isStatic) {
                 $this->requireInstance($member, $at);
             }
 
             return new Emitted($member->isStatic ? 'self::' : '$this->', $member->type, Prec::ATOM, 'method', member: $member);
         }
         if ($member->kind === 'const' || $member->kind === 'case') {
-            return Emitted::value('self::' . $member->emittedName(), $member->type);
+            return new Emitted('self::' . $member->emittedName(), $member->type, intValue: $this->constantInt($member));
         }
         if ($member->isStaticAccessor) {
             return new Emitted('self::' . $member->accessorName('get') . '()', $member->type, member: $member, receiver: 'self::');
@@ -184,6 +193,17 @@ trait EmitsMembers
         $this->requireInstance($member, $at);
 
         return new Emitted('$this->' . $member->name, $member->type, member: $member);
+    }
+
+    /** The value of an integral constant (byte b = Max; needs it), when it is written with literals. */
+    private function constantInt(MemberSymbol $member): ?int
+    {
+        if ($member->kind !== 'const' || $member->constantValue === null || !$member->type->isInt()) {
+            return null;
+        }
+        $value = $this->evaluateConstant($member->constantValue);
+
+        return is_int($value) ? $value : null;
     }
 
     /** private/protected members of project classes (PHP would only fail at runtime). */
@@ -240,7 +260,7 @@ trait EmitsMembers
     /** A method used as a value (list.ForEach(Print)): a first-class callable. */
     private function methodGroup(Emitted $result): Emitted
     {
-        $member = $result->member ?? throw new \LogicException('A method group has a member');
+        $member = $this->overloadForDelegate($result->member ?? throw new \LogicException('A method group has a member'), str_starts_with($result->code, '$this') || $result->code === 'self::' ? $this->class : null);
 
         return Emitted::value(
             $result->code . $member->emittedName() . '(...)',
@@ -545,7 +565,7 @@ trait EmitsMembers
 
         return match ($member->kind) {
             'method' => new Emitted($type->code . '::', $memberType, Prec::ATOM, 'method', member: $member),
-            'const', 'case' => Emitted::value("{$type->code}::" . $member->emittedName(), $memberType),
+            'const', 'case' => new Emitted("{$type->code}::" . $member->emittedName(), $memberType, intValue: $this->constantInt($member)),
             default => $member->isStaticAccessor
                 ? new Emitted("{$type->code}::" . $member->accessorName('get') . '()', $memberType, member: $member, receiver: "{$type->code}::")
                 : new Emitted("{$type->code}::\$$name", $memberType, member: $member),
@@ -619,6 +639,7 @@ trait EmitsMembers
             }
             $method = $this->findMethod($symbol, $name);
             if ($method !== null) {
+                $method = $this->overloadForDelegate($method, $symbol);
                 $this->requireAccessible($method, $e);
 
                 return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
@@ -755,6 +776,7 @@ trait EmitsMembers
                         ? $this->error('SP1955', "Non-invocable member '{$symbol->csharpName()}.{$callee->name}' cannot be used like a method", $callee)
                         : $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$callee->name}'", $callee);
                 }
+                $member = $this->anyOverload($member, static: true);
                 if (!$member->isStatic && !$magic) {
                     throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.{$callee->name}'", $callee);
                 }
@@ -836,9 +858,30 @@ trait EmitsMembers
     private function callMember(string $prefix, MemberSymbol $member, InvocationExpr $call, ?Type $receiver, array $typeArgs, ?Type $elementHint, Node $at): Emitted
     {
         $args = $call->args;
+        $subst = $receiver !== null ? $member->owner->substitutionFor($receiver) : [];
+        $in = $receiver !== null ? $this->symbolForType($receiver) : $this->class;
+        if ($prefix === 'parent::' && $in?->baseClass !== null) {
+            $in = $this->symbols->find($in->baseClass);
+        }
+        $chosen = $this->overload($member, $args, $in, $typeArgs, $subst, $at);
+        if ($chosen !== $member) {
+            $this->requireAccessible($chosen, $at);
+            if ($chosen->isStatic !== $member->isStatic && !in_array($prefix, ['self::', '$this->', 'parent::'], true)) {
+                throw $chosen->isStatic
+                    ? $this->error('SP0176', "Member '{$chosen->displayName()}' cannot be accessed with an instance reference; qualify it with a type name instead", $at)
+                    : $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$chosen->displayName()}'", $at);
+            }
+            if ($prefix === 'self::' && !$chosen->isStatic) {
+                $this->requireInstance($chosen, $at);
+                $prefix = '$this->';
+            } elseif ($prefix === '$this->' && $chosen->isStatic) {
+                $prefix = 'self::';
+            }
+            $member = $chosen;
+            $subst = $receiver !== null ? $member->owner->substitutionFor($receiver) : [];
+        }
         $this->model?->reference($this->file, $at, $member->name, 'method', $member->type, $member);
         $runtime = $member->owner->external;
-        $subst = $receiver !== null ? $member->owner->substitutionFor($receiver) : [];
         $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $member->params, $member->type, $subst);
         // The note about missing .NET overloads is for the SharpPHP runtime library, not for other PHP code.
         $this->checkArguments($args, $member->params, $member->name, $member->displayName(), $at, runtime: self::isRuntimeLibrary($member->owner));
@@ -1156,6 +1199,7 @@ trait EmitsMembers
                 $member = $member->instanceVariant;
             }
             if ($member !== null) {
+                $member = $this->anyOverload($member, static: false);
                 if ($member->isStatic) {
                     throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
                 }
@@ -1268,10 +1312,7 @@ trait EmitsMembers
         if ($found === []) {
             return null;
         }
-        if (count($found) > 1) {
-            throw $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$found[0]->displayName()}' and '{$found[1]->displayName()}'", $callee);
-        }
-        $member = $found[0];
+        $member = count($found) > 1 ? $this->bestOverload($found, $call->args, count($callee->typeArgs), [], $callee->name, $callee, skip: 1) : $found[0];
         $this->requireAccessible($member, $callee);
 
         return $this->callWithReceiver($this->classRef($member->owner->fqn), $member, $target, $callee, $call, $member->owner->shortName(), runtime: false);
@@ -1571,7 +1612,17 @@ trait EmitsMembers
                     $this->requireAssigned($arg->value->name, $arg->value);
                 }
             } else {
-                $value = $this->expr($arg->value, $expected);
+                $hint = $this->delegateHint;
+                $this->delegateHint = match (true) {
+                    $expected?->kind === 'closure' && $expected->args !== [] && !$expected->args[0]->isUnknown() => $expected,
+                    $elementHint !== null && ($arg->value instanceof NameExpr || $arg->value instanceof MemberAccessExpr) => Type::closure([$elementHint, Type::mixed()]),
+                    default => $expected?->kind === 'closure' && $expected->args !== [] ? $expected : null,
+                };
+                try {
+                    $value = $this->expr($arg->value, $expected);
+                } finally {
+                    $this->delegateHint = $hint;
+                }
                 // typeof(Comment) where PHP takes a class name: C# has no conversion from Type to string, so
                 // a string parameter can only mean that; an untyped one of PHP code too.
                 if ($this->isSystemType($value->type) && ($expected?->isString() === true || ($phpCode && ($expected === null || $expected->isUnknown())))) {

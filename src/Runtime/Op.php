@@ -201,6 +201,31 @@ final class Op
     }
 
     /**
+     * Which of a class's constructors PHP code means by new Point(1, 2): the first whose parameters fit the arguments.
+     *
+     * @internal
+     * @param array<int|string, mixed> $args
+     * @param list<list<string>> $constructors the types of each one's parameters ("=int": optional, "...int": the rest)
+     */
+    public static function overload(array $args, array $constructors): int
+    {
+        $values = array_values($args);
+        foreach ($constructors as $i => $specs) {
+            $last = $specs !== [] ? $specs[count($specs) - 1] : '';
+            $fits = count($values) <= count($specs) || str_starts_with($last, '...');
+            foreach ($specs as $j => $spec) {
+                $optional = str_starts_with($spec, '=') || str_starts_with($spec, '...');
+                $fits = $fits && (array_key_exists($j, $values) ? str_starts_with($spec, '...') || TypeCheck::matches($values[$j], ltrim($spec, '=')) : $optional);
+            }
+            if ($fits) {
+                return $i;
+            }
+        }
+
+        throw new System\ArgumentException('No constructor takes these arguments (' . implode(', ', array_map(TypeName::of(...), $values)) . ').');
+    }
+
+    /**
      * x >>> n: a shift that fills with zeros, in the bits of the left operand's type.
      *
      * @internal

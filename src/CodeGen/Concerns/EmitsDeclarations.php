@@ -7,6 +7,7 @@ namespace SharpPhp\CodeGen\Concerns;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\Compiler\Declarator;
+use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
@@ -112,13 +113,14 @@ trait EmitsDeclarations
 
         $consts = $fields = $properties = $methods = [];
         $constructor = null;
+        $constructors = [];
         $staticConstructor = null;
         $finalizer = null;
         foreach ($decl->members as $member) {
             match (true) {
                 $member instanceof FieldDecl => $member->isConst ? $consts[] = $member : $fields[] = $member,
                 $member instanceof PropertyDecl => $properties[] = $member,
-                $member instanceof MethodDecl && $member->kind === 'constructor' => $constructor = $member,
+                $member instanceof MethodDecl && $member->kind === 'constructor' => $constructors[] = $constructor = $member,
                 $member instanceof MethodDecl && $member->kind === 'static_constructor' => $staticConstructor = $member,
                 $member instanceof MethodDecl && $member->kind === 'finalizer' => $finalizer = $member,
                 $member instanceof MethodDecl => $methods[] = $member,
@@ -159,7 +161,9 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->tolerating(fn () => $this->emitConstructor($constructor, $decl, $symbol, $instanceInits));
+            $this->tolerating(fn () => count($symbol->constructors) > 1
+                ? $this->emitConstructors($constructors, $decl, $symbol, $instanceInits)
+                : $this->emitConstructor($constructor, $decl, $symbol, $instanceInits));
         }
 
         foreach ($methods as $method) {
@@ -597,41 +601,104 @@ trait EmitsDeclarations
     }
 
     /**
+     * Several constructors: PHP has one, which calls the method of the constructor that "overload" names (compiled code
+     * passes it) or, for PHP code, that the arguments fit.
+     *
+     * @param list<MethodDecl> $constructors
      * @param list<array{0: string, 1: Expr, 2: Type, 3: int}> $instanceInits
      */
-    private function emitConstructor(?MethodDecl $constructor, TypeDecl $decl, TypeSymbol $symbol, array $instanceInits): void
+    private function emitConstructors(array $constructors, TypeDecl $decl, TypeSymbol $symbol, array $instanceInits): void
+    {
+        $specs = [];
+        foreach ($symbol->constructors as $constructor) {
+            $specs[] = '[' . implode(', ', array_map(
+                fn (ParameterSymbol $p): string => self::phpString(($p->modifier === 'params' ? '...' : ($p->optional ? '=' : '')) . $p->type->runtimeSpec()),
+                $constructor->params,
+            )) . ']';
+        }
+        $this->w->line($symbol->constructorVisibility . ' function __construct(mixed ...$args)');
+        $this->w->line('{');
+        $this->w->indent();
+        $this->w->line('$overload = $args[\'overload\'] ?? ' . $this->runtime('Op') . '::overload($args, [' . implode(', ', $specs) . ']);');
+        $this->w->line("unset(\$args['overload']);");
+        $this->w->line('match ($overload) {');
+        if ($decl->recordParams !== []) {
+            array_unshift($constructors, null);
+        }
+        foreach (array_keys($constructors) as $i) {
+            $this->w->line("    $i => \$this->construct$i(...\$args),");
+        }
+        $this->w->line('};');
+        $this->w->outdent();
+        $this->w->line('}');
+        $this->constructorCalls = [];
+        foreach ($constructors as $i => $constructor) {
+            foreach ($constructor->params ?? [] as $param) {
+                if (in_array($param->modifier, ['ref', 'out'], true)) {
+                    throw $this->error('SP1010', "ref and out parameters are not supported in a class with several constructors", $param);
+                }
+            }
+            $this->w->blank();
+            $this->emitConstructor($constructor, $decl, $symbol, $constructor?->initializer === 'this' ? [] : $instanceInits, "private function construct$i");
+        }
+        // : this(...) must end at a constructor without one.
+        foreach ($constructors as $i => $constructor) {
+            for ($next = $i, $steps = 0; isset($this->constructorCalls[$next]); $next = $this->constructorCalls[$next]) {
+                if (++$steps > count($constructors)) {
+                    throw $this->error('SP0768', "Constructor '{$decl->name}.{$decl->name}(" . ParameterSymbol::describeTypes($symbol->constructors[$i]->params) . ")' cannot call itself through another constructor", $constructor ?? $decl);
+                }
+            }
+        }
+    }
+
+    /**
+     * @param list<array{0: string, 1: Expr, 2: Type, 3: int}> $instanceInits
+     * @param string|null $signature the method it is compiled to, for one of several constructors
+     */
+    private function emitConstructor(?MethodDecl $constructor, TypeDecl $decl, TypeSymbol $symbol, array $instanceInits, ?string $signature = null): void
     {
         $this->w->sourceLine = $constructor->line ?? $decl->line;
         $context = new FunctionContext(false, Type::void(), $symbol->typeParamTypes, isConstructor: true);
         $context->memberName = '.ctor';
         self::analyzeCaptures($context, [$constructor]);
 
-        $this->inFunction($context, function () use ($constructor, $decl, $symbol, $instanceInits): void {
-            $this->inScope(function () use ($constructor, $decl, $symbol, $instanceInits): void {
+        $this->inFunction($context, function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
+            $this->inScope(function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
                 $visibility = $constructor !== null ? Declarator::visibility($constructor->modifiers) : 'public';
+                $assignments = [];
 
-                if ($decl->recordParams !== []) {
+                if ($decl->recordParams !== [] && $constructor === null) {
                     // Positional record: promoted readonly properties.
                     $params = [];
                     foreach ($decl->recordParams as $param) {
                         $own = $symbol->members[$param->name] ?? null;
                         $type = $own !== null ? $own->type : $this->resolveType($param->type ?? throw new \LogicException('Record parameters are typed'));
                         $default = $param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '';
-                        $params[] = ($own !== null ? 'public readonly ' : '') . $this->signatureTypeDecl($type) . ' $' . $param->name . $default;
+                        $property = $own !== null ? 'public readonly ' : '';
+                        if ($signature !== null && $own !== null) {
+                            // Several constructors: a property is declared, and this one sets it.
+                            $this->w->line($property . $this->signatureTypeDecl($type) . ' $' . $param->name . ';');
+                            $assignments[] = "\$this->{$param->name} = \${$param->name};";
+                            $property = '';
+                        }
+                        $params[] = $property . $this->signatureTypeDecl($type) . ' $' . $param->name . $default;
                         $this->scope->declare($param->name, $type, 'parameter');
                     }
-                    $this->w->line("$visibility function __construct(");
+                    $this->w->line(($signature ?? "$visibility function __construct") . '(');
                     foreach ($params as $param) {
                         $this->w->line("    $param,");
                     }
-                    $this->w->line(') {');
+                    $this->w->line($signature !== null ? '): void {' : ') {');
                 } else {
-                    $this->w->line("$visibility function __construct(" . $this->parameters($constructor->params ?? []) . ')');
+                    $this->w->line(($signature ?? "$visibility function __construct") . '(' . $this->parameters($constructor->params ?? []) . ')' . ($signature !== null ? ': void' : ''));
                     $this->w->line('{');
                 }
 
                 $this->w->indent();
                 $this->emitParamConversions();
+                foreach ($assignments as $assignment) {
+                    $this->w->line($assignment);
+                }
                 $this->emitConstructorBody($constructor, $decl, $symbol, $instanceInits);
                 $this->w->outdent();
                 $this->w->line('}');
@@ -656,7 +723,19 @@ trait EmitsDeclarations
 
         $this->w->sourceLine = $constructor->line ?? $decl->line;
         if ($constructor?->initializer === 'this') {
-            throw $this->error('SP0111', "Constructor chaining with ': this(...)' is not supported", $constructor);
+            [$target, $number] = $this->constructorOverload($symbol, $constructor->initializerArgs, $constructor)
+                ?? throw $this->error('SP0516', "Constructor '{$decl->name}' cannot call itself", $constructor);
+            $own = (int) array_search($this->declarator->memberOf($constructor), $symbol->constructors, true);
+            if ($number === $own) {
+                throw $this->error('SP0516', "Constructor '{$decl->name}.{$decl->name}(" . ParameterSymbol::describeTypes($target->params) . ")' cannot call itself", $constructor);
+            }
+            $this->constructorCalls[$own] = $number;
+            $this->checkArguments($constructor->initializerArgs, $target->params, $symbol->csharpName(), $this->signature($symbol->csharpName() . '.' . $decl->name, $target->params), $constructor, constructor: true);
+            [$args] = $this->arguments($constructor->initializerArgs, $target->params);
+            $this->w->line("\$this->construct$number($args);");
+            $this->methodBody($constructor, Type::void());
+
+            return;
         }
         $initializerArgs = $decl->baseArgs ?? $constructor->initializerArgs ?? [];
         if ($constructor?->initializer === 'base' || $decl->baseArgs !== null) {
@@ -664,18 +743,31 @@ trait EmitsDeclarations
                 throw $this->error('SP0516', "'{$decl->name}' has no base class", $constructor ?? $decl);
             }
             $baseParams = $this->baseConstructorParams($symbol);
+            $baseSymbol = $this->symbols->find((string) $symbol->baseClass);
+            $overload = $baseSymbol !== null ? $this->constructorOverload($baseSymbol, $initializerArgs, $constructor ?? $decl, $this->baseType($symbol)) : null;
+            if ($overload !== null) {
+                $baseParams = $overload[0]->params;
+            }
             if ($baseParams !== null) {
                 $this->checkArguments($initializerArgs, $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
             $base = $this->symbols->find((string) $symbol->baseClass);
             [$args] = $this->arguments($initializerArgs, $baseParams ?? [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
+            if ($overload !== null) {
+                $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
+            }
             $this->w->line("parent::__construct($args);");
         } elseif ($symbol->baseClass !== null && $this->symbols->hasConstructor($symbol->baseClass)) {
             $baseParams = $this->baseConstructorParams($symbol);
+            $baseSymbol = $this->symbols->find($symbol->baseClass);
+            $overload = $baseSymbol !== null ? $this->constructorOverload($baseSymbol, [], $constructor ?? $decl, $this->baseType($symbol)) : null;
+            if ($overload !== null) {
+                $baseParams = $overload[0]->params;
+            }
             if ($baseParams !== null) {
                 $this->checkArguments([], $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
-            $this->w->line('parent::__construct();');
+            $this->w->line('parent::__construct(' . ($overload !== null ? "overload: {$overload[1]}" : '') . ');');
         }
 
         if ($constructor !== null) {
@@ -684,6 +776,11 @@ trait EmitsDeclarations
     }
 
     /** @return list<\SharpPhp\Semantics\ParameterSymbol>|null */
+    private function baseType(TypeSymbol $symbol): Type
+    {
+        return Type::class((string) $symbol->baseClass, $symbol->supertypeArgs[strtolower((string) $symbol->baseClass)] ?? []);
+    }
+
     private function baseConstructorParams(TypeSymbol $symbol): ?array
     {
         $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
@@ -736,7 +833,7 @@ trait EmitsDeclarations
     private function emitMethod(MethodDecl $method, bool $inInterface): void
     {
         $this->w->sourceLine = $method->line;
-        $member = $this->currentClass()->members[$method->name];
+        $member = $this->declarator->memberOf($method) ?? $this->currentClass()->members[$method->name];
         $modifiers = $method->modifiers;
         $static = in_array('static', $modifiers, true);
         $abstract = in_array('abstract', $modifiers, true);
@@ -753,7 +850,7 @@ trait EmitsDeclarations
         $this->emitTemplateDoc($method->typeParams);
         if (in_array('override', $modifiers, true)) {
             $base = $this->currentClass()->baseClass !== null ? $this->symbols->find($this->currentClass()->baseClass) : null;
-            $overridden = $base !== null ? $this->findMethod($base, $method->name) : null;
+            $overridden = $base !== null ? $this->signatures->inherited($this->currentClass(), $member) : null;
             if ($overridden !== null) {
                 $this->w->line('#[\\Override]');
             } elseif (!in_array($method->name, ['ToString', 'Equals', 'GetHashCode'], true)) {
@@ -806,7 +903,7 @@ trait EmitsDeclarations
                 $prefix = ($abstract && !$inInterface ? 'abstract ' : '')
                     . (in_array('sealed', $modifiers, true) ? 'final ' : '')
                     . $visibility . ($static ? ' static' : '');
-                $inherited = $inInterface ? null : $this->inheritedMethod($method->name);
+                $inherited = $inInterface ? null : $this->inheritedMethod($member);
                 $params = $this->parameters($method->params, $inherited);
                 // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's
                 // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
@@ -983,8 +1080,24 @@ trait EmitsDeclarations
     }
 
     /** The base class or interface method that $name overrides or implements, if any. */
-    private function inheritedMethod(string $name): ?\SharpPhp\Semantics\MemberSymbol
+    private function inheritedMethod(MemberSymbol $member): ?MemberSymbol
     {
+        $name = $member->name;
+        if ($member->overloads !== [] || ($this->currentClass()->members[$name]->overloads ?? []) !== []) {
+            $same = $this->signatures->inherited($this->currentClass(), $member);
+            if ($same !== null) {
+                return $same;
+            }
+            foreach ($this->symbols->interfacesOf($this->currentClass()) as $interface) {
+                foreach (\SharpPhp\Semantics\Signatures::own($interface, $name) as $candidate) {
+                    if ($this->signatures->implementation($this->currentClass(), $candidate, inherited: false) === $member) {
+                        return $candidate;
+                    }
+                }
+            }
+
+            return null;
+        }
         $candidates = [...($this->currentClass()->baseClass !== null ? [$this->currentClass()->baseClass] : []), ...$this->currentClass()->interfaces];
         foreach ($candidates as $fqn) {
             $symbol = $this->symbols->find($fqn);

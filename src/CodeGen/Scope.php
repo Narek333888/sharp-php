@@ -18,6 +18,9 @@ final class Scope
     /** @var array<string, 'parameter'|'const'|'foreach'|'using'> what a variable is, when it is not a plain local */
     private array $kinds = [];
 
+    /** @var array<string, int> the values of const int locals */
+    private array $constants = [];
+
     /** @var array<string, true> the names of the locals this block declares further on (C#'s scope is the block) */
     private array $later = [];
 
@@ -56,6 +59,17 @@ final class Scope
         if ($kind !== null) {
             $this->kinds[$name] = $kind;
         }
+    }
+
+    public function setConstant(string $name, int $value): void
+    {
+        $this->constants[$name] = $value;
+    }
+
+    /** The value of the const int $name visible here, if it is one. */
+    public function constant(string $name): ?int
+    {
+        return $this->declaringScope($name)->constants[$name] ?? null;
     }
 
     /** A local that the block declares later (C#'s CS0841 for a use before it, CS0136 for an inner one). */

@@ -116,6 +116,20 @@ final class TypeSymbol
         return $dot === false ? '' : substr($name, 0, $dot);
     }
 
+    /** @var list<MemberSymbol> the constructors, when the class declares more than one */
+    public array $constructors = [];
+
+    /** @return list<MemberSymbol> the members with the overloads of each method */
+    public function allMembers(): array
+    {
+        $all = [];
+        foreach ($this->members as $member) {
+            array_push($all, $member, ...$member->overloads);
+        }
+
+        return $all;
+    }
+
     public function addMember(MemberSymbol $member): void
     {
         $this->members[$member->name] = $member;

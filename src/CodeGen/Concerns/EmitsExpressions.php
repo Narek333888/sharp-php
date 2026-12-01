@@ -1843,6 +1843,11 @@ trait EmitsExpressions
             throw $this->violation($inaccessible, $e);
         }
         $ctorParams = $this->symbols->constructorParams($symbol);
+        $parameterless = array_filter($symbol->constructors, static fn (MemberSymbol $c): bool => $c->params === []) !== [];
+        $overload = $symbol->isStruct && $e->args === [] && !$parameterless ? null : $this->constructorOverload($symbol, $e->args, $e, $type);
+        if ($overload !== null) {
+            $ctorParams = $overload[0]->params;
+        }
         if ($ctorParams !== null) {
             $this->recordCall($e->argumentsLine, $e->argumentsColumn, $e->args, $symbol->shortName(), $ctorParams, null, $symbol->substitutionFor($type));
         }
@@ -1859,6 +1864,9 @@ trait EmitsExpressions
             $this->checkArguments($e->args, $ctorParams, $name, $this->signature("$name.{$symbol->shortName()}", $ctorParams), $e, constructor: true, runtime: self::isRuntimeLibrary($symbol));
         }
         [$args] = $this->arguments($e->args, $ctorParams ?? [], $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
+        if ($overload !== null) {
+            $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
+        }
         $of = $this->collectionElementSpec($type, $symbol);
         $items = $e->initializer->items ?? [];
         $elementType = $this->elementTypeOf($type);

@@ -25,6 +25,9 @@ final class MemberSymbol
      */
     public ?string $phpName = null;
 
+    /** @var list<MemberSymbol> the other methods of this name in the class; the first one declared holds them */
+    public array $overloads = [];
+
     /** An accessor (static or extension property) whose getName() or setName() is a method of some class of the project. */
     public bool $accessorNameTaken = false;
 

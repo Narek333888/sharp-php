@@ -42,6 +42,7 @@ final class Emitter
     use EmitsMembers;
     use EmitsPatterns;
     use ChecksTypes;
+    use Concerns\ResolvesOverloads;
 
     /** System.Threading.Tasks.Task, which async methods return. */
     private const TASK_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task';
@@ -65,6 +66,14 @@ final class Emitter
 
     /** Expression statement being emitted, whose value is not used (see effect()). */
     private ?\SharpPhp\Syntax\Expr $discarded = null;
+
+    private readonly \SharpPhp\Semantics\Signatures $signatures;
+
+    /** @var array<int, int> constructors of the class by number, and the one that each calls with : this(...) */
+    private array $constructorCalls = [];
+
+    /** The delegate type a method group is converted to (Func<int, int> f = Twice; chooses the overload). */
+    private ?Type $delegateHint = null;
 
     /** @var list<string> */
     private array $staticInitCalls = [];
@@ -95,13 +104,14 @@ final class Emitter
         private readonly SymbolTable $symbols,
         private readonly TypeResolver $resolver,
         private readonly Declarator $declarator,
-        private readonly ?SemanticModel $model = null,
+        private ?SemanticModel $model = null,
     ) {
         $this->scope = new Scope();
         $this->conversions = new Conversions($symbols);
         $this->access = new AccessRules($symbols);
         $this->argumentMatcher = new ArgumentMatcher();
         $this->extensions = new ExtensionMethods($symbols, $this->conversions);
+        $this->signatures = new \SharpPhp\Semantics\Signatures($symbols);
         $this->flow = new FlowState();
     }
 

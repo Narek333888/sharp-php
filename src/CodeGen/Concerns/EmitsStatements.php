@@ -168,6 +168,9 @@ trait EmitsStatements
                 throw $this->error('SP0815', 'Cannot assign void to an implicitly-typed variable', $declarator);
             }
             $this->declareLocal($declarator->name, $declared ?? $value->type, $declarator, kind: $kind);
+            if ($s->isConst && $value->intValue !== null) {
+                $this->scope->declarations()->setConstant($declarator->name, $value->intValue);
+            }
             $root = $this->fn?->root();
             if ($root !== null && isset($root->reassigned[$declarator->name], $root->capturedByLambdas[$declarator->name])
                 && in_array('loop', $this->fn->breakables, true)) {

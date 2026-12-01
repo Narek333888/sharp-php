@@ -26,7 +26,15 @@ trait ChecksTypes
      */
     private function convert(Expr $e, Type $target, ?int $argument = null, bool $runtimeParameter = false): Emitted
     {
-        return $this->converted($this->expr($e, $target), $target, $e, $argument, $runtimeParameter);
+        $hint = $this->delegateHint;
+        $this->delegateHint = $target->kind === 'closure' ? $target : null;
+        try {
+            $value = $this->expr($e, $target);
+        } finally {
+            $this->delegateHint = $hint;
+        }
+
+        return $this->converted($value, $target, $e, $argument, $runtimeParameter);
     }
 
     /** Like convert(), for a value that has already been emitted. */

@@ -7,6 +7,7 @@ namespace SharpPhp\Compiler;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
+use SharpPhp\Semantics\Signatures;
 use SharpPhp\Semantics\SymbolTable;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
@@ -36,10 +37,13 @@ final class ImplementationVerifier
      */
     private const OBJECT_MEMBERS = ['ToString', 'Equals', 'GetHashCode'];
 
+    private readonly Signatures $signatures;
+
     public function __construct(
         private readonly SymbolTable $symbols,
         private readonly Declarator $declarator,
     ) {
+        $this->signatures = new Signatures($symbols);
     }
 
     /** @throws CompileError */
@@ -80,11 +84,11 @@ final class ImplementationVerifier
                 $interfaceMembers[strtolower($m->name)] = true;
             }
         }
-        foreach ($symbol->members as $member) {
+        foreach ($symbol->allMembers() as $member) {
             if ($member->kind !== 'method' || $member->isStatic || $member->isLocalFunction || $member->name === '__construct') {
                 continue;
             }
-            $hidden = $this->mostDerived($base, $member->name);
+            $hidden = $this->signatures->inherited($symbol, $member);
             if ($hidden === null || $hidden->kind !== 'method' || $hidden->isStatic || $hidden->owner->external) {
                 continue;
             }
@@ -97,7 +101,7 @@ final class ImplementationVerifier
                 // Without override the method hides the abstract one, which stays unimplemented (CS0534).
                 throw $this->error('SP0534', "'{$symbol->csharpName()}' does not implement inherited abstract member '{$hidden->displayName()}'", $file, $decl);
             } elseif (!isset($interfaceMembers[strtolower($member->name)])) {
-                $member->phpName = Names::phpMethod($member->name) . 'In' . $symbol->shortName();
+                $member->phpName = $member->emittedName() . 'In' . $symbol->shortName();
             }
         }
     }
@@ -115,14 +119,14 @@ final class ImplementationVerifier
         $this->resolveHiding($symbol, $file, $decl);
 
         if (!$symbol->isAbstract) {
-            foreach ($symbol->members as $member) {
+            foreach ($symbol->allMembers() as $member) {
                 if ($member->isAbstract) {
                     throw $this->error('SP0513', "'{$member->displayName()}' is abstract but it is contained in non-abstract type '$name'", $file, $decl);
                 }
             }
             for ($base = $this->baseOf($symbol); $base !== null; $base = $this->baseOf($base)) {
-                foreach ($base->members as $member) {
-                    $implementation = $member->isAbstract ? $this->mostDerived($symbol, $member->name) : $member;
+                foreach ($base->allMembers() as $member) {
+                    $implementation = $member->isAbstract ? $this->implementationOf($symbol, $member) : $member;
                     if ($implementation === null || $implementation->isAbstract) {
                         throw $this->error('SP0534', "'$name' does not implement inherited abstract member '{$member->displayName()}'", $file, $decl);
                     }
@@ -136,14 +140,14 @@ final class ImplementationVerifier
             if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null) {
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
-            foreach ($interface->members as $member) {
+            foreach ($interface->allMembers() as $member) {
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
                 }
                 if ($this->isGenerated($symbol, $member->name)) {
                     continue;
                 }
-                $implementation = $this->mostDerived($symbol, $member->name, caseInsensitive: $interface->external);
+                $implementation = $interface->external ? $this->mostDerived($symbol, $member->name, caseInsensitive: true) : $this->implementationOf($symbol, $member);
                 if ($implementation !== null && $implementation->isStatic) {
                     throw $this->error('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$member->displayName()}' because it is static", $file, $decl);
                 }
@@ -316,6 +320,12 @@ final class ImplementationVerifier
     private function baseOf(TypeSymbol $symbol): ?TypeSymbol
     {
         return $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
+    }
+
+    /** The member of $symbol that stands for $member of its base or interface: a method with the same parameters, if it has one. */
+    private function implementationOf(TypeSymbol $symbol, MemberSymbol $member): ?MemberSymbol
+    {
+        return ($member->kind === 'method' ? $this->signatures->implementation($symbol, $member) : null) ?? $this->mostDerived($symbol, $member->name);
     }
 
     /**

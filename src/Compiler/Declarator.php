@@ -8,6 +8,7 @@ use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\ResolutionContext;
+use SharpPhp\Semantics\Signatures;
 use SharpPhp\Semantics\SymbolTable;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeResolver;
@@ -31,16 +32,22 @@ final class Declarator
     /** @var array<int, TypeSymbol> spl_object_id(TypeDecl) => symbol */
     private array $symbolsByDecl = [];
 
+    /** @var array<int, MemberSymbol> methods and constructors by their declaration */
+    private array $membersByDecl = [];
+
     /** @var list<array{type: TypeSymbol, file: SourceFile, node: Node}> */
     private array $entryPoints = [];
 
     /** @var array<string, list<string>> record => the names of its positional parameters */
     private array $recordParamNames = [];
 
+    private readonly Signatures $signatures;
+
     public function __construct(
         private readonly SymbolTable $symbols,
         private readonly TypeResolver $resolver,
     ) {
+        $this->signatures = new Signatures($symbols);
     }
 
     /** Phase 1: register type names. */
@@ -268,6 +275,12 @@ final class Declarator
         return $this->symbolsByDecl[spl_object_id($decl)];
     }
 
+    /** The symbol of a method or constructor of the project. */
+    public function memberOf(MethodDecl $decl): ?MemberSymbol
+    {
+        return $this->membersByDecl[spl_object_id($decl)] ?? null;
+    }
+
     /** @return list<array{type: TypeSymbol, file: SourceFile, node: Node}> */
     public function entryPoints(): array
     {
@@ -466,21 +479,36 @@ final class Declarator
                     continue;
                 }
                 if ($member->kind === 'constructor') {
-                    if ($symbol->hasConstructor) {
-                        $what = $decl->recordParams !== [] ? 'a record with a primary constructor' : 'more than one constructor';
-                        throw $this->error('SP0111', "Constructor overloading is not supported ('{$decl->name}' declares $what)", $file, $member);
+                    if ($decl->recordParams !== []) {
+                        if ($member->initializer !== 'this') {
+                            throw $this->error('SP8862', "A constructor declared in a type with parameter list must have 'this' constructor initializer.", $file, $member);
+                        }
+                        if ($symbol->constructors === []) {
+                            $symbol->constructors[] = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $symbol->constructorParams ?? []);
+                        }
                     }
-                    $symbol->hasConstructor = true;
-                    $symbol->constructorParams = $this->parameterSymbols($member, $ctx, $typeParams);
-                    $symbol->constructorVisibility = self::visibility($member->modifiers);
+                    $constructor = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $this->parameterSymbols($member, $ctx, $typeParams), [], self::visibility($member->modifiers));
+                    $constructor->location = [$file->path, $member->line, $member->column];
+                    $this->membersByDecl[spl_object_id($member)] = $constructor;
+                    foreach ($symbol->constructors as $other) {
+                        if ($this->signatures->of($other) === $this->signatures->of($constructor)) {
+                            $this->rejectByModifiers($other, $constructor, $decl->name, 'constructors', $file, $member);
+                            throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$decl->name}' with the same parameter types", $file, $member);
+                        }
+                    }
+                    $symbol->constructors[] = $constructor;
+                    if (!$symbol->hasConstructor) {
+                        $symbol->hasConstructor = true;
+                        $symbol->constructorParams = $constructor->params;
+                        $symbol->constructorVisibility = $constructor->visibility;
+                    } elseif ($constructor->visibility === 'public') {
+                        $symbol->constructorVisibility = 'public';
+                    }
                     continue;
                 }
                 $key = strtolower($member->name);
-                if (isset($methodNames[$key]) || ($member->isLocalFunction && isset($symbol->members[$member->name]))) {
-                    if ($member->isLocalFunction || ($methodNames[$key] ?? null) === 'local') {
-                        throw $this->error('SP0128', "A local function is compiled to a private method of '{$decl->name}', which already has a member called '{$member->name}' (PHP method names are case-insensitive): rename one of them", $file, $member);
-                    }
-                    throw $this->error('SP0111', "Method overloading is not supported: '{$decl->name}' already defines a member called '{$member->name}' (PHP method names are case-insensitive)", $file, $member);
+                if ((isset($methodNames[$key]) || ($member->isLocalFunction && isset($symbol->members[$member->name]))) && ($member->isLocalFunction || ($methodNames[$key] ?? null) === 'local')) {
+                    throw $this->error('SP0128', "A local function is compiled to a private method of '{$decl->name}', which already has a member called '{$member->name}' (PHP method names are case-insensitive): rename one of them", $file, $member);
                 }
                 $methodNames[$key] = $member->isLocalFunction ? 'local' : true;
 
@@ -518,11 +546,34 @@ final class Declarator
                     $method->staticExtensionOf = $this->resolver->resolve($member->extensionOf, $ctx, $methodTypeParams);
                     $this->symbols->addStaticExtension($method);
                 }
-                $this->add($symbol, $method, $file, $member);
+                $this->membersByDecl[spl_object_id($member)] = $method;
+                $first = $symbol->members[$member->name] ?? null;
+                if ($first !== null && $first->kind === 'method') {
+                    foreach ([$first, ...$first->overloads] as $other) {
+                        if ($this->signatures->of($other) === $this->signatures->of($method)) {
+                            $this->rejectByModifiers($other, $method, $decl->name, 'methods', $file, $member);
+                            throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$member->name}' with the same parameter types", $file, $member);
+                        }
+                    }
+                    $method->location = [$file->path, $member->line, $member->column];
+                    $first->overloads[] = $method;
+                } else {
+                    $this->add($symbol, $method, $file, $member);
+                }
 
                 if ($member->name === 'Main' && $isStatic) {
                     $this->entryPoints[] = ['type' => $symbol, 'file' => $file, 'node' => $member];
                 }
+            }
+        }
+    }
+
+    /** F(ref int x) and F(out int x): CS0663. */
+    private function rejectByModifiers(MemberSymbol $a, MemberSymbol $b, string $type, string $what, SourceFile $file, Node $at): void
+    {
+        foreach ($a->params as $i => $param) {
+            if ($param->modifier !== $b->params[$i]->modifier && in_array($param->modifier, ['ref', 'out', 'in'], true)) {
+                throw $this->error('SP0663', "'$type' cannot define an overloaded " . rtrim($what, 's') . " that differs only on parameter modifiers '{$b->params[$i]->modifier}' and '{$param->modifier}'", $file, $at);
             }
         }
     }
@@ -661,10 +712,11 @@ final class Declarator
      */
     public function resolvePhpNames(): void
     {
+        $this->signatures->assignAllNames($this->symbols->projectTypes());
         $methods = [];
         $accessors = [];
         foreach ($this->symbols->projectTypes() as $type) {
-            foreach ($type->members as $member) {
+            foreach ($type->allMembers() as $member) {
                 if ($member->isStaticAccessor || $member->extensionProperty !== null) {
                     $accessors[] = $member;
                 } elseif ($member->kind === 'method') {

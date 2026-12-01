@@ -38,7 +38,7 @@ final class DiagnosticsTest extends TestCase
         yield 'rethrow outside catch' => [$main('throw;'), 'SP0156', 'A throw statement with no arguments is not allowed outside of a catch clause', 6, 9];
         yield 'abstract instantiation' => ["abstract class A {}\nclass P { static void Main() { var a = new A(); } }", 'SP0144', "Cannot create an instance of the abstract type or interface 'A'", 2, 40];
         yield 'instance from static' => ["class P\n{\n    int count;\n    static void Main() { count = 1; }\n}", 'SP0120', "An object reference is required for the non-static field, method, or property 'P.count'", 4, 26];
-        yield 'overloading' => ["class P\n{\n    void A() {}\n    void A(int x) {}\n    static void Main() {}\n}", 'SP0111', "Method overloading is not supported: 'P' already defines a member called 'A' (PHP method names are case-insensitive)", 4, 5];
+        yield 'same signature' => ["class P\n{\n    void A(int y) {}\n    int A(int x) => x;\n    static void Main() {}\n}", 'SP0111', "Type 'P' already defines a member called 'A' with the same parameter types", 4, 5];
         yield 'bad override' => ["class P\n{\n    public override void Run() {}\n    static void Main() {}\n}", 'SP0115', "'P.Run()': no suitable method found to override", 3, 5];
         yield 'unterminated string' => [$main('var s = "abc;'), 'SP1001', 'Newline in constant', 6, 17];
         yield 'void return value' => ["class P { static void Main() { return 1; } }", 'SP0127', 'Since this method returns void, a return keyword must not be followed by an object expression', 1, 32];
