@@ -694,7 +694,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
 
     /**
      * @param self<covariant mixed> $source
-     * @param self<covariant mixed> $target
+     * @param self<mixed> $target
      */
     private static function copyRange(self $source, int $from, self $target, int $to, int $length): void
     {

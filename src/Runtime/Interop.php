@@ -89,6 +89,37 @@ final class Interop
     }
 
     /**
+     * A value of unknown type where an array is expected: a PHP array becomes one, anything else is as it is.
+     *
+     * @internal
+     */
+    public static function fromArrayLike(mixed $value, ?string $of = null): mixed
+    {
+        return is_array($value) ? System\Array_::of($value, $of) : $value;
+    }
+
+    /** @internal */
+    public static function fromListLike(mixed $value, ?string $of = null): mixed
+    {
+        return is_array($value) ? self::toList($value, $of) : $value;
+    }
+
+    /** @internal */
+    public static function fromHashSetLike(mixed $value, ?string $of = null): mixed
+    {
+        return is_array($value) ? self::toHashSet($value, $of) : $value;
+    }
+
+    /**
+     * @internal
+     * @param array{0: string, 1: string}|null $of
+     */
+    public static function fromDictionaryLike(mixed $value, ?array $of = null): mixed
+    {
+        return is_array($value) ? self::toDictionary($value, $of) : $value;
+    }
+
+    /**
      * @param array<mixed>|null $array
      * @return HashSet<mixed>|null
      */

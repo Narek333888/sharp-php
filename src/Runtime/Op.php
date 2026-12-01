@@ -1030,6 +1030,10 @@ final class Op
         if ($value === null || TypeCheck::matches($value, $type)) {
             return TypeCheck::coerce($value, $type);
         }
+        // (string[])x of an array that PHP code made.
+        if (is_array($value) && str_ends_with($type, '[]')) {
+            return System\Array_::of($value, ltrim(substr($type, 0, -2), '?'));
+        }
 
         throw new InvalidCastException(sprintf(
             "Unable to cast object of type '%s' to type '%s'.",

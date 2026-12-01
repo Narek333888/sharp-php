@@ -80,6 +80,14 @@ trait ChecksTypes
         if ($this->conversions->isPhpArrayBoundary($value->type, $target)) {
             return $this->convertedAtPhpBoundary($value, $target);
         }
+        // string[] tags = post.tags; of a value whose type the compiler does not know: PHP code's array becomes that collection.
+        if ($value->type->kind === 'mixed' && !$value->type->isNull() && $this->conversions->collectionName($target, exact: true) !== null) {
+            $name = (string) $this->conversions->collectionName($target, exact: true);
+            $symbol = $this->symbols->symbolForType($target);
+            $of = $target->isArray() ? $this->arraySpec($target->element()) : ($symbol !== null ? $this->collectionElementSpec($target, $symbol) : null);
+
+            return Emitted::value($this->runtime('Interop') . "::from{$name}Like({$value->code}" . ($of !== null ? ", $of" : '') . ')', $target);
+        }
         // A string is an IEnumerable<char> ("abc".SequenceEqual("abc"), new HashSet<char>(word)).
         if ($value->type->isString() && $target->kind === 'iterable') {
             return Emitted::value($this->runtime('System\\String_') . '::chars(' . $value->code . ')', Type::iterable(Type::char())->withNullable($value->type->nullable));
