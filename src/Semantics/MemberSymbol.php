@@ -59,7 +59,7 @@ final class MemberSymbol
      */
     public bool $isInternal = false;
 
-    /** A property of the runtime library that cannot be assigned. */
+    /** A property of the runtime library that cannot be assigned, or the setter of an indexer that has none in C#. */
     public bool $isGetOnly = false;
 
     /** Project fields declared readonly. */

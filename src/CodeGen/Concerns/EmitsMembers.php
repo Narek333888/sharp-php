@@ -1908,6 +1908,9 @@ trait EmitsMembers
                     $value = $this->copied($value);
                 }
             }
+            if (!$phpCode && $expected !== null && in_array($arg->modifier, ['out', 'ref'], true) && !$this->mentions($expected, $infer) && !$this->samePlace($value->type, $expected)) {
+                throw $this->error('SP1503', 'Argument ' . ($i + 1) . ": cannot convert from '{$arg->modifier} {$value->type->describe()}' to '{$arg->modifier} {$expected->describe()}'", $arg->value);
+            }
             // d.TryGetValue(key, out p): p is a copy of the struct in the dictionary.
             if ($runtime && $arg->modifier === 'out' && !$value->type->nullable && $this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
                 $outDefaults[] = [$value->code, 'copy:' . $this->defaultValue($value->type)->code];
@@ -1962,6 +1965,20 @@ trait EmitsMembers
         $this->lastOutDefaults = $outDefaults;
 
         return [implode(', ', $codes), $values];
+    }
+
+    /** Whether a variable of one type can be passed to a ref or out parameter of another: only of the same. */
+    private function samePlace(Type $variable, Type $parameter): bool
+    {
+        if ($variable->kind === $parameter->kind && $variable->isNumeric() && in_array(Type::UNSIZED, [$variable->param, $parameter->param], true)) {
+            return true; // a number of PHP code
+        }
+        if (in_array($variable->kind, ['string', 'char'], true) && in_array($parameter->kind, ['string', 'char'], true)) {
+            return $variable->kind === $parameter->kind || $parameter->kind === 'string';
+        }
+        $same = static fn (Type $t): Type => $t->withNullable(false);
+
+        return $this->conversions->argumentConverts($same($variable), $same($parameter), null);
     }
 
     /**
@@ -2385,9 +2402,12 @@ trait EmitsMembers
             $length = ($t->isString() ? '\\mb_strlen(' : '\\count(') . ($t->isArray() ? $this->itemsOf($target) : $target->code) . ')';
             $index = Emitted::value("$length - " . $this->wrap($from, Prec::ADD + 1), Type::int(), Prec::ADD);
         } else {
-            $index = $this->expr($ending, $keyType);
+            $index = $symbol !== null && self::isRuntimeLibrary($symbol) ? $this->convert($ending, $keyType, 1, true) : $this->expr($ending, $keyType);
         }
         $this->elementReceiver = $t;
+        if ($write && $symbol !== null && $this->findMethod($symbol, 'offsetSet')?->isGetOnly === true) {
+            throw $this->error('SP0200', "Property or indexer '{$t->describe()}.this[{$keyType->describe()}]' cannot be assigned to -- it is read only", $e);
+        }
 
         if ($t->isString()) {
             if ($write) {

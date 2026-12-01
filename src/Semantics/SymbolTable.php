@@ -570,6 +570,7 @@ final class SymbolTable
         $symbol->baseClass = $class->getParentClass() !== false ? $class->getParentClass()->getName() : null;
         $symbol->interfaces = $class->getInterfaceNames();
         $symbol->isAbstract = $class->isAbstract() && !$class->isInterface();
+        $symbol->isSealed = $class->isFinal() && $this->isRuntime($symbol);
         $symbol->hasConstructor = $class->getConstructor() !== null;
 
         $this->docFile = $class->getFileName() ?: null;
@@ -699,6 +700,9 @@ final class SymbolTable
             $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
             $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates, $method->isPublic() ? 'public' : 'protected');
             $member->phpName = $method->getName();
+            // The indexer of IReadOnlyDictionary<K, V>, ILookup<K, T>, an immutable collection: nothing to assign.
+            $member->isGetOnly = $this->isRuntime($symbol) && $method->getName() === 'offsetSet'
+                && ($method->class === \ArrayAccess::class || (string) $method->getReturnType() === 'never');
             $member->isAbstract = $method->isAbstract() && !$class->isInterface() && $this->isRuntime($symbol);
             $member->isExtension = $this->isRuntime($symbol) && str_contains($doc, '@sharp-extension');
             $member->isLinq = basename((string) $method->getFileName()) === 'EnumerableMethods.php';

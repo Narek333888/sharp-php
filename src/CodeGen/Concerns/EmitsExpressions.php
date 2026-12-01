@@ -2542,7 +2542,7 @@ trait EmitsExpressions
                     $body = '    return ' . $task . '::async(' . ($static ? 'static ' : '') . 'function ()' . $use . " {\n" . $body . "\n    });";
                 }
                 $code = 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n" . $body . "\n}";
-                $returnType = $expectedReturn ?? Type::mixed();
+                $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : ($this->bestCommonType($function->returned) ?? Type::mixed());
             } else {
                 $value = $this->inFunction($function, fn (): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : $value->type;

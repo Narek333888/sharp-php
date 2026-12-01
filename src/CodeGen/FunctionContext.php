@@ -26,6 +26,9 @@ final class FunctionContext
     /** The documentation of the member being compiled. */
     public ?string $doc = null;
 
+    /** @var list<Type> what the return statements return, for a lambda whose result they tell */
+    public array $returned = [];
+
     private int $temp = 0;
 
     /** An async method or lambda: await may be used, returnType is the T of Task<T> (void for Task). */

@@ -109,7 +109,7 @@ final class Conversions
             },
             'char' => in_array($to->kind, ['char', 'float'], true) || ($to->kind === 'int' && self::integralConverts('ushort', $to->integralName()))
                 || ($charAsString && $to->isString()),
-            'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable'),
+            'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable' && $this->argumentConverts(Type::char(), $to->element(), null)),
             'closure' => ($to->kind === 'closure' && $this->delegateConverts($from, $to)) || ($to->isClass() && strcasecmp((string) $to->class, 'Closure') === 0),
             'iterable' => $to->kind === 'iterable'
                 ? $from->isCollection($to->collectionInterface()) && $this->argumentConverts($from->element(), $to->element(), self::collectionVariance($to))
@@ -238,7 +238,15 @@ final class Conversions
         }
         $fromSymbol = $this->symbols->symbolForType($from);
         $toSymbol = $this->symbols->symbolForType($to);
-        if ($fromSymbol === null || $toSymbol === null || !$this->symbols->isSubtypeOf($toSymbol->fqn, $fromSymbol->fqn)) {
+        if ($fromSymbol === null || $toSymbol === null) {
+            return false;
+        }
+        // A class that others may derive from, and an interface it does not implement: one of those may.
+        $open = static fn (TypeSymbol $s): bool => !$s->isSealed && !$s->isStruct && !$s->isEnum() && !$s->isStatic;
+        if (($toSymbol->isInterface() && $open($fromSymbol)) || ($fromSymbol->isInterface() && $open($toSymbol))) {
+            return true;
+        }
+        if (!$this->symbols->isSubtypeOf($toSymbol->fqn, $fromSymbol->fqn)) {
             return false;
         }
         // A downcast (Animal to Dog, IBox<Animal> to Box<Animal>) keeps the generic arguments: a
@@ -422,7 +430,8 @@ final class Conversions
         }
         if ($to->kind === 'iterable') {
             // Collections, including project classes derived from them (class Bag : List<int>).
-            if ($fromSymbol !== null && !$fromSymbol->external && !$this->symbols->isSubtypeOf($fromSymbol->fqn, 'Traversable')) {
+            $known = $fromSymbol !== null && (!$fromSymbol->external || str_starts_with($fromSymbol->fqn, Names::RUNTIME_NAMESPACE . '\\'));
+            if ($known && !$this->symbols->isSubtypeOf((string) $fromSymbol?->fqn, 'Traversable')) {
                 return false;
             }
             $interface = $to->collectionInterface();
