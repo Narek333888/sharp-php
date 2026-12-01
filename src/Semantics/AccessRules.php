@@ -27,7 +27,7 @@ final class AccessRules
 
     public function accessViolation(MemberSymbol $member, ?TypeSymbol $from): ?Violation
     {
-        if ($member->owner->external || $this->canAccess($from, $this->declaringType($member), $member->visibility)) {
+        if (($member->owner->external && $member->visibility === 'public') || $this->canAccess($from, $this->declaringType($member), $member->visibility)) {
             return null;
         }
 

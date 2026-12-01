@@ -74,6 +74,12 @@ final class MemberSymbol
     /** A static member of an extension block: the type it extends (string.Repeat(...) for extension(string)). */
     public ?Type $staticExtensionOf = null;
 
+    /** A LINQ method that the runtime collections have for PHP code (see EnumerableMethods); to C# it is an extension method. */
+    public bool $isLinq = false;
+
+    /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives its default(T) (@sharp-default) */
+    public ?array $defaultOf = null;
+
     /** @var array<string, string> runtime methods: type parameter => PHP parameter that receives its class (@sharp-reified) */
     public array $reified = [];
 

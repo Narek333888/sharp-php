@@ -978,8 +978,8 @@ trait EmitsDeclarations
                 $this->checkArguments($initializerArgs, $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
             $base = $this->symbols->find((string) $symbol->baseClass);
-            [$args] = $this->arguments($initializerArgs, $baseParams ?? [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
-            if ($overload !== null) {
+            [$args] = $this->arguments($initializerArgs, $baseParams ?? [], $base?->external === true ? $base->substitutionFor($this->baseType($symbol)) : [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
+            if ($overload !== null && !$overload[0]->owner->external) {
                 $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
             }
             $this->w->line("parent::__construct($args);");
@@ -993,7 +993,7 @@ trait EmitsDeclarations
             if ($baseParams !== null) {
                 $this->checkArguments([], $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
-            $this->w->line('parent::__construct(' . ($overload !== null ? "overload: {$overload[1]}" : '') . ');');
+            $this->w->line('parent::__construct(' . ($overload !== null && !$overload[0]->owner->external ? "overload: {$overload[1]}" : '') . ');');
         }
 
         if ($constructor !== null) {

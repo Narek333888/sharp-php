@@ -27,6 +27,7 @@ use SharpPhp\Syntax\CollectionExpr;
 use SharpPhp\Syntax\DeclarationExpr;
 use SharpPhp\Syntax\DefaultExpr;
 use SharpPhp\Syntax\LambdaExpr;
+use SharpPhp\Syntax\LiteralExpr;
 use SharpPhp\Syntax\NewExpr;
 use SharpPhp\Syntax\Node;
 
@@ -44,7 +45,7 @@ trait ResolvesOverloads
      */
     private function overload(MemberSymbol $member, array $args, ?TypeSymbol $in, array $typeArgs, array $subst, Node $at): MemberSymbol
     {
-        if ($member->owner->external) {
+        if ($member->owner->external && $member->overloads === []) {
             return $member;
         }
         $candidates = $this->signatures->methods($in !== null && $this->symbols->isSubtypeOf($in->fqn, $member->owner->fqn) ? $in : $member->owner, $member->name);
@@ -60,9 +61,18 @@ trait ResolvesOverloads
      * @param list<Argument> $args
      * @param array<string, Type> $subst
      * @param int $skip leading parameters that are not arguments (an extension method's receiver)
+     * @param ?Type $receiver what the receiver of an extension method is, from which its type parameters are inferred
      */
-    private function bestOverload(array $candidates, array $args, int $typeArgs, array $subst, string $name, Node $at, int $skip = 0): MemberSymbol
+    private function bestOverload(array $candidates, array $args, int $typeArgs, array $subst, string $name, Node $at, int $skip = 0, ?Type $receiver = null): MemberSymbol
     {
+        // The runtime library's overloads differ in shape mostly: one that fits needs no look at the arguments' types.
+        if ($candidates[0]->owner->external) {
+            $fitting = array_values(array_filter($candidates, fn (MemberSymbol $m): bool => $this->shapeFits($m, $args, $skip)));
+            if (count($fitting) === 1) {
+                return $fitting[0];
+            }
+            $candidates = $fitting !== [] ? $fitting : $candidates;
+        }
         /** @var list<Emitted|null> $values */
         $values = [];
         $failed = null;
@@ -88,8 +98,12 @@ trait ResolvesOverloads
                 $countFits ??= $candidate;
                 $fits = true;
                 $types = [];
+                $known = $subst;
+                if ($receiver !== null && isset($candidate->params[0])) {
+                    $this->inferTypeArguments($candidate->params[0]->type, $receiver, $candidate->typeParams, $known);
+                }
                 foreach ($args as $i => $arg) {
-                    $types[$i] = $params[$i][1]->substitute($subst);
+                    $types[$i] = $params[$i][1]->substitute($known);
                     $fits = $fits && $this->argumentFits($arg, $values[$i], $params[$i][0], $types[$i], $candidate);
                 }
                 if ($fits) {
@@ -120,6 +134,35 @@ trait ResolvesOverloads
         }
 
         throw $failed ?? $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$applicable[0]['member']->displayName()}' and '{$applicable[1]['member']->displayName()}'", $at);
+    }
+
+    /**
+     * Whether the arguments of a call may be those of the overload, as far as they show without their types: their
+     * number and names, ref and out, and the lambdas, with their parameters, where it takes delegates.
+     *
+     * @param list<Argument> $args
+     */
+    private function shapeFits(MemberSymbol $candidate, array $args, int $skip): bool
+    {
+        foreach ([false, true] as $expanded) {
+            $params = $this->parametersFor($candidate, $args, $expanded, $skip);
+            $fits = $params !== null;
+            foreach ($params ?? [] as $i => [$param, $type]) {
+                $value = $args[$i]->value;
+                $byReference = in_array($param->modifier, ['ref', 'out'], true) ? $param->modifier : null;
+                $fits = $fits && $byReference === (in_array($args[$i]->modifier, ['ref', 'out'], true) ? $args[$i]->modifier : null);
+                if ($value instanceof LambdaExpr) {
+                    $fits = $fits && ($type->isUnknown() || ($type->kind === 'closure' && ($type->args === [] || $value->anyParameters || count($type->args) - 1 === count($value->params))));
+                } elseif ($value instanceof LiteralExpr && $value->kind !== 'null') {
+                    $fits = $fits && $type->kind !== 'closure';
+                }
+            }
+            if ($fits) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -268,6 +311,9 @@ trait ResolvesOverloads
         }
         if ($byReference !== null) {
             return $expected->kind === 'typeparam' || $this->signatures->identity($type) === $this->signatures->identity($expected);
+        }
+        if ($type->kind === 'closure' && $expected->kind === 'closure' && $type->args !== [] && count($type->args) < count($expected->args)) {
+            return false; // a method (or a Func) with fewer parameters than the delegate
         }
         if ($this->mentions($expected, $method->typeParams)) {
             return $this->fitsGeneric($type, $expected);

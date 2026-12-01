@@ -58,8 +58,8 @@ use SharpPhp\Syntax\WithExpr;
  */
 trait EmitsExpressions
 {
-    /** Runtime generic collections that accept an "of:" element type for runtime checks. */
-    private const TYPED_COLLECTIONS = ['List_', 'Dictionary', 'HashSet', 'Queue', 'Stack'];
+    /** Runtime collections that are made of the elements of a collection initializer, not filled with Add(). */
+    private const MADE_OF_ELEMENTS = ['List_', 'HashSet', 'SortedSet'];
 
     private function expr(Expr $e, ?Type $expected = null): Emitted
     {
@@ -2067,7 +2067,7 @@ trait EmitsExpressions
             $this->checkArguments($e->args, $ctorParams, $name, $this->signature("$name.{$symbol->shortName()}", $ctorParams), $e, constructor: true, runtime: self::isRuntimeLibrary($symbol));
         }
         [$args] = $this->arguments($e->args, $ctorParams ?? [], $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
-        if ($overload !== null) {
+        if ($overload !== null && !$overload[0]->owner->external) {
             $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
         }
         $of = $this->collectionElementSpec($type, $symbol);
@@ -2075,7 +2075,7 @@ trait EmitsExpressions
         $elementType = $this->elementTypeOf($type);
 
         // new List<int> { 1, 2, 3 }  =>  new List_([1, 2, 3], of: 'int')
-        if ($items !== [] && $args === '' && $of !== null && $symbol->fqn !== Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\Dictionary'
+        if ($items !== [] && $args === '' && $of !== null && self::isMadeOfElements($symbol)
             && array_reduce($items, static fn (bool $c, InitializerItem $i): bool => $c && $i->kind === 'element', true)) {
             $elements = array_map(fn (InitializerItem $i): string => $this->convert($i->values[0], $elementType)->code, $items);
 
@@ -2143,6 +2143,9 @@ trait EmitsExpressions
             return Emitted::value("$op::init($code, [" . implode(', ', $pairs) . ']' . ($nested !== [] ? ', [' . implode(', ', $nested) . ']' : '') . ')', $type);
         }
 
+        if ($kind !== 'index' && self::isRuntimeLibrary($symbol) && $this->findMethod($symbol, 'Add') === null && $this->extensions->best($type, $this->ctx, 'Add') === []) {
+            throw $this->error('SP1061', "'{$type->describe()}' does not contain a definition for 'Add'", $initializer);
+        }
         $keyType = $type->args[0] ?? Type::mixed();
         $valueType = $type->args[1] ?? Type::mixed();
         $indexers = $this->indexersOf($symbol);
@@ -2169,11 +2172,17 @@ trait EmitsExpressions
         return Emitted::value("$op::$helper($code, [" . implode(', ', $entries) . '])', $type);
     }
 
+    private static function isMadeOfElements(TypeSymbol $symbol): bool
+    {
+        $prefix = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\';
+
+        return str_starts_with($symbol->fqn, $prefix) && in_array(substr($symbol->fqn, strlen($prefix)), self::MADE_OF_ELEMENTS, true);
+    }
+
     /** "of:" argument for runtime-checked generic collections, or null. */
     private function collectionElementSpec(Type $type, \SharpPhp\Semantics\TypeSymbol $symbol): ?string
     {
-        $prefix = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\';
-        if (!str_starts_with($symbol->fqn, $prefix) || !in_array(substr($symbol->fqn, strlen($prefix)), self::TYPED_COLLECTIONS, true) || $type->args === []) {
+        if (!$symbol->takesTypeArguments || $type->args === []) {
             return null;
         }
         $specs = array_map(static fn (Type $t): string => self::phpString($t->runtimeSpec()), $type->args);
@@ -2367,8 +2376,23 @@ trait EmitsExpressions
 
         if ($symbol !== null && $expected->isClass()) {
             $of = $this->collectionElementSpec($expected, $symbol);
+            $class = $this->classRef($symbol->fqn);
+            if ($symbol->collectionBuilder !== null) {
+                return Emitted::value("$class::{$symbol->collectionBuilder}($array)", $expected);
+            }
+            if (self::isRuntimeLibrary($symbol) && !self::isMadeOfElements($symbol) && $this->findMethod($symbol, 'Add') !== null) {
+                return Emitted::value($this->runtime('Op') . "::collect(new $class(" . ($of !== null ? "of: $of" : '') . "), $array)", $expected);
+            }
 
-            return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($array" . ($of !== null ? ", of: $of" : '') . ')', $expected);
+            return Emitted::value("new $class($array" . ($of !== null ? ", of: $of" : '') . ')', $expected);
+        }
+        // IList<int> and ICollection<int>: a List<int>, which can grow; the read-only ones, an array.
+        if ($expected?->kind === 'iterable' && $expected->isCollection('ICollection')) {
+            $list = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\List_');
+            $type = Type::class((string) $list?->fqn, [$elementType ?? Type::mixed()]);
+            $of = $list !== null ? $this->collectionElementSpec($type, $list) : null;
+
+            return Emitted::value('new ' . $this->classRef((string) $type->class) . "($array" . ($of !== null ? ", of: $of" : '') . ')', $type);
         }
 
         if ($expected?->isArray() === true && $expected->rank() > 1) {

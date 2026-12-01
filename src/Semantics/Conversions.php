@@ -383,20 +383,15 @@ final class Conversions
      */
     private function collectionInterfacesOf(TypeSymbol $symbol): ?array
     {
-        $generic = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\';
-        foreach ([
-            'List_' => ['IList', 'ICollection', 'IReadOnlyList', 'IReadOnlyCollection', 'IEnumerable'],
-            'HashSet' => ['ICollection', 'IReadOnlyCollection', 'IEnumerable'],
-            'Dictionary' => ['ICollection', 'IReadOnlyCollection', 'IEnumerable'],
-            'Queue' => ['IReadOnlyCollection', 'IEnumerable'],
-            'Stack' => ['IReadOnlyCollection', 'IEnumerable'],
-        ] as $class => $interfaces) {
-            if ($this->symbols->isSubtypeOf($symbol->fqn, $generic . $class)) {
-                return $interfaces;
-            }
+        $collections = [];
+        for ($current = $symbol; $current !== null; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            array_push($collections, ...$current->collections);
+        }
+        foreach ($this->symbols->interfacesOf($symbol) as $interface) {
+            array_push($collections, ...$interface->collections);
         }
 
-        return null;
+        return $collections === [] ? null : $collections;
     }
 
     /**

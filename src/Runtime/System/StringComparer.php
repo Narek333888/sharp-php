@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SharpPhp\Runtime\System;
+
+use SharpPhp\Runtime\Op;
+use SharpPhp\Runtime\System\Collections\Generic\IComparer;
+use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
+
+/**
+ * System.StringComparer: the comparisons of StringComparison as comparers, for dictionaries, sets and sorting.
+ *
+ *   new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+ *
+ * @implements IComparer<string>
+ * @implements IEqualityComparer<string>
+ */
+final class StringComparer implements IComparer, IEqualityComparer
+{
+    /** @var array<int, self> */
+    private static array $all = [];
+
+    private function __construct(private readonly StringComparison $comparison)
+    {
+    }
+
+    /**
+     * The comparer of a StringComparison.
+     */
+    public static function fromComparison(StringComparison $comparisonType): self
+    {
+        return self::$all[$comparisonType->value] ??= new self($comparisonType);
+    }
+
+    /**
+     * By the codes of the characters.
+     *
+     * @sharp-property
+     */
+    public static function getOrdinal(): self
+    {
+        return self::fromComparison(StringComparison::Ordinal);
+    }
+
+    /**
+     * By the codes of the characters, upper and lower case being the same.
+     *
+     * @sharp-property
+     */
+    public static function getOrdinalIgnoreCase(): self
+    {
+        return self::fromComparison(StringComparison::OrdinalIgnoreCase);
+    }
+
+    /**
+     * As string.Compare(): alphabetically, lower case before upper case.
+     *
+     * @sharp-property
+     */
+    public static function getCurrentCulture(): self
+    {
+        return self::fromComparison(StringComparison::CurrentCulture);
+    }
+
+    /**
+     * Alphabetically, upper and lower case being the same.
+     *
+     * @sharp-property
+     */
+    public static function getCurrentCultureIgnoreCase(): self
+    {
+        return self::fromComparison(StringComparison::CurrentCultureIgnoreCase);
+    }
+
+    /**
+     * As CurrentCulture: SharpPHP has no cultures.
+     *
+     * @sharp-property
+     */
+    public static function getInvariantCulture(): self
+    {
+        return self::fromComparison(StringComparison::InvariantCulture);
+    }
+
+    /**
+     * As CurrentCultureIgnoreCase: SharpPHP has no cultures.
+     *
+     * @sharp-property
+     */
+    public static function getInvariantCultureIgnoreCase(): self
+    {
+        return self::fromComparison(StringComparison::InvariantCultureIgnoreCase);
+    }
+
+    /**
+     * Negative when $x sorts before $y, positive when after it, 0 when they are equal in this order.
+     *
+     * @sharp-overload (string|null $x, string|null $y)
+     */
+    public function compare(mixed $x, mixed $y): int
+    {
+        return $x === null || $y === null || (is_string($x) && is_string($y))
+            ? String_::compare($x, $y, $this->comparison)
+            : Op::compare($x, $y);
+    }
+
+    /**
+     * Whether the two strings are equal.
+     *
+     * @sharp-overload (string|null $x, string|null $y)
+     */
+    public function equals(mixed $x, mixed $y): bool
+    {
+        return $x === null || $y === null ? $x === $y : self::keyOf($x) === self::keyOf($y);
+    }
+
+    /**
+     * A hash code: the same one for equal strings.
+     *
+     * @sharp-overload (string $obj)
+     */
+    public function getHashCode(mixed $obj): int
+    {
+        return Op::hashCode($obj === null ? throw new ArgumentNullException('obj') : $this->keyOf($obj));
+    }
+
+    /**
+     * What equal strings have in common: the key under which a dictionary files a string.
+     *
+     * @internal
+     */
+    public function keyOf(mixed $value): mixed
+    {
+        return is_string($value) && $this->comparison->ignoresCase() ? String_::upper($value) : $value;
+    }
+
+    /**
+     * The order as a function; the ordinal ones compare bytes, which is the order of the characters.
+     *
+     * @internal
+     * @return \Closure(mixed, mixed): int
+     */
+    public function order(): \Closure
+    {
+        return match ($this->comparison) {
+            StringComparison::Ordinal => static fn (mixed $x, mixed $y): int => is_string($x) && is_string($y) ? strcmp($x, $y) : Op::compare($x, $y),
+            StringComparison::OrdinalIgnoreCase => static fn (mixed $x, mixed $y): int => is_string($x) && is_string($y) ? strcmp(String_::upper($x), String_::upper($y)) : Op::compare($x, $y),
+            default => $this->compare(...),
+        };
+    }
+
+    /**
+     * Whether strings that differ are different to it, as they are by default.
+     *
+     * @internal
+     */
+    public function isExact(): bool
+    {
+        return !$this->comparison->ignoresCase();
+    }
+
+    /** The .NET class: System.OrdinalIgnoreCaseComparer, System.CultureAwareComparer, ... */
+    public function toString(): string
+    {
+        return match ($this->comparison) {
+            StringComparison::Ordinal => 'System.OrdinalCaseSensitiveComparer',
+            StringComparison::OrdinalIgnoreCase => 'System.OrdinalIgnoreCaseComparer',
+            default => 'System.CultureAwareComparer',
+        };
+    }
+}

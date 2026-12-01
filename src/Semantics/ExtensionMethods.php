@@ -170,7 +170,7 @@ final class ExtensionMethods
     {
         $namespaces = array_flip($context->namespacesInScope());
         $found = [];
-        foreach ($this->symbols->extensions() as $method) {
+        foreach ([...$this->symbols->extensions(), ...$this->symbols->runtimeExtensions($name)] as $method) {
             if (($name === null || strcasecmp($method->name, $name) === 0)
                 && isset($namespaces[$method->owner->csharpNamespace()])
                 && ($typeArgs === null || count($method->typeParams) === count($typeArgs))) {

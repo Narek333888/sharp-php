@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Linq;
 
-use SharpPhp\Runtime\Op;
+use SharpPhp\Runtime\Ordering;
+use SharpPhp\Runtime\System\Collections\Generic\IComparer;
+use SharpPhp\Runtime\System\InvalidOperationException;
 
 /**
  * System.Linq.IOrderedEnumerable<T>: what OrderBy and OrderByDescending return. It remembers how it
@@ -27,7 +29,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
     /**
      * @internal use OrderBy() or OrderByDescending()
      * @param iterable<T> $source
-     * @param list<array{0: ?\Closure, 1: int}> $keys key selectors (null: the element itself) and directions (1 or -1), the first one deciding first
+     * @param list<array{0: ?\Closure, 1: int, 2: IComparer<mixed>|null}> $keys key selectors (null: the element itself), directions (1 or -1) and comparers, the first one deciding first
      */
     public function __construct(private readonly iterable $source, private readonly array $keys)
     {
@@ -37,31 +39,42 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      * @internal what OrderBy (direction 1) and OrderByDescending (direction -1) return
      * @template TSource
      * @param iterable<TSource> $source
+     * @param IComparer<mixed>|null $comparer
      * @return IOrderedEnumerable<TSource>
      */
-    public static function orderedBy(iterable $source, ?\Closure $keySelector, int $direction): self
+    public static function orderedBy(iterable $source, ?\Closure $keySelector, int $direction, ?IComparer $comparer = null): self
     {
-        return new self($source, [[$keySelector, $direction]]);
+        return new self($source, [[$keySelector, $direction, $comparer]]);
     }
 
     /**
      * Sorts the elements whose earlier keys are equal by one more key, ascending.
      *
+     * @template TKey
+     * @param (\Closure(T): TKey)|null $keySelector
+     * @param IComparer<TKey>|null $comparer
+     * @sharp-overload (\Closure(T): TKey $keySelector)
+     * @sharp-overload (\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
      * @return IOrderedEnumerable<T>
      */
-    public function thenBy(?\Closure $keySelector = null): self
+    public function thenBy(?\Closure $keySelector = null, ?IComparer $comparer = null): self
     {
-        return new self($this->source, [...$this->keys, [$keySelector, 1]]);
+        return new self($this->source, [...$this->keys, [$keySelector, 1, $comparer]]);
     }
 
     /**
      * Sorts the elements whose earlier keys are equal by one more key, descending.
      *
+     * @template TKey
+     * @param (\Closure(T): TKey)|null $keySelector
+     * @param IComparer<TKey>|null $comparer
+     * @sharp-overload (\Closure(T): TKey $keySelector)
+     * @sharp-overload (\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
      * @return IOrderedEnumerable<T>
      */
-    public function thenByDescending(?\Closure $keySelector = null): self
+    public function thenByDescending(?\Closure $keySelector = null, ?IComparer $comparer = null): self
     {
-        return new self($this->source, [...$this->keys, [$keySelector, -1]]);
+        return new self($this->source, [...$this->keys, [$keySelector, -1, $comparer]]);
     }
 
     /**
@@ -72,17 +85,19 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      */
     public function sequence(): array
     {
-        $items = array_values(Enumerable::toArray(Enumerable::read($this->source)));
+        $items = array_values(Enumerable::toArray($this->source));
         // Each key is computed once per element (a column per key), and the positions are sorted: less
         // memory than an array per element, and numbers and strings compare without Op::compare().
         $columns = [];
         $directions = [];
         $lowered = [];
-        foreach ($this->keys as $k => [$selector, $direction]) {
+        $compare = [];
+        foreach ($this->keys as $k => [$selector, $direction, $comparer]) {
             $column = $selector === null ? $items : array_map($selector, $items);
             $columns[$k] = $column;
             $directions[$k] = $direction;
-            $kind = self::kindOf($column);
+            $compare[$k] = Ordering::by($comparer);
+            $kind = $comparer === null ? self::kindOf($column) : 'mixed';
             if ($kind === 'string') {
                 $lowered[$k] = array_map(static fn (mixed $s): string => mb_strtolower((string) (is_string($s) ? $s : '')), $column);
             } elseif ($kind === 'mixed') {
@@ -90,24 +105,28 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
             }
         }
         $order = array_keys($items);
-        usort($order, static function (int $a, int $b) use ($columns, $directions, $lowered): int {
-            foreach ($columns as $k => $column) {
-                if (!array_key_exists($k, $lowered)) {
-                    $c = $column[$a] <=> $column[$b];                                   // numbers
-                } elseif ($lowered[$k] !== null) {
-                    // As Op::compareStrings (strcmp, not <=>, which compares numeric strings as numbers).
-                    $c = (strcmp($lowered[$k][$a], $lowered[$k][$b]) <=> 0)
-                        ?: (strcmp(is_string($x = $column[$b]) ? $x : '', is_string($y = $column[$a]) ? $y : '') <=> 0);
-                } else {
-                    $c = Op::compare($column[$a], $column[$b]);
+        try {
+            usort($order, static function (int $a, int $b) use ($columns, $directions, $lowered, $compare): int {
+                foreach ($columns as $k => $column) {
+                    if (!array_key_exists($k, $lowered)) {
+                        $c = $column[$a] <=> $column[$b];                                   // numbers
+                    } elseif ($lowered[$k] !== null) {
+                        // As Op::compareStrings (strcmp, not <=>, which compares numeric strings as numbers).
+                        $c = (strcmp($lowered[$k][$a], $lowered[$k][$b]) <=> 0)
+                            ?: (strcmp(is_string($x = $column[$b]) ? $x : '', is_string($y = $column[$a]) ? $y : '') <=> 0);
+                    } else {
+                        $c = $compare[$k]($column[$a], $column[$b]) <=> 0;
+                    }
+                    if ($c !== 0) {
+                        return $c * $directions[$k];
+                    }
                 }
-                if ($c !== 0) {
-                    return $c * $directions[$k];
-                }
-            }
 
-            return $a <=> $b; // stable
-        });
+                return $a <=> $b; // stable
+            });
+        } catch (\Throwable $e) {
+            throw new InvalidOperationException('Failed to compare two elements in the array.', $e);
+        }
 
         return array_map(static fn (int $i): mixed => $items[$i], $order);
     }
@@ -141,7 +160,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
     /** LINQ's Count() and Count(x => ...), and PHP's count() (Countable). */
     public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? count(Enumerable::toArray(Enumerable::read($this->source))) : Enumerable::count($this->sequence(), $predicate);
+        return $predicate === null ? count(Enumerable::toArray($this->source)) : Enumerable::count($this->sequence(), $predicate);
     }
 
     /** @return list<T> */
