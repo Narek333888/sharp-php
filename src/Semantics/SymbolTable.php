@@ -469,7 +469,7 @@ final class SymbolTable
     {
         $name = $method->getName();
         if (str_contains($doc, '@sharp-property')) {
-            return 'get_' . substr($name, 3);
+            return substr($name, 0, 3) . '_' . substr($name, 3);
         }
         if (str_contains($doc, '@internal')) {
             return $name;
@@ -648,6 +648,7 @@ final class SymbolTable
                 if (!isset($symbol->members[$name])) {
                     $property = new MemberSymbol('property', $name, true, $member->type, $symbol);
                     $property->isStaticAccessor = true;
+                    $property->setter = isset($symbol->members['set_' . $name]) ? 'public' : null;
                     $property->location = $member->location;
                     $symbol->members[$name] = $property;
                 }

@@ -237,4 +237,26 @@ final class Convert
     {
         return $bytes->items === [] ? '' : pack('C*', ...$bytes->items);
     }
+
+    /** Convert.ToDecimal(value): a number, a bool or the text of a number; FormatException for other text. */
+    public static function toDecimal(mixed $value): float
+    {
+        return is_string($value) ? Decimal::parse($value) : self::toDouble($value);
+    }
+
+    /** Convert.ToSingle(value): a number, a bool or the text of a number. */
+    public static function toSingle(mixed $value): float
+    {
+        return is_string($value) ? Single::parse($value) : (float) \SharpPhp\Runtime\Op::single(self::toDouble($value));
+    }
+
+    /** Convert.ToDateTime(text): DateTime.Parse(text). */
+    public static function toDateTime(mixed $value): DateTime
+    {
+        return match (true) {
+            $value instanceof DateTime => $value,
+            is_string($value) => DateTime::parse($value),
+            default => throw new InvalidCastException(),
+        };
+    }
 }

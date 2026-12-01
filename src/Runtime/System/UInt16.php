@@ -94,4 +94,28 @@ final class UInt16
     {
         return $value >= 0;
     }
+
+    /**
+     * ushort.Parse(text, NumberStyles.HexNumber): what the styles allow.
+     *
+     * @internal
+     */
+    public static function parseStyle(string $s, ?Globalization\NumberStyles $style = null): int
+    {
+        return (int) \SharpPhp\Runtime\NumberReader::parse($s, 'ushort', $style);
+    }
+
+    /**
+     * ushort.TryParse(text, NumberStyles.HexNumber, null, out number): what the styles allow.
+     *
+     * @internal
+     * @param-out int $result
+     */
+    public static function tryParseStyle(?string $s, ?int &$result, ?Globalization\NumberStyles $style = null): bool
+    {
+        $found = \SharpPhp\Runtime\NumberReader::tryParse($s, $value, 'ushort', $style);
+        $result = (int) $value;
+
+        return $found;
+    }
 }

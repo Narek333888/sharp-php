@@ -94,4 +94,28 @@ final class UInt64
     {
         return $value >= 0;
     }
+
+    /**
+     * ulong.Parse(text, NumberStyles.HexNumber): what the styles allow.
+     *
+     * @internal
+     */
+    public static function parseStyle(string $s, ?Globalization\NumberStyles $style = null): int
+    {
+        return (int) \SharpPhp\Runtime\NumberReader::parse($s, 'ulong', $style);
+    }
+
+    /**
+     * ulong.TryParse(text, NumberStyles.HexNumber, null, out number): what the styles allow.
+     *
+     * @internal
+     * @param-out int $result
+     */
+    public static function tryParseStyle(?string $s, ?int &$result, ?Globalization\NumberStyles $style = null): bool
+    {
+        $found = \SharpPhp\Runtime\NumberReader::tryParse($s, $value, 'ulong', $style);
+        $result = (int) $value;
+
+        return $found;
+    }
 }

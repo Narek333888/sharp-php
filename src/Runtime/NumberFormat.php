@@ -43,6 +43,58 @@ final class NumberFormat
     /** @param 'double'|'float'|'decimal' $type the C# type of a PHP float */
     public static function format(int|float $value, string $format, string $type = 'double'): string
     {
+        $info = System\Globalization\CultureInfo::numbers();
+        if ($info !== null && $info != System\Globalization\NumberFormatInfo::english()) {
+            return self::localized($value, $format, $type, $info);
+        }
+
+        return self::english($value, $format, $type);
+    }
+
+    /**
+     * A number that was written as en-US does, as another culture writes it.
+     *
+     * @param 'double'|'float'|'decimal' $type
+     */
+    private static function localized(int|float $value, string $format, string $type, System\Globalization\NumberFormatInfo $info): string
+    {
+        if (is_float($value) && !is_finite($value)) {
+            return is_nan($value) ? $info->NaNSymbol : ($value > 0 ? $info->PositiveInfinitySymbol : $info->NegativeInfinitySymbol);
+        }
+        $kind = preg_match('/^([CNPF])\d*$/i', $format) === 1 ? strtoupper($format[0]) : '';
+        if ($kind !== '' && strlen($format) === 1) {
+            $format .= match ($kind) {
+                'C' => $info->CurrencyDecimalDigits,
+                'P' => $info->PercentDecimalDigits,
+                default => $info->NumberDecimalDigits,
+            };
+        }
+        $text = self::english($value, $format, $type);
+        [$point, $group] = match ($kind) {
+            'C' => [$info->CurrencyDecimalSeparator, $info->CurrencyGroupSeparator],
+            'P' => [$info->PercentDecimalSeparator, $info->PercentGroupSeparator],
+            default => [$info->NumberDecimalSeparator, $info->NumberGroupSeparator],
+        };
+        if ($kind !== 'C' && $kind !== 'P') {
+            return strtr($text, ['.' => $point, ',' => $group, '-' => $info->NegativeSign, '%' => $info->PercentSymbol]);
+        }
+        $negative = $text[0] === '-';
+        $number = strtr(trim($text, '-$%'), ['.' => $point, ',' => $group]);
+        if ($kind === 'C') {
+            $patterns = $negative
+                ? ['($n)', '-$n', '$-n', '$n-', '(n$)', '-n$', 'n-$', 'n$-', '-n $', '-$ n', 'n $-', '$ n-', '$ -n', 'n- $', '($ n)', '(n $)', '$- n']
+                : ['$n', 'n$', '$ n', 'n $'];
+            $pattern = $patterns[$negative ? $info->CurrencyNegativePattern : $info->CurrencyPositivePattern] ?? '$n';
+
+            return strtr($pattern, ['n' => $number, '$' => $info->CurrencySymbol, '-' => $info->NegativeSign]);
+        }
+
+        return ($negative ? $info->NegativeSign : '') . strtr(['n %', 'n%', '%n', '% n'][$info->PercentPositivePattern] ?? 'n %', ['n' => $number, '%' => $info->PercentSymbol]);
+    }
+
+    /** @param 'double'|'float'|'decimal' $type */
+    private static function english(int|float $value, string $format, string $type): string
+    {
         if (is_float($value) && !is_finite($value)) {
             return is_nan($value) ? 'NaN' : ($value > 0 ? '∞' : '-∞');
         }

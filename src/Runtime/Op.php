@@ -138,7 +138,9 @@ final class Op
             return 'NaN';
         }
         if (is_infinite($value)) {
-            return $value > 0 ? '∞' : '-∞';
+            $info = System\Globalization\CultureInfo::numbers();
+
+            return $value > 0 ? $info->PositiveInfinitySymbol ?? '∞' : $info->NegativeInfinitySymbol ?? '-∞';
         }
         return self::general($value, 15);
     }
@@ -691,6 +693,10 @@ final class Op
      */
     public static function doubleText(?float $value): string
     {
+        if ($value !== null && System\Globalization\CultureInfo::numbers() !== null) {
+            return NumberFormat::format($value, 'R');
+        }
+
         return $value === null ? '' : self::shortest($value);
     }
 

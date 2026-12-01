@@ -124,4 +124,28 @@ final class Single
     {
         return $value >= 0;
     }
+
+    /**
+     * float.Parse(text, NumberStyles.HexNumber): what the styles allow.
+     *
+     * @internal
+     */
+    public static function parseStyle(string $s, ?Globalization\NumberStyles $style = null): float
+    {
+        return (float) \SharpPhp\Runtime\NumberReader::parse($s, 'float', $style);
+    }
+
+    /**
+     * float.TryParse(text, NumberStyles.HexNumber, null, out number): what the styles allow.
+     *
+     * @internal
+     * @param-out float $result
+     */
+    public static function tryParseStyle(?string $s, ?float &$result, ?Globalization\NumberStyles $style = null): bool
+    {
+        $found = \SharpPhp\Runtime\NumberReader::tryParse($s, $value, 'float', $style);
+        $result = (float) $value;
+
+        return $found;
+    }
 }

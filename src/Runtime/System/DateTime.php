@@ -469,6 +469,26 @@ final class DateTime implements \JsonSerializable
      */
     private static function standardFormat(string $letter): array
     {
+        $info = Globalization\CultureInfo::dates();
+        if ($info !== null) {
+            $pattern = match ($letter) {
+                'd' => $info->ShortDatePattern,
+                'D' => $info->LongDatePattern,
+                'f' => $info->LongDatePattern . ' ' . $info->ShortTimePattern,
+                'F', 'U' => $info->FullDateTimePattern,
+                'g' => $info->ShortDatePattern . ' ' . $info->ShortTimePattern,
+                'G' => $info->ShortDatePattern . ' ' . $info->LongTimePattern,
+                'M', 'm' => $info->MonthDayPattern,
+                't' => $info->ShortTimePattern,
+                'T' => $info->LongTimePattern,
+                'Y', 'y' => $info->YearMonthPattern,
+                default => null,
+            };
+            if ($pattern !== null) {
+                return [$pattern, $letter === 'U'];
+            }
+        }
+
         return match ($letter) {
             'd' => ['M/d/yyyy', false],
             'D' => ['dddd, MMMM d, yyyy', false],
