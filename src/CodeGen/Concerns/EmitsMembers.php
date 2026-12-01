@@ -355,6 +355,7 @@ trait EmitsMembers
             return $this->staticMember($colorColor, $e);
         }
         $target = $this->target($e->target);
+        $this->memberReceiver = $target;
         $this->recordReceiver($e, $target);
 
         switch ($target->kind) {
@@ -767,7 +768,18 @@ trait EmitsMembers
                 $target = $this->valueOf($target, $callee->target);
             }
 
-            return $this->callInstance($target, $callee, $e);
+            // points[0].Move() of a list: a method called on what an indexer, property or method returns changes a copy.
+            if (!$callee->nullConditional && $this->isMutableStruct($target->type) && !$target->type->nullable && !$this->isStructVariable($callee->target, $target)) {
+                $target = $this->copied($target);
+            }
+
+            $result = $this->callInstance($target, $callee, $e);
+            // list.ToArray(): the elements of the new array are copies of the structs in the list.
+            if (in_array($callee->name, ['ToArray', 'FindAll'], true) && $result->type->kind === 'array' && $this->isMutableStruct($result->type->element())) {
+                return Emitted::value($this->runtime('Op') . "::copyElements({$result->code})", $result->type);
+            }
+
+            return $result;
         }
 
         return $this->callClosure($this->expr($callee), $e->args, $callee);
@@ -1035,6 +1047,22 @@ trait EmitsMembers
         if ($t->kind === 'iterable' && in_array($name, self::COLLECTION_METHODS[$t->collectionInterface()] ?? [], true)) {
             return $this->callHelper('System\\Collections\\Generic\\CollectionMethods', $target, $callee, $call, $t->describe());
         }
+        // PHP arrays are values: a copy of the array is the array itself, with copies of the structs in it.
+        if ($t->kind === 'array' && $name === 'Clone' && $args === []) {
+            return $this->isMutableStruct($t->element())
+                ? Emitted::value($this->runtime('Op') . "::copyElements({$target->code})", Type::mixed())
+                : new Emitted($target->code, Type::mixed(), $target->prec);
+        }
+        if ($t->kind === 'array' && in_array($name, ['GetLength', 'GetLowerBound', 'GetUpperBound'], true) && count($args) === 1) {
+            $this->convert($args[0]->value, Type::int());
+            $length = "\\count({$target->code})";
+
+            return match ($name) {
+                'GetLength' => Emitted::value($length, Type::int()),
+                'GetLowerBound' => Emitted::value('0', Type::int()),
+                default => Emitted::value("$length - 1", Type::int(), Prec::ADD),
+            };
+        }
         if ($t->kind === 'array' || $t->kind === 'iterable') {
             return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
         }
@@ -1296,7 +1324,10 @@ trait EmitsMembers
         $name = $member->name;
         $this->model?->reference($this->file, $callee, $callee->name, 'method', $member->type, $member);
 
-        // The receiver is the first parameter, so C# code passes the others.
+        // The receiver is the first parameter, so C# code passes the others (a struct by value, unless "this ref").
+        if (!$runtime && ($member->params[0]->modifier ?? null) === null) {
+            $target = $this->copied($target);
+        }
         $params = array_slice($member->params, 1);
         $subst = [];
         if ($member->typeParams !== [] && isset($member->params[0])) {
@@ -1539,6 +1570,13 @@ trait EmitsMembers
                 if ($param?->numeric) {
                     $value = $this->charToInt($value);
                 }
+                if ($expected === null) {
+                    $value = $this->copied($value);
+                }
+            }
+            // d.TryGetValue(key, out p): p is a copy of the struct in the dictionary.
+            if ($runtime && $arg->modifier === 'out' && !$value->type->nullable && $this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
+                $outDefaults[] = [$value->code, 'copy:' . $this->defaultValue($value->type)->code];
             }
 
             // A value-type out variable of a runtime method gets its default when the method leaves it
@@ -1702,7 +1740,9 @@ trait EmitsMembers
         }
         $code = $call->code;
         foreach ($outs as [$variable, $default]) {
-            $code = $this->runtime('Op') . "::outDefault($code, $variable, $default)";
+            $code = str_starts_with($default, 'copy:')
+                ? $this->runtime('Op') . "::outCopy($code, $variable, " . substr($default, 5) . ')'
+                : $this->runtime('Op') . "::outDefault($code, $variable, $default)";
         }
 
         return Emitted::value($code, $call->type);
@@ -1762,6 +1802,7 @@ trait EmitsMembers
             ? $offsetGet->params[0]->type->substitute($symbol->substitutionFor($t))
             : Type::int();
         $index = $this->expr($e->indexes[0], $keyType);
+        $this->elementReceiver = $t;
 
         if ($t->isString()) {
             if ($write) {

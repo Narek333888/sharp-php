@@ -158,7 +158,96 @@ final class Op
      */
     public static function defaultStruct(string $class): object
     {
-        return (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        /** @var array<class-string, object> $defaults */
+        static $defaults = [];
+        if (!isset($defaults[$class])) {
+            $reflection = new \ReflectionClass($class);
+            $struct = $reflection->newInstanceWithoutConstructor();
+            foreach ($reflection->getProperties() as $property) {
+                $type = $property->getType();
+                if ($property->isStatic() || $property->isVirtual() || !$type instanceof \ReflectionNamedType || $property->isInitialized($struct)) {
+                    continue;
+                }
+                // A field of a struct type: its default too (a runtime struct's is its Zero, Empty or MinValue).
+                $name = $type->getName();
+                if (is_subclass_of($name, ValueType::class)) {
+                    $property->setValue($struct, self::defaultStruct($name));
+                } elseif (class_exists($name)) {
+                    foreach (['Empty', 'Zero', 'MinValue'] as $static) {
+                        if (property_exists($name, $static)) {
+                            $property->setValue($struct, (new \ReflectionProperty($name, $static))->getValue());
+                            break;
+                        }
+                    }
+                }
+            }
+            $defaults[$class] = $struct;
+        }
+
+        return clone $defaults[$class];
+    }
+
+    /**
+     * A copy of a struct that may be null (Point?).
+     *
+     * @internal
+     */
+    public static function copy(?object $struct): ?object
+    {
+        return $struct === null ? null : clone $struct;
+    }
+
+    /**
+     * The value for a pattern variable of a struct type (o is Point p): a copy of the struct.
+     *
+     * @internal
+     */
+    public static function unboxed(mixed $value): mixed
+    {
+        return $value instanceof ValueType ? clone $value : $value;
+    }
+
+    /**
+     * A new array with copies of the structs in it.
+     *
+     * @internal
+     * @template TKey of array-key
+     * @template TValue
+     * @param array<TKey, TValue> $structs
+     * @return array<TKey, TValue>
+     */
+    public static function copyElements(array $structs): array
+    {
+        return array_map(static fn (mixed $struct): mixed => is_object($struct) ? clone $struct : $struct, $structs);
+    }
+
+    /**
+     * this = value; in a struct: every field takes the value's.
+     *
+     * @internal
+     */
+    public static function assignStruct(object $struct, object $value): object
+    {
+        (function (object $value): void {
+            foreach (get_object_vars($value) as $name => $field) {
+                $this->{$name} = is_object($field) && $field instanceof ValueType ? clone $field : $field;
+            }
+        })->call($struct, $value);
+
+        return $struct;
+    }
+
+    /**
+     * After a runtime method's out argument of a struct type: the variable is a copy of the struct the method stored
+     * in it (the dictionary keeps its own), or the default when there was none. Returns the call's result.
+     *
+     * @internal
+     */
+    public static function outCopy(mixed $result, mixed &$variable, object $default): mixed
+    {
+        $variable = is_object($variable) ? clone $variable : $default;
+
+        return $result;
     }
 
     /**

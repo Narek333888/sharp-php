@@ -1173,6 +1173,10 @@ trait EmitsExpressions
                 return $update;
             }
         }
+        // this = new Point { X = 1 }: every field of the struct is assigned.
+        if ($e->target instanceof ThisExpr && $e->operator === '=' && $this->class?->isStruct === true) {
+            return Emitted::value($this->runtime('Op') . '::assignStruct($this, ' . $this->convert($e->value, Type::class($this->class->fqn, array_values($this->class->typeParamTypes)))->code . ')', Type::class($this->class->fqn));
+        }
         // button.Clicked += handler: an event allows += and -= from outside its class.
         $this->eventTargetOfAddOrRemove = $e->operator === '+=' || $e->operator === '-=';
         try {
@@ -1338,6 +1342,30 @@ trait EmitsExpressions
     }
 
     /** An expression used as an assignment target (variable, property, indexer). */
+    /**
+     * C#'s CS1612 and CS1654: a member of a struct is assigned through a variable; what a property, an indexer or a
+     * method returns is a copy, and a foreach variable is read-only.
+     */
+    private function requireStructVariable(MemberAccessExpr $e, Emitted $receiver): void
+    {
+        $symbol = $receiver->kind === 'value' && $receiver->type->kind === 'class' ? $this->symbolForType($receiver->type) : null;
+        if ($symbol === null || !$symbol->isStruct || $symbol->external) {
+            return;
+        }
+        $kind = $receiver->local !== null ? $this->scope->kindOf($receiver->local) : null;
+        if ($kind === 'foreach' || $kind === 'using') {
+            throw $this->error('SP1654', "Cannot modify members of '{$receiver->local}' because it is a '" . ($kind === 'foreach' ? 'foreach iteration variable' : 'using variable') . "'", $e);
+        }
+        if (!$this->isStructVariable($e->target, $receiver)) {
+            $name = match (true) {
+                $receiver->member !== null => $receiver->member->owner->csharpName() . '.' . $receiver->member->name,
+                $e->target instanceof ElementAccessExpr && $this->elementReceiver !== null => $this->elementReceiver->describe() . '.this[]',
+                default => $symbol->csharpName(),
+            };
+            throw $this->error('SP1612', "Cannot modify the return value of '$name' because it is not a variable", $e->target);
+        }
+    }
+
     /** @param bool $reference passed as ref or out (CS1657, CS1510) rather than assigned */
     private function place(Expr $e, bool $reference = false): Emitted
     {
@@ -1365,6 +1393,9 @@ trait EmitsExpressions
             $e instanceof ElementAccessExpr => $this->elementAccess($e, true),
             default => null,
         };
+        if ($e instanceof MemberAccessExpr && $result !== null && $this->memberReceiver !== null) {
+            $this->requireStructVariable($e, $this->memberReceiver);
+        }
         if ($result?->member?->extensionProperty !== null) {
             throw $this->error('SP0200', "Property or indexer '{$result->member->owner->csharpName()}.{$result->member->extensionProperty}' cannot be assigned to -- it is read only", $e);
         }
@@ -1801,7 +1832,12 @@ trait EmitsExpressions
             $this->recordCall($e->argumentsLine, $e->argumentsColumn, $e->args, $symbol->shortName(), $ctorParams, null, $symbol->substitutionFor($type));
         }
         if ($symbol->isStruct && $e->args === [] && $ctorParams !== null && $ctorParams !== [] && !$ctorParams[0]->optional) {
-            throw $this->error('SP1010', "Structs are classes in SharpPHP, so 'new {$symbol->csharpName()}()' has no implicit parameterless constructor; pass the constructor's arguments", $e);
+            // A struct always has new P(): every field at its default, whatever constructors it declares.
+            $default = $this->defaultValue($type->withNullable(false));
+
+            return ($e->initializer->items ?? []) === [] || $e->initializer === null
+                ? $default
+                : $this->initialized($default->code, $type, $symbol, $e->initializer);
         }
         if ($ctorParams !== null) {
             $name = $symbol->csharpName();
@@ -1888,7 +1924,7 @@ trait EmitsExpressions
             $entries[] = match ($kind) {
                 'element' => $this->convert($item->values[0], $elementType)->code,
                 'pair' => '[' . implode(', ', array_map(
-                    fn (Expr $v, int $i): string => $this->expr($v, $i === 0 ? $keyType : $valueType)->code,
+                    fn (Expr $v, int $i): string => $this->copied($this->expr($v, $i === 0 ? $keyType : $valueType))->code,
                     $item->values,
                     array_keys($item->values),
                 )) . ']',
@@ -1954,13 +1990,13 @@ trait EmitsExpressions
             $values = array_map(fn (Expr $element): Emitted => $this->expr($element), $e->elements);
             $best = $this->bestCommonType(array_map(static fn (Emitted $v): Type => $v->type, $values));
             foreach ($values as $i => $value) {
-                $elements[] = $best === null ? $value->code : $this->converted($value, $best, $e->elements[$i])->code;
+                $elements[] = $best === null ? $this->copied($value)->code : $this->converted($value, $best, $e->elements[$i])->code;
             }
 
             return Emitted::value('[' . implode(', ', $elements) . ']', Type::array($best ?? $values[0]->type));
         }
         foreach ($e->elements as $element) {
-            $value = $elementType !== null ? $this->convert($element, $elementType) : $this->expr($element);
+            $value = $elementType !== null ? $this->convert($element, $elementType) : $this->copied($this->expr($element));
             $elementType ??= $value->type;
             $elements[] = $value->code;
         }
@@ -1979,7 +2015,7 @@ trait EmitsExpressions
         $elementType = $expected !== null ? $this->elementTypeOf($expected) : null;
         $elements = [];
         foreach ($e->elements as $element) {
-            $value = $this->expr($element, $elementType);
+            $value = $this->copied($this->expr($element, $elementType));
             $elementType ??= $value->type;
             $elements[] = $value->code;
         }
@@ -2103,7 +2139,13 @@ trait EmitsExpressions
                     $this->w->indent(); // the body goes inside Task::async(function () { ... })
                 }
                 try {
-                    $this->inFunction($function, function () use ($e): void {
+                    $this->inFunction($function, function () use ($e, $paramTypes): void {
+                        foreach ($e->params as $i => $param) {
+                            // A struct parameter is the lambda's own copy (the caller may be a list's ForEach).
+                            if ($param->modifier === null && $this->isMutableStruct($paramTypes[$i])) {
+                                $this->w->line("\${$param->name} = " . $this->copied(Emitted::value('$' . $param->name, $paramTypes[$i]))->code . ';');
+                            }
+                        }
                         $this->statements($e->body->statements);
                     });
                     if ($this->flow->isReachable() && $expectedReturn !== null && !$expectedReturn->isUnknown() && $expectedReturn->kind !== 'void') {
@@ -2122,7 +2164,7 @@ trait EmitsExpressions
                 $code = 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n" . $body . "\n}";
                 $returnType = $expectedReturn ?? Type::mixed();
             } else {
-                $value = $this->inFunction($function, fn (): Emitted => $this->expr($e->body, $expectedReturn));
+                $value = $this->inFunction($function, fn (): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : $value->type;
                 $byReference = in_array(true, $context->captures, true);
                 $valueCode = $e->isAsync ? $task . '::async(' . ($static ? 'static ' : '') . 'fn () => ' . $value->code . ')' : $value->code;

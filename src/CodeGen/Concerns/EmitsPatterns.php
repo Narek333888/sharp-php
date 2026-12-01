@@ -78,7 +78,7 @@ trait EmitsPatterns
                 return Emitted::value('true', Type::bool());
 
             case 'var':
-                $s = $subject();
+                $s = $this->copied($subject());
                 $this->scope->declare((string) $p->designation, $s->type);
 
                 return Emitted::value("((\${$p->designation} = {$s->code}) || true)", Type::bool());
@@ -172,8 +172,10 @@ trait EmitsPatterns
         $wrapped = $this->wrap($subject, Prec::ATOM);
         if ($designation !== null && $designation !== '_') {
             $this->scope->declare($designation, $type->withNullable(false));
-            $operand = "\$$designation = {$subject->code}";
-            $wrapped = "(\$$designation = {$subject->code})";
+            // o is Point p: p is a copy of the struct in o.
+            $source = $this->isMutableStruct($type->withNullable(false)) ? $this->runtime('Op') . "::unboxed({$subject->code})" : $subject->code;
+            $operand = "\$$designation = $source";
+            $wrapped = "(\$$designation = $source)";
         }
 
         return match ($type->kind) {
@@ -210,7 +212,7 @@ trait EmitsPatterns
     /**
      * A switch expression as PHP's match: with only constant patterns and discards, `match ($x) { 1 => 'one',
      * default => '?' }`; otherwise `match (true)` with each arm's pattern condition and when clause, a subject that is
-     * not simple evaluated once as an arrow function's parameter: `(fn ($t) => match (true) { ... })(subject)`. The
+     * not simple evaluated once into a temporary: `[$t = subject, match (true) { ... }][1]`. The
      * type is the arms' types unified; arms that throw do not count.
      */
     private function switchExpr(SwitchExpr $e, ?Type $expected): Emitted
@@ -262,7 +264,8 @@ trait EmitsPatterns
             return Emitted::value("match ({$subject->code})" . $body, $type);
         }
         if ($iife !== null) {
-            return Emitted::value("(fn ($iife) => match (true)$body)({$original->code})", $type);
+            // Not in a closure: an arm may assign the variables around it (1 => total += i).
+            return Emitted::value("[$iife = {$original->code}, match (true)$body][1]", $type);
         }
 
         return Emitted::value('match (true)' . $body, $type);

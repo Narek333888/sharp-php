@@ -69,7 +69,58 @@ trait ChecksTypes
             return Emitted::value($this->runtime('System\\String_') . '::chars(' . $value->code . ')', Type::array(Type::char())->withNullable($value->type->nullable));
         }
 
-        return $value;
+        return $this->copied($value);
+    }
+
+    /**
+     * A value that is stored, passed or returned: a struct is copied, as C# does, so that changing the copy leaves
+     * the original alone. Not needed for a struct that was just made, nor for one that cannot change.
+     */
+    private function copied(Emitted $value): Emitted
+    {
+        if (!$this->isMutableStruct($value->type) || preg_match('/^\(?(?:new|clone)\b|^[\\\\\w]*Op::(?:copy|defaultStruct)\(/', $value->code) === 1) {
+            return $value;
+        }
+
+        return $value->type->nullable
+            ? Emitted::value($this->runtime('Op') . "::copy({$value->code})", $value->type)
+            : new Emitted('clone ' . $this->wrap($value, \SharpPhp\CodeGen\Prec::ATOM), $value->type, \SharpPhp\CodeGen\Prec::UNARY);
+    }
+
+    /** A struct of the project with something that can be assigned: a field, a settable property, or such a struct inside. */
+    private function isMutableStruct(Type $type): bool
+    {
+        $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
+        if ($symbol === null || !$symbol->isStruct || $symbol->external) {
+            return false;
+        }
+        if (!isset($this->mutableStructs[$symbol->fqn])) {
+            $this->mutableStructs[$symbol->fqn] = false; // a struct cannot contain itself
+            foreach ($symbol->members as $member) {
+                $mutable = ($member->kind === 'field' && !$member->isReadonly)
+                    || ($member->kind === 'property' && $member->isAutoProperty && $member->setter !== null && $member->setter !== 'init');
+                if (!$member->isStatic && ($mutable || ($member->isValue() && $this->isMutableStruct($member->type)))) {
+                    $this->mutableStructs[$symbol->fqn] = true;
+                    break;
+                }
+            }
+        }
+
+        return $this->mutableStructs[$symbol->fqn];
+    }
+
+    /**
+     * Whether an expression of a struct type is a variable (a local, a field, an array element, this), which can be
+     * changed in place; what a property, an indexer or a method returns is a copy.
+     */
+    private function isStructVariable(\SharpPhp\Syntax\Expr $e, Emitted $value): bool
+    {
+        return match (true) {
+            $e instanceof \SharpPhp\Syntax\ThisExpr, $e instanceof \SharpPhp\Syntax\BaseExpr, $e instanceof \SharpPhp\CodeGen\EmittedExpr => true,
+            $e instanceof \SharpPhp\Syntax\NameExpr, $e instanceof \SharpPhp\Syntax\MemberAccessExpr => $value->local !== null || $value->member === null || $value->member->kind === 'field',
+            $e instanceof \SharpPhp\Syntax\ElementAccessExpr => $this->elementReceiver?->kind === 'array',
+            default => false,
+        };
     }
 
     /**

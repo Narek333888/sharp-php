@@ -69,6 +69,15 @@ final class Emitter
     /** @var list<string> */
     private array $staticInitCalls = [];
 
+    /** @var array<string, bool> struct => whether it can change (see isMutableStruct()) */
+    private array $mutableStructs = [];
+
+    /** The receiver of the member access emitted last (struct members are only assigned through a variable). */
+    private ?Emitted $memberReceiver = null;
+
+    /** The type indexed by the element access emitted last. */
+    private ?Type $elementReceiver = null;
+
     /** @var array<string, int>|null the members of the enum being emitted that have a value already */
     private ?array $enumValues = null;
 

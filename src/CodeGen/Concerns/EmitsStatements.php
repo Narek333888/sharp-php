@@ -153,7 +153,7 @@ trait EmitsStatements
             }
 
             try {
-                $value = $declared !== null ? $this->convert($declarator->init, $declared) : $this->expr($declarator->init);
+                $value = $declared !== null ? $this->convert($declarator->init, $declared) : $this->copied($this->expr($declarator->init));
             } catch (\SharpPhp\Compiler\CompileError $e) {
                 // Analysis mode goes on after the error: later uses of the variable still resolve.
                 if ($this->model !== null && !$this->scope->declaresLocally($declarator->name)) {
@@ -343,7 +343,7 @@ trait EmitsStatements
                     if ($declarator->init === null) {
                         throw $this->error('SP0818', 'Variables declared in a for statement must be initialized', $declarator);
                     }
-                    $value = $declared !== null ? $this->convert($declarator->init, $declared) : $this->expr($declarator->init);
+                    $value = $declared !== null ? $this->convert($declarator->init, $declared) : $this->copied($this->expr($declarator->init));
                     $this->declareLocal($declarator->name, $declared ?? $value->type, $declarator);
                     $init[] = '$' . $declarator->name . ' = ' . $value->code;
                 }
@@ -405,11 +405,14 @@ trait EmitsStatements
             // foreach (int x in doubles): each element is cast to the declared type.
             if ($s->deconstruction === [] && $s->type !== null) {
                 $element = $this->castValue(Emitted::value($target, $elementType), $this->resolveType($s->type), $s->type);
-                if ($element->code !== $target) {
-                    $this->w->indent();
-                    $this->w->line("$target = {$element->code};");
-                    $this->w->outdent();
-                }
+            } else {
+                $element = Emitted::value($target, $elementType);
+            }
+            $element = $s->deconstruction === [] ? $this->copied($element) : $element;
+            if ($element->code !== $target) {
+                $this->w->indent();
+                $this->w->line("$target = {$element->code};");
+                $this->w->outdent();
             }
             $empty = $this->flow->save(); // the collection may be empty
             $jumps = $this->loopBody($s->body);
@@ -619,7 +622,7 @@ trait EmitsStatements
 
             return;
         }
-        $this->w->line('yield ' . $this->expr($s->value)->code . ';');
+        $this->w->line('yield ' . $this->copied($this->expr($s->value))->code . ';');
     }
 
     /**

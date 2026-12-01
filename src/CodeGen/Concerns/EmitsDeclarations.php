@@ -98,6 +98,9 @@ trait EmitsDeclarations
         if ($this->recordSerializesItself($symbol)) {
             $implements[] = '\\JsonSerializable';
         }
+        if ($symbol->isStruct) {
+            $implements[] = $this->runtime('ValueType');
+        }
         if ($implements !== []) {
             $header .= ' implements ' . implode(', ', $implements);
         }
@@ -181,6 +184,9 @@ trait EmitsDeclarations
         }
         // Records and structs are equal when their fields are (C#'s record equality and ValueType.Equals),
         // with a hash code to match, so that they work as Dictionary keys and HashSet items.
+        if ($symbol->isStruct) {
+            $this->emitStructClone($symbol);
+        }
         if (($symbol->isRecord || $symbol->isStruct) && !isset($symbol->members['Equals'])) {
             $this->w->blank();
             $this->emitObjectMember('Equals', 'return $other instanceof self && $other::class === static::class && ' . $this->runtime('Op') . '::fieldsEqual($this, $other);');
@@ -225,6 +231,26 @@ trait EmitsDeclarations
 
         $this->w->outdent();
         $this->w->line('}');
+    }
+
+    /** A copy of a struct copies the structs in its fields too. */
+    private function emitStructClone(TypeSymbol $symbol): void
+    {
+        $lines = [];
+        foreach ($symbol->members as $member) {
+            $stored = $member->kind === 'field' || ($member->kind === 'property' && $member->isAutoProperty);
+            if ($stored && !$member->isStatic && $this->isMutableStruct($member->type)) {
+                $lines[] = $member->type->nullable
+                    ? "    \$this->{$member->name} = " . $this->runtime('Op') . "::copy(\$this->{$member->name});"
+                    : "    \$this->{$member->name} = clone \$this->{$member->name};";
+            }
+        }
+        if ($lines !== []) {
+            $this->w->blank();
+            foreach (['public function __clone(): void', '{', ...$lines, '}'] as $line) {
+                $this->w->line($line);
+            }
+        }
     }
 
     /**
@@ -356,7 +382,8 @@ trait EmitsDeclarations
      */
     private function storageFor(Type $type, ?Expr $init, bool $readonly, bool $static, string $instanceTarget, string $staticTarget, array &$instanceInits, array &$staticInits, int $line): array
     {
-        $phpType = (string) $this->typeDecl($type);
+        // string Name = "x"; may be assigned null later.
+        $phpType = (string) ($readonly ? $this->typeDecl($type) : $this->signatureTypeDecl($type));
 
         if ($init !== null) {
             if (!$readonly && $this->isConstantExpression($init)) {
@@ -376,6 +403,16 @@ trait EmitsDeclarations
         }
 
         if ($readonly) {
+            return [$phpType, null];
+        }
+        if (!$type->nullable && $this->symbolForType($type)?->isStruct === true) {
+            // A field of a struct type holds the struct's default value, never null.
+            if ($static) {
+                $staticInits[] = [$staticTarget, new DefaultExpr(null), $type, $line];
+            } else {
+                $instanceInits[] = [$instanceTarget, new DefaultExpr(null), $type, $line];
+            }
+
             return [$phpType, null];
         }
 

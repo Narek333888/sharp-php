@@ -130,7 +130,7 @@ final class Rect extends Shape
 
     public private(set) float $H = 0.0;
 
-    public string $Label = 'rect';
+    public ?string $Label = 'rect';
 
     public float $Area {
         get => $this->W * $this->H;
@@ -154,7 +154,7 @@ PHP, $code);
     public function testFieldInitializersMoveIntoTheConstructor(): void
     {
         $code = $this->compile("using System.Collections.Generic;\nclass Bag\n{\n    private List<string> items = new List<string>();\n    private int size = 3;\n}");
-        $this->assertStringContainsString("private List_ \$items;", $code);
+        $this->assertStringContainsString("private ?List_ \$items;", $code);
         $this->assertStringContainsString("private int \$size = 3;", $code);
         $this->assertStringContainsString("public function __construct()\n    {\n        \$this->items = new List_(of: 'string');\n    }", $code);
     }
