@@ -104,6 +104,15 @@ final class MemberSymbol
      */
     public ?Type $phpArrayOf = null;
 
+    /** Declared required: an object initializer must set it, unless the constructor does ([SetsRequiredMembers]). */
+    public bool $isRequired = false;
+
+    /** The text of [Obsolete("text", true)]: using it is an error (CS0619). */
+    public ?string $obsolete = null;
+
+    /** @var list<\SharpPhp\Syntax\AttributeNode> */
+    public array $attributes = [];
+
     /** A field-like event: outside its class only += and -= may be applied to it (CS0070). */
     public bool $isEvent = false;
 

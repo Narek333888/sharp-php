@@ -359,6 +359,21 @@ final class SymbolTable
         return null;
     }
 
+    /** @return list<MemberSymbol> the members declared required, of the class and its bases */
+    public function requiredMembers(TypeSymbol $symbol): array
+    {
+        $members = [];
+        for ($type = $symbol; $type !== null && !$type->external; $type = $type->baseClass !== null ? $this->find($type->baseClass) : null) {
+            foreach ($type->members as $member) {
+                if ($member->isRequired) {
+                    $members[$member->name] ??= $member;
+                }
+            }
+        }
+
+        return array_values($members);
+    }
+
     public function isThrowable(string $fqn): bool
     {
         return $this->isSubtypeOf($fqn, 'Throwable');

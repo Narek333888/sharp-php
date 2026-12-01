@@ -149,7 +149,7 @@ final class JsonSerializer
                 }
 
                 return $object;
-            case $value instanceof \JsonSerializable && !$value instanceof \Traversable:
+            case $value instanceof \JsonSerializable && !$value instanceof \Traversable && !Json::isDescribed($value):
                 return self::toJson($value->jsonSerialize(), $naming, $depth);
             case is_array($value) && !array_is_list($value):
                 $object = new \stdClass();
@@ -183,8 +183,22 @@ final class JsonSerializer
     private static function objectToJson(object $value, ?string $naming, int $depth): \stdClass
     {
         $object = new \stdClass();
-        foreach (get_object_vars(Json::properties($value)) as $name => $item) {
-            $object->{JsonNamingPolicy::apply($naming, $name)} = self::toJson($item, $naming, $depth);
+        $names = Json::names($value);
+        $ignored = Json::ignored($value);
+        $members = get_object_vars(Json::properties($value, named: false));
+        $const = $value::class . '::SHARP_JSON_FIELDS';
+        /** @var list<string> $fields */
+        $fields = defined($const) ? constant($const) : [];
+        foreach ($fields as $field) {
+            $item = $members[$field] ?? null;
+            unset($members[$field]);
+            $members[$field] = $item;
+        }
+        foreach ($members as $name => $item) {
+            if (in_array($name, $ignored, true)) {
+                continue;
+            }
+            $object->{$names[$name] ?? JsonNamingPolicy::apply($naming, $name)} = self::toJson($item, $naming, $depth);
         }
 
         return $object;

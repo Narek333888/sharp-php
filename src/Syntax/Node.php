@@ -15,6 +15,21 @@ abstract class Node
     /** The documentation comment (/// <summary>) of a declaration. */
     public ?string $doc = null;
 
+    /** @var list<AttributeNode> the attributes of a declaration: [Obsolete] */
+    public array $attributes = [];
+
+    /** Whether a declaration has the attribute. */
+    public function attribute(string $name, ?string $target = null): ?AttributeNode
+    {
+        foreach ($this->attributes as $attribute) {
+            if ($attribute->is($name) && ($attribute->target === null || $attribute->target === $target)) {
+                return $attribute;
+            }
+        }
+
+        return null;
+    }
+
     /** Where a declaration's name is, when the declaration starts before it (its modifiers, its type). */
     public int $nameLine = 0;
     public int $nameColumn = 0;
@@ -32,6 +47,7 @@ abstract class Node
         $this->nameLine = $node->nameLine;
         $this->nameColumn = $node->nameColumn;
         $this->doc = $node->doc;
+        $this->attributes = $node->attributes;
 
         return $this;
     }

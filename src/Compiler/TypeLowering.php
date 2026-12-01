@@ -185,6 +185,7 @@ final class TypeLowering
         usort($baseTypes, static fn ($a, $b): int => (preg_match('/(^|\.)I[A-Z]/', $a->name) === 1 ? 1 : 0) <=> (preg_match('/(^|\.)I[A-Z]/', $b->name) === 1 ? 1 : 0));
         $type = (new TypeDecl($first->kind, $first->name, $modifiers, $first->typeParams, $baseTypes, $members, $recordParams, $first->enumMembers, $constraints, $first->variance, $baseArgs))->at($first)->copyNameOf($first);
         $type->doc = $doc;
+        $type->attributes = array_merge(...array_map(static fn (array $p): array => $p[2]->attributes, $parts));
         $type->container = $first->container;
         [$type->isFlags, $type->isRecordStruct] = [$first->isFlags, $first->isRecordStruct];
         $type->outerTypeParams = $first->outerTypeParams;

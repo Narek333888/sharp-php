@@ -59,6 +59,37 @@ final class Type
     }
 
     /**
+     * type.GetCustomAttributes(inherit), type.GetCustomAttributes(attributeType, inherit): its attributes.
+     *
+     * @return Array_<Attribute>
+     * @sharp-return Attribute[]
+     */
+    public function getCustomAttributes(self|bool $attributeType = true, bool $inherit = true): Array_
+    {
+        return Attribute::getCustomAttributes($this, $attributeType instanceof self ? $attributeType : null);
+    }
+
+    /**
+     * type.GetCustomAttribute<MyAttribute>(): the attribute of that type, or null.
+     *
+     * @sharp-template T
+     * @sharp-reified T $attributeClass
+     * @sharp-return T
+     */
+    public function getCustomAttribute(self|string|null $attributeType = null, ?string $attributeClass = null): ?Attribute
+    {
+        $type = $attributeType instanceof self ? $attributeType : self::ofClass((string) ($attributeType ?? $attributeClass));
+
+        return Attribute::getCustomAttribute($this, $type);
+    }
+
+    /** Whether the type has the attribute. */
+    public function isDefined(self $attributeType, bool $inherit = true): bool
+    {
+        return Attribute::isDefined($this, $attributeType);
+    }
+
+    /**
      * The name PHP code knows the type by: its PHP class (App\\Models\\Comment), else the .NET name.
      *
      * @internal the compiler passes it where PHP code takes a class name (Laravel's hasMany(...))

@@ -15,6 +15,7 @@ use SharpPhp\Syntax\Argument;
 use SharpPhp\Syntax\ArrayCreationExpr;
 use SharpPhp\Syntax\AsExpr;
 use SharpPhp\Syntax\AssignExpr;
+use SharpPhp\Syntax\AttributeNode;
 use SharpPhp\Syntax\AwaitExpr;
 use SharpPhp\Syntax\BaseExpr;
 use SharpPhp\Syntax\BinaryExpr;
@@ -164,6 +165,10 @@ final class Parser
         $topLevelFunctions = [];
 
         while (!$this->atEnd()) {
+            if ($this->check('[') && $this->peek(1)->isIdentifier() && in_array($this->peek(1)->text(), ['assembly', 'module'], true) && $this->peek(2)->is(':')) {
+                $this->skipBalanced();
+                continue;
+            }
             if ($this->check('namespace')) {
                 $nsToken = $this->advance();
                 $name = $this->parseQualifiedName();
@@ -466,20 +471,47 @@ final class Parser
         return $modifiers;
     }
 
-    /** Whether the attributes at the current token include [$name]. */
-    private function hasAttribute(string $name): bool
+    /**
+     * [Obsolete("text"), Table(Name = "users")] [property: JsonIgnore]
+     *
+     * @return list<AttributeNode>
+     */
+    private function parseAttributes(): array
     {
-        for ($i = 0; $this->peek($i)->is('['); ) {
-            $end = $this->skipBalancedFrom($i);
-            for ($j = $i + 1; $j < $end; $j++) {
-                if (($this->peek($j)->isIdentifier($name) || $this->peek($j)->isIdentifier($name . 'Attribute')) && ($this->peek($j - 1)->is('[') || $this->peek($j - 1)->is(',') || $this->peek($j - 1)->is('.'))) {
-                    return true;
+        $attributes = [];
+        while ($this->check('[')) {
+            $this->advance();
+            $target = null;
+            if ($this->peek(1)->is(':')) {
+                $target = $this->advance()->text();
+                $this->advance();
+            }
+            while (!$this->check(']')) {
+                $token = $this->current();
+                $name = $this->parseType();
+                $args = [];
+                $properties = [];
+                foreach ($this->check('(') ? $this->parseArgumentList() : [] as $argument) {
+                    if ($argument->value instanceof AssignExpr && $argument->value->operator === '=' && $argument->value->target instanceof NameExpr) {
+                        $properties[$argument->value->target->name] = $argument->value->value;
+                    } else {
+                        $args[] = $argument;
+                    }
+                }
+                $attributes[] = (new AttributeNode($name, $args, $properties, $target))->at($token);
+                if (!$this->accept(',')) {
+                    break;
                 }
             }
-            $i = $end;
+            $this->expect(']');
         }
 
-        return false;
+        return $attributes;
+    }
+
+    private function skipBalanced(): void
+    {
+        $this->pos += $this->skipBalancedFrom(0);
     }
 
     private function skipAttributes(): void
@@ -595,8 +627,7 @@ final class Parser
     private function parseTypeDecl(): TypeDecl
     {
         $doc = $this->current()->doc;
-        $isFlags = $this->hasAttribute('Flags');
-        $this->skipAttributes();
+        $attributes = $this->parseAttributes();
         $start = $this->current();
         $start->doc ??= $doc;
         $modifiers = $this->parseModifiers();
@@ -673,8 +704,9 @@ final class Parser
 
         $type = (new TypeDecl($kind, $name, $modifiers, $typeParams, $baseTypes, $members, $recordParams, $enumMembers, $constraints, $variance, $kind === 'record' ? $baseArgs : null))->at($start)->named($nameToken);
         $type->doc = $start->doc;
+        $type->attributes = $attributes;
         $type->nested = $nested;
-        $type->isFlags = $isFlags && $kind === 'enum';
+        $type->isFlags = $type->attribute('Flags') !== null && $kind === 'enum';
         $type->isRecordStruct = $isRecordStruct;
 
         return $type;
@@ -754,11 +786,12 @@ final class Parser
         $members = [];
         while (!$this->check('}')) {
             $memberDoc = $this->current()->doc;
-            $this->skipAttributes();
+            $attributes = $this->parseAttributes();
             $token = $this->expectIdentifier('enum member name');
             $value = $this->accept('=') ? $this->parseExpression() : null;
             $member = (new EnumMember($token->text(), $value))->at($token);
             $member->doc = $memberDoc;
+            $member->attributes = $attributes;
             $members[] = $member;
             if (!$this->accept(',')) {
                 break;
@@ -1119,7 +1152,17 @@ final class Parser
     {
         $doc = $this->current()->doc;
         $hoisted = count($this->hoistedTypes);
+        $first = $this->pos;
+        $attributes = $this->parseAttributes();
+        $this->pos = $first;
         $member = $this->parseMemberDeclaration($typeName, $typeKind);
+        if ($attributes !== [] && $member instanceof ExtensionBlock) {
+            foreach ($member->members as $lowered) {
+                $lowered->attributes = $attributes;
+            }
+        } elseif ($attributes !== []) {
+            $member->attributes = $attributes;
+        }
         if ($doc !== null) {
             $member->doc ??= $doc;
             if ($member instanceof ExtensionBlock) {
@@ -1369,8 +1412,8 @@ final class Parser
         $this->expect($open);
         $params = [];
         while (!$this->check($close)) {
-            $callerInfo = $this->callerInfoAttribute();
-            $this->skipAttributes();
+            $attributes = $this->parseAttributes();
+            $callerInfo = $this->callerInfoAttribute($attributes);
             $start = $this->current();
             $modifier = null;
             // "this" marks the receiver of an extension method; the Declarator checks where it may be.
@@ -1380,7 +1423,9 @@ final class Parser
             $type = $this->parseType();
             $name = $this->expectIdentifier('parameter name');
             $default = $this->accept('=') ? $this->parseExpression() : null;
-            $params[] = (new Parameter($name->text(), $type, $default, $modifier, $callerInfo))->at($start)->named($name);
+            $param = (new Parameter($name->text(), $type, $default, $modifier, $callerInfo))->at($start)->named($name);
+            $param->attributes = $attributes;
+            $params[] = $param;
             if (!$this->accept(',')) {
                 break;
             }
@@ -1391,29 +1436,22 @@ final class Parser
     }
 
     /**
-     * [CallerMemberName] and the other caller-info attributes before a parameter (the attributes are
-     * skipped after): see Parameter::$callerInfo.
+     * [CallerMemberName] and the other caller-info attributes of a parameter: see Parameter::$callerInfo.
      *
+     * @param list<AttributeNode> $attributes
      * @return array{0: string, 1: ?string}|null
      */
-    private function callerInfoAttribute(): ?array
+    private function callerInfoAttribute(array $attributes): ?array
     {
-        $found = null;
-        for ($i = 0; $this->peek($i)->is('['); ) {
-            $end = $this->skipBalancedFrom($i);
-            for ($j = $i + 1; $j < $end - 1; $j++) {
-                $token = $this->peek($j);
-                $name = preg_replace('/Attribute$/', '', $token->text()) ?? '';
-                if ($token->isIdentifier() && in_array($name, ['CallerMemberName', 'CallerLineNumber', 'CallerFilePath', 'CallerArgumentExpression'], true)) {
-                    $literal = $this->peek($j + 2)->value;
-                    $argument = $this->peek($j + 1)->is('(') && $this->peek($j + 2)->type === TokenType::String && is_string($literal) ? $literal : null;
-                    $found = [substr($name, 6), $argument];
+        foreach ($attributes as $attribute) {
+            foreach (['MemberName', 'LineNumber', 'FilePath', 'ArgumentExpression'] as $kind) {
+                if ($attribute->is("Caller$kind")) {
+                    return [$kind, $attribute->text()];
                 }
             }
-            $i = $end;
         }
 
-        return $found;
+        return null;
     }
 
     private function parseVariableInitializer(): Expr

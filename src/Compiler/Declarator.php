@@ -36,6 +36,12 @@ final class Declarator
     /** The program reads JSON: classes list the types of their members. */
     public bool $usesDeserialize = false;
 
+    /** @var array<string, array<string, \SharpPhp\Syntax\Expr>> */
+    private array $usages = [];
+
+    /** The program may write JSON. */
+    public bool $usesJson = false;
+
     /** @var list<\SharpPhp\Syntax\UsingDirective> global using X; of any file */
     private array $globalUsings = [];
 
@@ -78,6 +84,7 @@ final class Declarator
     {
         foreach ($units as $unit) {
             $this->usesDeserialize = $this->usesDeserialize || str_contains($unit->file->text, 'Deserialize');
+            $this->usesJson = $this->usesJson || preg_match('/Json|Results|WebApp/', $unit->file->text) === 1;
         }
         foreach ($units as $unit) {
             foreach ($unit->usings as $using) {
@@ -118,6 +125,7 @@ final class Declarator
                 $symbol->isPrivate = $decl->container !== null && self::visibility($decl->modifiers) === 'private';
                 $symbol->location = [$unit->file->path, $decl->nameLine ?: $decl->line, $decl->nameColumn ?: $decl->column];
                 $symbol->doc = $decl->doc;
+                $this->usages[$symbol->fqn] = $decl->attribute('AttributeUsage')->properties ?? [];
                 if ($decl->kind === 'delegate') {
                     // Resolved where it is used (TypeResolver), maybe before phase 2 reaches it.
                     $symbol->delegateDecl = $decl;
@@ -517,6 +525,7 @@ final class Declarator
             $property->isAutoProperty = true;
             $description = $recordDoc?->params[$param->name] ?? '';
             $property->doc = $description !== '' ? $description : null;
+            $property->attributes = array_values(array_filter($param->attributes, static fn ($a): bool => $a->target === 'property'));
             $this->add($symbol, $property, $file, $param);
             $symbol->hasConstructor = true;
             $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
@@ -545,6 +554,8 @@ final class Declarator
                         visibility: self::visibility($member->modifiers, $defaultVisibility),
                     );
                     $field->doc = $member->doc;
+                    $this->useAttributes($field, $member);
+                    $field->isRequired = in_array('required', $member->modifiers, true);
                     $field->isReadonly = in_array('readonly', $member->modifiers, true);
                     $field->isEvent = in_array('event', $member->modifiers, true);
                     if ($field->isEvent && $type->kind !== 'closure') {
@@ -567,6 +578,7 @@ final class Declarator
                 $event->isEvent = true;
                 $event->hasEventAccessors = true;
                 $event->doc = $member->doc;
+                $this->useAttributes($event, $member);
                 $this->add($symbol, $event, $file, $member);
             } elseif ($member instanceof PropertyDecl) {
                 $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
@@ -579,6 +591,15 @@ final class Declarator
                     visibility: self::visibility($member->modifiers, $defaultVisibility),
                 );
                 $property->doc = $member->doc;
+                $this->useAttributes($property, $member);
+                $property->isRequired = in_array('required', $member->modifiers, true);
+                $setter = array_filter($member->accessors, static fn ($a): bool => $a->kind !== 'get');
+                if ($property->isRequired && $setter === []) {
+                    throw $this->error('SP9034', "Required member '{$decl->name}.{$member->name}' must be settable.", $file, $member);
+                }
+                if ($property->isRequired && (self::visibility($member->modifiers) !== 'public' || self::visibility(reset($setter)->modifiers, 'public') !== 'public')) {
+                    throw $this->error('SP9032', "Required member '{$decl->name}.{$member->name}' cannot be less visible or have a setter less visible than the containing type '{$decl->name}'.", $file, $member);
+                }
                 $this->propertiesByDecl[spl_object_id($member)] = $property;
                 if ($decl->kind === 'interface' && ($member->exprBody !== null || array_filter($member->accessors, static fn (\SharpPhp\Syntax\Accessor $a): bool => $a->body !== null || $a->exprBody !== null) !== [])) {
                     $property->default = $member;
@@ -627,6 +648,7 @@ final class Declarator
                     $constructor = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $this->parameterSymbols($member, $ctx, $typeParams), [], self::visibility($member->modifiers));
                     $constructor->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
                     $constructor->doc = $member->doc ?? ($member->line === $decl->line && $member->column === $decl->column ? $decl->doc : null);
+                    $this->useAttributes($constructor, $member);
                     $this->membersByDecl[spl_object_id($member)] = $constructor;
                     foreach ($symbol->constructors as $other) {
                         if ($this->signatures->of($other) === $this->signatures->of($constructor)) {
@@ -664,6 +686,7 @@ final class Declarator
                     self::visibility($member->modifiers, $defaultVisibility),
                 );
                 $method->doc = $member->doc;
+                $this->useAttributes($method, $member);
                 $method->returnsRef = $member->returnsRef;
                 $method->isAbstract = in_array('abstract', $member->modifiers, true);
                 $method->isInternal = self::isInternal($member->modifiers);
@@ -1214,6 +1237,29 @@ final class Declarator
         }
 
         return false;
+    }
+
+    /** @return array<string, bool> what [AttributeUsage(..., AllowMultiple = true)] of an attribute class says */
+    public function attributeUsage(TypeSymbol $symbol): array
+    {
+        $usage = [];
+        for ($type = $symbol; $type !== null && !$type->external; $type = $type->baseClass !== null ? $this->symbols->find($type->baseClass) : null) {
+            foreach ($this->usages[$type->fqn] ?? [] as $name => $value) {
+                $usage[$name] ??= $value instanceof \SharpPhp\Syntax\LiteralExpr && $value->value === true;
+            }
+        }
+
+        return $usage;
+    }
+
+    private function useAttributes(MemberSymbol $symbol, Node $member): void
+    {
+        $symbol->attributes = $member->attributes;
+        $obsolete = $member->attribute('Obsolete');
+        $isError = ($obsolete->args[1] ?? null)?->value;
+        if ($obsolete !== null && $isError instanceof \SharpPhp\Syntax\LiteralExpr && $isError->value === true) {
+            $symbol->obsolete = $obsolete->text() ?? '';
+        }
     }
 
     /** @param list<string> $modifiers internal or protected internal, not public */

@@ -2116,6 +2116,22 @@ trait EmitsExpressions
         return $this->initialized($created, $type, $symbol, $e->initializer);
     }
 
+    /** CS9035: a member declared required that neither the object initializer nor the constructor sets. */
+    private function requireMembers(\SharpPhp\Semantics\TypeSymbol $symbol, ?MemberSymbol $constructor, NewExpr $e): void
+    {
+        foreach ($constructor->attributes ?? [] as $attribute) {
+            if ($attribute->is('SetsRequiredMembers')) {
+                return;
+            }
+        }
+        $set = array_map(static fn (InitializerItem $item): ?string => $item->kind === 'member' && $item->nested === null ? $item->name : null, $e->initializer->items ?? []);
+        foreach ($this->symbols->requiredMembers($symbol) as $member) {
+            if (!in_array($member->name, $set, true)) {
+                throw $this->error('SP9035', "Required member '{$member->owner->csharpName()}.{$member->name}' must be set in the object initializer or attribute constructor.", $e);
+            }
+        }
+    }
+
     private function newExpr(NewExpr $e, ?Type $expected): Emitted
     {
         // new string('-', 5), new string(chars): C#'s string constructors.
@@ -2186,6 +2202,7 @@ trait EmitsExpressions
         }
         if ($symbol->isStruct && $e->args === [] && $ctorParams !== null && $ctorParams !== [] && !$ctorParams[0]->optional) {
             // A struct always has new P(): every field at its default, whatever constructors it declares.
+            $this->requireMembers($symbol, null, $e);
             $default = $this->defaultValue($type->withNullable(false));
 
             return ($e->initializer->items ?? []) === [] || $e->initializer === null
@@ -2196,6 +2213,7 @@ trait EmitsExpressions
             $name = $symbol->csharpName();
             $this->checkArguments($e->args, $ctorParams, $name, $this->signature("$name.{$symbol->shortName()}", $ctorParams), $e, constructor: true, runtime: self::isRuntimeLibrary($symbol));
         }
+        $this->requireMembers($symbol, $overload[0] ?? $symbol->constructors[0] ?? null, $e);
         [$args] = $this->arguments($e->args, $ctorParams ?? [], $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
         if ($overload !== null) {
             $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";

@@ -168,12 +168,20 @@ final class JsonReader
         foreach ($this->parameters($class) as $parameter) {
             $taken[strtolower($parameter->getName())] = true;
         }
+        /** @var array<string, string> $names */
+        $names = defined("$class::SHARP_JSON_NAMES") ? constant("$class::SHARP_JSON_NAMES") : [];
         $read = [];
         foreach (get_object_vars($value) as $key => $item) {
-            $member = $this->member((string) $key, $types);
+            $member = $this->member((string) $key, $types, $names);
             if ($member !== null && (!$fixed[$member] || isset($taken[strtolower($member)]))) {
                 $read[$member] = $this->read($item, $types[$member], "$path.$key");
             }
+        }
+        /** @var list<string> $required */
+        $required = defined("$class::SHARP_JSON_REQUIRED") ? constant("$class::SHARP_JSON_REQUIRED") : [];
+        $missing = array_diff($required, array_keys($read));
+        if ($missing !== []) {
+            throw new JsonException("JSON deserialization for type '" . TypeName::ofClass($class) . "' was missing required properties including: '" . implode("', '", array_map(fn (string $m): string => $names[$m] ?? JsonNamingPolicy::apply($this->options->PropertyNamingPolicy, $m), $missing)) . "'.");
         }
         $reflection = new \ReflectionClass($class);
         $arguments = [];
@@ -213,11 +221,14 @@ final class JsonReader
         return array_values(array_filter($parameters, static fn (\ReflectionParameter $p): bool => !$p->isVariadic()));
     }
 
-    /** @param array<string, string> $types */
-    private function member(string $key, array $types): ?string
+    /**
+     * @param array<string, string> $types
+     * @param array<string, string> $names
+     */
+    private function member(string $key, array $types, array $names): ?string
     {
         foreach (array_keys($types) as $member) {
-            $name = JsonNamingPolicy::apply($this->options->PropertyNamingPolicy, $member);
+            $name = $names[$member] ?? JsonNamingPolicy::apply($this->options->PropertyNamingPolicy, $member);
             if ($name === $key || ($this->options->PropertyNameCaseInsensitive && mb_strtolower($name) === mb_strtolower($key))) {
                 return $member;
             }
