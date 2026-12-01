@@ -193,11 +193,8 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
     public function copyTo(?Array_ $array, int $arrayIndex = 0, ?int $count = null): void
     {
         $array ??= throw new ArgumentNullException('array');
-        foreach (['arrayIndex' => $arrayIndex, 'count' => $count ?? 0] as $name => $value) {
-            if ($value < 0) {
-                throw new ArgumentOutOfRangeException($name, $value, "$name ('$value') must be a non-negative value.");
-            }
-        }
+        Bounds::zeroOrMore($arrayIndex, 'arrayIndex');
+        Bounds::zeroOrMore($count ?? 0, 'count');
         Bounds::copyTo(array_slice($this->sequence(), 0, $count), $array, $arrayIndex);
     }
 

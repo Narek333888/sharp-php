@@ -24,6 +24,14 @@ final class Bounds
         }
     }
 
+    /** ArgumentOutOfRangeException for a negative number, as newer methods of .NET word it. */
+    public static function zeroOrMore(int $value, string $name): void
+    {
+        if ($value < 0) {
+            throw new ArgumentOutOfRangeException($name, $value, "$name ('$value') must be a non-negative value.");
+        }
+    }
+
     /** ArgumentOutOfRangeException unless 0 <= index < size. */
     public static function index(mixed $index, int $size, string $name = 'index'): void
     {

@@ -53,7 +53,8 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
     public function __construct(iterable|int|null $collection = [], private readonly ?string $of = null)
     {
         if (is_int($collection)) {
-            $this->capacity = self::notNegative($collection);
+            Bounds::zeroOrMore($collection, 'capacity');
+            $this->capacity = $collection;
 
             return;
         }
@@ -61,11 +62,6 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
             $this->push($item);
         }
         $this->capacity = count($this->items);
-    }
-
-    private static function notNegative(int $capacity): int
-    {
-        return $capacity >= 0 ? $capacity : throw new ArgumentOutOfRangeException('capacity', $capacity, "capacity ('$capacity') must be a non-negative value.");
     }
 
     /**
@@ -192,7 +188,8 @@ class Stack implements \IteratorAggregate, \Countable, \JsonSerializable
     /** Makes room for at least $capacity elements and returns the new capacity. */
     public function ensureCapacity(int $capacity): int
     {
-        if (self::notNegative($capacity) > $this->capacity) {
+        Bounds::zeroOrMore($capacity, 'capacity');
+        if ($capacity > $this->capacity) {
             $this->capacity = max($capacity, $this->capacity === 0 ? 4 : $this->capacity * 2);
         }
 

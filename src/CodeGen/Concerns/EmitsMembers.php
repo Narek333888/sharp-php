@@ -48,8 +48,8 @@ trait EmitsMembers
 
     /** The methods of ICollection<T> and IList<T> (the others are LINQ's). */
     private const COLLECTION_METHODS = [
-        'ICollection' => ['Add', 'Remove', 'Clear', 'Contains'],
-        'IList' => ['Add', 'Remove', 'Clear', 'Contains', 'IndexOf', 'Insert', 'RemoveAt'],
+        'ICollection' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo'],
+        'IList' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo', 'IndexOf', 'Insert', 'RemoveAt'],
     ];
 
     private const DYNAMIC_METHODS = [
@@ -645,6 +645,9 @@ trait EmitsMembers
             if ($name === 'Count' && ($t->isCollection('ICollection') || $t->isCollection('IReadOnlyCollection'))) {
                 return $this->nullSafe($target, $nc, static fn (string $c): string => "\\count($c)", Type::int());
             }
+            if ($name === 'IsReadOnly' && $t->isCollection('ICollection')) {
+                return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('System\\Collections\\Generic\\CollectionMethods') . "::isReadOnly($c)", Type::bool());
+            }
 
             return $this->extensionPropertyAccess($target, $e)
                 ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
@@ -675,6 +678,13 @@ trait EmitsMembers
                 $this->requireAccessible($member, $e);
                 $this->requireEventAccess($member, $e);
                 $type = $member->type->substitute($member->owner->substitutionFor($t));
+                if (!$nc && self::isDefaultable($member) && $this->isValueType($type)) {
+                    // set.Min of a SortedSet<int> without items: 0.
+                    $type = $member->type->withNullable(false)->substitute($member->owner->substitutionFor($t));
+                    $default = $type->nullable ? null : $this->defaultValue($type)->code;
+
+                    return new Emitted($this->wrap($target, Prec::ATOM) . "->$name" . ($default !== null ? " ?? $default" : ''), $type, $default !== null ? Prec::COALESCE : Prec::ATOM, member: $member);
+                }
 
                 return new Emitted($this->wrap($target, Prec::ATOM) . "$arrow$name", $nc ? $type->withNullable() : $type, member: $member);
             }
@@ -990,8 +1000,7 @@ trait EmitsMembers
         $result = $this->linqAggregate($member, $this->withOutDefaults($result), $elementHint, $values);
         // list.Find(...) and dict.GetValueOrDefault(key) return T (declared T|null for PHP): for a value
         // type T its default, not null.
-        if (in_array($member->name, ['Find', 'FindLast', 'GetValueOrDefault', 'FirstOrDefault', 'LastOrDefault', 'SingleOrDefault', 'ElementAtOrDefault'], true)
-            && self::isRuntimeLibrary($member->owner) && $member->type->kind === 'typeparam' && isset($subst[(string) $member->type->param])) {
+        if (self::isDefaultable($member) && !in_array($member->name, ['MinBy', 'MaxBy'], true) && isset($subst[(string) $member->type->param])) {
             $element = $subst[(string) $member->type->param];
             if (!$element->nullable && $this->isValueType($element)) {
                 $result = Emitted::value($this->wrap($result, Prec::COALESCE + 1) . ' ?? ' . $this->defaultValue($element)->code, $element, Prec::COALESCE);
@@ -1004,6 +1013,12 @@ trait EmitsMembers
         }
 
         return $this->valueTypeDefault($member->name, $result, $elementHint);
+    }
+
+    /** A member of the runtime library that is declared T|null: where it is null, it is C#'s default(T). */
+    private static function isDefaultable(MemberSymbol $member): bool
+    {
+        return self::isRuntimeLibrary($member->owner) && $member->type->kind === 'typeparam' && $member->type->nullable;
     }
 
     /**
@@ -1520,7 +1535,7 @@ trait EmitsMembers
         if ($member->rawArray && $type->isArray() && !$callee->nullConditional) {
             return $this->arrayResult($member, Emitted::value($emit($target->code), $type));
         }
-        if (in_array($name, ['Min', 'Max', 'Average', 'Sum'], true) && !$callee->nullConditional) {
+        if (in_array($name, ['Min', 'Max', 'MinBy', 'MaxBy', 'Average', 'Sum'], true) && !$callee->nullConditional) {
             return $this->linqAggregate($member, Emitted::value($emit($target->code), $type), $elementType, $values);
         }
         if ($this->lastOutDefaults !== []) {
@@ -1930,19 +1945,19 @@ trait EmitsMembers
     private array $lastOutDefaults = [];
 
     /**
-     * LINQ's Min, Max, Average and Sum, as .NET computes them: of a non-nullable value type they throw for
-     * no elements (the runtime gives null), and a Sum of ints or longs is checked for overflow.
+     * LINQ's Min, Max, MinBy, MaxBy, Average and Sum, as .NET computes them: of a non-nullable value type they throw
+     * for no elements (the runtime gives null), and a Sum of ints or longs is checked for overflow.
      *
      * @param array<int, Emitted> $values
      */
     private function linqAggregate(MemberSymbol $member, Emitted $call, ?Type $element, array $values): Emitted
     {
-        if (!in_array($member->name, ['Min', 'Max', 'Average', 'Sum'], true) || !self::isRuntimeLibrary($member->owner)
-            || !in_array($member->owner->shortName(), ['Enumerable', 'List', 'HashSet', 'Dictionary', 'Queue', 'Stack', 'IOrderedEnumerable', 'Grouping', 'Sequence'], true)) {
+        $byKey = in_array($member->name, ['MinBy', 'MaxBy'], true);
+        if ((!$byKey && !in_array($member->name, ['Min', 'Max', 'Average', 'Sum'], true)) || $member->owner->fqn !== Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') {
             return $call;
         }
         $last = end($values);
-        $aggregated = $last !== false && $last->type->kind === 'closure' ? $last->type->closureReturn() : $element;
+        $aggregated = !$byKey && $last !== false && $last->type->kind === 'closure' ? $last->type->closureReturn() : $element;
         if ($aggregated === null || $aggregated->isUnknown()) {
             return $call;
         }
@@ -1952,7 +1967,8 @@ trait EmitsMembers
 
             return $integral === null ? $call : Emitted::value("$enumerable::checkedSum({$call->code}, '$integral')", Type::integral($integral));
         }
-        $type = $member->name === 'Average' ? Type::float() : $aggregated;
+        // The average of floats is a float, of decimals a decimal, of everything else a double.
+        $type = $member->name === 'Average' && $aggregated->kind !== 'float' ? Type::float() : $aggregated;
         if ($aggregated->nullable || !$this->isValueType($aggregated)) {
             return Emitted::value($call->code, $type->withNullable());
         }

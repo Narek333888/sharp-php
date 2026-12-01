@@ -55,9 +55,8 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
     public function __construct(iterable|int|null $collection = [], private readonly ?string $of = null)
     {
         if (is_int($collection)) {
-            $this->capacity = $collection < 0
-                ? throw new ArgumentOutOfRangeException('capacity', $collection, "capacity ('$collection') must be a non-negative value.")
-                : $collection;
+            Bounds::zeroOrMore($collection, 'capacity');
+            $this->capacity = $collection;
 
             return;
         }
@@ -204,9 +203,7 @@ class Queue implements \IteratorAggregate, \Countable, \JsonSerializable
     /** Makes room for at least $capacity elements and returns the new capacity. */
     public function ensureCapacity(int $capacity): int
     {
-        if ($capacity < 0) {
-            throw new ArgumentOutOfRangeException('capacity', $capacity, "capacity ('$capacity') must be a non-negative value.");
-        }
+        Bounds::zeroOrMore($capacity, 'capacity');
         if ($capacity > $this->capacity) {
             $this->capacity = max($capacity, $this->capacity * 2, $this->capacity + 4);
             $this->version++;

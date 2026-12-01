@@ -286,6 +286,17 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
     }
 
     /**
+     * The entries in the order in which they were added.
+     *
+     * @internal
+     * @return list<array{TKey, TValue}>
+     */
+    public function entries(): array
+    {
+        return array_map(fn (string $hash): array => [$this->keys[$hash], $this->values[$hash]], array_keys($this->keys));
+    }
+
+    /**
      * Its keys or its values, for the collections of them.
      *
      * @internal

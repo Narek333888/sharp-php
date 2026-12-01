@@ -605,8 +605,9 @@ final class SymbolTable
                 $symbol->takesTypeArguments = true;
                 array_pop($symbol->constructorParams);
             }
-            foreach ($this->docOverloads($class->getConstructor(), $symbol) as [$params]) {
+            foreach ($this->isRuntime($symbol) ? $this->docOverloads($class->getConstructor(), $symbol) : [] as [$params]) {
                 $symbol->constructors[] = new MemberSymbol('constructor', $symbol->shortName(), false, Type::void(), $symbol, $params);
+                $symbol->constructorParams = $params;
             }
             $this->methodTemplates = [];
         }
