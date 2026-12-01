@@ -1430,7 +1430,9 @@ trait EmitsDeclarations
         foreach ($this->symbols->interfacesOf($symbol) as $interface) {
             // A struct has Equals and GetHashCode already (by its fields).
             foreach ($symbol->isStruct ? ['ToString'] : ['ToString', 'Equals', 'GetHashCode'] as $name) {
-                if (isset($interface->members[$name]) && $this->symbols->findMember($symbol, $name)?->owner->isInterface() !== false) {
+                // (Not Equals(a, b) and GetHashCode(x) of IEqualityComparer<T>.)
+                $params = $name === 'Equals' ? 1 : 0;
+                if (isset($interface->members[$name]) && count($interface->members[$name]->params) === $params && $this->symbols->findMember($symbol, $name)?->owner->isInterface() !== false) {
                     $required[$name] = true;
                 }
             }

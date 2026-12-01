@@ -55,6 +55,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      * @param IComparer<TKey>|null $comparer
      * @sharp-overload (\Closure(T): TKey $keySelector)
      * @sharp-overload (\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<T>
      */
     public function thenBy(?\Closure $keySelector = null, ?IComparer $comparer = null): self
@@ -70,6 +71,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      * @param IComparer<TKey>|null $comparer
      * @sharp-overload (\Closure(T): TKey $keySelector)
      * @sharp-overload (\Closure(T): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<T>
      */
     public function thenByDescending(?\Closure $keySelector = null, ?IComparer $comparer = null): self
@@ -141,7 +143,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
         $numbers = true;
         $strings = true;
         foreach ($column as $value) {
-            $numbers = $numbers && (is_int($value) || is_float($value));
+            $numbers = $numbers && (is_int($value) || (is_float($value) && !is_nan($value)));
             $strings = $strings && is_string($value);
             if (!$numbers && !$strings) {
                 return 'mixed';

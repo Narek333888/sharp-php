@@ -817,6 +817,8 @@ final class Op
             is_object($b) && method_exists($b, 'CompareTo') => -($b->compareTo($a) <=> 0),
             is_string($a) && is_string($b) => self::compareStrings($a, $b),
             is_object($a) || is_object($b) => $a instanceof \DateTimeInterface ? $a <=> $b : throw new System\ArgumentException('At least one object must implement IComparable.'),
+            is_float($a) && is_nan($a) => is_float($b) && is_nan($b) ? 0 : -1, // NaN first, as .NET sorts it
+            is_float($b) && is_nan($b) => 1,
             is_string($a) !== is_string($b) => throw new System\ArgumentException('Object must be of type ' . substr(TypeName::of($a), 7) . '.'),
             default => $a <=> $b,
         };

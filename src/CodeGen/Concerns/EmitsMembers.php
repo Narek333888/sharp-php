@@ -981,7 +981,7 @@ trait EmitsMembers
             }
         }
         $this->requireConstraints($member->constraints, $subst, $member->name . '<' . implode(', ', $member->typeParams) . '>(' . ParameterSymbol::describeTypes($member->params) . ')', $at);
-        $code .= $this->typeDefault($member, $subst, $code);
+        $code .= $this->typeDefault($member, $subst, $code) . $this->typeSpecs($member, $subst, $code);
         // Generic arguments are erased in PHP; a runtime method that needs one gets its class.
         foreach ($member->reified as $typeParam => $paramName) {
             $argument = $subst[$typeParam] ?? null;
@@ -1148,6 +1148,33 @@ trait EmitsMembers
         return $type;
     }
 
+    /**
+     * Whether a method of the runtime library has an overload for a call, by its type arguments and the number and names
+     * of its arguments. If not, an extension method may be meant: list.Contains(x, comparer) is LINQ's.
+     *
+     * @param list<Argument> $args
+     */
+    private function accepts(MemberSymbol $member, MemberAccessExpr $callee, array $args): bool
+    {
+        foreach ([$member, ...$member->overloads] as $overload) {
+            $typeArgs = $callee->typeArgs === [] || count($callee->typeArgs) === count($overload->typeParams);
+            if ($typeArgs && ($this->parametersFor($overload, $args, false, 0) !== null || $this->parametersFor($overload, $args, true, 0) !== null)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether there is an extension method, or one of LINQ, of that name for the receiver. */
+    private function extends(Emitted $target, MemberAccessExpr $callee, TypeSymbol $symbol): bool
+    {
+        $enumerable = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable');
+
+        return ($enumerable !== null && $this->symbols->elementType($target->type) !== null && $this->findMethod($enumerable, $callee->name) !== null)
+            || $this->extensions->best($this->receiverType($target, $callee), $this->ctx, $callee->name, $this->explicitTypeArgs($callee)) !== [];
+    }
+
     /** target.Method(...): $call is the whole call, $callee its "target.Method" part. */
     private function callInstance(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call): Emitted
     {
@@ -1180,6 +1207,10 @@ trait EmitsMembers
             $separators = (new \SharpPhp\Syntax\ArrayCreationExpr((new TypeRef('char', [], false))->at($callee), [], array_map(static fn (Argument $a): Expr => $a->value, $args)))->at($callee);
             $args = [(new Argument(null, null, $separators))->at($callee)];
             $call = (new InvocationExpr($callee, $args))->at($call);
+        }
+        $indexed = $this->indexedLinq($target, $callee, $args);
+        if ($indexed !== null) {
+            return $indexed;
         }
         if ($name === 'GetEnumerator' && $args === [] && ($t->isString() || $t->kind === 'array' || $t->kind === 'iterable')) {
             return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]));
@@ -1289,7 +1320,8 @@ trait EmitsMembers
             if ($member !== null && $member->isStatic && $member->instanceVariant !== null) {
                 $member = $member->instanceVariant;
             }
-            if ($member !== null && !$member->isLinq) {
+            $applicable = $member !== null && !$member->isLinq && (!self::isRuntimeLibrary($member->owner) || $this->accepts($member, $callee, $args));
+            if ($member !== null && ($applicable || (!$member->isLinq && !$this->extends($target, $callee, $symbol)))) {
                 $member = $this->anyOverload($member, static: false);
                 if ($this->onlyInInterface($member, $symbol, $t)) {
                     throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $callee);
@@ -1344,6 +1376,33 @@ trait EmitsMembers
         $code = $this->untypedPhpArguments($args);
 
         return Emitted::value("$recv$arrow$name($code)", Type::mixed());
+    }
+
+    /**
+     * LINQ's methods that take an index from the end or a range: numbers.ElementAt(^1), numbers.Take(1..^1).
+     *
+     * @param list<Argument> $args
+     */
+    private function indexedLinq(Emitted $target, MemberAccessExpr $callee, array $args): ?Emitted
+    {
+        $value = count($args) === 1 ? $args[0]->value : null;
+        $fromEnd = static fn (?Expr $e): bool => $e instanceof UnaryExpr && $e->operator === '^';
+        $take = $callee->name === 'Take' && $value instanceof RangeExpr;
+        if (!$take && !(in_array($callee->name, ['ElementAt', 'ElementAtOrDefault'], true) && $fromEnd($value))) {
+            return null;
+        }
+        $element = $this->elementTypeOf($target->type);
+        $enumerable = $this->runtime('System\\Linq\\Enumerable');
+        $source = $target->type->isString() ? $this->runtime('System\\String_') . '::chars(' . $target->code . ')' : $target->code;
+        $index = fn (?Expr $e): string => $e === null ? '0' : $this->convert($e instanceof UnaryExpr && $fromEnd($e) ? $e->operand : $e, Type::int())->code;
+        if ($value instanceof RangeExpr) {
+            $bounds = [$index($value->start), $fromEnd($value->start) ? 'true' : 'false', $index($value->end), $value->end === null || $fromEnd($value->end) ? 'true' : 'false'];
+
+            return Emitted::value("$enumerable::takeRange($source, " . implode(', ', $bounds) . ')', Type::iterable($element));
+        }
+        $method = lcfirst($callee->name);
+
+        return $this->valueTypeDefault($callee->name, Emitted::value("$enumerable::$method($source, " . $index($value) . ', fromEnd: true)', $element), $element);
     }
 
     /**
@@ -1524,7 +1583,7 @@ trait EmitsMembers
             }
         }
         $type = $this->resultType($member, $subst, $values, $elementType);
-        $code .= $this->typeDefault($member, $subst, $code);
+        $code .= $this->typeDefault($member, $subst, $code) . $this->typeSpecs($member, $subst, $code);
         // text.Split(',').Length, text.Split(',').First(): the PHP array itself is enough.
         $receiver = $runtime && $target->items !== null ? $target->items : $target->code;
         // A collection of the library has the common LINQ methods itself: $list->where(...).
@@ -1575,6 +1634,28 @@ trait EmitsMembers
         $given = array_filter($member->params, static fn (ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === $name) !== [];
 
         return $given || $type === null || $type->nullable || !$this->isValueType($type) ? '' : ($code !== '' ? ', ' : '') . "$name: " . $this->defaultValue($type)->code;
+    }
+
+    /**
+     * What else a runtime method needs to know about its type arguments: ", type: 'int'" for Cast<int>()
+     * (@sharp-type), and a comparer for chars, which are compared by their codes (@sharp-ordinal).
+     *
+     * @param array<string, Type> $subst
+     */
+    private function typeSpecs(MemberSymbol $member, array $subst, string $code): string
+    {
+        $specs = '';
+        $type = $subst[$member->typeSpecOf[0] ?? ''] ?? null;
+        if ($member->typeSpecOf !== null && $type !== null && $type->runtimeSpec() !== 'mixed') {
+            $specs .= ", {$member->typeSpecOf[1]}: " . self::phpString($type->runtimeSpec());
+        }
+        $type = $subst[$member->ordinalOf[0] ?? ''] ?? null;
+        $given = array_filter($member->params, static fn (ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === ($member->ordinalOf[1] ?? '') && !$p->optional) !== [];
+        if ($member->ordinalOf !== null && $type?->isChar() === true && !$given) {
+            $specs .= ", {$member->ordinalOf[1]}: " . $this->runtime('System\\StringComparer') . '::getOrdinal()';
+        }
+
+        return $code === '' ? ltrim($specs, ', ') : $specs;
     }
 
     /** @param list<Argument> $args */
@@ -2263,6 +2344,9 @@ trait EmitsMembers
         $keyType = $offsetGet !== null && isset($offsetGet->params[0])
             ? $offsetGet->params[0]->type->substitute($symbol->substitutionFor($t))
             : Type::int();
+        if ($symbol !== null && $offsetGet === null && self::isRuntimeLibrary($symbol) && !$this->symbols->isSubtypeOf($symbol->fqn, \ArrayAccess::class)) {
+            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);
+        }
         $ending = $e->indexes[0];
         if ($ending instanceof RangeExpr) {
             return $this->rangeAccess($e, $ending, $target, $write);

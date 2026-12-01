@@ -1945,12 +1945,17 @@ trait EmitsExpressions
             // A runtime struct's default value: Guid.Empty, TimeSpan.Zero, DateTime.MinValue.
             foreach (['Empty', 'Zero', 'MinValue'] as $name) {
                 $member = $symbol->members[$name] ?? null;
-                if ($member !== null && $member->isStatic && $member->kind === 'property') {
+                if ($member !== null && $member->isStatic && $member->kind === 'property' && !$member->isStaticAccessor) {
                     return Emitted::value($this->classRef($symbol->fqn) . '::$' . $name, $type);
                 }
             }
 
-            return Emitted::value('new ' . $this->classRef($symbol->fqn) . '()', $type);
+            // default(KeyValuePair<string, int>): of its type arguments.
+            $args = array_filter($symbol->constructorParams ?? [], static fn (ParameterSymbol $p): bool => !$p->optional) !== []
+                ? implode(', ', array_map(fn (Type $arg): string => $this->defaultValue($arg)->code, $type->args))
+                : '';
+
+            return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($args)", $type);
         }
         if ($type !== null && $symbol !== null && $symbol->isStruct && !$symbol->external) {
             // default(Point) of a struct: every field at its default, no constructor run.

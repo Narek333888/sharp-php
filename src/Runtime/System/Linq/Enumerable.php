@@ -466,12 +466,12 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, IComparer<TSource>|null $comparer)
+     * @sharp-overload (iterable<TSource> $source, IComparer<TSource>|null $selector)
      * @sharp-overload (iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
-    public static function min(?iterable $source, \Closure|IComparer|null $selector = null): mixed
+    public static function min(?iterable $source, \Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return self::extreme($source, $selector, -1);
+        return self::extreme($source, $selector, -1, $comparer);
     }
 
     /**
@@ -480,12 +480,12 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @sharp-overload (iterable<TSource> $source)
-     * @sharp-overload (iterable<TSource> $source, IComparer<TSource>|null $comparer)
+     * @sharp-overload (iterable<TSource> $source, IComparer<TSource>|null $selector)
      * @sharp-overload (iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
-    public static function max(?iterable $source, \Closure|IComparer|null $selector = null): mixed
+    public static function max(?iterable $source, \Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return self::extreme($source, $selector, 1);
+        return self::extreme($source, $selector, 1, $comparer);
     }
 
     /**
@@ -497,6 +497,7 @@ final class Enumerable
      * @param IComparer<TKey>|null $comparer
      * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
      * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<TSource>
      */
     public static function orderBy(?iterable $source, ?\Closure $keySelector = null, ?IComparer $comparer = null): IOrderedEnumerable
@@ -513,6 +514,7 @@ final class Enumerable
      * @param IComparer<TKey>|null $comparer
      * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector)
      * @sharp-overload (iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IComparer<TKey>|null $comparer)
+     * @sharp-ordinal TKey $comparer
      * @return IOrderedEnumerable<TSource>
      */
     public static function orderByDescending(?iterable $source, ?\Closure $keySelector = null, ?IComparer $comparer = null): IOrderedEnumerable
@@ -526,6 +528,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param IComparer<TSource>|null $comparer
+     * @sharp-ordinal TSource $comparer
      * @return IOrderedEnumerable<TSource>
      */
     public static function order(?iterable $source, ?IComparer $comparer = null): IOrderedEnumerable
@@ -539,6 +542,7 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param IComparer<TSource>|null $comparer
+     * @sharp-ordinal TSource $comparer
      * @return IOrderedEnumerable<TSource>
      */
     public static function orderDescending(?iterable $source, ?IComparer $comparer = null): IOrderedEnumerable
@@ -587,6 +591,10 @@ final class Enumerable
     {
         $source ??= throw new ArgumentNullException('source');
 
+        if ($source instanceof List_) {
+            return self::part($source, 0, $count);
+        }
+
         return new Sequence(static function () use ($source, $count): \Generator {
             if ($count <= 0) {
                 return;
@@ -597,6 +605,22 @@ final class Enumerable
                 if (++$taken >= $count) {
                     return;
                 }
+            }
+        });
+    }
+
+    /**
+     * A part of a list, by its indexes: as in LINQ, the list may change meanwhile.
+     *
+     * @template TSource
+     * @param List_<TSource> $list
+     * @return iterable<TSource>
+     */
+    private static function part(List_ $list, int $start, int $count): iterable
+    {
+        return new Sequence(static function () use ($list, $start, $count): \Generator {
+            for ($i = $start, $taken = 0; $taken < $count && $i < $list->Count; $i++, $taken++) {
+                yield $list[$i];
             }
         });
     }
@@ -634,6 +658,10 @@ final class Enumerable
     public static function skip(?iterable $source, int $count): iterable
     {
         $source ??= throw new ArgumentNullException('source');
+
+        if ($source instanceof List_) {
+            return self::part($source, max(0, $count), PHP_INT_MAX);
+        }
 
         return new Sequence(static function () use ($source, $count): \Generator {
             $skipped = 0;
@@ -1003,7 +1031,7 @@ final class Enumerable
      * The elements cast to a type; InvalidCastException at the first that is of another.
      *
      * @sharp-template TResult
-     * @sharp-reified TResult $type
+     * @sharp-type TResult $type
      * @param iterable<mixed>|null $source
      * @return iterable<mixed>
      * @sharp-return iterable<TResult>
@@ -1026,7 +1054,7 @@ final class Enumerable
      * The elements that are of a type.
      *
      * @sharp-template TResult
-     * @sharp-reified TResult $type
+     * @sharp-type TResult $type
      * @param iterable<mixed>|null $source
      * @return iterable<mixed>
      * @sharp-return iterable<TResult>
@@ -1456,6 +1484,7 @@ final class Enumerable
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource): TKey $keySelector
      * @param IComparer<TKey>|null $comparer
+     * @sharp-ordinal TKey $comparer
      * @return TSource|null
      */
     public static function minBy(?iterable $source, \Closure $keySelector, ?IComparer $comparer = null): mixed
@@ -1471,6 +1500,7 @@ final class Enumerable
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource): TKey $keySelector
      * @param IComparer<TKey>|null $comparer
+     * @sharp-ordinal TKey $comparer
      * @return TSource|null
      */
     public static function maxBy(?iterable $source, \Closure $keySelector, ?IComparer $comparer = null): mixed
@@ -1751,11 +1781,13 @@ final class Enumerable
      * @template TSource
      * @param iterable<TSource>|null $source
      * @param \Closure|IComparer<mixed>|null $selector
+     * @param IComparer<mixed>|null $comparer
      */
-    private static function extreme(?iterable $source, \Closure|IComparer|null $selector, int $direction): mixed
+    private static function extreme(?iterable $source, \Closure|IComparer|null $selector, int $direction, ?IComparer $comparer): mixed
     {
         // As .NET: nulls are skipped (int?, strings); no value at all gives null (see required()).
-        $compare = $selector instanceof IComparer ? Ordering::by($selector) : null;
+        $comparer = $selector instanceof IComparer ? $selector : $comparer;
+        $compare = $comparer !== null ? Ordering::by($comparer) : null;
         $best = null;
         $found = false;
         foreach (self::elements($source) as $item) {

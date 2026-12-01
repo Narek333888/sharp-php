@@ -503,7 +503,7 @@ final class SymbolTable
             return $name;
         }
         foreach ([\ArrayAccess::class, \IteratorAggregate::class, \JsonSerializable::class] as $interface) {
-            if (is_subclass_of($method->class, $interface) && method_exists($interface, $name)) {
+            if (is_a($method->class, $interface, true) && method_exists($interface, $name)) {
                 return $name;
             }
         }
@@ -683,9 +683,12 @@ final class SymbolTable
             $member->isAbstract = $method->isAbstract() && !$class->isInterface() && $this->isRuntime($symbol);
             $member->isExtension = $this->isRuntime($symbol) && str_contains($doc, '@sharp-extension');
             $member->isLinq = basename((string) $method->getFileName()) === 'EnumerableMethods.php';
-            // "@sharp-default T $value": the compiler passes default(T) there when the call leaves it out.
-            if (preg_match('/@sharp-default\s+(\w+)\s+\$(\w+)/', $doc, $dm) === 1) {
-                $member->defaultOf = [$dm[1], $dm[2]];
+            // "@sharp-default T $value": the compiler passes default(T) there when the call leaves it out; "@sharp-type T
+            // $type" the type spec of T ("int"); "@sharp-ordinal T $comparer" a comparer, when T is char.
+            foreach (['default' => 'defaultOf', 'type' => 'typeSpecOf', 'ordinal' => 'ordinalOf'] as $tag => $field) {
+                if (preg_match("/@sharp-$tag\s+(\w+)\s+\\$(\w+)/", $doc, $dm) === 1) {
+                    $member->$field = [$dm[1], $dm[2]];
+                }
             }
             $member->rawArray = $this->isRuntime($symbol) && $method->getReturnType() instanceof \ReflectionNamedType && $method->getReturnType()->getName() === 'array';
             $member->doc = $doc !== '' ? $doc : null;

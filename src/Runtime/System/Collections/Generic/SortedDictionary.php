@@ -85,7 +85,7 @@ class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeriali
     public function __construct(iterable|IComparer|null $dictionary = null, ?IComparer $comparer = null, private readonly ?array $of = null)
     {
         $this->comparer = $dictionary instanceof IComparer ? $dictionary : $comparer;
-        $this->items = new SortedItems(Ordering::by($this->comparer));
+        $this->items = new SortedItems(Ordering::by($this->comparer ?? Ordering::of($of[0] ?? null)));
         foreach (is_iterable($dictionary) ? $dictionary : [] as $key => $value) {
             if ($value instanceof KeyValuePair) {
                 $this->add($value->Key, $value->Value);

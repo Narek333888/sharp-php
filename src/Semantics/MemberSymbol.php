@@ -80,6 +80,12 @@ final class MemberSymbol
     /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives its default(T) (@sharp-default) */
     public ?array $defaultOf = null;
 
+    /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives its type spec (@sharp-type) */
+    public ?array $typeSpecOf = null;
+
+    /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives a comparer for chars (@sharp-ordinal) */
+    public ?array $ordinalOf = null;
+
     /** @var array<string, string> runtime methods: type parameter => PHP parameter that receives its class (@sharp-reified) */
     public array $reified = [];
 

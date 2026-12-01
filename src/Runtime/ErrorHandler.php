@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime;
 
+use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\IndexOutOfRangeException;
 use SharpPhp\Runtime\System\NullReferenceException;
 
@@ -38,8 +39,18 @@ final class ErrorHandler
      */
     public static function isNullAccess(string $message): bool
     {
+        if (self::nullArgument($message) !== null) {
+            return false;
+        }
+
         return preg_match('/ on null$|^Trying to access array offset on (value of type )?null$|^foreach\(\) argument must be of type array\|object, null given$/', $message) === 1
             || preg_match('/^(mb_\w+|count|SharpPhp\\\\Runtime\\\\[\w\\\\]+::\w+)\(\): Argument #1 \(\$\w+\) must be of type [^,]+, null given/', $message) === 1;
+    }
+
+    /** The parameter of a method of the collections or LINQ that got null and takes none: .NET's ArgumentNullException. */
+    private static function nullArgument(string $message): ?string
+    {
+        return preg_match('/^SharpPhp\\\\Runtime\\\\System\\\\(?:Linq|Collections)\\\\[\w\\\\]+::\w+\(\): Argument #\d+ \(\$(\w+)\) must be of type [^,]+, null given/', $message, $m) === 1 ? $m[1] : null;
     }
 
     /**
@@ -48,6 +59,10 @@ final class ErrorHandler
      */
     public static function translate(\Throwable $e): \Throwable
     {
+        $argument = $e instanceof \TypeError ? self::nullArgument($e->getMessage()) : null;
+        if ($argument !== null) {
+            return (new ArgumentNullException($argument))->withLocation($e->getFile(), $e->getLine());
+        }
         if ($e instanceof \Error && self::isNullAccess($e->getMessage())) {
             return (new NullReferenceException())->withLocation($e->getFile(), $e->getLine());
         }

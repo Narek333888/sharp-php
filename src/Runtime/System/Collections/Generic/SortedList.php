@@ -101,7 +101,7 @@ class SortedList implements IDictionary, IReadOnlyDictionary, \JsonSerializable
     public function __construct(iterable|IComparer|int|null $dictionary = null, ?IComparer $comparer = null, private readonly ?array $of = null)
     {
         $this->comparer = $dictionary instanceof IComparer ? $dictionary : $comparer;
-        $this->items = new SortedItems(Ordering::by($this->comparer));
+        $this->items = new SortedItems(Ordering::by($this->comparer ?? Ordering::of($of[0] ?? null)));
         if (is_int($dictionary)) {
             Bounds::zeroOrMore($dictionary, 'capacity');
             $this->capacity = $dictionary;

@@ -156,10 +156,11 @@ trait EnumerableMethods
      * values: InvalidOperationException for a non-nullable value type (int, double, ...), else null, as in .NET.
      *
      * @param \Closure|IComparer<mixed>|null $selector
+     * @param IComparer<mixed>|null $comparer
      */
-    public function min(\Closure|IComparer|null $selector = null): mixed
+    public function min(\Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::min($this, $selector);
+        return Enumerable::min($this, $selector, $comparer);
     }
 
     /**
@@ -167,10 +168,11 @@ trait EnumerableMethods
      * values: InvalidOperationException for a non-nullable value type (int, double, ...), else null, as in .NET.
      *
      * @param \Closure|IComparer<mixed>|null $selector
+     * @param IComparer<mixed>|null $comparer
      */
-    public function max(\Closure|IComparer|null $selector = null): mixed
+    public function max(\Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::max($this, $selector);
+        return Enumerable::max($this, $selector, $comparer);
     }
 
     /**

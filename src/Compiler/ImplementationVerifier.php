@@ -165,13 +165,24 @@ final class ImplementationVerifier
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
                 }
-                if ($this->isGenerated($symbol, $member->name) || $member->default !== null || $member->explicitOf !== null) {
+                if ($this->isGenerated($symbol, $member) || $member->default !== null || $member->explicitOf !== null) {
                     continue;
                 }
                 if (in_array($interface->fqn, ['IteratorAggregate', 'Traversable', 'Countable', 'ArrayAccess'], true) && $this->symbols->sequencesOf($symbol) !== []) {
                     continue; // what the compiler adds for IEnumerable<T>
                 }
+                // What IDictionary<K, V> has for PHP code: the indexer of the class, and what the compiler adds.
+                if (in_array($member->name, ['offsetExists', 'offsetGet', 'offsetSet', 'offsetUnset', 'getIterator'], true)) {
+                    $accessor = ['offsetGet' => 'get_Item', 'offsetSet' => 'set_Item'][$member->name] ?? null;
+                    if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null) {
+                        throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}.this[" . ParameterSymbol::describeTypes(array_slice($member->params, 0, 1)) . "]'", $file, $decl);
+                    }
+                    continue;
+                }
                 $implementation = $interface->external ? $this->explicitOf($symbol, $interface, $member) ?? $this->mostDerived($symbol, $member->name, caseInsensitive: true) : $this->implementationOf($symbol, $member);
+                foreach ($interface->external ? $implementation->overloads ?? [] : [] as $overload) {
+                    $implementation = $implementation !== null && $this->matches($implementation, $member, phpInterface: true) ? $implementation : $overload;
+                }
                 if ($implementation !== null && $implementation->isStatic) {
                     throw $this->error('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$member->displayName()}' because it is static", $file, $decl);
                 }
@@ -415,9 +426,11 @@ final class ImplementationVerifier
     }
 
     /** System.Object members the compiler generates for records (and for classes, see Emitter). */
-    private function isGenerated(TypeSymbol $symbol, string $name): bool
+    private function isGenerated(TypeSymbol $symbol, MemberSymbol $member): bool
     {
-        return in_array($name, self::OBJECT_MEMBERS, true) && ($symbol->isRecord || $this->mostDerived($symbol, $name) === null);
+        // (Not Equals(a, b) and GetHashCode(x) of IEqualityComparer<T>.)
+        return in_array($member->name, self::OBJECT_MEMBERS, true) && count($member->params) === ($member->name === 'Equals' ? 1 : 0)
+            && ($symbol->isRecord || $this->mostDerived($symbol, $member->name) === null);
     }
 
 

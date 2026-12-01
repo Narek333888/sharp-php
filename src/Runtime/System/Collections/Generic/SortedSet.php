@@ -95,7 +95,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
     public function __construct(iterable|IComparer|null $collection = null, ?IComparer $comparer = null, private readonly ?string $of = null)
     {
         $this->comparer = $collection instanceof IComparer ? $collection : $comparer;
-        $compare = Ordering::by($this->comparer);
+        $compare = Ordering::by($this->comparer ?? Ordering::of($of));
         $this->items = is_iterable($collection) ? SortedItems::of($collection, $compare) : new SortedItems($compare);
     }
 
@@ -110,7 +110,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
         if ($this->bounds === null) {
             return true;
         }
-        $compare = Ordering::by($this->comparer);
+        $compare = Ordering::by($this->comparer ?? Ordering::of($this->of));
 
         return $compare($item, $this->bounds[0]) >= 0 && $compare($item, $this->bounds[1]) <= 0;
     }
@@ -198,7 +198,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
      */
     public function getViewBetween(mixed $lowerValue, mixed $upperValue): self
     {
-        if (Ordering::by($this->comparer)($lowerValue, $upperValue) > 0) {
+        if (Ordering::by($this->comparer ?? Ordering::of($this->of))($lowerValue, $upperValue) > 0) {
             throw new ArgumentException('Must be less than or equal to upperValue.', 'lowerValue');
         }
         foreach (['lowerValue' => $lowerValue, 'upperValue' => $upperValue] as $name => $value) {

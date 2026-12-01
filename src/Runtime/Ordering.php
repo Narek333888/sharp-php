@@ -36,6 +36,12 @@ final class Ordering
         return Op::compare(...);
     }
 
+    /** The comparer of a type when it is not the default one: chars are compared by their codes. */
+    public static function of(?string $type): ?IComparer
+    {
+        return $type === 'char' ? StringComparer::getOrdinal() : null;
+    }
+
     /**
      * The values in order, as List<T>.Sort() and Array.Sort() leave them. They do not keep the order of equal values, but
      * what becomes of it is always the same: only when there are such values, .NET's own algorithm sorts them.

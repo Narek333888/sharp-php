@@ -2411,14 +2411,7 @@ final class Parser
     {
         $indexes = [];
         while (!$this->check(']')) {
-            $token = $this->current();
-            $start = $this->check('..') ? null : $this->parseIndex();
-            if ($this->accept('..') !== null) {
-                $end = $this->check(']') || $this->check(',') ? null : $this->parseIndex();
-                $indexes[] = (new RangeExpr($start, $end))->at($token);
-            } elseif ($start !== null) {
-                $indexes[] = $start;
-            }
+            $indexes[] = $this->parseIndexOrRange();
             if (!$this->accept(',')) {
                 break;
             }
@@ -2426,6 +2419,20 @@ final class Parser
         $this->expect(']');
 
         return $indexes;
+    }
+
+    /** An index (3, ^1) or a range (1..^1), in an element access or as an argument (numbers.Take(^3..)). */
+    private function parseIndexOrRange(): Expr
+    {
+        $token = $this->current();
+        $start = $this->check('..') ? null : $this->parseIndex();
+        if ($this->accept('..') !== null) {
+            $end = $this->check(']') || $this->check(',') || $this->check(')') ? null : $this->parseIndex();
+
+            return (new RangeExpr($start, $end))->at($token);
+        }
+
+        return $start ?? throw $this->error("Invalid expression term '..'", $token, 'SP1003');
     }
 
     private function parseIndex(): Expr
@@ -2538,7 +2545,7 @@ final class Parser
                     }
                 }
             }
-            $value ??= $this->parseExpression();
+            $value ??= $this->parseIndexOrRange();
             $last = $this->tokens[$this->pos - 1];
             $text = substr($this->file->text, $start->offset, $last->offset + $last->length - $start->offset);
 

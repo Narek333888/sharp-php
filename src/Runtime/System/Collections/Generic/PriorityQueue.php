@@ -66,7 +66,7 @@ class PriorityQueue implements \Countable
             $this->capacity = $comparer;
         }
         $this->comparer = is_int($comparer) ? $other : $comparer;
-        $this->compare = Ordering::by($this->comparer);
+        $this->compare = Ordering::by($this->comparer ?? Ordering::of($of[1] ?? null));
     }
 
     /**

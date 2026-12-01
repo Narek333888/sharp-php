@@ -364,13 +364,13 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     public function binarySearch(mixed $item, mixed $count = null, mixed $value = null, ?IComparer $comparer = null): int
     {
         if (func_num_args() < 3) {
-            return Ordering::search($this->items, 0, count($this->items) - 1, $item, $count);
+            return Ordering::search($this->items, 0, count($this->items) - 1, $item, $count ?? Ordering::of($this->of));
         }
         $index = is_int($item) ? $item : 0;
         $length = is_int($count) ? $count : 0;
         Bounds::range($index, $length, count($this->items));
 
-        return Ordering::search($this->items, $index, $index + $length - 1, $value, $comparer);
+        return Ordering::search($this->items, $index, $index + $length - 1, $value, $comparer ?? Ordering::of($this->of));
     }
 
     /**
@@ -545,9 +545,9 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     {
         if (is_int($comparison)) {
             Bounds::range($comparison, $count, count($this->items));
-            array_splice($this->items, $comparison, $count, Ordering::sort(array_slice($this->items, $comparison, $count), $comparer));
+            array_splice($this->items, $comparison, $count, Ordering::sort(array_slice($this->items, $comparison, $count), $comparer ?? Ordering::of($this->of)));
         } else {
-            $this->items = Ordering::sort($this->items, $comparison);
+            $this->items = Ordering::sort($this->items, $comparison ?? Ordering::of($this->of));
         }
         $this->version++;
     }
