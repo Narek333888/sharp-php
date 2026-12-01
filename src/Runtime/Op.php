@@ -476,6 +476,36 @@ final class Op
         return $text ? mb_substr($items, $from, $to - $from) : array_slice(is_array($items) ? $items : [], $from, $to - $from);
     }
 
+    /** The PHP methods that operators are compiled to, by the number of operands. */
+    private const array OPERATOR_METHODS = [
+        1 => ['+' => 'opUnaryPlus', '-' => 'opUnaryNegation', '!' => 'opLogicalNot', '~' => 'opOnesComplement', '++' => 'opIncrement', '--' => 'opDecrement'],
+        2 => [
+            '+' => 'opAddition', '-' => 'opSubtraction', '*' => 'opMultiply', '/' => 'opDivision', '%' => 'opModulus',
+            '&' => 'opBitwiseAnd', '|' => 'opBitwiseOr', '^' => 'opExclusiveOr', '<<' => 'opLeftShift', '>>' => 'opRightShift', '>>>' => 'opUnsignedRightShift',
+            '==' => 'opEquality', '!=' => 'opInequality', '<' => 'opLessThan', '>' => 'opGreaterThan', '<=' => 'opLessThanOrEqual', '>=' => 'opGreaterThanOrEqual',
+        ],
+    ];
+
+    /**
+     * The operator of the class of an operand: a + b of a type parameter.
+     *
+     * @internal
+     */
+    public static function callOperator(string $operator, mixed ...$operands): mixed
+    {
+        $method = self::OPERATOR_METHODS[count($operands)][$operator] ?? '';
+        foreach ($operands as $operand) {
+            $callable = is_object($operand) ? [$operand::class, $method] : null;
+            if ($callable !== null && is_callable($callable)) {
+                return $callable(...$operands);
+            }
+        }
+        if (count($operands) === 2 && array_filter($operands, is_object(...)) === []) {
+            return Numbers::operate($operator, $operands[0], $operands[1]);
+        }
+        throw new System\NotSupportedException("The operator '$operator' is not declared.");
+    }
+
     /**
      * items[range] of an array, a string, or of what has a length and a slice method.
      *

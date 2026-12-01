@@ -690,6 +690,18 @@ trait EmitsMembers
             return null;
         }
         $param = $this->typeParamsInScope()[$e->target->name] ?? null;
+        $isNumber = $param?->kind === 'typeparam' && array_filter($this->constraintsOfParam($e->target->name), static fn (string|Type $c): bool => $c instanceof Type && \SharpPhp\Semantics\Conversions::numericInterface($c) !== null) !== [];
+        $numbers = $isNumber ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\Numbers') : null;
+        $member = $numbers !== null ? $this->symbols->findMember($numbers, $e->name) : null;
+        if ($numbers !== null && $member !== null) {
+            $code = $this->runtime('Numbers') . '::type(' . ($this->reifiedParam($e->target->name) ?? 'null') . ')';
+            $type = Type::class($numbers->fqn, [$param]);
+            if ($member->kind === 'method') {
+                return new Emitted("$code->", $type, Prec::ATOM, 'method', member: $member);
+            }
+
+            return Emitted::value("$code->{$member->name}", $member->type->substitute($numbers->substitutionFor($type)));
+        }
         $constraint = $param?->class !== null ? $this->symbols->find($param->class) : null;
         if ($param === null || $param->kind !== 'typeparam' || $constraint === null) {
             return null;
@@ -2080,7 +2092,7 @@ trait EmitsMembers
                 }
                 if ($constraint instanceof Type && $kind !== null) {
                     $target = $constraint->substitute($subst);
-                    if (!$target->isUnknown() && $target->kind !== 'typeparam' && !$this->conversions->isImplicit($argument, $target)) {
+                    if (!$target->isUnknown() && $target->kind !== 'typeparam' && !$this->conversions->isImplicit($argument, $target) && !$this->conversions->meetsNumeric($argument, $target)) {
                         $conversion = $valueType ? 'boxing conversion' : 'implicit reference conversion';
                         throw $this->error($valueType ? 'SP0315' : 'SP0311', "The type '$name' cannot be used as type parameter '$param' in the generic type or method '$what'. There is no $conversion from '$name' to '{$target->describe()}'.", $at);
                     }

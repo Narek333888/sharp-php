@@ -843,6 +843,13 @@ trait EmitsExpressions
         if ($defined !== null) {
             return $defined;
         }
+        if ($operand->type->kind === 'typeparam' && !$operand->type->nullable && in_array($op, ['-', '+', '~'], true)) {
+            if (!in_array($op === '~' ? '~' : "u$op", $this->operatorsOfParam((string) $operand->type->param), true)) {
+                throw $this->error('SP0023', "Operator '$op' cannot be applied to operand of type '{$operand->type->describe()}'", $e);
+            }
+
+            return $op === '+' ? $operand : Emitted::value($this->runtime('Numbers') . "::operate('" . ($op === '-' ? '-' : '^') . "', " . ($op === '-' ? '0' : '-1') . ", {$operand->code})", $operand->type);
+        }
         if ($op === '-' && $operand->type->withNullable(false)->isClass() && ($negation = $this->negationMethod($operand, $e)) !== null) {
             return $negation; // -span: an operator the class defines
         }
@@ -987,6 +994,10 @@ trait EmitsExpressions
         $userDefined = $this->userOperator(self::BINARY_OPERATORS[$op] ?? '', $operands, $at);
         if ($userDefined !== null) {
             return $userDefined;
+        }
+        $generic = $this->typeParamOperation($op, $l, $r, $at);
+        if ($generic !== null) {
+            return $generic;
         }
         // meters + 3 through an implicit operator double.
         if (isset(self::BINARY_OPERATORS[$op])) {
@@ -1189,6 +1200,12 @@ trait EmitsExpressions
             );
             $type = $method->type->substitute($subst);
             $callable = $this->classRef($method->owner->fqn) . '::' . $method->emittedName();
+            if ($method->owner->isInterface() && $method->isAbstract) {
+                // static abstract T operator +(T a, T b): of the class of the operands.
+                $symbolOf = array_search($name, self::BINARY_OPERATORS, true) ?: array_search($name, self::UNARY_OPERATORS, true);
+
+                return Emitted::value($this->runtime('Op') . "::callOperator('$symbolOf', " . implode(', ', array_map(static fn (Emitted $v): string => $v->code, $values)) . ')', $type);
+            }
             $codes = [];
             foreach ($method->params as $i => $param) {
                 $type_ = $param->type->substitute($subst);
@@ -1212,12 +1229,71 @@ trait EmitsExpressions
         return null;
     }
 
+    /** @return list<string> the operators that the constraints of a type parameter give it */
+    private function operatorsOfParam(string $param): array
+    {
+        $operators = [];
+        foreach ($this->constraintsOfParam($param) as $constraint) {
+            $interface = $constraint instanceof Type ? \SharpPhp\Semantics\Conversions::numericInterface($constraint) : null;
+            array_push($operators, ...($interface !== null ? \SharpPhp\Semantics\Conversions::operatorsOf($interface) : []));
+        }
+
+        return $operators;
+    }
+
+    /** @return list<string|Type> */
+    private function constraintsOfParam(string $param): array
+    {
+        $constraints = $this->class->constraints[$param] ?? [];
+        for ($fn = $this->fn; $fn !== null; $fn = $fn->parent) {
+            array_push($constraints, ...($fn->member->constraints[$param] ?? []));
+        }
+
+        return $constraints;
+    }
+
+    /** a + b of a type parameter: what its constraints allow (INumber<T>), CS0019 for anything else. */
+    private function typeParamOperation(string $op, Emitted $l, Emitted $r, Node $at): ?Emitted
+    {
+        $isParam = static fn (Emitted $v): bool => $v->type->kind === 'typeparam';
+        if ((!$isParam($l) && !$isParam($r)) || !isset(self::BINARY_OPERATORS[$op])) {
+            return null;
+        }
+        $param = $isParam($l) ? $l->type : $r->type;
+        $other = $isParam($l) ? $r->type : $l->type;
+        if ($other->isNull() || ($other->isUnknown() && $other->kind !== 'typeparam') || ($op === '+' && $other->isString())) {
+            return null;
+        }
+        $constraints = $this->constraintsOfParam((string) $param->param);
+        $allowed = in_array($op, $this->operatorsOfParam((string) $param->param), true);
+        if ($allowed && ($other->equals($param->withNullable($other->nullable)) || in_array($op, ['<<', '>>', '>>>'], true))) {
+            $comparison = in_array($op, ['<', '>', '<=', '>=', '==', '!='], true);
+
+            return Emitted::value($this->runtime('Numbers') . "::operate('$op', {$l->code}, {$r->code})", $comparison ? Type::bool() : $param);
+        }
+        if ($allowed && !$other->equals($param)) {
+            foreach ($constraints as $constraint) {
+                if ($constraint instanceof Type && count($constraint->args) === 3 && in_array($op, \SharpPhp\Semantics\Conversions::operatorsOf((string) \SharpPhp\Semantics\Conversions::numericInterface($constraint)), true) && $constraint->args[1]->equals($other)) {
+                    return Emitted::value($this->runtime('Numbers') . "::operate('$op', {$l->code}, {$r->code})", $constraint->args[2]);
+                }
+            }
+        }
+        $isReference = in_array('class', $constraints, true) || array_filter($constraints, fn (string|Type $c): bool => $c instanceof Type && $c->isClass() && $this->symbolForType($c)?->isInterface() === false) !== [];
+        if (in_array($op, ['==', '!='], true) && $isReference) {
+            return null;
+        }
+        throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+    }
+
     /** x++ and --x of a type that declares the operator. */
     private function userStep(string $op, Emitted $target, UnaryExpr $e): ?Emitted
     {
         $postfix = $e->postfix && $this->discarded !== $e;
         $temp = $postfix ? $this->temp($e) : '';
         $next = $this->userOperator($op === '++' ? 'op_Increment' : 'op_Decrement', [$postfix ? Emitted::value($temp, $target->type) : new Emitted($target->code, $target->type, $target->prec)], $e);
+        if ($next === null && $target->type->kind === 'typeparam' && in_array($op, $this->operatorsOfParam((string) $target->type->param), true)) {
+            $next = Emitted::value($this->runtime('Numbers') . "::operate('{$op[0]}', " . ($postfix ? $temp : $target->code) . ', 1)', $target->type);
+        }
         if ($next === null) {
             return null;
         }

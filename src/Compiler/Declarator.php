@@ -438,7 +438,8 @@ final class Declarator
                     continue;
                 }
                 $type = $this->resolver->resolve($ref, $ctx, $result);
-                if ($type->isClass()) {
+                // INumber<T> says which operators T has, not what class its values are.
+                if ($type->isClass() && \SharpPhp\Semantics\Conversions::numericInterface($type) === null) {
                     $constraint = $type->class;
                     break;
                 }

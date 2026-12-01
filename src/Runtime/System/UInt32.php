@@ -28,4 +28,70 @@ final class UInt32
     {
         return IntegerParser::tryParse($s, $result, self::MinValue, self::MaxValue);
     }
+
+    /** uint.CreateChecked(value): the number, or an OverflowException when it does not fit. */
+    public static function createChecked(int|float $value): int
+    {
+        return (int) \SharpPhp\Runtime\Numbers::type('uint')->createChecked($value);
+    }
+
+    /** uint.CreateSaturating(value): the number, or the nearest one that fits. */
+    public static function createSaturating(int|float $value): int
+    {
+        return (int) \SharpPhp\Runtime\Numbers::type('uint')->createSaturating($value);
+    }
+
+    /** uint.CreateTruncating(value): the low bits of the number. */
+    public static function createTruncating(int|float $value): int
+    {
+        return (int) \SharpPhp\Runtime\Numbers::type('uint')->createTruncating($value);
+    }
+
+    /** uint.Max(x, y): the larger of the two. */
+    public static function max(int $x, int $y): int
+    {
+        return max($x, $y);
+    }
+
+    /** uint.Min(x, y): the smaller of the two. */
+    public static function min(int $x, int $y): int
+    {
+        return min($x, $y);
+    }
+
+    /** uint.Clamp(value, min, max): the value, or the bound it is beyond. */
+    public static function clamp(int $value, int $min, int $max): int
+    {
+        return max($min, min($max, $value));
+    }
+
+    /** uint.IsEvenInteger(value): whether it is even. */
+    public static function isEvenInteger(int $value): bool
+    {
+        return $value % 2 === 0;
+    }
+
+    /** uint.IsOddInteger(value): whether it is odd. */
+    public static function isOddInteger(int $value): bool
+    {
+        return $value % 2 !== 0;
+    }
+
+    /** uint.Sign(value): -1, 0 or 1. */
+    public static function sign(int $value): int
+    {
+        return $value <=> 0;
+    }
+
+    /** uint.IsNegative(value): whether it is below zero. */
+    public static function isNegative(int $value): bool
+    {
+        return $value < 0;
+    }
+
+    /** uint.IsPositive(value): whether it is zero or above. */
+    public static function isPositive(int $value): bool
+    {
+        return $value >= 0;
+    }
 }

@@ -122,6 +122,61 @@ final class Conversions
         };
     }
 
+    private const string NUMERICS = Names::RUNTIME_NAMESPACE . '\\System\\Numerics\\';
+
+    /** The operators that the interfaces of System.Numerics give a type parameter. */
+    private const array NUMBER_OPERATORS = [
+        'IAdditionOperators' => ['+'], 'ISubtractionOperators' => ['-'], 'IMultiplyOperators' => ['*'], 'IDivisionOperators' => ['/'], 'IModulusOperators' => ['%'],
+        'IComparisonOperators' => ['<', '>', '<=', '>=', '==', '!='], 'IEqualityOperators' => ['==', '!='], 'IBitwiseOperators' => ['&', '|', '^', '~'], 'IShiftOperators' => ['<<', '>>', '>>>'],
+        'IIncrementOperators' => ['++'], 'IDecrementOperators' => ['--'], 'IUnaryNegationOperators' => ['u-'], 'IUnaryPlusOperators' => ['u+'],
+        'INumberBase' => ['+', '-', '*', '/', '==', '!=', '++', '--', 'u-', 'u+'],
+        'INumber' => ['+', '-', '*', '/', '%', '<', '>', '<=', '>=', '==', '!=', '++', '--', 'u-', 'u+'],
+        'IBinaryNumber' => ['+', '-', '*', '/', '%', '<', '>', '<=', '>=', '==', '!=', '++', '--', 'u-', 'u+', '&', '|', '^', '~'],
+        'IBinaryInteger' => ['+', '-', '*', '/', '%', '<', '>', '<=', '>=', '==', '!=', '++', '--', 'u-', 'u+', '&', '|', '^', '~', '<<', '>>', '>>>'],
+        'IFloatingPoint' => ['+', '-', '*', '/', '%', '<', '>', '<=', '>=', '==', '!=', '++', '--', 'u-', 'u+'],
+        'IFloatingPointIeee754' => ['+', '-', '*', '/', '%', '<', '>', '<=', '>=', '==', '!=', '++', '--', 'u-', 'u+'],
+    ];
+
+    /** INumber, of a constraint that is an interface of System.Numerics. */
+    public static function numericInterface(Type $constraint): ?string
+    {
+        return $constraint->isClass() && str_starts_with((string) $constraint->class, self::NUMERICS) ? substr((string) $constraint->class, strlen(self::NUMERICS)) : null;
+    }
+
+    /** @return list<string> */
+    public static function operatorsOf(string $interface): array
+    {
+        return self::NUMBER_OPERATORS[$interface] ?? [];
+    }
+
+    /** Whether int, double, decimal, ... is an INumber<int>, an IFloatingPoint<double>, ... */
+    private function isNumberOf(Type $from, string $interface): bool
+    {
+        if (!$from->isNumeric() && !$from->isChar()) {
+            return false;
+        }
+        $integer = $from->isInt() || $from->isChar();
+        $name = $integer ? $from->integralName() : $from->floatingName();
+
+        return match ($interface) {
+            'IBinaryInteger', 'IShiftOperators' => $integer,
+            'IBitwiseOperators', 'IBinaryNumber' => $integer || $name !== 'decimal',
+            'ISignedNumber' => !$integer || in_array($name, ['sbyte', 'short', 'int', 'long', Type::UNSIZED], true),
+            'IUnsignedNumber' => $integer && in_array($name, ['byte', 'ushort', 'uint', 'ulong'], true),
+            'IFloatingPoint' => !$integer,
+            'IFloatingPointIeee754', 'IRootFunctions', 'IPowerFunctions', 'IExponentialFunctions', 'ILogarithmicFunctions', 'ITrigonometricFunctions' => !$integer && $name !== 'decimal',
+            default => true,
+        };
+    }
+
+    /** Whether a type argument meets a constraint of System.Numerics: numbers do, and types that declare the operators. */
+    public function meetsNumeric(Type $argument, Type $constraint): bool
+    {
+        $interface = self::numericInterface($constraint);
+
+        return $interface !== null && $this->isNumberOf($argument->withNullable(false), $interface);
+    }
+
     /** Index i = 1; */
     public function isIndexConversion(Type $from, Type $to): bool
     {

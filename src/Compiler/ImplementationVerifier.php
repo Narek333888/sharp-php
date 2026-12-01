@@ -162,6 +162,13 @@ final class ImplementationVerifier
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
             foreach ($interface->allMembers() as $member) {
+                if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
+                    $own = $symbol->members[$member->name] ?? null;
+                    $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn (MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
+                    if (!$found && !$symbol->isAbstract) {
+                        throw $this->error('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl);
+                    }
+                }
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
                 }

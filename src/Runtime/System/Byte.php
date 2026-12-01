@@ -28,4 +28,70 @@ final class Byte
     {
         return IntegerParser::tryParse($s, $result, self::MinValue, self::MaxValue);
     }
+
+    /** byte.CreateChecked(value): the number, or an OverflowException when it does not fit. */
+    public static function createChecked(int|float $value): int
+    {
+        return (int) \SharpPhp\Runtime\Numbers::type('byte')->createChecked($value);
+    }
+
+    /** byte.CreateSaturating(value): the number, or the nearest one that fits. */
+    public static function createSaturating(int|float $value): int
+    {
+        return (int) \SharpPhp\Runtime\Numbers::type('byte')->createSaturating($value);
+    }
+
+    /** byte.CreateTruncating(value): the low bits of the number. */
+    public static function createTruncating(int|float $value): int
+    {
+        return (int) \SharpPhp\Runtime\Numbers::type('byte')->createTruncating($value);
+    }
+
+    /** byte.Max(x, y): the larger of the two. */
+    public static function max(int $x, int $y): int
+    {
+        return max($x, $y);
+    }
+
+    /** byte.Min(x, y): the smaller of the two. */
+    public static function min(int $x, int $y): int
+    {
+        return min($x, $y);
+    }
+
+    /** byte.Clamp(value, min, max): the value, or the bound it is beyond. */
+    public static function clamp(int $value, int $min, int $max): int
+    {
+        return max($min, min($max, $value));
+    }
+
+    /** byte.IsEvenInteger(value): whether it is even. */
+    public static function isEvenInteger(int $value): bool
+    {
+        return $value % 2 === 0;
+    }
+
+    /** byte.IsOddInteger(value): whether it is odd. */
+    public static function isOddInteger(int $value): bool
+    {
+        return $value % 2 !== 0;
+    }
+
+    /** byte.Sign(value): -1, 0 or 1. */
+    public static function sign(int $value): int
+    {
+        return $value <=> 0;
+    }
+
+    /** byte.IsNegative(value): whether it is below zero. */
+    public static function isNegative(int $value): bool
+    {
+        return $value < 0;
+    }
+
+    /** byte.IsPositive(value): whether it is zero or above. */
+    public static function isPositive(int $value): bool
+    {
+        return $value >= 0;
+    }
 }
