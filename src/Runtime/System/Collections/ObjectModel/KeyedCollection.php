@@ -117,7 +117,7 @@ abstract class KeyedCollection extends Collection
     private function addKey(mixed $key, mixed $item): void
     {
         if (!$this->byKey->tryAdd($key, $item)) {
-            throw new ArgumentException('An item with the same key has already been added. Key: ' . Op::str($key), 'key');
+            throw new ArgumentException('An item with the same key has already been added. Key: ' . Op::str($key));
         }
     }
 

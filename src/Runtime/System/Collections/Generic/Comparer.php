@@ -60,8 +60,8 @@ abstract class Comparer implements IComparer
     /**
      * Negative when $x sorts before $y, positive when after it, 0 when they are equal in this order.
      *
-     * @param T|null $x
-     * @param T|null $y
+     * @param T $x
+     * @param T $y
      */
     abstract public function compare(mixed $x, mixed $y): int;
 }

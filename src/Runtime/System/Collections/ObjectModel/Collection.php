@@ -59,12 +59,9 @@ class Collection implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
      * @sharp-overload ()
      * @sharp-overload (IList<T> $list)
      */
-    public function __construct(?iterable $list = null, private readonly ?string $of = null)
+    public function __construct(?iterable $list = [], private readonly ?string $of = null)
     {
-        if ($list === null && func_num_args() > 0 && $of === null) {
-            throw new ArgumentNullException('list');
-        }
-        $this->list = $list ?? new List_([], $of);
+        $this->list = $list === [] ? new List_([], $of) : ($list ?? throw new ArgumentNullException('list'));
     }
 
     /**

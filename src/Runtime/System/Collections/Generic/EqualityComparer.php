@@ -71,8 +71,8 @@ abstract class EqualityComparer implements IEqualityComparer
     /**
      * Whether the two values are equal.
      *
-     * @param T|null $x
-     * @param T|null $y
+     * @param T $x
+     * @param T $y
      */
     abstract public function equals(mixed $x, mixed $y): bool;
 

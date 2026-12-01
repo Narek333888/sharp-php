@@ -14,8 +14,8 @@ interface IEqualityComparer
     /**
      * Whether the two values are equal.
      *
-     * @param T|null $x
-     * @param T|null $y
+     * @param T $x
+     * @param T $y
      */
     public function equals(mixed $x, mixed $y): bool;
 

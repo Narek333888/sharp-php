@@ -398,6 +398,23 @@ final class SymbolTable
         return null;
     }
 
+    /**
+     * What the type parameters of $owner, the type of $receiver or a base of it, are for a member of the receiver: T is
+     * string for a member that Names : List<string> inherits.
+     *
+     * @return array<string, Type>
+     */
+    public function typeArguments(TypeSymbol $owner, Type $receiver): array
+    {
+        $symbol = $owner->typeParams !== [] ? $this->symbolForType($receiver) : null;
+        if ($symbol === null || $symbol === $owner || $receiver->kind !== 'class') {
+            return $owner->substitutionFor($receiver);
+        }
+        $args = $this->supertypeArgs($symbol, $receiver->args, $owner->fqn);
+
+        return $args === null ? $owner->substitutionFor($receiver) : array_combine($owner->typeParams, $args);
+    }
+
     public function isThrowable(string $fqn): bool
     {
         return $this->isSubtypeOf($fqn, 'Throwable');
@@ -651,6 +668,8 @@ final class SymbolTable
             $member = new MemberSymbol('property', $property->getName(), $property->isStatic(), $type, $symbol, visibility: $property->isPublic() ? 'public' : 'protected');
             $member->doc = $property->getDocComment() ?: null;
             $member->isEvent = str_contains((string) $member->doc, '@sharp-event');
+            $member->isGetOnly = $this->isRuntime($symbol) && !$property->isStatic()
+                && ($property->isReadOnly() || $property->isPrivateSet() || ($property->isVirtual() && !$property->hasHook(\PropertyHookType::Set)));
             $symbol->addMember($member);
         }
 

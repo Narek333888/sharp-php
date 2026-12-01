@@ -59,6 +59,9 @@ final class MemberSymbol
      */
     public bool $isInternal = false;
 
+    /** A property of the runtime library that cannot be assigned. */
+    public bool $isGetOnly = false;
+
     /** Project fields declared readonly. */
     public bool $isReadonly = false;
 

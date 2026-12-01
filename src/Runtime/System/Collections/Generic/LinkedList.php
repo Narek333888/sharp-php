@@ -83,11 +83,10 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /**
-     * Adds an element (or a node) before the first one.
+     * Adds an element before the first one.
      *
-     * @param LinkedListNode<T>|T $value
+     * @param T $value
      * @sharp-overload (T $value): LinkedListNode<T>
-     * @sharp-overload (LinkedListNode<T> $node): void
      * @return LinkedListNode<T>
      */
     public function addFirst(mixed $value): LinkedListNode
@@ -96,11 +95,22 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /**
-     * Adds an element (or a node) after the last one.
+     * Adds a node before the first one.
      *
-     * @param LinkedListNode<T>|T $value
-     * @sharp-overload (T $value): LinkedListNode<T>
+     * @param LinkedListNode<T>|null $node
+     * @sharp-name AddFirst
      * @sharp-overload (LinkedListNode<T> $node): void
+     */
+    public function addFirstNode(?LinkedListNode $node): void
+    {
+        $this->insert($this->unowned($node), null, $this->head);
+    }
+
+    /**
+     * Adds an element after the last one.
+     *
+     * @param T $value
+     * @sharp-overload (T $value): LinkedListNode<T>
      * @return LinkedListNode<T>
      */
     public function addLast(mixed $value): LinkedListNode
@@ -109,12 +119,23 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /**
-     * Adds an element (or a node) after a node.
+     * Adds a node after the last one.
      *
      * @param LinkedListNode<T>|null $node
-     * @param LinkedListNode<T>|T $value
+     * @sharp-name AddLast
+     * @sharp-overload (LinkedListNode<T> $node): void
+     */
+    public function addLastNode(?LinkedListNode $node): void
+    {
+        $this->insert($this->unowned($node), $this->tail, null);
+    }
+
+    /**
+     * Adds an element after a node.
+     *
+     * @param LinkedListNode<T>|null $node
+     * @param T $value
      * @sharp-overload (LinkedListNode<T> $node, T $value): LinkedListNode<T>
-     * @sharp-overload (LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
      * @return LinkedListNode<T>
      */
     public function addAfter(?LinkedListNode $node, mixed $value): LinkedListNode
@@ -125,12 +146,25 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /**
-     * Adds an element (or a node) before a node.
+     * Adds another node after a node.
      *
      * @param LinkedListNode<T>|null $node
-     * @param LinkedListNode<T>|T $value
-     * @sharp-overload (LinkedListNode<T> $node, T $value): LinkedListNode<T>
+     * @param LinkedListNode<T>|null $newNode
+     * @sharp-name AddAfter
      * @sharp-overload (LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
+     */
+    public function addAfterNode(?LinkedListNode $node, ?LinkedListNode $newNode): void
+    {
+        $node = $this->own($node);
+        $this->insert($this->unowned($newNode, 'newNode'), $node, $node->next);
+    }
+
+    /**
+     * Adds an element before a node.
+     *
+     * @param LinkedListNode<T>|null $node
+     * @param T $value
+     * @sharp-overload (LinkedListNode<T> $node, T $value): LinkedListNode<T>
      * @return LinkedListNode<T>
      */
     public function addBefore(?LinkedListNode $node, mixed $value): LinkedListNode
@@ -141,20 +175,45 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /**
-     * Removes the first element equal to $value (false when there is none), or a node.
+     * Adds another node before a node.
      *
-     * @param LinkedListNode<T>|T $value
+     * @param LinkedListNode<T>|null $node
+     * @param LinkedListNode<T>|null $newNode
+     * @sharp-name AddBefore
+     * @sharp-overload (LinkedListNode<T> $node, LinkedListNode<T> $newNode): void
+     */
+    public function addBeforeNode(?LinkedListNode $node, ?LinkedListNode $newNode): void
+    {
+        $node = $this->own($node);
+        $this->insert($this->unowned($newNode, 'newNode'), $node->previous, $node);
+    }
+
+    /**
+     * Removes the first element equal to $value; false when there is none.
+     *
+     * @param T $value
      * @sharp-overload (T $value): bool
-     * @sharp-overload (LinkedListNode<T> $node): void
      */
     public function remove(mixed $value): bool
     {
-        $node = $value instanceof LinkedListNode ? $this->own($value) : $this->find($value);
+        $node = $this->find($value);
         if ($node !== null) {
             $this->cut($node);
         }
 
         return $node !== null;
+    }
+
+    /**
+     * Removes a node.
+     *
+     * @param LinkedListNode<T>|null $node
+     * @sharp-name Remove
+     * @sharp-overload (LinkedListNode<T> $node): void
+     */
+    public function removeNode(?LinkedListNode $node): void
+    {
+        $this->cut($this->own($node));
     }
 
     /** Removes the first element; InvalidOperationException when there is none. */
@@ -234,22 +293,26 @@ class LinkedList implements \IteratorAggregate, \Countable, \JsonSerializable
     }
 
     /**
-     * @param LinkedListNode<T>|T $value
+     * @param T $value
      * @return LinkedListNode<T>
      */
     private function nodeOf(mixed $value): LinkedListNode
     {
-        if (!$value instanceof LinkedListNode) {
-            $checked = $this->of === null ? $value : TypeCheck::check($value, $this->of);
+        $checked = $this->of === null ? $value : TypeCheck::check($value, $this->of);
 
-            /** @var LinkedListNode<T> */
-            return new LinkedListNode($checked);
-        }
-        if ($value->list !== null) {
-            throw new InvalidOperationException('The LinkedList node already belongs to a LinkedList.');
-        }
+        /** @var LinkedListNode<T> */
+        return new LinkedListNode($checked);
+    }
 
-        return $value;
+    /**
+     * @param LinkedListNode<T>|null $node
+     * @return LinkedListNode<T>
+     */
+    private function unowned(?LinkedListNode $node, string $name = 'node'): LinkedListNode
+    {
+        $node ??= throw new ArgumentNullException($name);
+
+        return $node->list === null ? $node : throw new InvalidOperationException('The LinkedList node already belongs to a LinkedList.');
     }
 
     /**

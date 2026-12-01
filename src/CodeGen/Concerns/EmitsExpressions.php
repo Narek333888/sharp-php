@@ -2126,7 +2126,7 @@ trait EmitsExpressions
                         $this->requireWritable($member, $item, initializer: true);
                     }
                 }
-                $memberType = $member !== null ? $member->type->substitute($member->owner->substitutionFor($type)) : Type::mixed();
+                $memberType = $member !== null ? $member->type->substitute($this->symbols->typeArguments($member->owner, $type)) : Type::mixed();
                 if ($item->nested !== null) {
                     // Items = { "a", "b" } adds to the list the member already holds; Address = { City = "X" }
                     // sets members of the object it holds. The member is read, not assigned.

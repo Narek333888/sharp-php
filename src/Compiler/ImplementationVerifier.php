@@ -161,7 +161,8 @@ final class ImplementationVerifier
             if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null) {
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
-            foreach ($interface->allMembers() as $member) {
+            $base = $this->externalBase($symbol);
+            foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
                 }
@@ -181,7 +182,10 @@ final class ImplementationVerifier
                 }
                 $implementation = $interface->external ? $this->explicitOf($symbol, $interface, $member) ?? $this->mostDerived($symbol, $member->name, caseInsensitive: true) : $this->implementationOf($symbol, $member);
                 foreach ($interface->external ? $implementation->overloads ?? [] : [] as $overload) {
-                    $implementation = $implementation !== null && $this->matches($implementation, $member, phpInterface: true) ? $implementation : $overload;
+                    $implementation = $implementation !== null && $this->takes($symbol, $interface, $implementation, $member) ? $implementation : $overload;
+                }
+                if ($interface->external && $implementation !== null && $member->kind === 'method' && !$this->takes($symbol, $interface, $implementation, $member)) {
+                    $implementation = null;
                 }
                 if ($implementation !== null && $implementation->isStatic) {
                     throw $this->error('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$member->displayName()}' because it is static", $file, $decl);
@@ -423,6 +427,36 @@ final class ImplementationVerifier
         }
 
         return $implementation->isValue();
+    }
+
+    /** The PHP class (or one of the runtime library) that a class derives from: it implements its interfaces. */
+    private function externalBase(TypeSymbol $symbol): ?TypeSymbol
+    {
+        for ($base = $this->baseOf($symbol); $base !== null && !$base->external; $base = $this->baseOf($base));
+
+        return $base;
+    }
+
+    /**
+     * Whether a method takes the parameters of one of a PHP interface: as many, and of the types that the type arguments
+     * say, for an interface of the runtime library (Compare(string, string) of an IComparer<string>).
+     */
+    private function takes(TypeSymbol $symbol, TypeSymbol $interface, MemberSymbol $implementation, MemberSymbol $member): bool
+    {
+        if (!$this->matches($implementation, $member, phpInterface: true)) {
+            return false;
+        }
+        $arguments = $implementation->owner->external ? null : $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $interface->fqn);
+        foreach ($arguments !== null ? $member->params : [] as $i => $param) {
+            $type = $param->type->kind === 'typeparam' && in_array($param->type->param, $interface->typeParams, true)
+                ? $arguments[(int) array_search($param->type->param, $interface->typeParams, true)] ?? null
+                : null;
+            if ($type !== null && $implementation->owner === $symbol && !$this->sameType($implementation->params[$i]->type->withNullable($param->type->nullable ? false : $implementation->params[$i]->type->nullable), $type)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** System.Object members the compiler generates for records (and for classes, see Emitter). */

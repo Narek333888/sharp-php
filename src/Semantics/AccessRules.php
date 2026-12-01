@@ -70,7 +70,7 @@ final class AccessRules
     public function writeViolation(MemberSymbol $member, ?TypeSymbol $from, ?TypeSymbol $constructorOf, bool $inInitializer = false): ?Violation
     {
         if ($member->owner->external) {
-            return null;
+            return $member->isGetOnly ? new Violation('SP0200', "Property or indexer '{$member->displayName()}' cannot be assigned to -- it is read only") : null;
         }
         $name = $member->displayName();
         // Get-only properties and readonly fields: only the declaring class's constructor.

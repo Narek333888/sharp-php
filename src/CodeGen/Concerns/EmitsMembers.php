@@ -167,6 +167,9 @@ trait EmitsMembers
             return;
         }
         $owner = $member->owner->csharpName();
+        if ($member->owner->external) {
+            throw $this->error('SP0079', "The event '$owner.{$member->name}' can only appear on the left hand side of += or -=", $at);
+        }
         throw $this->error('SP0070', "The event '$owner.{$member->name}' can only appear on the left hand side of += or -= (except when used from within the type '$owner')", $at);
     }
 
@@ -677,10 +680,10 @@ trait EmitsMembers
                 }
                 $this->requireAccessible($member, $e);
                 $this->requireEventAccess($member, $e);
-                $type = $member->type->substitute($member->owner->substitutionFor($t));
+                $type = $member->type->substitute($this->symbols->typeArguments($member->owner, $t));
                 if (!$nc && self::isDefaultable($member) && $this->isValueType($type)) {
                     // set.Min of a SortedSet<int> without items: 0.
-                    $type = $member->type->withNullable(false)->substitute($member->owner->substitutionFor($t));
+                    $type = $member->type->withNullable(false)->substitute($this->symbols->typeArguments($member->owner, $t));
                     $default = $type->nullable ? null : $this->defaultValue($type)->code;
 
                     return new Emitted($this->wrap($target, Prec::ATOM) . "->$name" . ($default !== null ? " ?? $default" : ''), $type, $default !== null ? Prec::COALESCE : Prec::ATOM, member: $member);
@@ -909,7 +912,7 @@ trait EmitsMembers
     private function callMember(string $prefix, MemberSymbol $member, InvocationExpr $call, ?Type $receiver, array $typeArgs, ?Type $elementHint, Node $at): Emitted
     {
         $args = $call->args;
-        $subst = $receiver !== null ? $member->owner->substitutionFor($receiver) : [];
+        $subst = $receiver !== null ? $this->symbols->typeArguments($member->owner, $receiver) : [];
         $in = $receiver !== null ? $this->symbolForType($receiver) : $this->class;
         if ($prefix === 'parent::' && $in?->baseClass !== null) {
             $in = $this->symbols->find($in->baseClass);
@@ -937,7 +940,7 @@ trait EmitsMembers
                 $prefix = 'self::';
             }
             $member = $chosen;
-            $subst = $receiver !== null ? $member->owner->substitutionFor($receiver) : [];
+            $subst = $receiver !== null ? $this->symbols->typeArguments($member->owner, $receiver) : [];
         }
         $this->model?->reference($this->file, $at, $member->name, 'method', $member->type, $member);
         $runtime = $member->owner->external;
@@ -1584,6 +1587,10 @@ trait EmitsMembers
         }
         $type = $this->resultType($member, $subst, $values, $elementType);
         $code .= $this->typeDefault($member, $subst, $code) . $this->typeSpecs($member, $subst, $code);
+        if ($runtime && in_array($name, ['Min', 'Max'], true) && ($values === [] || $values[0]->type->kind === 'closure')
+            && ($values === [] ? $elementType : $values[0]->type->closureReturn())->isChar()) {
+            $code .= ($code !== '' ? ', ' : '') . 'comparer: ' . $this->runtime('System\\StringComparer') . '::getOrdinal()'; // chars by their codes
+        }
         // text.Split(',').Length, text.Split(',').First(): the PHP array itself is enough.
         $receiver = $runtime && $target->items !== null ? $target->items : $target->code;
         // A collection of the library has the common LINQ methods itself: $list->where(...).
@@ -2342,7 +2349,7 @@ trait EmitsMembers
         $symbol = $this->symbolForType($t);
         $offsetGet = $symbol !== null ? $this->findMethod($symbol, 'offsetGet') : null;
         $keyType = $offsetGet !== null && isset($offsetGet->params[0])
-            ? $offsetGet->params[0]->type->substitute($symbol->substitutionFor($t))
+            ? $offsetGet->params[0]->type->substitute($this->symbols->typeArguments($offsetGet->owner, $t))
             : Type::int();
         if ($symbol !== null && $offsetGet === null && self::isRuntimeLibrary($symbol) && !$this->symbols->isSubtypeOf($symbol->fqn, \ArrayAccess::class)) {
             throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);
@@ -2397,7 +2404,7 @@ trait EmitsMembers
         }
         $type = match (true) {
             $t->kind === 'array', $t->kind === 'iterable' => $t->element(),
-            $offsetGet !== null => $offsetGet->type->substitute($symbol->substitutionFor($t)),
+            $offsetGet !== null => $offsetGet->type->substitute($this->symbols->typeArguments($offsetGet->owner, $t)),
             default => Type::mixed(),
         };
 
