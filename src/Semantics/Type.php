@@ -238,6 +238,20 @@ final class Type
         return $base !== null && $this->nullable && $this->isValueType() ? '?' . $base : $base;
     }
 
+    /** The type as JsonReader reads it: "int", "?double", "App\\Person", "SharpPhp\\...\\List_<App\\Person>", "string[]", "!T". */
+    public function jsonSpec(): string
+    {
+        $base = match ($this->kind) {
+            'array' => $this->element()->jsonSpec() . '[]',
+            'iterable' => 'sequence<' . $this->element()->jsonSpec() . '>',
+            'class' => (string) $this->class . ($this->args !== [] && !$this->isTuple() ? '<' . implode(',', array_map(static fn (Type $t): string => $t->jsonSpec(), $this->args)) . '>' : ''),
+            'typeparam' => '!' . $this->param,
+            default => $this->withNullable(false)->elementSpec() ?? 'mixed',
+        };
+
+        return ($this->nullable ? '?' : '') . $base;
+    }
+
     /**
      * C#'s collection interfaces, each with those it extends. All are the kind "iterable"; the
      * interface says which members a value of it has: Count (all but IEnumerable), an indexer (the

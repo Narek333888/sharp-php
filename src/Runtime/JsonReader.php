@@ -1,0 +1,270 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SharpPhp\Runtime;
+
+use SharpPhp\Runtime\System\Array_;
+use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
+use SharpPhp\Runtime\System\Collections\Generic\HashSet;
+use SharpPhp\Runtime\System\Collections\Generic\List_;
+use SharpPhp\Runtime\System\Collections\Generic\Queue;
+use SharpPhp\Runtime\System\Collections\Generic\Stack;
+use SharpPhp\Runtime\System\DateTime;
+use SharpPhp\Runtime\System\FormatException;
+use SharpPhp\Runtime\System\Guid;
+use SharpPhp\Runtime\System\NotSupportedException;
+use SharpPhp\Runtime\System\Text\Json\JsonException;
+use SharpPhp\Runtime\System\Text\Json\JsonNamingPolicy;
+use SharpPhp\Runtime\System\Text\Json\JsonSerializerOptions;
+use SharpPhp\Runtime\System\TimeSpan;
+
+/**
+ * JSON as C# values. A type is written as the compiler passes it: "int", "?double", "App\Person",
+ * "SharpPhp\...\List_<App\Person>", "string[]". Classes of the program list the types of their members in SHARP_TYPES.
+ *
+ * @internal
+ */
+final class JsonReader
+{
+    public function __construct(private readonly JsonSerializerOptions $options)
+    {
+    }
+
+    public function read(mixed $value, string $type, string $path): mixed
+    {
+        if (str_starts_with($type, '?')) {
+            return $value === null ? null : $this->read($value, substr($type, 1), $path);
+        }
+        if (str_ends_with($type, '[]')) {
+            $of = substr($type, 0, -2);
+
+            return $value === null ? null : new Array_($this->items($value, $of, $type, $path), ltrim($of, '?'));
+        }
+        [$name, $arguments] = self::split($type);
+
+        return match ($name) {
+            'mixed', 'object' => $this->untyped($value),
+            'int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort' => $this->integer($value, $name, $path),
+            'double', 'float', 'decimal' => is_int($value) || is_float($value) ? (float) $value : throw $this->error($type, $path),
+            'bool' => is_bool($value) ? $value : throw $this->error($type, $path),
+            'string' => $value === null || is_string($value) ? $value : throw $this->error($type, $path),
+            'char' => is_string($value) && mb_strlen($value) === 1 ? $value : throw $this->error($type, $path),
+            'sequence', List_::class => $value === null ? null : new List_($this->items($value, $arguments[0] ?? 'mixed', $type, $path)),
+            HashSet::class => $value === null ? null : new HashSet($this->items($value, $arguments[0] ?? 'mixed', $type, $path)),
+            Queue::class => $value === null ? null : new Queue($this->items($value, $arguments[0] ?? 'mixed', $type, $path)),
+            Stack::class => $value === null ? null : new Stack($this->items($value, $arguments[0] ?? 'mixed', $type, $path)),
+            Dictionary::class => $value === null ? null : $this->dictionary($value, $arguments, $type, $path),
+            DateTime::class => $this->parsed($value, DateTime::parse(...), $type, $path),
+            Guid::class => $this->parsed($value, Guid::parse(...), $type, $path),
+            TimeSpan::class => $this->parsed($value, TimeSpan::parse(...), $type, $path),
+            default => $this->object($value, $name, $arguments, $type, $path),
+        };
+    }
+
+    /** @return list<mixed> */
+    private function items(mixed $value, string $of, string $type, string $path): array
+    {
+        if (!is_array($value)) {
+            throw $this->error($type, $path);
+        }
+        $items = [];
+        foreach ($value as $i => $item) {
+            $items[] = $this->read($item, $of, "{$path}[$i]");
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param list<string> $arguments
+     * @return Dictionary<mixed, mixed>
+     */
+    private function dictionary(mixed $value, array $arguments, string $type, string $path): Dictionary
+    {
+        if (!$value instanceof \stdClass) {
+            throw $this->error($type, $path);
+        }
+        $result = new Dictionary();
+        foreach (get_object_vars($value) as $key => $item) {
+            $key = match ($arguments[0] ?? 'string') {
+                'int', 'long', 'short', 'byte' => is_numeric($key) ? (int) $key : throw $this->error($type, $path),
+                default => (string) $key,
+            };
+            $result->add($key, $this->read($item, $arguments[1] ?? 'mixed', "$path.$key"));
+        }
+
+        return $result;
+    }
+
+    private function integer(mixed $value, string $type, string $path): int
+    {
+        // 3.0 is not an integer to System.Text.Json either.
+        if (!is_int($value)) {
+            throw $this->error($type, $path);
+        }
+        try {
+            return Op::checked($value, $type);
+        } catch (System\OverflowException) {
+            throw $this->error($type, $path);
+        }
+    }
+
+    private function parsed(mixed $value, \Closure $parse, string $type, string $path): mixed
+    {
+        try {
+            return is_string($value) ? $parse($value) : throw $this->error($type, $path);
+        } catch (FormatException) {
+            throw $this->error($type, $path);
+        }
+    }
+
+    private function untyped(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            return new List_(array_map($this->untyped(...), $value));
+        }
+        if ($value instanceof \stdClass) {
+            $result = new Dictionary();
+            foreach (get_object_vars($value) as $key => $item) {
+                $result->add((string) $key, $this->untyped($item));
+            }
+
+            return $result;
+        }
+
+        return $value;
+    }
+
+    /** @param list<string> $typeArguments */
+    private function object(mixed $value, string $class, array $typeArguments, string $type, string $path): mixed
+    {
+        if (is_subclass_of($class, \BackedEnum::class)) {
+            return (is_int($value) ? $class::tryFrom($value) : null) ?? throw $this->error($type, $path);
+        }
+        if (is_subclass_of($class, FlagsValue::class)) {
+            return is_int($value) ? $class::from($value) : throw $this->error($type, $path);
+        }
+        if ($value === null) {
+            return is_subclass_of($class, ValueType::class) ? throw $this->error($type, $path) : null;
+        }
+        if (!$value instanceof \stdClass) {
+            throw $this->error($type, $path);
+        }
+        if (!class_exists($class) || (new \ReflectionClass($class))->isAbstract()) {
+            throw new NotSupportedException("Deserialization of interface or abstract types is not supported. Type '" . TypeName::ofClass($class) . "'.");
+        }
+        /** @var array<string, string> $types */
+        $types = defined("$class::SHARP_TYPES") ? constant("$class::SHARP_TYPES") : [];
+        /** @var list<string> $typeParams */
+        $typeParams = defined("$class::SHARP_TYPE_PARAMS") ? constant("$class::SHARP_TYPE_PARAMS") : [];
+        $bound = array_combine($typeParams, array_pad(array_slice($typeArguments, 0, count($typeParams)), count($typeParams), 'mixed'));
+        $fixed = [];
+        foreach ($types as $member => $spec) {
+            $fixed[$member] = str_starts_with($spec, '-');
+            $types[$member] = (string) preg_replace_callback('/!(\w+)/', static fn (array $m): string => $bound[$m[1]] ?? 'mixed', ltrim($spec, '-'));
+        }
+        $taken = [];
+        foreach ($this->parameters($class) as $parameter) {
+            $taken[strtolower($parameter->getName())] = true;
+        }
+        $read = [];
+        foreach (get_object_vars($value) as $key => $item) {
+            $member = $this->member((string) $key, $types);
+            if ($member !== null && (!$fixed[$member] || isset($taken[strtolower($member)]))) {
+                $read[$member] = $this->read($item, $types[$member], "$path.$key");
+            }
+        }
+        $reflection = new \ReflectionClass($class);
+        $arguments = [];
+        foreach ($this->parameters($class) as $parameter) {
+            $found = null;
+            $reified = str_starts_with($parameter->getName(), 'type') ? $bound[substr($parameter->getName(), 4)] ?? null : null;
+            if ($reified !== null) {
+                $arguments[$parameter->getName()] = $reified;
+                continue;
+            }
+            foreach (array_keys($types) as $member) {
+                $found = strcasecmp($member, $parameter->getName()) === 0 ? $member : $found;
+            }
+            if ($found !== null && array_key_exists($found, $read)) {
+                $arguments[$parameter->getName()] = $read[$found];
+                unset($read[$found]);
+            } elseif (!$parameter->isOptional()) {
+                $arguments[$parameter->getName()] = $found !== null ? self::default($types[$found]) : null;
+            }
+        }
+        $object = $arguments === [] && is_subclass_of($class, ValueType::class) ? Op::defaultStruct($class) : new $class(...$arguments);
+        foreach ($read as $member => $item) {
+            $property = $reflection->getProperty($member);
+            if (!$property->isReadOnly() || !$property->isInitialized($object)) {
+                $property->setValue($object, $item);
+            }
+        }
+
+        return $object;
+    }
+
+    /** @return list<\ReflectionParameter> the constructor's, unless there are several constructors */
+    private function parameters(string $class): array
+    {
+        $parameters = class_exists($class) ? (new \ReflectionClass($class))->getConstructor()?->getParameters() ?? [] : [];
+
+        return array_values(array_filter($parameters, static fn (\ReflectionParameter $p): bool => !$p->isVariadic()));
+    }
+
+    /** @param array<string, string> $types */
+    private function member(string $key, array $types): ?string
+    {
+        foreach (array_keys($types) as $member) {
+            $name = JsonNamingPolicy::apply($this->options->PropertyNamingPolicy, $member);
+            if ($name === $key || ($this->options->PropertyNameCaseInsensitive && mb_strtolower($name) === mb_strtolower($key))) {
+                return $member;
+            }
+        }
+
+        return null;
+    }
+
+    private static function default(string $type): mixed
+    {
+        return match (true) {
+            str_starts_with($type, '?'), str_ends_with($type, '[]'), $type === 'string', $type === 'mixed', str_contains($type, '<') => null,
+            class_exists($type) && !is_subclass_of($type, ValueType::class) && !is_subclass_of($type, FlagsValue::class) && !enum_exists($type) => null,
+            default => Op::create($type),
+        };
+    }
+
+    private function error(string $type, string $path): JsonException
+    {
+        return new JsonException('The JSON value could not be converted to ' . self::describe($type) . ". Path: $path");
+    }
+
+    private static function describe(string $type): string
+    {
+        [$name, $arguments] = self::split($type);
+
+        return TypeName::ofSpec($name) . ($arguments !== [] ? '[' . implode(',', array_map(self::describe(...), $arguments)) . ']' : '');
+    }
+
+    /** @return array{0: string, 1: list<string>} "List<int>" => "List", ["int"] */
+    private static function split(string $type): array
+    {
+        $open = strpos($type, '<');
+        if ($open === false) {
+            return [$type, []];
+        }
+        $arguments = [''];
+        $depth = 0;
+        foreach (str_split(substr($type, $open + 1, -1)) as $c) {
+            $depth += ($c === '<' ? 1 : 0) - ($c === '>' ? 1 : 0);
+            if ($c === ',' && $depth === 0) {
+                $arguments[] = '';
+            } else {
+                $arguments[count($arguments) - 1] .= $c;
+            }
+        }
+
+        return [substr($type, 0, $open), $arguments];
+    }
+}

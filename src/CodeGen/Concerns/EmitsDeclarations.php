@@ -242,6 +242,9 @@ trait EmitsDeclarations
             });
         }
 
+        if ($this->declarator->usesDeserialize && !$symbol->isStatic) {
+            $this->emitMemberTypes($symbol, $sections);
+        }
         $ownReified = $this->ownReified($symbol);
         foreach ($ownReified as $param) {
             if ($sections++ > 0) {
@@ -889,6 +892,35 @@ trait EmitsDeclarations
         }
 
         return $code;
+    }
+
+    /** The types of the members that JsonSerializer.Deserialize fills, which PHP's reflection does not know (List<Line>). */
+    private function emitMemberTypes(TypeSymbol $symbol, int &$sections): void
+    {
+        $types = [];
+        for ($current = $symbol; $current !== null && !$current->external; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            $arguments = $this->symbols->supertypeArgs($symbol, array_map(Type::typeParam(...), $symbol->typeParams), $current->fqn) ?? [];
+            $map = $current->substitutionFor(Type::class($current->fqn, $arguments));
+            foreach ($current->members as $member) {
+                if ($member->kind === 'property' && !$member->isStatic && $member->visibility === 'public' && ($member->setter !== null || $member->isAutoProperty)) {
+                    // "-": only a constructor sets it.
+                    $fixed = in_array($member->setter, ['public', 'init'], true) ? '' : '-';
+                    $types[$member->name] ??= self::phpString($member->name) . ' => ' . self::phpString($fixed . $member->type->substitute($map)->jsonSpec());
+                }
+            }
+        }
+        if ($types === []) {
+            return;
+        }
+        if ($sections++ > 0) {
+            $this->w->blank();
+        }
+        $this->w->line('/** @internal the types of the members, for JsonSerializer.Deserialize */');
+        $this->w->line('public const array SHARP_TYPES = [' . implode(', ', $types) . '];');
+        if ($symbol->typeParams !== []) {
+            $this->w->line('/** @internal the names of the type parameters in SHARP_TYPES */');
+            $this->w->line('public const array SHARP_TYPE_PARAMS = [' . implode(', ', array_map(self::phpString(...), $symbol->typeParams)) . '];');
+        }
     }
 
     /** Access.Read | Access.Write as a number. */

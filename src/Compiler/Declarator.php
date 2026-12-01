@@ -33,6 +33,9 @@ final class Declarator
     /** @var array<int, TypeSymbol> spl_object_id(TypeDecl) => symbol */
     private array $symbolsByDecl = [];
 
+    /** The program reads JSON: classes list the types of their members. */
+    public bool $usesDeserialize = false;
+
     /** @var list<\SharpPhp\Syntax\UsingDirective> global using X; of any file */
     private array $globalUsings = [];
 
@@ -73,6 +76,9 @@ final class Declarator
     /** @param list<CompilationUnit> $units */
     public function useGlobalUsings(array $units): void
     {
+        foreach ($units as $unit) {
+            $this->usesDeserialize = $this->usesDeserialize || str_contains($unit->file->text, 'Deserialize');
+        }
         foreach ($units as $unit) {
             foreach ($unit->usings as $using) {
                 if ($using->isGlobal) {
@@ -942,7 +948,7 @@ final class Declarator
                 $n instanceof \SharpPhp\Syntax\TypeOfExpr => $mentions($n->type),
                 $n instanceof \SharpPhp\Syntax\NewExpr => $isParam($n->type) || ($n->type !== null && $mentions($n->type) && ($this->isReifiedClass($n->type->name, $type))),
                 $n instanceof \SharpPhp\Syntax\MemberAccessExpr => ($n->target instanceof \SharpPhp\Syntax\NameExpr && $n->target->name === $param)
-                    || (array_filter($n->typeArgs, $mentions) !== [] && isset($names[$n->name])),
+                    || (array_filter($n->typeArgs, $mentions) !== [] && (isset($names[$n->name]) || $n->name === 'Deserialize')),
                 $n instanceof \SharpPhp\Syntax\NameExpr => array_filter($n->typeArgs, $mentions) !== [] && isset($names[$n->name]),
                 $n instanceof \SharpPhp\Syntax\Pattern => $isParam($n->type) || ($n->expr instanceof \SharpPhp\Syntax\NameExpr && $n->expr->name === $param),
                 $n instanceof \SharpPhp\Syntax\AsExpr => $isParam($n->type),

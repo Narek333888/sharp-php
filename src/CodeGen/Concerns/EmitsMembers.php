@@ -1021,6 +1021,22 @@ trait EmitsMembers
      *
      * @param array<int, Emitted> $values
      */
+    /** The type that JsonSerializer.Deserialize reads, with the type arguments of the method or class around the call put in. */
+    private function jsonSpecCode(Type $type): string
+    {
+        $parts = [];
+        foreach (preg_split('/!(\w+)/', $type->jsonSpec(), -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $i => $part) {
+            if ($i % 2 === 1) {
+                $reified = $this->reifiedParam($part);
+                $parts[] = $reified !== null ? "($reified ?? 'mixed')" : "'mixed'";
+            } elseif ($part !== '') {
+                $parts[] = self::phpString($part);
+            }
+        }
+
+        return implode(' . ', $parts);
+    }
+
     private function typedRuntimeCall(MemberSymbol $member, string $code, array $values): ?Emitted
     {
         $first = $values[0]->type ?? null;
@@ -1139,6 +1155,10 @@ trait EmitsMembers
                 if ($spec !== null) {
                     $code .= ($code !== '' ? ', ' : '') . "$paramName: $spec";
                 }
+                continue;
+            }
+            if ($argument !== null && $member->name === 'Deserialize') {
+                $code .= ($code !== '' ? ', ' : '') . "$paramName: " . $this->jsonSpecCode($argument);
                 continue;
             }
             if ($argument !== null && $argument->kind === 'class') {

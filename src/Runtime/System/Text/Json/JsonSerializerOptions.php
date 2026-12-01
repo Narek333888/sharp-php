@@ -17,11 +17,15 @@ final class JsonSerializerOptions
     /** How property names are written: null keeps them as declared, JsonNamingPolicy.CamelCase makes "Name" "name". */
     public ?string $PropertyNamingPolicy = null;
 
+    /** Deserialize: "name" is the property Name too. */
+    public bool $PropertyNameCaseInsensitive = false;
+
     /** The options ASP.NET Core uses for web APIs: camelCase property names. */
     public static function web(): self
     {
         $options = new self();
         $options->PropertyNamingPolicy = JsonNamingPolicy::CamelCase;
+        $options->PropertyNameCaseInsensitive = true;
 
         return $options;
     }

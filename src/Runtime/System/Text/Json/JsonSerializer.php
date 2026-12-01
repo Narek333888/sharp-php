@@ -6,6 +6,7 @@ namespace SharpPhp\Runtime\System\Text\Json;
 
 use SharpPhp\Runtime\AnonymousObject;
 use SharpPhp\Runtime\Json;
+use SharpPhp\Runtime\JsonReader;
 use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
@@ -36,6 +37,26 @@ final class JsonSerializer
         $options ??= new JsonSerializerOptions();
 
         return self::write(self::toJson($value, $options->PropertyNamingPolicy, 0), $options->WriteIndented, 0);
+    }
+
+    /**
+     * JsonSerializer.Deserialize<T>(json): JSON text as a T. Properties match by name (PropertyNamingPolicy and
+     * PropertyNameCaseInsensitive say how), unknown ones are ignored, constructor parameters take the properties of
+     * their names. JsonException for text that is not JSON or does not fit the type.
+     *
+     * @sharp-template T
+     * @sharp-reified T $type
+     * @sharp-return T
+     */
+    public static function deserialize(string $json, ?JsonSerializerOptions $options = null, ?string $type = null): mixed
+    {
+        try {
+            $value = json_decode($json, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+        } catch (\JsonException $e) {
+            throw new JsonException('The text is not valid JSON: ' . $e->getMessage() . '.', $e);
+        }
+
+        return (new JsonReader($options ?? new JsonSerializerOptions()))->read($value, $type ?? 'mixed', '$');
     }
 
     /**
