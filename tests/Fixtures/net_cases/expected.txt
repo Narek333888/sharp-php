@@ -290,6 +290,11 @@ Object name: 'Thing'.
 Thing
 Cannot access a disposed object.
 Object name: 'System.Object'.
+== gaps1202-trim-multi
+a
+c
+x-|--x
+a|a
 == gaps1202-if-elif
 a
 notx
@@ -324,7 +329,7 @@ False
 
 == gaps1202-foreach-class
 4
-Unable to cast object of type 'N107.A' to type 'N107.B'.
+Unable to cast object of type 'N108.A' to type 'N108.B'.
 == gaps1202-nested-switch
 5
 == gaps1202-finally-loop-ok
@@ -380,5 +385,16 @@ True 2
 A,C,B
 True A
 True
+== gaps1202-trim-chars
+x
+y||
+a x
 == gaps1202-trim-string
 b
+== gaps1202-split-chars
+a|b|c
+3
+2
+2
+4
+2

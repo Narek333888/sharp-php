@@ -1274,6 +1274,19 @@ namespace N97
 {
     public static class Case
     {
+        // gaps1202-trim-multi
+        public static void Run()
+        {
+Console.WriteLine("[a]".Trim('[', ']')); Console.WriteLine("a..c".Trim('a', '.')); Console.WriteLine("--x-".TrimStart('-') + "|" + "--x--".TrimEnd('-')); Console.WriteLine("xyaxy".Trim(new char[] { 'x', 'y' }) + "|" + "..a".Trim('.'));
+        }
+    }
+
+}
+
+namespace N98
+{
+    public static class Case
+    {
         // gaps1202-if-elif
         public static void Run()
         {
@@ -1296,7 +1309,7 @@ Console.WriteLine("end");
 
 }
 
-namespace N98
+namespace N99
 {
     public static class Case
     {
@@ -1313,7 +1326,7 @@ Console.WriteLine(1);
 
 }
 
-namespace N99
+namespace N100
 {
     public static class Case
     {
@@ -1326,7 +1339,7 @@ char c = 'x'; string s = $"{c}"; Console.WriteLine(s + $"{1.5}" + $"{true}" + $"
 
 }
 
-namespace N100
+namespace N101
 {
     public static class Case
     {
@@ -1339,7 +1352,7 @@ Console.WriteLine(P.ReadWrite); Console.WriteLine((int)P.All);
 [Flags] enum P { None = 0, Read = 1, Write = 2, ReadWrite = Read | Write, All = ReadWrite | 1 << 2 }
 }
 
-namespace N101
+namespace N102
 {
     public static class Case
     {
@@ -1352,7 +1365,7 @@ Console.WriteLine((int)E.A + " " + (int)E.B);
 enum E { A = 'a', B }
 }
 
-namespace N102
+namespace N103
 {
     public static class Case
     {
@@ -1365,7 +1378,7 @@ var e = E.B; switch (e) { case E.A: Console.WriteLine("a"); break; } Console.Wri
 enum E { A = 1, B = 1 }
 }
 
-namespace N103
+namespace N104
 {
     public static class Case
     {
@@ -1378,7 +1391,7 @@ var a = new A(); a.S = null; a.P = null; Console.WriteLine(a.S == null && a.P ==
 class A { public string S = "x"; public string P { get; set; } = "y"; public static string Q = "z"; }
 }
 
-namespace N104
+namespace N105
 {
     public static class Case
     {
@@ -1391,7 +1404,7 @@ A.Q = null; A.R = null; Console.WriteLine(A.Q == null && A.R == null);
 class A { public static string Q = "z"; public static string R { get; set; } = "w"; }
 }
 
-namespace N105
+namespace N106
 {
     public static class Case
     {
@@ -1404,7 +1417,7 @@ int[] a = { 1, 2 }; foreach (long x in a) Console.WriteLine(x + 1); foreach (var
 
 }
 
-namespace N106
+namespace N107
 {
     public static class Case
     {
@@ -1417,7 +1430,7 @@ var l = new List<int?> { 1, null }; foreach (var x in l) Console.WriteLine(x.Has
 
 }
 
-namespace N107
+namespace N108
 {
     public static class Case
     {
@@ -1430,7 +1443,7 @@ foreach (B b in new List<A> { new B() }) Console.WriteLine(b.N); try { foreach (
 class A { } class B : A { public int N = 4; }
 }
 
-namespace N108
+namespace N109
 {
     public static class Case
     {
@@ -1443,7 +1456,7 @@ int a = 1, b = 2; switch (a) { case 1: switch (b) { case 2: int q = 5; Console.W
 
 }
 
-namespace N109
+namespace N110
 {
     public static class Case
     {
@@ -1456,7 +1469,7 @@ try { } finally { for (int i = 0; i < 3; i++) { if (i == 1) break; Console.Write
 
 }
 
-namespace N110
+namespace N111
 {
     public static class Case
     {
@@ -1469,7 +1482,7 @@ try { } finally { Func<int> f = () => { return 3; }; Console.WriteLine(f()); }
 
 }
 
-namespace N111
+namespace N112
 {
     public static class Case
     {
@@ -1482,7 +1495,7 @@ Console.WriteLine((char)65.7); Console.WriteLine((double)'a'); Console.WriteLine
 
 }
 
-namespace N112
+namespace N113
 {
     public static class Case
     {
@@ -1495,7 +1508,7 @@ Console.WriteLine(new A { N = 1 }.Equals(new A { N = 1 }));
 class A : IEquatable<A> { public int N; public bool Equals(A o) { return o != null && o.N == N; } }
 }
 
-namespace N113
+namespace N114
 {
     public static class Case
     {
@@ -1508,7 +1521,7 @@ long l = -5; short s = -3; double d = -1.5; Console.WriteLine(Math.Abs(l) + " " 
 
 }
 
-namespace N114
+namespace N115
 {
     public static class Case
     {
@@ -1521,7 +1534,7 @@ var r = new System.Text.RegularExpressions.Regex("(?<y>[0-9]{4})-(?<m>[0-9]+)");
 
 }
 
-namespace N115
+namespace N116
 {
     public static class Case
     {
@@ -1534,7 +1547,7 @@ var a = new Pt[2]; a[0].X = 1; var b = a[0]; b.X = 9; Console.WriteLine(a[0].X +
 struct Pt { public int X; public int Y { get; set; } }
 }
 
-namespace N116
+namespace N117
 {
     public static class Case
     {
@@ -1547,7 +1560,7 @@ var b = new B<int>(); Console.WriteLine(b.V + 1); Console.WriteLine(b.P); Consol
 class B<T> { public T V; public T P { get; set; } }
 }
 
-namespace N117
+namespace N118
 {
     public static class Case
     {
@@ -1560,7 +1573,7 @@ var b = new B<int?>(); Console.WriteLine(b.P == null); Console.WriteLine(new B<b
 class B<T> { public T P { get; set; } }
 }
 
-namespace N118
+namespace N119
 {
     public static class Case
     {
@@ -1573,7 +1586,7 @@ Console.WriteLine(U.Def<int>() + U.Def<double>()); Console.WriteLine(U.Def<char>
 static class U { public static T Def<T>() { return default(T); } public static T First<T>(List<T> l) { return l.Count > 0 ? l[0] : default; } }
 }
 
-namespace N119
+namespace N120
 {
     public static class Case
     {
@@ -1586,7 +1599,7 @@ IRepo<int> r = new Repo<int>(); Console.WriteLine(r.Get(5)); r.Add(3); Console.W
 interface IRepo<T> { T Get(int i); void Add(T x); } class Repo<T> : IRepo<T> { List<T> l = new List<T>(); public T Get(int i) { return i < l.Count ? l[i] : default(T); } public void Add(T x) { l.Add(x); } }
 }
 
-namespace N120
+namespace N121
 {
     public static class Case
     {
@@ -1599,7 +1612,7 @@ string s = null; Console.WriteLine((s?.ToUpper()) == null); Console.WriteLine((s
 
 }
 
-namespace N121
+namespace N122
 {
     public static class Case
     {
@@ -1612,7 +1625,20 @@ Console.WriteLine(string.Join(",", Enum.GetNames(typeof(E)))); Console.WriteLine
 enum E { A = 1, B = 2, C = 1 }
 }
 
-namespace N122
+namespace N123
+{
+    public static class Case
+    {
+        // gaps1202-trim-chars
+        public static void Run()
+        {
+char[] cs = { 'a', 'b' }; Console.WriteLine("abxba".Trim(cs)); Console.WriteLine("  y ".Trim() + "|" + "xx".Trim('x') + "|"); Console.WriteLine("a.b.".TrimEnd('.', 'b') + " " + "[]x".TrimStart(new[] { '[', ']' }));
+        }
+    }
+
+}
+
+namespace N124
 {
     public static class Case
     {
@@ -1620,6 +1646,19 @@ namespace N122
         public static void Run()
         {
 Console.WriteLine("ab".Trim("a"));
+        }
+    }
+
+}
+
+namespace N125
+{
+    public static class Case
+    {
+        // gaps1202-split-chars
+        public static void Run()
+        {
+Console.WriteLine(string.Join("|", "a,b;c".Split(',', ';'))); char c = ' '; Console.WriteLine("a b-c".Split(c, '-').Length); Console.WriteLine("a,b,c".Split(',', 2).Length); Console.WriteLine("a,,b".Split(',', StringSplitOptions.RemoveEmptyEntries).Length); Console.WriteLine("a;b,c d".Split(new[] { ';', ',', ' ' }).Length); Console.WriteLine("axxb".Split("xx").Length);
         }
     }
 
@@ -1823,57 +1862,63 @@ public static class Program
         N95.Case.Run();
         Console.WriteLine("== gaps1202-disposed-ctor");
         N96.Case.Run();
-        Console.WriteLine("== gaps1202-if-elif");
+        Console.WriteLine("== gaps1202-trim-multi");
         N97.Case.Run();
-        Console.WriteLine("== gaps1202-error-directive");
+        Console.WriteLine("== gaps1202-if-elif");
         N98.Case.Run();
-        Console.WriteLine("== gaps1202-interp-char");
+        Console.WriteLine("== gaps1202-error-directive");
         N99.Case.Run();
-        Console.WriteLine("== gaps1202-enum-flags-names");
+        Console.WriteLine("== gaps1202-interp-char");
         N100.Case.Run();
-        Console.WriteLine("== gaps1202-enum-char");
+        Console.WriteLine("== gaps1202-enum-flags-names");
         N101.Case.Run();
-        Console.WriteLine("== gaps1202-enum-alias-switch");
+        Console.WriteLine("== gaps1202-enum-char");
         N102.Case.Run();
-        Console.WriteLine("== gaps1202-field-null-string");
+        Console.WriteLine("== gaps1202-enum-alias-switch");
         N103.Case.Run();
-        Console.WriteLine("== gaps1202-static-null-string");
+        Console.WriteLine("== gaps1202-field-null-string");
         N104.Case.Run();
-        Console.WriteLine("== gaps1202-foreach-long");
+        Console.WriteLine("== gaps1202-static-null-string");
         N105.Case.Run();
-        Console.WriteLine("== gaps1202-foreach-nullable");
+        Console.WriteLine("== gaps1202-foreach-long");
         N106.Case.Run();
-        Console.WriteLine("== gaps1202-foreach-class");
+        Console.WriteLine("== gaps1202-foreach-nullable");
         N107.Case.Run();
-        Console.WriteLine("== gaps1202-nested-switch");
+        Console.WriteLine("== gaps1202-foreach-class");
         N108.Case.Run();
-        Console.WriteLine("== gaps1202-finally-loop-ok");
+        Console.WriteLine("== gaps1202-nested-switch");
         N109.Case.Run();
-        Console.WriteLine("== gaps1202-finally-lambda");
+        Console.WriteLine("== gaps1202-finally-loop-ok");
         N110.Case.Run();
-        Console.WriteLine("== gaps1202-cast-double-char");
+        Console.WriteLine("== gaps1202-finally-lambda");
         N111.Case.Run();
-        Console.WriteLine("== gaps1202-iequatable-ok");
+        Console.WriteLine("== gaps1202-cast-double-char");
         N112.Case.Run();
-        Console.WriteLine("== gaps1202-abs-types");
+        Console.WriteLine("== gaps1202-iequatable-ok");
         N113.Case.Run();
-        Console.WriteLine("== gaps1202-regex-names");
+        Console.WriteLine("== gaps1202-abs-types");
         N114.Case.Run();
-        Console.WriteLine("== gaps1202-struct-array-nested");
+        Console.WriteLine("== gaps1202-regex-names");
         N115.Case.Run();
-        Console.WriteLine("== gaps1202-gd-prop");
+        Console.WriteLine("== gaps1202-struct-array-nested");
         N116.Case.Run();
-        Console.WriteLine("== gaps1202-gd-nullable");
+        Console.WriteLine("== gaps1202-gd-prop");
         N117.Case.Run();
-        Console.WriteLine("== gaps1202-gd-method");
+        Console.WriteLine("== gaps1202-gd-nullable");
         N118.Case.Run();
-        Console.WriteLine("== gaps1202-gd-repo");
+        Console.WriteLine("== gaps1202-gd-method");
         N119.Case.Run();
-        Console.WriteLine("== gaps1202-paren-chain");
+        Console.WriteLine("== gaps1202-gd-repo");
         N120.Case.Run();
-        Console.WriteLine("== gaps1202-enum-alias-names");
+        Console.WriteLine("== gaps1202-paren-chain");
         N121.Case.Run();
-        Console.WriteLine("== gaps1202-trim-string");
+        Console.WriteLine("== gaps1202-enum-alias-names");
         N122.Case.Run();
+        Console.WriteLine("== gaps1202-trim-chars");
+        N123.Case.Run();
+        Console.WriteLine("== gaps1202-trim-string");
+        N124.Case.Run();
+        Console.WriteLine("== gaps1202-split-chars");
+        N125.Case.Run();
     }
 }

@@ -1056,6 +1056,12 @@ trait EmitsMembers
             return $this->nullSafe($target, $nc, static fn (string $c): string => "$typeClass::fromValue($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
         }
 
+        // text.Split(',', ';'): C#'s params char[] overload (a char second argument is neither a count nor options).
+        if ($t->isString() && $name === 'Split' && count($args) > 1 && $args[1]->name === null && $args[1]->modifier === null && $this->expr($args[1]->value)->type->isChar()) {
+            $separators = (new \SharpPhp\Syntax\ArrayCreationExpr((new TypeRef('char', [], false))->at($callee), null, array_map(static fn (Argument $a): Expr => $a->value, $args)))->at($callee);
+            $args = [(new Argument(null, null, $separators))->at($callee)];
+            $call = (new InvocationExpr($callee, $args))->at($call);
+        }
         if ($t->isString()) {
             $linq = $this->stringAsSequence($target, $callee, $call);
             if ($linq !== null) {
@@ -1582,7 +1588,9 @@ trait EmitsMembers
                 $isParamsArray = $param?->modifier === 'params' && $arg->name === null && $value->type->kind === 'array'
                     && count($args) === count($params) && $i === count($params) - 1;
                 if ($isParamsArray) {
-                    $array = $this->converted($value, Type::array($expected ?? Type::mixed()), $arg->value, $i + 1, $runtime);
+                    // text.Trim(chars): the runtime library takes chars as one-character strings.
+                    $element = $runtime && $expected?->isString() === true && $value->type->element()->isChar() ? Type::char() : ($expected ?? Type::mixed());
+                    $array = $this->converted($value, Type::array($element), $arg->value, $i + 1, $runtime);
                     $value = Emitted::value('...' . $array->code, $array->type);
                 } elseif ($expected !== null) {
                     $value = $this->converted($value, $expected, $arg->value, $i + 1, $runtime);
