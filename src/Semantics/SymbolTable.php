@@ -53,7 +53,7 @@ final class SymbolTable
      * A type in a docblock, with generics that may contain spaces and nest (array<string, List<int>>),
      * array suffixes and unions: ?int, string[], array<string, int>|null, $this.
      */
-    private const TYPE_DOC = '(?:object\{[^}]*\}|\$this|\??[\\\\\w-]+(?<g><(?:[^<>]|(?&g))*>)?(?:\[\])*)(?:\|(?:\??[\\\\\w-]+(?&g)?(?:\[\])*))*';
+    private const TYPE_DOC = '(?:object\{[^}]*\}|\$this|\??[\\\\\w-]+(?:\.[\\\\\w-]+)*(?<g><(?:[^<>]|(?&g))*>)?(?:\[\])*)(?:\|(?:\??[\\\\\w-]+(?:\.[\\\\\w-]+)*(?&g)?(?:\[\])*))*';
 
     /** @var array<string, TypeSymbol> */
     private array $project = [];
@@ -1177,7 +1177,7 @@ final class SymbolTable
             return Type::closure([...$params, $this->docType($m[2], $self)])->withNullable($nullable);
         }
 
-        if (preg_match('/^([\\\\\w]+)\s*<(.*)>$/s', $s, $m)) {
+        if (preg_match('/^([\\\\\w.]+)\s*<(.*)>$/s', $s, $m)) {
             $args = array_map(fn (string $a): Type => $this->docType($a, $self), self::splitTopLevel($m[2], ','));
             $base = strtolower(ltrim($m[1], '\\'));
             $last = $args[array_key_last($args)] ?? Type::mixed();
@@ -1215,6 +1215,17 @@ final class SymbolTable
         }
         if (str_starts_with($name, '\\')) {
             return ltrim($name, '\\');
+        }
+        // A C# name with dots (Reflection.PropertyInfo, System.Buffers.SearchValues): in the class's namespace or the
+        // runtime library's.
+        if (str_contains($name, '.') && !str_contains($name, '\\')) {
+            $php = str_replace('.', '\\', $name);
+            foreach ([Names::namespaceOf($self->fqn) . '\\' . $php, Names::RUNTIME_NAMESPACE . '\\' . $php, Names::RUNTIME_NAMESPACE . '\\System\\' . $php] as $candidate) {
+                if (class_exists($candidate) || interface_exists($candidate) || enum_exists($candidate)) {
+                    return $candidate;
+                }
+            }
+            $name = $php;
         }
         $first = explode('\\', $name, 2);
         $imports = $this->importsOf($this->docFile);

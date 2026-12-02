@@ -1040,8 +1040,15 @@ trait EmitsDeclarations
     private function emitMemberKinds(TypeSymbol $symbol, int &$sections): void
     {
         $members = [];
+        // Members that PHP sees but C# does not show (internal ones are public in PHP): the lists then say which are.
+        $hidden = false;
+        $hiddenMethods = false;
         foreach ($symbol->members as $member) {
-            if (in_array($member->kind, ['field', 'property'], true) && $member->visibility === 'public' && !$member->isEvent && !$member->isStaticAccessor) {
+            $shown = $member->visibility === 'public' && !$member->isInternal;
+            if (in_array($member->kind, ['field', 'property'], true) && !$shown && !$member->isEvent) {
+                $hidden = true;
+            }
+            if (in_array($member->kind, ['field', 'property'], true) && $shown && !$member->isEvent && !$member->isStaticAccessor) {
                 $spec = $member->type->isClass() && !$member->type->isTuple() ? (string) $member->type->class : $member->type->describe();
                 $members[] = self::phpString($member->name) . ' => [' . self::phpString($member->kind) . ', ' . self::phpString($spec) . ']';
             }
@@ -1050,24 +1057,27 @@ trait EmitsDeclarations
         $methods = [];
         foreach ($symbol->members as $member) {
             foreach ($member->kind === 'method' ? [$member, ...$member->overloads] : [] as $method) {
-                if ($method->visibility !== 'public' || $method->isLocalFunction || $method->operator !== null || $method->name === '__construct' || str_starts_with($method->name, 'op_')) {
+                if (($method->visibility !== 'public' || $method->isInternal) && !$method->isLocalFunction && $method->name !== '__construct') {
+                    $hiddenMethods = true;
+                }
+                if ($method->visibility !== 'public' || $method->isInternal || $method->isLocalFunction || $method->operator !== null || $method->name === '__construct' || str_starts_with($method->name, 'op_')) {
                     continue;
                 }
                 $params = array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): string => '[' . self::phpString($p->name) . ', ' . $spec($p->type) . ', ' . self::phpString((string) $p->modifier) . ']', $method->params);
                 $methods[] = self::phpString($method->emittedName()) . ' => [' . self::phpString($method->csharpName ?? $method->name) . ', ' . $spec($method->type) . ', [' . implode(', ', $params) . ']]';
             }
         }
-        if ($members === [] && $methods === []) {
+        if ($members === [] && $methods === [] && !$hidden && !$hiddenMethods) {
             return;
         }
         if ($sections++ > 0) {
             $this->w->blank();
         }
-        if ($members !== []) {
+        if ($members !== [] || $hidden) {
             $this->w->line('/** @internal the kinds and types of the members, for reflection */');
             $this->w->line('public const array SHARP_MEMBERS = [' . implode(', ', $members) . '];');
         }
-        if ($methods !== []) {
+        if ($methods !== [] || $hiddenMethods) {
             $this->w->line('/** @internal the C# signatures of the methods, for reflection: name, return type, parameters */');
             $this->w->line('public const array SHARP_METHODS = [' . implode(', ', $methods) . '];');
         }
@@ -1086,7 +1096,8 @@ trait EmitsDeclarations
                 }
                 $is = static fn (string $name): bool => array_filter($member->attributes, static fn ($a): bool => $a->is($name)) !== [];
                 $included = $is('JsonInclude');
-                if ($is('JsonIgnore') || ($member->kind === 'field' && $member->visibility === 'public' && !$included)) {
+                // Left out as .NET does: public fields and internal members (public in PHP), unless [JsonInclude].
+                if ($is('JsonIgnore') || ($member->kind === 'field' && $member->visibility === 'public' && !$included) || ($member->isInternal && !$included)) {
                     $ignored[$member->name] ??= self::phpString($member->name);
                     continue;
                 }

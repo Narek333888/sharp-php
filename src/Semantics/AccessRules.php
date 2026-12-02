@@ -47,6 +47,10 @@ final class AccessRules
     private function declaringType(MemberSymbol $member): TypeSymbol
     {
         $declaring = $member->owner;
+        // A member that overrides nothing is its own class's (a private x of Derived is not Base's private x).
+        if (!$member->isOverride) {
+            return $declaring;
+        }
         for ($base = $this->baseOf($declaring); $base !== null; $base = $this->baseOf($base)) {
             if (isset($base->members[$member->name])) {
                 $declaring = $base;
@@ -59,6 +63,35 @@ final class AccessRules
     private function baseOf(TypeSymbol $type): ?TypeSymbol
     {
         return $type->baseClass !== null ? $this->symbols->find($type->baseClass) : null;
+    }
+
+    /**
+     * other.X of a protected instance member, in a class that may use it only by deriving from the class that declares
+     * it: the qualifier must be of that class or derived from it (C#'s CS1540).
+     */
+    public function qualifierViolation(MemberSymbol $member, ?TypeSymbol $from, TypeSymbol $qualifier): ?Violation
+    {
+        if ($member->isStatic || $member->visibility !== 'protected' || $member->isInternal || $member->owner->external || $from === null) {
+            return null;
+        }
+        $declaring = $this->declaringType($member);
+        $derived = null;
+        for ($class = $from; $class !== null; $class = $class->container !== null ? $this->symbols->find($class->container) : null) {
+            if (strcasecmp($class->fqn, $declaring->fqn) === 0) {
+                return null;
+            }
+            if ($this->symbols->isSubtypeOf($class->fqn, $declaring->fqn)) {
+                if ($this->symbols->isSubtypeOf($qualifier->fqn, $class->fqn)) {
+                    return null;
+                }
+                $derived ??= $class;
+            }
+        }
+        if ($derived === null) {
+            return null;
+        }
+
+        return new Violation('SP1540', "Cannot access protected member '{$member->displayName()}' via a qualifier of type '{$qualifier->csharpName()}'; the qualifier must be of type '{$derived->csharpName()}' (or derived from it)");
     }
 
     public function constructorViolation(TypeSymbol $type, ?TypeSymbol $from): ?Violation

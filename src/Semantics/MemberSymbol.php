@@ -68,6 +68,9 @@ final class MemberSymbol
      */
     public bool $isInternal = false;
 
+    /** The C# access as written (public, protected internal, private protected, ...), for C#'s messages; '' if unknown. */
+    public string $access = '';
+
     /** A property of the runtime library that cannot be assigned, or the setter of an indexer that has none in C#. */
     public bool $isGetOnly = false;
 

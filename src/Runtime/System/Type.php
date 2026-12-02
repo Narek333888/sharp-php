@@ -436,8 +436,12 @@ final class Type
         foreach ($this->class !== null ? (new \ReflectionClass($this->class))->getMethods(\ReflectionMethod::IS_PUBLIC) : [] as $method) {
             if (!$method->isConstructor() && !str_starts_with($method->getName(), '__') && !str_contains((string) $method->getDocComment(), '@internal')) {
                 $declaring = $method->getDeclaringClass()->getName();
-                /** @var array<string, array{0: string, 1: string, 2: list<array{0: string, 1: string, 2: string}>}> $signatures */
-                $signatures = defined($declaring . '::SHARP_METHODS') ? constant($declaring . '::SHARP_METHODS') : [];
+                /** @var array<string, array{0: string, 1: string, 2: list<array{0: string, 1: string, 2: string}>}>|null $signatures */
+                $signatures = self::ownConstant($declaring, 'SHARP_METHODS');
+                // The compiler's list of the public methods: internal ones are public in PHP, not in C#.
+                if ($signatures !== null && !isset($signatures[$method->getName()]) && !str_starts_with($method->getName(), 'get') && !str_starts_with($method->getName(), 'set')) {
+                    continue;
+                }
                 $signature = $signatures[$method->getName()] ?? null;
                 $methods[] = new Reflection\MethodInfo($signature[0] ?? ucfirst($method->getName()), self::ofClass($declaring), $method->getName(), $method->isStatic(), $signature);
             }
@@ -1079,12 +1083,16 @@ final class Type
         if ($this->class === null || !class_exists($this->class)) {
             return [];
         }
-        /** @var array<string, array{0: string, 1: string}> $declared */
-        $declared = defined($this->class . '::SHARP_MEMBERS') ? constant($this->class . '::SHARP_MEMBERS') : [];
         $members = [];
         foreach ((new \ReflectionClass($this->class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
             $name = $property->getName();
             if (str_contains((string) $property->getDocComment(), '@internal')) {
+                continue;
+            }
+            // The compiler's list of the class's public members: internal ones are public in PHP, not in C#.
+            /** @var array<string, array{0: string, 1: string}>|null $declared */
+            $declared = self::ownConstant($property->getDeclaringClass()->getName(), 'SHARP_MEMBERS');
+            if ($declared !== null && !isset($declared[$name])) {
                 continue;
             }
             [$kind, $spec] = $declared[$name] ?? ['property', TypeName::ofSpec(self::specOf($property->getType()))];
@@ -1096,6 +1104,26 @@ final class Type
         }
 
         return $members;
+    }
+
+    /**
+     * A constant the class itself declares (not one it inherits), or null.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function ownConstant(string $class, string $name): ?array
+    {
+        if (!class_exists($class)) {
+            return null;
+        }
+        $constant = (new \ReflectionClass($class))->getReflectionConstant($name);
+        $value = $constant !== false && $constant->getDeclaringClass()->getName() === $class ? $constant->getValue() : null;
+        if (!is_array($value)) {
+            return null;
+        }
+        /** @var array<string, mixed> $value */
+
+        return $value;
     }
 
     private static function specOf(?\ReflectionType $type): string

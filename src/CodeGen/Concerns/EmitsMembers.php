@@ -285,6 +285,18 @@ trait EmitsMembers
         return is_int($value) ? $value : null;
     }
 
+    /** other.X of a protected member: other must be of the class using it, or derived from it (CS1540). */
+    private function requireQualifier(MemberSymbol $member, Emitted $target, TypeSymbol $qualifier, Node $at): void
+    {
+        if ($target->code === '$this') {
+            return;
+        }
+        $violation = $this->access->qualifierViolation($member, $this->class, $qualifier);
+        if ($violation !== null) {
+            throw $this->violation($violation, $at);
+        }
+    }
+
     /** private/protected members of project classes (PHP would only fail at runtime). */
     private function requireAccessible(MemberSymbol $member, Node $at): void
     {
@@ -923,6 +935,7 @@ trait EmitsMembers
                     throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
                 }
                 $this->requireAccessible($member, $e);
+                $this->requireQualifier($member, $target, $symbol, $e);
                 $this->requireEventAccess($member, $e);
                 $type = $member->type->substitute($this->symbols->typeArguments($member->owner, $t));
                 if (!$nc && self::isDefaultable($member) && $this->isValueType($type)) {
@@ -939,6 +952,7 @@ trait EmitsMembers
             if ($method !== null) {
                 $method = $this->overloadForDelegate($method, $symbol);
                 $this->requireAccessible($method, $e);
+                $this->requireQualifier($method, $target, $symbol, $e);
                 $this->model?->reference($this->file, $e, $name, 'method', $method->type, $method);
 
                 return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
@@ -1796,6 +1810,7 @@ trait EmitsMembers
                     throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
                 }
                 $this->requireAccessible($member, $callee);
+                $this->requireQualifier($member, $target, $symbol, $callee);
 
                 return $this->callMember($recv . $arrow, $member, $call, $t, $callee->typeArgs, $this->elementTypeOf($t), $callee);
             }

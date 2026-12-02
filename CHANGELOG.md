@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.17.1
+
+**Access modifiers, checked against .NET 10** (36 cases of access and 26 of the rules below):
+
+- `other.X` of a `protected` member through a variable of the base type, in a derived class, is an error (CS1540),
+  as in C#; through the derived type it works
+- An `override` that changes the access of what it overrides is an error (CS0507), for methods and properties
+- Inconsistent accessibility is an error, as in C#: a public method that returns or takes a less accessible type
+  (CS0050, CS0051, also inside `List<Hidden>`), such a field (CS0052) or property (CS0053), a public class with a less
+  accessible base class (CS0060), an interface with a less accessible base interface (CS0061)
+- Fixed: a derived class's own `private` member named as a `private` member of its base class was reported as
+  inaccessible (SP0122)
+- Fixed: reflection lists only public members, not `internal` ones (`GetProperties`, `GetFields`, `GetMethods`), and
+  `JsonSerializer` leaves `internal` properties out unless they have `[JsonInclude]`, as .NET
+- Fixed: `typeof(P).GetProperties().Select(...)` and LINQ on the other arrays that reflection returns compiled, but
+  failed when run (the library's C# names with a dot, `Reflection.PropertyInfo[]`, were not read)
+
 ## 0.17.0
 
 **The editor** (PhpStorm with LSP4IJ, and other LSP clients) shows code as Visual Studio does:

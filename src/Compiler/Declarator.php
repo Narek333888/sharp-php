@@ -136,6 +136,7 @@ final class Declarator
                 $symbol->outerTypeParams = $decl->outerTypeParams;
                 $symbol->container = $decl->container !== null ? Names::phpClass($decl->container) : null;
                 $symbol->isPrivate = $decl->container !== null && self::visibility($decl->modifiers) === 'private';
+                $symbol->access = self::accessText($decl->modifiers, $decl->container !== null ? 'private' : 'internal');
                 $symbol->location = [$unit->file->path, $decl->nameLine ?: $decl->line, $decl->nameColumn ?: $decl->column];
                 $symbol->doc = $decl->doc;
                 $this->usages[$symbol->fqn] = $decl->attribute('AttributeUsage')->properties ?? [];
@@ -589,6 +590,8 @@ final class Declarator
                     $field->doc = $member->doc;
                     $this->useAttributes($field, $member);
                     $field->isRequired = in_array('required', $member->modifiers, true);
+                    $field->isInternal = self::isInternal($member->modifiers);
+                    $field->access = self::accessText($member->modifiers, $defaultVisibility);
                     $field->isReadonly = in_array('readonly', $member->modifiers, true);
                     $field->isEvent = in_array('event', $member->modifiers, true);
                     if ($field->isEvent && $type->kind !== 'closure') {
@@ -640,6 +643,9 @@ final class Declarator
                 }
                 $property->isAbstract = in_array('abstract', $member->modifiers, true);
                 $property->isInternal = self::isInternal($member->modifiers);
+                $property->access = self::accessText($member->modifiers, $defaultVisibility);
+                $property->isOverride = in_array('override', $member->modifiers, true);
+                $property->isVirtual = $property->isAbstract || $property->isOverride || in_array('virtual', $member->modifiers, true);
                 $property->isAutoProperty = $member->exprBody === null;
                 foreach ($member->accessors as $accessor) {
                     if ($accessor->body !== null || $accessor->exprBody !== null) {
@@ -680,6 +686,7 @@ final class Declarator
                     }
                     $constructor = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $this->parameterSymbols($member, $ctx, $typeParams), [], self::visibility($member->modifiers));
                     $constructor->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
+                    $constructor->access = self::accessText($member->modifiers, 'private');
                     $constructor->doc = $member->doc ?? ($member->line === $decl->line && $member->column === $decl->column ? $decl->doc : null);
                     $this->useAttributes($constructor, $member);
                     $this->membersByDecl[spl_object_id($member)] = $constructor;
@@ -723,6 +730,7 @@ final class Declarator
                 $method->returnsRef = $member->returnsRef;
                 $method->isAbstract = in_array('abstract', $member->modifiers, true);
                 $method->isInternal = self::isInternal($member->modifiers);
+                $method->access = self::accessText($member->modifiers, $defaultVisibility);
                 $method->constraints = $this->constraintsOf($member, $ctx, $methodTypeParams);
                 $method->isOverride = in_array('override', $member->modifiers, true);
                 $method->isVirtual = $method->isAbstract || $method->isOverride || in_array('virtual', $member->modifiers, true);
@@ -1356,6 +1364,26 @@ final class Declarator
     private static function isInternal(array $modifiers): bool
     {
         return in_array('internal', $modifiers, true) && !in_array('public', $modifiers, true) && !in_array('private', $modifiers, true);
+    }
+
+    /**
+     * The access a declaration states, as C# writes it: "protected internal", "private protected", "public", ...
+     *
+     * @param list<string> $modifiers
+     */
+    public static function accessText(array $modifiers, string $default = 'private'): string
+    {
+        $has = static fn (string $m): bool => in_array($m, $modifiers, true);
+
+        return match (true) {
+            $has('protected') && $has('internal') => 'protected internal',
+            $has('private') && $has('protected') => 'private protected',
+            $has('public') => 'public',
+            $has('protected') => 'protected',
+            $has('internal') => 'internal',
+            $has('private') => 'private',
+            default => $default,
+        };
     }
 
     /** @param list<string> $modifiers */

@@ -121,6 +121,7 @@ final class ImplementationVerifier
         foreach ($unit->namespaces as $ns) {
             foreach ($ns->types as $decl) {
                 $symbol = $this->declarator->symbolOf($decl);
+                $this->verifyAccessibility($decl, $symbol, $unit->file);
                 if (!$symbol->isInterface() && !$symbol->isEnum() && $symbol->kind !== 'delegate') {
                     $this->verifyType($decl, $symbol, $unit->file);
                 }
@@ -153,6 +154,21 @@ final class ImplementationVerifier
                 $interfaceMembers[strtolower($m->name)] = true;
             }
         }
+        // An overriding property keeps the access of the one it overrides (CS0507).
+        foreach ($symbol->allMembers() as $member) {
+            if ($member->kind !== 'property' || !$member->isOverride || $member->access === '') {
+                continue;
+            }
+            for ($up = $base; $up !== null && !$up->external; $up = $this->baseOf($up)) {
+                $hidden = $up->members[$member->name] ?? null;
+                if ($hidden !== null && $hidden->kind === 'property') {
+                    if ($hidden->access !== '' && $hidden->access !== $member->access) {
+                        throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$hidden->displayName()}'", $file, $decl, $member);
+                    }
+                    break;
+                }
+            }
+        }
         foreach ($symbol->allMembers() as $member) {
             if ($member->kind !== 'method' || $member->explicitOf !== null || $member->isStatic || $member->isLocalFunction || $member->name === '__construct') {
                 continue;
@@ -164,6 +180,10 @@ final class ImplementationVerifier
             if ($member->isOverride) {
                 if (!$hidden->isVirtual) {
                     throw $this->error('SP0506', "'{$member->displayName()}': cannot override inherited member '{$hidden->displayName()}' because it is not marked virtual, abstract, or override", $file, $decl);
+                }
+                // An override keeps the access of what it overrides (CS0507).
+                if ($member->access !== '' && $hidden->access !== '' && $member->access !== $hidden->access) {
+                    throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$hidden->displayName()}'", $file, $decl, $member);
                 }
                 $member->phpName = $hidden->phpName;
             } elseif ($hidden->isAbstract && !$symbol->isAbstract) {
@@ -555,6 +575,149 @@ final class ImplementationVerifier
             && ($symbol->isRecord || $this->mostDerived($symbol, $member->name) === null);
     }
 
+
+    /** Who may use something of each access: [outside the project, inside it], 0 nobody, 1 derived types, 2 all. */
+    private const DOMAINS = [
+        'public' => [2, 2], 'protected internal' => [1, 2], 'internal' => [0, 2],
+        'protected' => [1, 1], 'private protected' => [0, 1], 'private' => [0, 0],
+    ];
+
+    /**
+     * C#'s inconsistent accessibility: a member may not use, in its signature, a type that fewer places may use than
+     * the member (CS0050 return type, CS0051 parameter, CS0052 field, CS0053 property), nor a class have a less
+     * accessible base class (CS0060), nor an interface a less accessible base interface (CS0061).
+     */
+    private function verifyAccessibility(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file): void
+    {
+        $domain = $this->typeDomain($symbol);
+        if ($symbol->kind !== 'delegate' && !$symbol->isEnum()) {
+            $base = $this->baseOf($symbol);
+            if ($base !== null && !$base->external && !$symbol->isInterface() && !self::within($domain, $this->typeDomain($base))) {
+                throw $this->error('SP0060', "Inconsistent accessibility: base class '{$base->csharpName()}' is less accessible than class '{$symbol->csharpName()}'", $file, $decl);
+            }
+            if ($symbol->isInterface()) {
+                foreach ($symbol->interfaces as $name) {
+                    $interface = $this->symbols->find($name);
+                    if ($interface !== null && !$interface->external && !self::within($domain, $this->typeDomain($interface))) {
+                        throw $this->error('SP0061', "Inconsistent accessibility: base interface '{$interface->csharpName()}' is less accessible than interface '{$symbol->csharpName()}'", $file, $decl);
+                    }
+                }
+            }
+        }
+        // The constructors' parameters (a primary constructor is public), CS0051.
+        $constructors = $symbol->constructors !== [] ? $symbol->constructors : [];
+        if ($constructors === [] && $symbol->constructorParams !== null && $symbol->constructorParams !== []) {
+            $primary = new MemberSymbol('constructor', $symbol->shortName(), false, Type::void(), $symbol, $symbol->constructorParams);
+            $primary->access = 'public';
+            $constructors = [$primary];
+        }
+        foreach ($constructors as $constructor) {
+            $own = self::meet(self::DOMAINS[$constructor->access !== '' ? $constructor->access : 'public'] ?? [2, 2], $domain);
+            foreach ($constructor->params as $param) {
+                foreach ($this->projectTypesIn($param->type) as $used) {
+                    if (!self::within($own, $this->typeDomain($used))) {
+                        $shown = $symbol->csharpName() . '.' . $symbol->shortName() . '(' . ParameterSymbol::describeTypes($constructor->params) . ')';
+                        throw $this->atMember('SP0051', "Inconsistent accessibility: parameter type '{$param->type->describe()}' is less accessible than method '$shown'", $file, $decl, $constructor);
+                    }
+                }
+            }
+        }
+        foreach ($symbol->members as $first) {
+            foreach ([$first, ...$first->overloads] as $member) {
+                if ($member->access === '' && $member->kind !== 'field') {
+                    continue;
+                }
+                $access = $member->access !== '' ? $member->access : ($symbol->isInterface() ? 'public' : 'private');
+                $own = self::meet(self::DOMAINS[$access] ?? [2, 2], $domain);
+                $checks = match (true) {
+                    $member->kind === 'method' && !$member->isLocalFunction => [
+                        ...($member->name !== '__construct' ? [['SP0050', 'return type', $member->type]] : []),
+                        ...array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): array => ['SP0051', 'parameter type', $p->type], $member->params),
+                    ],
+                    $member->kind === 'property' && !$member->isEvent => [['SP0053', 'property type', $member->type]],
+                    $member->kind === 'field' && !$member->isEvent => [['SP0052', 'field type', $member->type]],
+                    default => [],
+                };
+                foreach ($checks as [$code, $what, $type]) {
+                    foreach ($this->projectTypesIn($type) as $used) {
+                        if (!self::within($own, $this->typeDomain($used))) {
+                            $kind = $member->kind === 'method' ? 'method' : $member->kind;
+                            $shown = $member->name === '__construct' ? $symbol->csharpName() . '.' . $symbol->shortName() . '(' . \SharpPhp\Semantics\ParameterSymbol::describeTypes($member->params) . ')' : $member->displayName();
+                            throw $this->atMember($code, "Inconsistent accessibility: $what '{$type->describe()}' is less accessible than $kind '$shown'", $file, $decl, $member);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Where a project type may be used: its own access, narrowed by the types around it.
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function typeDomain(TypeSymbol $type): array
+    {
+        $domain = self::DOMAINS[$type->access !== '' ? $type->access : ($type->container !== null ? 'private' : 'internal')] ?? [2, 2];
+        $container = $type->container !== null ? $this->symbols->find($type->container) : null;
+
+        return $container !== null && !$container->external ? self::meet($domain, $this->typeDomain($container)) : $domain;
+    }
+
+    /**
+     * @param array{0: int, 1: int} $a
+     * @param array{0: int, 1: int} $b
+     * @return array{0: int, 1: int}
+     */
+    private static function meet(array $a, array $b): array
+    {
+        return [min($a[0], $b[0]), min($a[1], $b[1])];
+    }
+
+    /**
+     * Whether everywhere $inner may be used, $outer may be too.
+     *
+     * @param array{0: int, 1: int} $inner
+     * @param array{0: int, 1: int} $outer
+     */
+    private static function within(array $inner, array $outer): bool
+    {
+        return $inner[0] <= $outer[0] && $inner[1] <= $outer[1];
+    }
+
+    /**
+     * The project types a type names: Hidden of List<Hidden>, Hidden[] or (Hidden, int).
+     *
+     * @return list<TypeSymbol>
+     */
+    private function projectTypesIn(\SharpPhp\Semantics\Type $type): array
+    {
+        $found = [];
+        if ($type->kind === 'array' || $type->kind === 'iterable') {
+            return $this->projectTypesIn($type->element());
+        }
+        if ($type->isClass() && $type->class !== null && !$type->isTuple()) {
+            $symbol = $this->symbols->find($type->class);
+            if ($symbol !== null && !$symbol->external) {
+                $found[] = $symbol;
+            }
+        }
+        foreach ($type->args as $arg) {
+            array_push($found, ...$this->projectTypesIn($arg));
+        }
+
+        return $found;
+    }
+
+    /** An error at the member's name when it is in this file, else at its type. */
+    private function atMember(string $code, string $message, SourceFile $file, TypeDecl $decl, MemberSymbol $member): CompileError
+    {
+        $location = $member->location;
+
+        return $location !== null && $location[0] === $file->path
+            ? CompileError::at($code, $message, $file, $location[1], $location[2])
+            : $this->error($code, $message, $file, $decl);
+    }
 
     private function error(string $code, string $message, SourceFile $file, TypeDecl $at): CompileError
     {

@@ -140,6 +140,9 @@ final class TypeSymbol
     /** A private nested type: only the type around it uses it. */
     public bool $isPrivate = false;
 
+    /** The C# access of a project type as written (public, internal, private, ...; a nested type's default is private). */
+    public string $access = '';
+
     /** How many of its type parameters are those of the types around it. */
     public int $outerTypeParams = 0;
 
