@@ -2961,6 +2961,10 @@ trait EmitsMembers
             $index = Emitted::value("$length - " . $this->wrap($from, Prec::ADD + 1), Type::int(), Prec::ADD);
         } else {
             $index = $symbol !== null && self::isRuntimeLibrary($symbol) ? $this->convert($ending, $keyType, 1, true) : $this->expr($ending, $keyType);
+            // a[i + 1]: an index that overflowed is outside the array wrapped or not, so it is not wrapped.
+            if ($index->lazy !== null && $index->lazy[2] === null && ($t->isString() || $t->kind === 'array')) {
+                $index = $index->lazy[0];
+            }
         }
         $this->elementReceiver = $t;
         if ($write && $symbol !== null && $this->findMethod($symbol, 'offsetSet')?->isGetOnly === true) {

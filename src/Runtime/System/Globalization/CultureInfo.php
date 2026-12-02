@@ -210,6 +210,17 @@ final class CultureInfo implements IFormatProvider
         return self::$current?->NumberFormat;
     }
 
+    /**
+     * The numbers of the current culture when they are not written as en-US writes them, else null: what formatting
+     * asks on every number.
+     *
+     * @internal
+     */
+    public static function otherNumbers(): ?NumberFormatInfo
+    {
+        return self::$current === null || self::$current->NumberFormat == NumberFormatInfo::english() ? null : self::$current->NumberFormat;
+    }
+
     /** @internal */
     public static function dates(): ?DateTimeFormatInfo
     {

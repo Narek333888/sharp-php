@@ -43,8 +43,8 @@ final class NumberFormat
     /** @param 'double'|'float'|'decimal' $type the C# type of a PHP float */
     public static function format(int|float $value, string $format, string $type = 'double'): string
     {
-        $info = System\Globalization\CultureInfo::numbers();
-        if ($info !== null && $info != System\Globalization\NumberFormatInfo::english()) {
+        $info = System\Globalization\CultureInfo::otherNumbers();
+        if ($info !== null) {
             return self::localized($value, $format, $type, $info);
         }
 
