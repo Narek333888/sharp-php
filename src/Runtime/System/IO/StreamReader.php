@@ -22,8 +22,29 @@ class StreamReader extends TextReader
     /** Characters read from the file and not yet returned. */
     private string $buffer = '';
 
-    public function __construct(string $path)
-    {
+    private ?Stream $stream = null;
+
+    private bool $leaveOpen = false;
+
+    /** (path) or (stream): a reader of a file or of a stream, which it closes when it is disposed. */
+    public function __construct(
+        string|Stream $path,
+        mixed $encoding = null,
+        bool $detectEncodingFromByteOrderMarks = true,
+        int $bufferSize = -1,
+        bool $leaveOpen = false,
+    ) {
+        if ($bufferSize === 0 || $bufferSize < -1) {
+            throw new \SharpPhp\Runtime\System\ArgumentOutOfRangeException('bufferSize', 'Positive number required.');
+        }
+        if ($path instanceof Stream) {
+            $this->stream = $path;
+            $this->leaveOpen = $leaveOpen;
+            $this->handle = $path->open();
+            $this->decode($encoding);
+
+            return;
+        }
         if (!is_file($path)) {
             throw is_dir(dirname($path)) || dirname($path) === '.'
                 ? new FileNotFoundException("Could not find file '$path'.")
@@ -34,8 +55,18 @@ class StreamReader extends TextReader
             throw new IOException("Access to the path '$path' is denied.");
         }
         $this->handle = $handle;
-        if (fread($handle, 3) !== "\u{FEFF}") {
+        if (!$detectEncodingFromByteOrderMarks || fread($handle, 3) !== "\u{FEFF}") {
             rewind($handle);
+        }
+        $this->decode($encoding);
+    }
+
+    /** Text of another encoding than UTF-8 is read as UTF-8. */
+    private function decode(mixed $encoding): void
+    {
+        $name = $encoding instanceof \SharpPhp\Runtime\System\Text\Encoding ? $encoding->phpName() : 'UTF-8';
+        if ($this->handle !== null && !in_array($name, ['UTF-8', 'ASCII'], true)) {
+            stream_filter_append($this->handle, "convert.iconv.$name/UTF-8", STREAM_FILTER_READ);
         }
     }
 
@@ -115,7 +146,7 @@ class StreamReader extends TextReader
     public function dispose(): void
     {
         if (is_resource($this->handle)) {
-            fclose($this->handle);
+            $this->stream !== null ? ($this->leaveOpen ? null : $this->stream->dispose()) : fclose($this->handle);
         }
         $this->handle = null;
         $this->buffer = ''; // what was read ahead cannot be read any more

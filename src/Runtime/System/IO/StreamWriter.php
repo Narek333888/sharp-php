@@ -25,8 +25,29 @@ class StreamWriter extends TextWriter
     /** Write to the file after every Write. */
     public bool $AutoFlush = false;
 
-    public function __construct(string $path, bool $append = false)
+    private ?Stream $stream = null;
+
+    private bool $leaveOpen = false;
+
+    /** (path[, append]) or (stream): a writer of a file or of a stream, which it closes when it is disposed. */
+    public function __construct(string|Stream $path, mixed $append = false, int $bufferSize = -1, bool $leaveOpen = false)
     {
+        if ($bufferSize === 0 || $bufferSize < -1) {
+            throw new \SharpPhp\Runtime\System\ArgumentOutOfRangeException('bufferSize', 'Positive number required.');
+        }
+        // (stream, encoding): text of another encoding than UTF-8.
+        $encoding = $append instanceof \SharpPhp\Runtime\System\Text\Encoding ? $append->phpName() : 'UTF-8';
+        if ($path instanceof Stream) {
+            $this->stream = $path;
+            $this->leaveOpen = $leaveOpen;
+            $this->handle = $path->open();
+            if (!in_array($encoding, ['UTF-8', 'ASCII'], true)) {
+                stream_filter_append($this->handle, "convert.iconv.UTF-8/$encoding", STREAM_FILTER_WRITE);
+            }
+
+            return;
+        }
+        $append = $append === true;
         $directory = dirname($path);
         if ($directory !== '' && !is_dir($directory)) {
             throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
@@ -76,7 +97,7 @@ class StreamWriter extends TextWriter
         }
         $this->flush();
         if (is_resource($this->handle)) {
-            fclose($this->handle);
+            $this->stream !== null ? ($this->leaveOpen ? null : $this->stream->dispose()) : fclose($this->handle);
         }
         $this->handle = null;
     }

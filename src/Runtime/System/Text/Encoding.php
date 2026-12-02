@@ -22,6 +22,16 @@ final class Encoding
     public static Encoding $UTF32;
     public static Encoding $Latin1;
 
+    /**
+     * The name PHP knows the encoding by: "UTF-16LE".
+     *
+     * @internal
+     */
+    public function phpName(): string
+    {
+        return $this->php;
+    }
+
     /** @internal use the static encodings */
     public function __construct(private readonly string $php, public readonly string $WebName, public readonly string $EncodingName)
     {

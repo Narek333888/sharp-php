@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SharpPhp\Runtime\System\Security\Cryptography;
+
+use SharpPhp\Runtime\System\Array_;
+use SharpPhp\Runtime\System\IO\Stream;
+
+/**
+ * System.Security.Cryptography.MD5: the md5 hash (128 bits).
+ *
+ *   byte[] hash = MD5.HashData(Encoding.UTF8.GetBytes(text));
+ */
+final class MD5 extends HashAlgorithm
+{
+    public const int HashSizeInBits = 128;
+
+    public const int HashSizeInBytes = 16;
+
+    public function __construct()
+    {
+        parent::__construct('md5');
+    }
+
+    /** A new one. */
+    public static function create(): self
+    {
+        return new self();
+    }
+
+    /**
+     * The hash of the bytes, or of what a stream has left.
+     *
+     * @param Array_<int>|Stream $source
+     * @return Array_<int>
+     * @sharp-return byte[]
+     */
+    public static function hashData(Array_|Stream $source): Array_
+    {
+        return Array_::bytes(hash('md5', $source instanceof Stream ? $source->rest() : HashAlgorithm::text($source), true));
+    }
+}

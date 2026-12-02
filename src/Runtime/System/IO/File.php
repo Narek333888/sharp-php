@@ -316,4 +316,28 @@ final class File
 
         return $text;
     }
+
+    /** The file, to read its bytes. */
+    public static function openRead(string $path): FileStream
+    {
+        return new FileStream($path, FileMode::Open, FileAccess::Read);
+    }
+
+    /** A new, empty file, to write bytes. */
+    public static function create(string $path): FileStream
+    {
+        return new FileStream($path, FileMode::Create, FileAccess::ReadWrite);
+    }
+
+    /** The file, to write bytes. */
+    public static function openWrite(string $path): FileStream
+    {
+        return new FileStream($path, FileMode::OpenOrCreate, FileAccess::Write);
+    }
+
+    /** The file, in a mode. */
+    public static function open(string $path, FileMode $mode, ?FileAccess $access = null): FileStream
+    {
+        return new FileStream($path, $mode, $access);
+    }
 }
