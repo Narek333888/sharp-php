@@ -48,6 +48,11 @@ trait EmitsInvocations
         'IList' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo', 'IndexOf', 'Insert', 'RemoveAt'],
     ];
 
+    /**
+     * A call, by what is called: a simple name (a method of the class, System.Object's static and instance methods
+     * without a receiver, a PHP function, a delegate in a variable), Type.Method(...) and base.Method(...)
+     * (callOnType()), value.Method(...) (callInstance()), and any other delegate value.
+     */
     private function invocation(InvocationExpr $e): Emitted
     {
         $callee = $e->callee;
@@ -78,9 +83,21 @@ trait EmitsInvocations
                 default => throw $this->error('SP1955', "Non-invocable member '{$callee->name}' cannot be used like a method", $callee),
             };
         }
+        if ($callee instanceof MemberAccessExpr) {
+            return $this->memberInvocation($this->asRuntimeOverload($e, $callee));
+        }
 
+        return $this->callClosure($this->expr($callee), $e->args, $callee);
+    }
+
+    /**
+     * A call that the runtime library declares another way than .NET: Math.Round(price, 2) and Math.Abs(d) of a
+     * decimal are decimal's own, and Enum.TryParse<E>(text, ignoreCase, out e) takes the result second.
+     */
+    private function asRuntimeOverload(InvocationExpr $e, MemberAccessExpr $callee): InvocationExpr
+    {
         // Math.Round(price, 2), Math.Abs(d) of a decimal: decimal's own.
-        if ($callee instanceof MemberAccessExpr && $e->args !== [] && in_array($callee->name, ['Abs', 'Round', 'Floor', 'Ceiling', 'Truncate', 'Max', 'Min', 'Sign', 'Clamp'], true)
+        if ($e->args !== [] && in_array($callee->name, ['Abs', 'Round', 'Floor', 'Ceiling', 'Truncate', 'Max', 'Min', 'Sign', 'Clamp'], true)
             && $callee->target instanceof NameExpr && $callee->target->name === 'Math' && $this->scope->lookup('Math') === null
             && $this->trial(fn (): Emitted => $this->expr($e->args[0]->value))->type->withNullable(false)->isDecimal()) {
             $decimal = (new PredefinedTypeExpr('decimal'))->at($callee->target);
@@ -88,122 +105,124 @@ trait EmitsInvocations
             $e = (new InvocationExpr($callee, $e->args))->at($e);
         }
         // Enum.TryParse<E>(text, ignoreCase, out e): the PHP method takes the result second.
-        if ($callee instanceof MemberAccessExpr && $callee->name === 'TryParse' && count($e->args) === 3 && $e->args[2]->modifier === 'out' && $e->args[1]->modifier === null
+        if ($callee->name === 'TryParse' && count($e->args) === 3 && $e->args[2]->modifier === 'out' && $e->args[1]->modifier === null
             && $this->trial(fn (): Emitted => $this->target($callee->target))->symbol?->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Enum_') {
             $e = (new InvocationExpr($callee, [$e->args[0], $e->args[2], $e->args[1]]))->at($e);
         }
-        if ($callee instanceof MemberAccessExpr) {
-            $localized = $this->callWithCulture($e, $callee);
-            if ($localized !== null) {
-                return $localized;
-            }
-            $static = $this->typeParamStatic($callee);
-            if ($static !== null && $static->kind === 'method') {
-                return $this->callMember($static->code, $static->member ?? throw new \LogicException('A method group has a member'), $e, null, $callee->typeArgs, null, $callee);
-            }
-            $target = $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target);
-            $this->recordReceiver($callee, $target);
 
-            if ($target->kind === 'namespace') {
-                throw $this->namespaceError($target->namespace . '.' . $callee->name, $callee);
-            }
-            if ($target->kind === 'type') {
-                $symbol = $target->symbol ?? throw new \LogicException('A type result has a symbol');
-                $member = $this->findMethod($symbol, $callee->name);
-                // PHP classes with __callStatic (Laravel's facades and models: Route::get, User::where)
-                // answer static calls to any name, and so do SharpPHP classes derived from them
-                // (a model written in SharpPHP: Post.create(...), Post.where(...)).
-                $magic = $this->answersAnyName($symbol, '__callStatic');
-                if ($member === null && $magic) {
-                    $code = $this->untypedPhpArguments($e->args);
-
-                    return Emitted::value("{$target->code}::{$callee->name}($code)", Type::mixed());
-                }
-                $extension = $member === null ? $this->staticExtension($target->type, $callee->name, false, $callee) : null;
-                if ($extension !== null) {
-                    return $this->callMember($this->classRef($extension->owner->fqn) . '::', $extension, $e, null, $callee->typeArgs, null, $callee);
-                }
-                if ($member === null) {
-                    $other = $this->symbols->findMember($symbol, $callee->name);
-                    throw $other !== null
-                        ? $this->error('SP1955', "Non-invocable member '{$symbol->csharpName()}.{$callee->name}' cannot be used like a method", $callee)
-                        : $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$callee->name}'", $callee);
-                }
-                $member = $this->anyOverload($member, static: true);
-                if (!$member->isStatic && !$magic) {
-                    throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.{$callee->name}'", $callee);
-                }
-                $this->requireAccessible($member, $callee);
-
-                return $this->callMember($target->code . '::', $member, $e, $target->type, $callee->typeArgs, null, $callee);
-            }
-            if ($target->kind === 'base') {
-                $member = $target->symbol !== null ? $this->findMethod($target->symbol, $callee->name) : null;
-                if ($member === null) {
-                    throw $this->error('SP0117', "'{$target->type->describe()}' does not contain a definition for '{$callee->name}'", $callee);
-                }
-                $this->requireAccessible($member, $callee);
-
-                return $this->callMember('parent::', $member, $e, null, $callee->typeArgs, null, $callee);
-            }
-            if ($target->kind !== 'value') {
-                $target = $this->valueOf($target, $callee->target);
-            }
-
-            // points[0].Move() of a list: a method called on what an indexer, property or method returns changes a copy.
-            if (!$callee->nullConditional && $this->isMutableStruct($target->type) && !$target->type->nullable && !$this->isStructVariable($callee->target, $target)) {
-                $target = $this->copied($target);
-            }
-
-            $result = $this->callInstance($target, $callee, $e);
-            // list.ToArray(): the elements of the new array are copies of the structs in the list.
-            if (in_array($callee->name, ['ToArray', 'FindAll'], true) && $result->type->kind === 'array' && $this->isMutableStruct($result->type->element())) {
-                return $this->newArray($this->runtime('Op') . '::copyElements(' . $this->itemsOf($result) . ')', $result->type->element());
-            }
-
-            return $result;
-        }
-
-        return $this->callClosure($this->expr($callee), $e->args, $callee);
+        return $e;
     }
 
     /**
+     * target.Method(...): with a culture (callWithCulture()), a static abstract member of a type parameter, a method
+     * of a type or of base (callOnType()), or of a value (callInstance()), whose struct receiver is a copy when it is
+     * not a variable, and whose array of structs that ToArray() and FindAll() make holds copies.
+     */
+    private function memberInvocation(InvocationExpr $e): Emitted
+    {
+        $callee = $e->callee;
+        if (!$callee instanceof MemberAccessExpr) {
+            throw new \LogicException('A member invocation calls a member');
+        }
+        $localized = $this->callWithCulture($e, $callee);
+        if ($localized !== null) {
+            return $localized;
+        }
+        $static = $this->typeParamStatic($callee);
+        if ($static !== null && $static->kind === 'method') {
+            return $this->callMember($static->code, $static->member ?? throw new \LogicException('A method group has a member'), $e, null, $callee->typeArgs, null, $callee);
+        }
+        $target = $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target);
+        $this->recordReceiver($callee, $target);
+
+        if ($target->kind === 'namespace') {
+            throw $this->namespaceError($target->namespace . '.' . $callee->name, $callee);
+        }
+        if ($target->kind === 'type' || $target->kind === 'base') {
+            return $this->callOnType($target, $callee, $e);
+        }
+        if ($target->kind !== 'value') {
+            $target = $this->valueOf($target, $callee->target);
+        }
+
+        // points[0].Move() of a list: a method called on what an indexer, property or method returns changes a copy.
+        if (!$callee->nullConditional && $this->isMutableStruct($target->type) && !$target->type->nullable && !$this->isStructVariable($callee->target, $target)) {
+            $target = $this->copied($target);
+        }
+
+        $result = $this->callInstance($target, $callee, $e);
+        // list.ToArray(): the elements of the new array are copies of the structs in the list.
+        if (in_array($callee->name, ['ToArray', 'FindAll'], true) && $result->type->kind === 'array' && $this->isMutableStruct($result->type->element())) {
+            return $this->newArray($this->runtime('Op') . '::copyElements(' . $this->itemsOf($result) . ')', $result->type->element());
+        }
+
+        return $result;
+    }
+
+    /**
+     * Type.Method(...): a static method (SP0120 for an instance one, SP0117 when there is none, SP1955 for another
+     * member), a static extension member (C# 14), or for a PHP class with __callStatic any name (Laravel's facades
+     * and models: Route::get, User::where); base.Method(...): the base class's method, through parent::.
+     */
+    private function callOnType(Emitted $target, MemberAccessExpr $callee, InvocationExpr $e): Emitted
+    {
+        if ($target->kind === 'base') {
+            $member = $target->symbol !== null ? $this->findMethod($target->symbol, $callee->name) : null;
+            if ($member === null) {
+                throw $this->error('SP0117', "'{$target->type->describe()}' does not contain a definition for '{$callee->name}'", $callee);
+            }
+            $this->requireAccessible($member, $callee);
+
+            return $this->callMember('parent::', $member, $e, null, $callee->typeArgs, null, $callee);
+        }
+        $symbol = $target->symbol ?? throw new \LogicException('A type result has a symbol');
+        $member = $this->findMethod($symbol, $callee->name);
+        // PHP classes with __callStatic (Laravel's facades and models: Route::get, User::where)
+        // answer static calls to any name, and so do SharpPHP classes derived from them
+        // (a model written in SharpPHP: Post.create(...), Post.where(...)).
+        $magic = $this->answersAnyName($symbol, '__callStatic');
+        if ($member === null && $magic) {
+            $code = $this->untypedPhpArguments($e->args);
+
+            return Emitted::value("{$target->code}::{$callee->name}($code)", Type::mixed());
+        }
+        $extension = $member === null ? $this->staticExtension($target->type, $callee->name, false, $callee) : null;
+        if ($extension !== null) {
+            return $this->callMember($this->classRef($extension->owner->fqn) . '::', $extension, $e, null, $callee->typeArgs, null, $callee);
+        }
+        if ($member === null) {
+            $other = $this->symbols->findMember($symbol, $callee->name);
+            throw $other !== null
+                ? $this->error('SP1955', "Non-invocable member '{$symbol->csharpName()}.{$callee->name}' cannot be used like a method", $callee)
+                : $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$callee->name}'", $callee);
+        }
+        $member = $this->anyOverload($member, static: true);
+        if (!$member->isStatic && !$magic) {
+            throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.{$callee->name}'", $callee);
+        }
+        $this->requireAccessible($member, $callee);
+
+        return $this->callMember($target->code . '::', $member, $e, $target->type, $callee->typeArgs, null, $callee);
+    }
+
+    /**
+     * The call of a method, the overload chosen among those of $member: $prefix is what comes before its name
+     * ("$this->", "self::", "parent::", "Type::", "$x->"). The arguments are converted to the parameters, type
+     * arguments inferred and checked against the constraints, the runtime library gets the type arguments that
+     * it needs, and the result is typed as .NET types it (callResult()).
+     *
      * @param InvocationExpr $call the call: its arguments, and its position (the "(")
      * @param list<TypeRef> $typeArgs
      */
     private function callMember(string $prefix, MemberSymbol $member, InvocationExpr $call, ?Type $receiver, array $typeArgs, ?Type $elementHint, Node $at): Emitted
     {
         $args = $call->args;
-        $subst = $receiver !== null ? $this->symbols->typeArguments($member->owner, $receiver) : [];
         $in = $receiver !== null ? $this->symbolForType($receiver) : $this->class;
         if ($prefix === 'parent::' && $in?->baseClass !== null) {
             $in = $this->symbols->find($in->baseClass);
         }
-        try {
-            $chosen = $this->overload($member, $args, $in, $typeArgs, $subst, $at);
-        } catch (CompileError $error) {
-            // Arguments being typed: the editor still shows the signatures.
-            $overloads = $this->overloadsOf($member, $in);
-            $likely = array_values(array_filter($overloads, static fn (MemberSymbol $m): bool => count($m->params) >= count($args)))[0] ?? $member;
-            $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $likely->params, $likely->type, $subst, $likely, $overloads);
-            throw $error;
-        }
-        if ($chosen !== $member) {
-            $this->requireAccessible($chosen, $at);
-            if ($chosen->isStatic !== $member->isStatic && !in_array($prefix, ['self::', '$this->', 'parent::'], true)) {
-                throw $chosen->isStatic
-                    ? $this->error('SP0176', "Member '{$chosen->displayName()}' cannot be accessed with an instance reference; qualify it with a type name instead", $at)
-                    : $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$chosen->displayName()}'", $at);
-            }
-            if ($prefix === 'self::' && !$chosen->isStatic) {
-                $this->requireInstance($chosen, $at);
-                $prefix = '$this->';
-            } elseif ($prefix === '$this->' && $chosen->isStatic) {
-                $prefix = 'self::';
-            }
-            $member = $chosen;
-            $subst = $receiver !== null ? $this->symbols->typeArguments($member->owner, $receiver) : [];
-        }
+        [$member, $prefix] = $this->chosenOverload($prefix, $member, $call, $receiver, $in, $typeArgs, $at);
+        $subst = $receiver !== null ? $this->symbols->typeArguments($member->owner, $receiver) : [];
         $this->model?->reference($this->file, $at, $member->name, 'method', $member->type, $member);
         $runtime = $member->owner->external;
         $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $member->params, $member->type, $subst, $member, $this->overloadsOf($member, $in));
@@ -217,9 +236,78 @@ trait EmitsInvocations
 
         $this->callerLine = $call->line;
         [$code, $values] = $this->arguments($args, $member->params, $subst, $elementHint, $runtime, phpCode: self::isPhpCode($member->owner), infer: array_values(array_diff($member->typeParams, array_keys($subst))));
+        $code = $this->argumentsByType($member, $code, $values, count($args));
+
+        foreach ($member->params as $i => $param) {
+            if (isset($values[$i])) {
+                $this->inferTypeArguments($param->type, $values[$i]->type, $member->typeParams, $subst);
+            }
+        }
+        $this->requireConstraints($member->constraints, $subst, $member->name . '<' . implode(', ', $member->typeParams) . '>(' . ParameterSymbol::describeTypes($member->params) . ')', $at);
+        $code .= $this->typeDefault($member, $subst, $code) . $this->typeSpecs($member, $subst, $code);
+        $code = $this->withReifiedArguments($code, $member, $subst, $runtime);
+
+        $special = $this->typedRuntimeCall($member, $code, $values);
+        if ($special !== null) {
+            return $special;
+        }
+
+        return $this->callResult($prefix . $member->emittedName() . '(' . $code . ')', $member, $subst, $values, $elementHint);
+    }
+
+    /**
+     * The overload of $member that the call's arguments choose, which must be accessible and, called through an
+     * instance or a type, static or not as that (CS0176, CS0120); a static one changes "$this->" to "self::" and an
+     * instance one "self::" to "$this->". When no overload fits, the editor still gets the signatures before the
+     * error.
+     *
+     * @param list<TypeRef> $typeArgs
+     * @return array{0: MemberSymbol, 1: string} the overload and the prefix of its call
+     */
+    private function chosenOverload(string $prefix, MemberSymbol $member, InvocationExpr $call, ?Type $receiver, ?TypeSymbol $in, array $typeArgs, Node $at): array
+    {
+        $args = $call->args;
+        $subst = $receiver !== null ? $this->symbols->typeArguments($member->owner, $receiver) : [];
+        try {
+            $chosen = $this->overload($member, $args, $in, $typeArgs, $subst, $at);
+        } catch (CompileError $error) {
+            // Arguments being typed: the editor still shows the signatures.
+            $overloads = $this->overloadsOf($member, $in);
+            $likely = array_values(array_filter($overloads, static fn (MemberSymbol $m): bool => count($m->params) >= count($args)))[0] ?? $member;
+            $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $likely->params, $likely->type, $subst, $likely, $overloads);
+            throw $error;
+        }
+        if ($chosen === $member) {
+            return [$member, $prefix];
+        }
+        $this->requireAccessible($chosen, $at);
+        if ($chosen->isStatic !== $member->isStatic && !in_array($prefix, ['self::', '$this->', 'parent::'], true)) {
+            throw $chosen->isStatic
+                ? $this->error('SP0176', "Member '{$chosen->displayName()}' cannot be accessed with an instance reference; qualify it with a type name instead", $at)
+                : $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$chosen->displayName()}'", $at);
+        }
+        if ($prefix === 'self::' && !$chosen->isStatic) {
+            $this->requireInstance($chosen, $at);
+            $prefix = '$this->';
+        } elseif ($prefix === '$this->' && $chosen->isStatic) {
+            $prefix = 'self::';
+        }
+
+        return [$chosen, $prefix];
+    }
+
+    /**
+     * The arguments of runtime methods whose .NET overload depends on their types: Array.Resize(ref numbers, 10)
+     * fills an int[] with 0 (C#'s default(int)); Console.Write(chars) writes the chars, another array its type's
+     * name, and a double or a float as its type writes it (see asString()).
+     *
+     * @param array<int, Emitted> $values
+     */
+    private function argumentsByType(MemberSymbol $member, string $code, array $values, int $count): string
+    {
         // Array.Resize(ref numbers, 10): the new elements of an int[] are 0, as C#'s default(int).
         if ($member->name === 'Resize' && strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Array_') === 0
-            && isset($values[0]) && $values[0]->type->kind === 'array' && count($args) === 2) {
+            && isset($values[0]) && $values[0]->type->kind === 'array' && $count === 2) {
             $element = $values[0]->type->element();
             if (!$element->nullable && $this->isValueType($element)) {
                 $code .= ', fill: ' . $this->defaultValue($element)->code;
@@ -240,13 +328,18 @@ trait EmitsInvocations
             $code = $this->asString($values[0])->code;
         }
 
-        foreach ($member->params as $i => $param) {
-            if (isset($values[$i])) {
-                $this->inferTypeArguments($param->type, $values[$i]->type, $member->typeParams, $subst);
-            }
-        }
-        $this->requireConstraints($member->constraints, $subst, $member->name . '<' . implode(', ', $member->typeParams) . '>(' . ParameterSymbol::describeTypes($member->params) . ')', $at);
-        $code .= $this->typeDefault($member, $subst, $code) . $this->typeSpecs($member, $subst, $code);
+        return $code;
+    }
+
+    /**
+     * The arguments of a call with the type arguments of the method's reified type parameters, as generic arguments
+     * are erased in PHP: what a type parameter of a project method stands for, the JSON spec of JsonSerializer's
+     * Deserialize<T>, and the class of a runtime method's type argument.
+     *
+     * @param array<string, Type> $subst
+     */
+    private function withReifiedArguments(string $code, MemberSymbol $member, array $subst, bool $runtime): string
+    {
         // Generic arguments are erased in PHP; a runtime method that needs one gets its class.
         foreach ($member->reified as $typeParam => $paramName) {
             $argument = $subst[$typeParam] ?? null;
@@ -270,12 +363,23 @@ trait EmitsInvocations
             }
         }
 
-        $special = $this->typedRuntimeCall($member, $code, $values);
-        if ($special !== null) {
-            return $special;
-        }
+        return $code;
+    }
+
+    /**
+     * The result of a call as .NET gives it: a C# array of a runtime method's PHP array, out variables set to their
+     * defaults, LINQ's aggregates as .NET computes them, default(T) of a value type T where the runtime library
+     * returns null (list.Find(...)), and a PHP array that a method Laravel calls returns as the Dictionary it declares.
+     *
+     * @param string $call the code of the call
+     * @param array<string, Type> $subst
+     * @param array<int, Emitted> $values
+     */
+    private function callResult(string $call, MemberSymbol $member, array $subst, array $values, ?Type $elementHint): Emitted
+    {
+        // (The out variables of this call, not of calls that typing its result emits.)
         $outDefaults = $this->lastOutDefaults;
-        $result = $this->arrayResult($member, Emitted::value($prefix . $member->emittedName() . '(' . $code . ')', $this->resultType($member, $subst, $values, $elementHint)));
+        $result = $this->arrayResult($member, Emitted::value($call, $this->resultType($member, $subst, $values, $elementHint)));
         $this->lastOutDefaults = $outDefaults;
         $result = $this->linqAggregate($member, $this->withOutDefaults($result), $elementHint, $values);
         // list.Find(...) and dict.GetValueOrDefault(key) return T (declared T|null for PHP): for a value

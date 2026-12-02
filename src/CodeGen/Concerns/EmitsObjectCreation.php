@@ -8,6 +8,7 @@ use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
+use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\AnonymousObjectExpr;
@@ -26,20 +27,17 @@ use SharpPhp\Syntax\WithExpr;
  */
 trait EmitsObjectCreation
 {
+    /**
+     * new T(...) { ... }: C#'s string constructors, new object(), a completed ValueTask, a delegate made from a
+     * method or a lambda, new T() of a type parameter, and an object of a class or struct (creatableClass()) with the
+     * constructor overload the arguments choose, the type arguments it keeps, and its initializer; a collection
+     * that is made of its elements gets them at once (new List_([1, 2, 3], of: 'int')).
+     */
     private function newExpr(NewExpr $e, ?Type $expected): Emitted
     {
         // new string('-', 5), new string(chars): C#'s string constructors.
         if ($e->type !== null && in_array($e->type->name, ['string', 'String', 'System.String'], true) && $e->initializer === null) {
-            $string = $this->runtime('System\\String_');
-            [$code, $values] = $this->arguments($e->args, [], runtime: true);
-            $shapes = array_map(static fn (Emitted $v): string => $v->type->isChar() || $v->type->isString() ? 'char' : ($v->type->kind === 'array' ? 'array' : ($v->type->isInt() ? 'int' : '?')), $values);
-            if (!in_array(implode(',', $shapes), ['char,int', 'array', 'array,int,int'], true)) {
-                throw $this->error('SP1729', "'string' does not contain a constructor that takes these arguments (use new string(char c, int count) or new string(char[] value))", $e);
-            }
-
-            $code = implode(', ', array_map(fn (Emitted $v): string => $this->itemsOf($v), $values));
-
-            return Emitted::value("$string::__new($code)", Type::string());
+            return $this->newString($e);
         }
         // new object(): a plain object (a lock, a sentinel, a key of a ConditionalWeakTable).
         if ($e->type !== null && in_array($e->type->name, ['object', 'Object', 'System.Object'], true) && $e->type->args === []) {
@@ -70,19 +68,7 @@ trait EmitsObjectCreation
                 ? "There is no target type for 'new()'"
                 : "Cannot create an instance of '{$type->describe()}'", $e);
         }
-        $symbol = $this->symbols->find((string) $type->class);
-        if ($symbol === null) {
-            throw $this->error('SP0246', "The type '{$type->describe()}' could not be found", $e);
-        }
-        if ($symbol->isInterface() || $symbol->isAbstract) {
-            throw $this->error('SP0144', "Cannot create an instance of the abstract type or interface '{$symbol->csharpName()}'", $e);
-        }
-        if ($symbol->isEnum()) {
-            throw $this->error('SP0144', "Cannot create an instance of the enum type '{$symbol->csharpName()}'", $e);
-        }
-        if ($symbol->isStatic) {
-            throw $this->error('SP0712', "Cannot create an instance of the static class '{$symbol->csharpName()}'", $e);
-        }
+        $symbol = $this->creatableClass($e, $type);
 
         $class = $this->classRef($symbol->fqn);
         $inaccessible = $this->access->constructorViolation($symbol, $this->class);
@@ -112,17 +98,7 @@ trait EmitsObjectCreation
             $this->checkArguments($e->args, $ctorParams, $name, $this->signature("$name.{$symbol->shortName()}", $ctorParams), $e, constructor: true, runtime: self::isRuntimeLibrary($symbol));
         }
         $this->requireMembers($symbol, $overload[0] ?? $symbol->constructors[0] ?? null, $e);
-        [$args] = $this->arguments($e->args, $ctorParams ?? [], $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
-        if ($overload !== null && !$overload[0]->owner->external) {
-            $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
-        }
-        foreach ($symbol->external ? [] : $symbol->reified as $param) {
-            $index = (int) array_search($param, $symbol->typeParams, true);
-            $spec = isset($type->args[$index]) ? $this->typeArgument($type->args[$index]) : null;
-            if ($spec !== null) {
-                $args .= ($args !== '' ? ', ' : '') . "type$param: $spec";
-            }
-        }
+        $args = $this->constructorArguments($e, $symbol, $type, $ctorParams ?? [], $overload);
         $of = $this->collectionElementSpec($type, $symbol);
         $items = $e->initializer->items ?? [];
         $elementType = $this->elementTypeOf($type);
@@ -143,6 +119,68 @@ trait EmitsObjectCreation
         }
 
         return $this->initialized($code, $type, $symbol, $e->initializer);
+    }
+
+    /** new string('-', 5), new string(chars), new string(chars, start, length): C#'s string constructors (SP1729 for others). */
+    private function newString(NewExpr $e): Emitted
+    {
+        $string = $this->runtime('System\\String_');
+        [$code, $values] = $this->arguments($e->args, [], runtime: true);
+        $shapes = array_map(static fn (Emitted $v): string => $v->type->isChar() || $v->type->isString() ? 'char' : ($v->type->kind === 'array' ? 'array' : ($v->type->isInt() ? 'int' : '?')), $values);
+        if (!in_array(implode(',', $shapes), ['char,int', 'array', 'array,int,int'], true)) {
+            throw $this->error('SP1729', "'string' does not contain a constructor that takes these arguments (use new string(char c, int count) or new string(char[] value))", $e);
+        }
+
+        $code = implode(', ', array_map(fn (Emitted $v): string => $this->itemsOf($v), $values));
+
+        return Emitted::value("$string::__new($code)", Type::string());
+    }
+
+    /**
+     * The class that new creates, which must be known (CS0246) and not an interface, an abstract class (CS0144),
+     * an enum (CS0144) or a static class (CS0712).
+     */
+    private function creatableClass(NewExpr $e, Type $type): TypeSymbol
+    {
+        $symbol = $this->symbols->find((string) $type->class);
+        if ($symbol === null) {
+            throw $this->error('SP0246', "The type '{$type->describe()}' could not be found", $e);
+        }
+        if ($symbol->isInterface() || $symbol->isAbstract) {
+            throw $this->error('SP0144', "Cannot create an instance of the abstract type or interface '{$symbol->csharpName()}'", $e);
+        }
+        if ($symbol->isEnum()) {
+            throw $this->error('SP0144', "Cannot create an instance of the enum type '{$symbol->csharpName()}'", $e);
+        }
+        if ($symbol->isStatic) {
+            throw $this->error('SP0712', "Cannot create an instance of the static class '{$symbol->csharpName()}'", $e);
+        }
+
+        return $symbol;
+    }
+
+    /**
+     * The arguments of a constructor call: the arguments, the overload that several constructors of a project class
+     * choose (see emitConstructors()), and the type arguments that the class keeps (its reified type parameters).
+     *
+     * @param list<ParameterSymbol> $ctorParams
+     * @param array{0: MemberSymbol, 1: int}|null $overload
+     */
+    private function constructorArguments(NewExpr $e, TypeSymbol $symbol, Type $type, array $ctorParams, ?array $overload): string
+    {
+        [$args] = $this->arguments($e->args, $ctorParams, $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
+        if ($overload !== null && !$overload[0]->owner->external) {
+            $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
+        }
+        foreach ($symbol->external ? [] : $symbol->reified as $param) {
+            $index = (int) array_search($param, $symbol->typeParams, true);
+            $spec = isset($type->args[$index]) ? $this->typeArgument($type->args[$index]) : null;
+            if ($spec !== null) {
+                $args .= ($args !== '' ? ', ' : '') . "type$param: $spec";
+            }
+        }
+
+        return $args;
     }
 
     /** new T(): the class that T stands for. */

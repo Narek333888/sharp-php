@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\LambdaContext;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Compiler\CompileError;
 use SharpPhp\Compiler\SemanticModel;
@@ -32,6 +33,12 @@ use SharpPhp\Syntax\TypeRef;
 trait EmitsNames
 {
     /**
+     * A simple name, by C#'s lookup: a local (localName()); a member of the class or of a class around it; the
+     * backing field of a property (field); a member of a "using static" class; a type; and for PHP a function or a
+     * constant. SP0841 and SP0844 for a local used before its declaration, SP8421 for a local of the enclosing method
+     * in a static local function, SP0103 for an unknown name. $mode says what the name is used for: a value, a
+     * method to call, the left side of a member access, the target of an assignment, or nameof's argument.
+     *
      * @param 'value'|'invoke'|'target'|'assign'|'nameof' $mode
      */
     private function name(NameExpr $e, string $mode): Emitted
@@ -43,55 +50,7 @@ trait EmitsNames
 
         $local = $this->scope->lookup($name);
         if ($local !== null) {
-            [$type, $crossed] = $local;
-            if ($this->model !== null) {
-                $declaring = $this->scope->declaringScope($name);
-                $isParameter = $this->scope->kindOf($name) === 'parameter';
-                $this->model->reference(
-                    $this->file,
-                    $e,
-                    $name,
-                    $isParameter ? 'parameter' : 'local',
-                    $type,
-                    declaration: $declaring !== null ? $this->model->localDeclaration($this->file, $declaring->id, $name) : null,
-                    doc: $isParameter ? $this->parameterDoc($name) : null,
-                );
-            }
-            $alias = $this->scope->alias($name);
-            if ($alias !== null) {
-                if ($mode === 'assign') {
-                    throw $this->error('SP1947', "Range variable '$name' cannot be assigned to -- it is read only", $e);
-                }
-                foreach ($crossed as $lambda) {
-                    $lambda->capture($alias[1], false);
-                }
-
-                return Emitted::value($alias[0], $type);
-            }
-            if ($mode !== 'assign' && $mode !== 'nameof') {
-                $this->requireAssigned($name, $e);
-            }
-            if ($crossed !== []) {
-                $byReference = $mode === 'assign' || isset($this->fn?->root()->reassigned[$name]);
-                foreach ($crossed as $lambda) {
-                    $lambda->capture($name, $byReference);
-                }
-            }
-
-            $function = $mode === 'invoke' ? $this->scope->function($name) : null;
-            $group = $mode === 'value' ? $this->scope->function($name) : null;
-            if ($group !== null && $group->reified !== []) {
-                return $this->methodGroup(new Emitted('', Type::mixed(), Prec::ATOM, 'method', member: $group), $e->typeArgs);
-            }
-            if ($function !== null) {
-                return new Emitted('', $function->type, Prec::ATOM, 'method', member: $function);
-            }
-            $constant = $this->scope->constant($name);
-            if ($constant !== null && $type->isInt()) {
-                return new Emitted('$' . $name, $type, Prec::ATOM, intValue: $constant);
-            }
-
-            return Emitted::value('$' . $name, $type, Prec::ATOM, $name);
+            return $this->localName($e, $mode, $local[0], $local[1]);
         }
         // A local's scope is its whole block: before its declaration the name is not a field's or a type's.
         if ($this->scope->isDeclaredLater($name) && $mode !== 'target') {
@@ -152,6 +111,68 @@ trait EmitsNames
         }
 
         throw $this->error('SP0103', "The name '$name' does not exist in the current context", $e);
+    }
+
+    /**
+     * A local variable, parameter, range variable or local function: recorded for the editor, definitely assigned
+     * where it is read, captured by the lambdas between its declaration and here (by reference when it is assigned
+     * in one, or the code reassigns it), a local constant with its value; a range variable of a query is read-only
+     * (SP1947).
+     *
+     * @param 'value'|'invoke'|'target'|'assign'|'nameof' $mode
+     * @param list<LambdaContext> $crossed the lambdas between the local's scope and here
+     */
+    private function localName(NameExpr $e, string $mode, Type $type, array $crossed): Emitted
+    {
+        $name = $e->name;
+        if ($this->model !== null) {
+            $declaring = $this->scope->declaringScope($name);
+            $isParameter = $this->scope->kindOf($name) === 'parameter';
+            $this->model->reference(
+                $this->file,
+                $e,
+                $name,
+                $isParameter ? 'parameter' : 'local',
+                $type,
+                declaration: $declaring !== null ? $this->model->localDeclaration($this->file, $declaring->id, $name) : null,
+                doc: $isParameter ? $this->parameterDoc($name) : null,
+            );
+        }
+        $alias = $this->scope->alias($name);
+        if ($alias !== null) {
+            if ($mode === 'assign') {
+                throw $this->error('SP1947', "Range variable '$name' cannot be assigned to -- it is read only", $e);
+            }
+            foreach ($crossed as $lambda) {
+                $lambda->capture($alias[1], false);
+            }
+
+            return Emitted::value($alias[0], $type);
+        }
+        if ($mode !== 'assign' && $mode !== 'nameof') {
+            $this->requireAssigned($name, $e);
+        }
+        if ($crossed !== []) {
+            $byReference = $mode === 'assign' || isset($this->fn?->root()->reassigned[$name]);
+            foreach ($crossed as $lambda) {
+                $lambda->capture($name, $byReference);
+            }
+        }
+
+        $function = $mode === 'invoke' ? $this->scope->function($name) : null;
+        $group = $mode === 'value' ? $this->scope->function($name) : null;
+        if ($group !== null && $group->reified !== []) {
+            return $this->methodGroup(new Emitted('', Type::mixed(), Prec::ATOM, 'method', member: $group), $e->typeArgs);
+        }
+        if ($function !== null) {
+            return new Emitted('', $function->type, Prec::ATOM, 'method', member: $function);
+        }
+        $constant = $this->scope->constant($name);
+        if ($constant !== null && $type->isInt()) {
+            return new Emitted('$' . $name, $type, Prec::ATOM, intValue: $constant);
+        }
+
+        return Emitted::value('$' . $name, $type, Prec::ATOM, $name);
     }
 
     /**

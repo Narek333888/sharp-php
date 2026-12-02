@@ -29,6 +29,12 @@ use SharpPhp\Syntax\UnaryExpr;
  */
 trait EmitsElementAccess
 {
+    /**
+     * target[index]: a string's char (`s[i]` => `\mb_substr($s, $i, 1)`, read-only: SP0200), an array or list element
+     * (`$a[$i]`), or a class's indexer through ArrayAccess, keyed by its offsetGet() parameter type. Writing ($write)
+     * an array element checks the index first (Op::index()), as a C# array does not grow, and makes lambdas capture
+     * the array by reference. SP0022 (several indexes), SP0021 (no indexer), SP0200 (read-only), SP0131 (?[] written).
+     */
     private function elementAccess(ElementAccessExpr $e, bool $write = false): Emitted
     {
         if ($write && $e->nullConditional) {
@@ -45,16 +51,9 @@ trait EmitsElementAccess
             $this->captureWrittenArray($e);
         }
         if (count($e->indexes) === 1) {
-            $counted = $this->countedIndex($e, $target);
-            if ($counted !== null) {
-                return $this->elementAccess($counted, $write);
-            }
-            $takesRange = array_filter($target->type->isClass() ? $this->indexersOf($this->symbolForType($target->type)) : [], static fn (array $i): bool => $i['member']->params[0]->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range') !== [];
-            if ($e->indexes[0] instanceof RangeExpr && !$takesRange && !($target->type->isArray() && $target->type->rank() > 1)) {
-                return $this->rangeAccess($e, $e->indexes[0], $target, $write);
-            }
-            if (!$write && !$takesRange && $this->mayBeRange($e->indexes[0])) {
-                return $this->partOf($e, $target, $this->expr($e->indexes[0]));
+            $part = $this->countedOrPartAccess($e, $target, $write);
+            if ($part !== null) {
+                return $part;
             }
         }
         $indexer = $this->indexerAccess($e, $target, $write);
@@ -106,6 +105,40 @@ trait EmitsElementAccess
                 $index = $index->lazy[0];
             }
         }
+
+        return $this->elementAt($e, $target, $index, $symbol, $offsetGet, $keyType, $write);
+    }
+
+    /**
+     * target[index] of one index that is not a plain position: an Index (x[^1] of what has a length and no indexer
+     * that takes one), a range (a[1..^1], also held in a variable), where the target has no indexer that takes a
+     * Range. Null for the others.
+     */
+    private function countedOrPartAccess(ElementAccessExpr $e, Emitted $target, bool $write): ?Emitted
+    {
+        $counted = $this->countedIndex($e, $target);
+        if ($counted !== null) {
+            return $this->elementAccess($counted, $write);
+        }
+        $takesRange = array_filter($target->type->isClass() ? $this->indexersOf($this->symbolForType($target->type)) : [], static fn (array $i): bool => $i['member']->params[0]->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range') !== [];
+        if ($e->indexes[0] instanceof RangeExpr && !$takesRange && !($target->type->isArray() && $target->type->rank() > 1)) {
+            return $this->rangeAccess($e, $e->indexes[0], $target, $write);
+        }
+        if (!$write && !$takesRange && $this->mayBeRange($e->indexes[0])) {
+            return $this->partOf($e, $target, $this->expr($e->indexes[0]));
+        }
+
+        return null;
+    }
+
+    /**
+     * The element at an index already emitted: a string's char (read-only), an array's or a list's element (an
+     * IReadOnlyList's read-only), or what a class's offsetGet() gives; SP0021 for a value that has no elements,
+     * SP0200 for a read-only one written, SP8331 for a ReadOnlySpan's.
+     */
+    private function elementAt(ElementAccessExpr $e, Emitted $target, Emitted $index, ?TypeSymbol $symbol, ?MemberSymbol $offsetGet, Type $keyType, bool $write): Emitted
+    {
+        $t = $target->type;
         $this->elementReceiver = $t;
         if ($write && $symbol !== null && $this->findMethod($symbol, 'offsetSet')?->isGetOnly === true) {
             throw $this->error('SP0200', "Property or indexer '{$t->describe()}.this[{$keyType->describe()}]' cannot be assigned to -- it is read only", $e);
@@ -153,10 +186,8 @@ trait EmitsElementAccess
     }
 
     /**
-     * target[index]: a string's char (`s[i]` => `\mb_substr($s, $i, 1)`, read-only: SP0200), an array or list element
-     * (`$a[$i]`), or a class's indexer through ArrayAccess, keyed by its offsetGet() parameter type. Writing ($write)
-     * an array element checks the index first (Op::index()), as a C# array does not grow, and makes lambdas capture
-     * the array by reference. SP0022 (several indexes), SP0021 (no indexer), SP0200 (read-only), SP0131 (?[] written).
+     * Whether an index that is a variable, a member or a call holds a System.Range (a[range] takes a part of a), as
+     * its type tells: it is emitted on trial.
      */
     private function mayBeRange(Expr $index): bool
     {

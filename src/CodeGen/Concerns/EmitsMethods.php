@@ -54,14 +54,7 @@ trait EmitsMethods
 
         $this->emitDoc($method, $method->typeParams, $member->params, $member->type);
         if (in_array('override', $modifiers, true)) {
-            $base = $this->currentClass()->baseClass !== null ? $this->symbols->find($this->currentClass()->baseClass) : null;
-            $overridden = $base !== null ? $this->signatures->inherited($this->currentClass(), $member) : null;
-            if ($overridden !== null) {
-                $this->w->line('#[\\Override]');
-            } elseif (!in_array($method->name, ['ToString', 'Equals', 'GetHashCode'], true)) {
-                // ToString/Equals/GetHashCode override System.Object, which has no PHP counterpart.
-                throw $this->error('SP0115', "'{$this->currentClass()->csharpName()}.{$method->name}()': no suitable method found to override", $method);
-            }
+            $this->emitOverride($method, $member);
         }
 
         $async = in_array('async', $modifiers, true);
@@ -69,32 +62,10 @@ trait EmitsMethods
         $bodyType = $member->phpArrayOf ?? $member->type;
         $asyncIterator = $isGenerator && $member->type->isAsyncSequence();
         if ($async && !$asyncIterator) {
-            $bodyType = $this->asyncResultType($member->type)
-                ?? throw $this->error('SP1983', "The return type of an async method must be void, Task or Task<T>", $method);
-            foreach ($method->params as $param) {
-                if (in_array($param->modifier, ['ref', 'out', 'in'], true)) {
-                    throw $this->error('SP1988', 'Async methods cannot have ref, in or out parameters', $param);
-                }
-            }
-            if ($isGenerator) {
-                throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}' cannot be an iterator block because 'Task' is not an iterator interface type", $method);
-            }
-            if ($abstract || $inInterface) {
-                throw $this->error('SP1994', "The 'async' modifier can only be used in methods that have a body", $method);
-            }
+            $bodyType = $this->asyncMethodResult($method, $member, $isGenerator, $abstract || $inInterface);
         }
-
         if ($isGenerator) {
-            foreach ($method->params as $param) {
-                if (in_array($param->modifier, ['ref', 'out', 'in'], true)) {
-                    throw $this->error('SP1623', 'Iterators cannot have ref, in or out parameters', $param);
-                }
-            }
-            // An iterator returns IEnumerable<T> or IEnumerator<T> (CS1624), not a List<T> or an int.
-            $returns = $member->type;
-            if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS) && !($returns->isAsyncSequence() && $async)) {
-                throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}()' cannot be an iterator block because '{$returns->describe()}' is not an iterator interface type", $method);
-            }
+            $this->requireIteratorSignature($method, $member, $async);
         }
 
         $context = new FunctionContext($static, $bodyType, $typeParams);
@@ -109,21 +80,7 @@ trait EmitsMethods
         self::analyzeCaptures($context, [$method]);
         $this->inFunction($context, function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType, $asyncIterator): void {
             $this->inScope(function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType, $asyncIterator): void {
-                $visibility = $inInterface ? 'public' : $member->visibility;
-                $prefix = ($abstract && !$inInterface ? 'abstract ' : '')
-                    . (in_array('sealed', $modifiers, true) ? 'final ' : '')
-                    . ($member->explicitOf !== null || $method->explicitInterface !== null || $member->phpPublic ? 'public' : $visibility) . ($static ? ' static' : '');
-                $inherited = $inInterface ? null : $this->inheritedMethod($member);
-                $params = $this->withReified($this->parameters($method->params, $inherited), $member->reified);
-                // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's
-                // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
-                $returnNullable = ($inherited === null || !$inherited->owner->external) && $method->name !== 'ToString';
-                $return = $isGenerator && $member->type->kind === 'iterable' ? 'iterable' : ($member->phpArrayOf !== null ? ($member->type->nullable ? '?array' : 'array') : ($returnNullable ? $this->signatureTypeDecl($member->type) : $this->typeDecl($member->type)));
-                if (ucfirst($member->emittedName()) !== $method->name) {
-                    $this->methodNames[$member->owner->fqn . '::' . $member->emittedName()] = $method->name;
-                }
-                $signature = "$prefix function " . ($member->returnsRef ? '&' : '') . $member->emittedName() . "($params)" . ($return !== null ? ": $return" : '');
-
+                $signature = $this->methodSignature($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator);
                 if ($method->body === null && $method->exprBody === null) {
                     $this->w->line($signature . ';');
 
@@ -154,6 +111,90 @@ trait EmitsMethods
                 $this->w->line('}');
             });
         });
+    }
+
+    /**
+     * #[\Override] of a method that overrides one of its base class; ToString, Equals and GetHashCode override
+     * System.Object's, which PHP does not have; SP0115 when there is nothing to override.
+     */
+    private function emitOverride(MethodDecl $method, MemberSymbol $member): void
+    {
+        $base = $this->currentClass()->baseClass !== null ? $this->symbols->find($this->currentClass()->baseClass) : null;
+        $overridden = $base !== null ? $this->signatures->inherited($this->currentClass(), $member) : null;
+        if ($overridden !== null) {
+            $this->w->line('#[\\Override]');
+        } elseif (!in_array($method->name, ['ToString', 'Equals', 'GetHashCode'], true)) {
+            // ToString/Equals/GetHashCode override System.Object, which has no PHP counterpart.
+            throw $this->error('SP0115', "'{$this->currentClass()->csharpName()}.{$method->name}()': no suitable method found to override", $method);
+        }
+    }
+
+    /**
+     * The type that the body of an async method returns: the T of Task<T> (void for Task and async void), SP1983 for
+     * another result type; an async method has no ref, in or out parameters (SP1988), is no iterator (SP1624) and
+     * has a body (SP1994).
+     */
+    private function asyncMethodResult(MethodDecl $method, MemberSymbol $member, bool $isGenerator, bool $withoutBody): Type
+    {
+        $bodyType = $this->asyncResultType($member->type)
+            ?? throw $this->error('SP1983', "The return type of an async method must be void, Task or Task<T>", $method);
+        foreach ($method->params as $param) {
+            if (in_array($param->modifier, ['ref', 'out', 'in'], true)) {
+                throw $this->error('SP1988', 'Async methods cannot have ref, in or out parameters', $param);
+            }
+        }
+        if ($isGenerator) {
+            throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}' cannot be an iterator block because 'Task' is not an iterator interface type", $method);
+        }
+        if ($withoutBody) {
+            throw $this->error('SP1994', "The 'async' modifier can only be used in methods that have a body", $method);
+        }
+
+        return $bodyType;
+    }
+
+    /**
+     * An iterator has no ref, in or out parameters (CS1623) and returns IEnumerable<T> or IEnumerator<T> (CS1624),
+     * or IAsyncEnumerable<T> when it is async; not a List<T> or an int.
+     */
+    private function requireIteratorSignature(MethodDecl $method, MemberSymbol $member, bool $async): void
+    {
+        foreach ($method->params as $param) {
+            if (in_array($param->modifier, ['ref', 'out', 'in'], true)) {
+                throw $this->error('SP1623', 'Iterators cannot have ref, in or out parameters', $param);
+            }
+        }
+        // An iterator returns IEnumerable<T> or IEnumerator<T> (CS1624), not a List<T> or an int.
+        $returns = $member->type;
+        if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS) && !($returns->isAsyncSequence() && $async)) {
+            throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}()' cannot be an iterator block because '{$returns->describe()}' is not an iterator interface type", $method);
+        }
+    }
+
+    /**
+     * The PHP signature of a method: its visibility (public for an interface's, an explicit implementation's and
+     * one PHP code calls), abstract, final for sealed, static, its parameters with the reified type arguments, and
+     * its result type, which allows null as in C# (not where PHP code declared the method, nor for ToString).
+     *
+     * @param list<string> $modifiers
+     */
+    private function methodSignature(MethodDecl $method, MemberSymbol $member, array $modifiers, bool $static, bool $abstract, bool $inInterface, bool $isGenerator): string
+    {
+        $visibility = $inInterface ? 'public' : $member->visibility;
+        $prefix = ($abstract && !$inInterface ? 'abstract ' : '')
+            . (in_array('sealed', $modifiers, true) ? 'final ' : '')
+            . ($member->explicitOf !== null || $method->explicitInterface !== null || $member->phpPublic ? 'public' : $visibility) . ($static ? ' static' : '');
+        $inherited = $inInterface ? null : $this->inheritedMethod($member);
+        $params = $this->withReified($this->parameters($method->params, $inherited), $member->reified);
+        // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's
+        // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
+        $returnNullable = ($inherited === null || !$inherited->owner->external) && $method->name !== 'ToString';
+        $return = $isGenerator && $member->type->kind === 'iterable' ? 'iterable' : ($member->phpArrayOf !== null ? ($member->type->nullable ? '?array' : 'array') : ($returnNullable ? $this->signatureTypeDecl($member->type) : $this->typeDecl($member->type)));
+        if (ucfirst($member->emittedName()) !== $method->name) {
+            $this->methodNames[$member->owner->fqn . '::' . $member->emittedName()] = $method->name;
+        }
+
+        return "$prefix function " . ($member->returnsRef ? '&' : '') . $member->emittedName() . "($params)" . ($return !== null ? ": $return" : '');
     }
 
     /** Before the method returns (or at its reachable end), every out parameter must be assigned. */
