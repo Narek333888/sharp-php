@@ -331,6 +331,11 @@ trait EmitsMembers
     /** Turns a lookup result into a usable value (or reports why it is not one). */
     private function valueOf(Emitted $result, Node $at): Emitted
     {
+        // list.ForEach(Print): the method, for find usages and rename.
+        if ($result->kind === 'method' && $result->member !== null && ($at instanceof NameExpr || $at instanceof MemberAccessExpr)) {
+            $this->model?->reference($this->file, $at, $at->name, 'method', $result->member->type, $result->member);
+        }
+
         return match ($result->kind) {
             'value' => $result,
             'method' => $this->methodGroup($result, $at instanceof NameExpr || $at instanceof MemberAccessExpr ? $at->typeArgs : []),
@@ -806,6 +811,10 @@ trait EmitsMembers
         $this->requireAccessible($member, $e);
         $this->requireEventAccess($member, $e);
         $memberType = $member->type->substitute($member->owner->substitutionFor($type->type));
+        if ($member->kind !== 'method') {
+            // Person.Max, Color.Red, Config.Path: for hover, go to definition and find usages (a method, where it is called).
+            $this->model?->reference($this->file, $e, $name, $member->kind, $memberType, $member);
+        }
 
         if (in_array($member->kind, ['const', 'case'], true) && $this->symbolForType($memberType)?->isFlags === true) {
             return Emitted::value($this->classRef((string) $memberType->class) . "::from({$type->code}::" . $member->emittedName() . ')', $memberType);
@@ -919,6 +928,7 @@ trait EmitsMembers
             if ($method !== null) {
                 $method = $this->overloadForDelegate($method, $symbol);
                 $this->requireAccessible($method, $e);
+                $this->model?->reference($this->file, $e, $name, 'method', $method->type, $method);
 
                 return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
             }

@@ -72,7 +72,7 @@ final class SignatureHelp
      *
      * @return list<array{0: int, 1: int}> line and column (1-based) of each "("
      */
-    private static function openParentheses(string $path, string $text): array
+    public static function openParentheses(string $path, string $text): array
     {
         try {
             $tokens = Lexer::tokenize(new SourceFile($path, $text));

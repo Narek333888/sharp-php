@@ -22,6 +22,8 @@ use SharpPhp\Syntax\TypeDecl;
  * member of the same kind, parameters and return type (the interface's type arguments put in).
  *
  * Runs after the Declarator has defined the members of every type in the project.
+ *
+ * @phpstan-type Missing array{member: ?MemberSymbol, interface: ?TypeSymbol, subst: array<string, Type>, abstract: bool, sequence: ?Type, required: ?string}
  */
 final class ImplementationVerifier
 {
@@ -53,6 +55,64 @@ final class ImplementationVerifier
         private readonly Declarator $declarator,
     ) {
         $this->signatures = new Signatures($symbols);
+    }
+
+    /**
+     * What a class leaves out, for the editor's "Implement interface" and "Implement abstract class": the members of
+     * its interfaces and the abstract members of its base classes it has no implementation of, with the type
+     * arguments it gives their types. Errors of other kinds end the list where they are met.
+     *
+     * @var list<Missing>|null
+     */
+    private ?array $collected = null;
+
+    /** @return list<Missing> */
+    public function missingMembers(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file): array
+    {
+        $this->collected = [];
+        try {
+            if (!$symbol->isInterface() && !$symbol->isEnum() && $symbol->kind !== 'delegate') {
+                $this->verifyType($decl, $symbol, $file);
+            }
+        } catch (CompileError) {
+            // (what it found before)
+        } finally {
+            $collected = $this->collected ?? [];
+            $this->collected = null;
+        }
+
+        return $collected;
+    }
+
+    /**
+     * Records a missing member while collecting (true), or says to report it (false).
+     *
+     * @param array<string, Type> $subst
+     */
+    private function collect(?MemberSymbol $member, ?TypeSymbol $interface, array $subst, bool $abstract = false, ?Type $sequence = null, ?string $required = null): bool
+    {
+        if ($this->collected === null) {
+            return false;
+        }
+        $this->collected[] = ['member' => $member, 'interface' => $interface, 'subst' => $subst, 'abstract' => $abstract, 'sequence' => $sequence, 'required' => $required];
+
+        return true;
+    }
+
+    /**
+     * The type arguments $symbol gives $supertype's type parameters.
+     *
+     * @return array<string, Type>
+     */
+    private function argumentsFor(TypeSymbol $symbol, TypeSymbol $supertype): array
+    {
+        $arguments = $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $supertype->fqn) ?? [];
+        $subst = [];
+        foreach ($supertype->typeParams as $i => $param) {
+            $subst[$param] = $arguments[$i] ?? Type::mixed();
+        }
+
+        return $subst;
     }
 
     /** @throws CompileError */
@@ -108,6 +168,9 @@ final class ImplementationVerifier
                 $member->phpName = $hidden->phpName;
             } elseif ($hidden->isAbstract && !$symbol->isAbstract) {
                 // Without override the method hides the abstract one, which stays unimplemented (CS0534).
+                if ($this->collected !== null) {
+                    continue;
+                }
                 throw $this->error('SP0534', "'{$symbol->csharpName()}' does not implement inherited abstract member '{$hidden->displayName()}'", $file, $decl);
             } elseif (!isset($interfaceMembers[strtolower($member->name)])) {
                 $member->phpName = $member->emittedName() . 'In' . $symbol->shortName();
@@ -137,6 +200,9 @@ final class ImplementationVerifier
                 foreach ($base->allMembers() as $member) {
                     $implementation = $member->isAbstract ? $this->implementationOf($symbol, $member) : $member;
                     if ($implementation === null || $implementation->isAbstract) {
+                        if ($this->collect($member, null, $this->argumentsFor($symbol, $base), abstract: true)) {
+                            continue;
+                        }
                         throw $this->error('SP0534', "'$name' does not implement inherited abstract member '{$member->displayName()}'", $file, $decl);
                     }
                 }
@@ -147,6 +213,9 @@ final class ImplementationVerifier
         foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, 'Traversable') ? [] : $this->symbols->sequencesOf($symbol) as $sequence) {
             foreach (self::SEQUENCE_MEMBERS[$sequence->collectionInterface()] ?? [] as $required) {
                 if ($this->mostDerived($symbol, $required) === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null) {
+                    if ($this->collect(null, null, [], sequence: $sequence, required: $required)) {
+                        continue;
+                    }
                     $shown = match ($required) {
                         'get_Item' => 'this[int]',
                         'Count', 'IsReadOnly' => $required,
@@ -159,16 +228,22 @@ final class ImplementationVerifier
         foreach ($this->symbols->interfacesOf($symbol) as $interface) {
             $implied = self::IMPLIED_INTERFACE_METHODS[$interface->fqn] ?? null;
             // object.Equals(object) is not IEquatable<T>.Equals(T): the class (not a record) declares it.
-            if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null) {
+            if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null
+                && !$this->collect(null, $interface, $this->argumentsFor($symbol, $interface), required: $implied)) {
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
             foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
                 if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
                     $own = $symbol->members[$member->name] ?? null;
                     $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn (MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
-                    if (!$found && !$symbol->isAbstract) {
+                    if (!$found && !$symbol->isAbstract && !$this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
                         throw $this->error('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl);
                     }
+                }
+                // (Events are not checked; the editor writes the missing ones.)
+                if ($this->collected !== null && $member->isEvent && !$member->isStatic && !$interface->external && $this->mostDerived($symbol, $member->name) === null) {
+                    $this->collect($member, $interface, $this->argumentsFor($symbol, $interface));
+                    continue;
                 }
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
@@ -182,7 +257,7 @@ final class ImplementationVerifier
                 // What IDictionary<K, V> has for PHP code: the indexer of the class, and what the compiler adds.
                 if (in_array($member->name, ['offsetExists', 'offsetGet', 'offsetSet', 'offsetUnset', 'getIterator'], true)) {
                     $accessor = ['offsetGet' => 'get_Item', 'offsetSet' => 'set_Item'][$member->name] ?? null;
-                    if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null) {
+                    if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null && $this->collected === null) {
                         throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}.this[" . ParameterSymbol::describeTypes(array_slice($member->params, 0, 1)) . "]'", $file, $decl);
                     }
                     continue;
@@ -201,6 +276,9 @@ final class ImplementationVerifier
                 if ($arguments === null || ($implementation !== null && $implementation->owner->external)) {
                     // A PHP interface (Countable), or one implemented by a PHP or runtime base class: as PHP checks it.
                     if ($implementation === null || !$this->matches($implementation, $member, phpInterface: $interface->external)) {
+                        if ($this->collect($member, $interface, $arguments === null ? [] : $this->argumentsFor($symbol, $interface))) {
+                            continue;
+                        }
                         throw $this->error('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl);
                     }
                     if (!$implementation->owner->external && $implementation->visibility !== 'public') {
@@ -245,6 +323,9 @@ final class ImplementationVerifier
             }
         }
         if ($implementation === null || $implementation->kind !== $member->kind || !$this->sameParameters($implementation, $member, $own, $subst)) {
+            if ($this->collect($member, $interface, $subst)) {
+                return;
+            }
             throw $this->error('SP0535', $missing, $file, $decl);
         }
         $implementing = $this->describe($implementation, self::genericName($implementation->owner), []);

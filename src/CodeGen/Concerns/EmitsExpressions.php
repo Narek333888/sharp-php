@@ -2605,6 +2605,19 @@ trait EmitsExpressions
     {
         $items = $initializer->items;
         $elementType = $this->elementTypeOf($type);
+        // new Person { |: the editor completes the members to set there.
+        foreach ($items as $i => $item) {
+            $value = $item->values[0] ?? null;
+            if ($this->model !== null && $item->kind === 'element' && $value instanceof NameExpr && $value->name === \SharpPhp\Compiler\SemanticModel::PLACEHOLDER
+                && $type->kind === 'class' && $this->symbols->elementType($type) === null) {
+                $this->model->receiver($this->file, $value, 'initializer', $type, $symbol, null, $this->class, $this->ctx);
+                unset($items[$i]);
+            }
+        }
+        $items = array_values($items);
+        if ($items === []) {
+            return Emitted::value($code, $type);
+        }
         $kinds = array_unique(array_map(static fn (InitializerItem $i): string => $i->kind, $items));
         if (count($kinds) > 1) {
             throw $this->error('SP0747', 'Invalid initializer member declarator: object and collection initializers cannot be mixed', $initializer);
@@ -2621,6 +2634,8 @@ trait EmitsExpressions
                     throw $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$item->name}'", $item);
                 }
                 if ($member !== null) {
+                    // new Person { Name = name }: Name, for find usages and rename.
+                    $this->model?->reference($this->file, $item, (string) $item->name, $member->kind, $member->type, $member);
                     $this->requireAccessible($member, $item);
                     if ($item->nested === null) {
                         $this->requireWritable($member, $item, initializer: true);

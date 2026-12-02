@@ -1,0 +1,623 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SharpPhp\Lsp;
+
+use SharpPhp\Compiler\SemanticModel;
+use SharpPhp\Compiler\SourceFile;
+use SharpPhp\Lexer\Lexer;
+use SharpPhp\Lexer\Token;
+use SharpPhp\Lexer\TokenType;
+use SharpPhp\Semantics\MemberSymbol;
+use SharpPhp\Semantics\ParameterSymbol;
+use SharpPhp\Semantics\ResolutionContext;
+use SharpPhp\Semantics\Type;
+use SharpPhp\Semantics\TypeSymbol;
+use SharpPhp\Syntax\CompilationUnit;
+use SharpPhp\Syntax\TypeDecl;
+
+/**
+ * Quick fixes, offered with Alt+Enter (the light bulb): "Implement interface" and "Implement abstract class" on the
+ * declaration of a class that leaves members out, writing them as C# editors do (methods that throw
+ * NotImplementedException, auto-properties), and "using X;" for a type or name of a namespace not imported.
+ *
+ * Positions in are 1-based lines; the actions out are LSP CodeActions with their edits.
+ *
+ * @phpstan-import-type Missing from \SharpPhp\Compiler\ImplementationVerifier
+ */
+final class CodeActions
+{
+    private const string NOT_IMPLEMENTED = 'throw new NotImplementedException();';
+
+    /** @var list<Token>|null */
+    private ?array $tokens = null;
+
+    /** @var array<string, list<string>>|null short name => namespaces, of the runtime library's types */
+    private static ?array $runtimeTypes = null;
+
+    public function __construct(private readonly SemanticModel $model, private readonly SourceFile $file)
+    {
+    }
+
+    /**
+     * @param list<array<string, mixed>> $diagnostics the LSP diagnostics the editor sends with the request
+     * @return list<array<string, mixed>> LSP CodeActions
+     */
+    public function at(int $line, int $endLine, array $diagnostics): array
+    {
+        $actions = [];
+        foreach ($this->model->types[$this->file->path] ?? [] as $type) {
+            if ($type['missing'] !== [] && $this->onHeader($type['decl'], $line, $endLine)) {
+                array_push($actions, ...$this->implement($type['decl'], $type['symbol'], $type['missing'], $diagnostics));
+            }
+        }
+        foreach ($diagnostics as $diagnostic) {
+            if (in_array($diagnostic['code'] ?? null, ['SP0246', 'SP0103'], true) && is_string($diagnostic['message'] ?? null) && preg_match("/'([A-Za-z_]\\w*)'/", $diagnostic['message'], $m) === 1) {
+                array_push($actions, ...$this->addUsing($m[1], $diagnostic));
+            }
+        }
+
+        return $actions;
+    }
+
+    /**
+     * The members that the class whose body has line $line (1-based) can override, as code to insert there ("override |"):
+     * virtual and abstract members of its base classes it does not override yet, and object's ToString, Equals and
+     * GetHashCode.
+     *
+     * @return list<array{label: string, detail: string, code: string}>
+     */
+    public function overrides(int $line, string $indent): array
+    {
+        $found = null;
+        foreach ($this->model->types[$this->file->path] ?? [] as $type) {
+            [$open, $close] = $this->body($type['decl']);
+            if ($open !== null && $close !== null && $open->line < $line && $close->line >= $line && ($found === null || $open->line > $found[1])) {
+                $found = [$type, $open->line];
+            }
+        }
+        if ($found === null || $found[0]['symbol']->isInterface()) {
+            return [];
+        }
+        [$type] = $found;
+        $symbol = $type['symbol'];
+        $text = $this->typeText($type['decl'], $symbol);
+        $unit = $this->indentUnit();
+        $taken = [];
+        foreach ($symbol->members as $member) {
+            $taken[strtolower($member->name)] = true;
+        }
+        $items = [];
+        $symbols = $this->model->symbols;
+        if ($symbols === null) {
+            return [];
+        }
+        for ($base = $symbol->baseClass !== null ? $symbols->find($symbol->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $symbols->find($base->baseClass) : null) {
+            $subst = $this->supertypeSubst($symbol, $base);
+            foreach ($base->members as $member) {
+                $key = strtolower($member->name);
+                if (isset($taken[$key]) || $member->isStatic || !in_array($member->kind, ['method', 'property'], true) || !($member->isVirtual || $member->isAbstract || $member->isOverride) || $member->visibility === 'private') {
+                    $taken[$key] = true;
+                    continue;
+                }
+                $taken[$key] = true;
+                $items[] = $this->overrideOf($member, $subst, $text, $indent, $unit);
+            }
+        }
+        foreach ([['ToString', 'string', '', 'ToString()'], ['Equals', 'bool', 'object? obj', 'Equals(obj)'], ['GetHashCode', 'int', '', 'GetHashCode()']] as [$name, $returns, $params, $call]) {
+            if (!isset($taken[strtolower($name)])) {
+                $items[] = [
+                    'label' => "$name(" . ($params === '' ? '' : 'object? obj') . ')',
+                    'detail' => "$returns object.$name($params)",
+                    'code' => "public override $returns $name($params)\n$indent{\n$indent{$unit}return base.$call;\n$indent}",
+                ];
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param array<string, Type> $subst
+     * @return array{label: string, detail: string, code: string}
+     */
+    private function overrideOf(MemberSymbol $member, array $subst, TypeText $text, string $indent, string $unit): array
+    {
+        $access = match (true) {
+            $member->visibility === 'protected' && $member->isInternal => 'protected internal',
+            $member->visibility === 'protected' => 'protected',
+            $member->isInternal => 'internal',
+            default => 'public',
+        };
+        $type = $text->of($member->type->substitute($subst));
+        $name = $member->csharpName ?? $member->name;
+        if ($member->kind === 'property') {
+            $get = $member->isAbstract ? 'throw new NotImplementedException()' : "base.$name";
+            $code = $member->setter === null
+                ? "$access override $type $name => $get;"
+                : "$access override $type $name\n$indent{\n$indent{$unit}get => $get;\n$indent{$unit}" . ($member->setter === 'init' ? 'init' : 'set') . ' => ' . ($member->isAbstract ? 'throw new NotImplementedException()' : "base.$name = value") . ";\n$indent}";
+
+            return ['label' => $name, 'detail' => "$type {$member->owner->shortName()}.$name", 'code' => $code];
+        }
+        $params = implode(', ', array_map(static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name, $member->params));
+        $arguments = implode(', ', array_map(static fn (ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out'], true) ? $p->modifier . ' ' : '') . $p->name, $member->params));
+        $typeParams = $member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '';
+        $body = match (true) {
+            $member->isAbstract => 'throw new NotImplementedException();',
+            $type === 'void' => "base.$name$typeParams($arguments);",
+            default => "return base.$name$typeParams($arguments);",
+        };
+
+        return [
+            'label' => "$name($params)",
+            'detail' => "$type {$member->owner->shortName()}.$name($params)",
+            'code' => "$access override $type $name$typeParams($params)\n$indent{\n$indent$unit$body\n$indent}",
+        ];
+    }
+
+    /** @return array<string, Type> the type arguments $symbol gives $base's type parameters */
+    private function supertypeSubst(TypeSymbol $symbol, TypeSymbol $base): array
+    {
+        $arguments = $this->model->symbols?->supertypeArgs($symbol, array_map(static fn (string $p): Type => Type::typeParam($p), $symbol->typeParams), $base->fqn) ?? [];
+        $subst = [];
+        foreach ($base->typeParams as $i => $param) {
+            $subst[$param] = $arguments[$i] ?? Type::mixed();
+        }
+
+        return $subst;
+    }
+
+    /** Whether the lines are those of the declaration's header: from its modifiers to the "{" of its body. */
+    private function onHeader(TypeDecl $decl, int $line, int $endLine): bool
+    {
+        [$open] = $this->body($decl);
+
+        return $endLine >= $decl->line && $line <= ($open !== null ? $open->line : $decl->line);
+    }
+
+    /**
+     * @param list<Missing> $missing
+     * @param list<array<string, mixed>> $diagnostics
+     * @return list<array<string, mixed>>
+     */
+    private function implement(TypeDecl $decl, TypeSymbol $symbol, array $missing, array $diagnostics): array
+    {
+        // By what they come from: each interface, each abstract base class.
+        $groups = [];
+        $text = $this->typeText($decl, $symbol);
+        foreach ($missing as $item) {
+            [$key, $title] = $this->groupOf($item, $text);
+            $groups[$key]['title'] ??= $title;
+            $groups[$key]['items'][] = $item;
+        }
+        $related = array_values(array_filter($diagnostics, static fn (array $d): bool => in_array($d['code'] ?? null, ['SP0535', 'SP0534'], true)));
+        $actions = [];
+        foreach ($groups as $group) {
+            $actions[] = $this->action($group['title'], $decl, $symbol, $group['items'], $related, preferred: count($groups) === 1);
+        }
+        if (count($groups) > 1) {
+            $actions[] = $this->action('Implement all missing members', $decl, $symbol, $missing, $related, preferred: true);
+        }
+
+        return $actions;
+    }
+
+    /**
+     * @param Missing $item
+     * @return array{0: string, 1: string} the group's key and the action's title
+     */
+    private function groupOf(array $item, TypeText $text): array
+    {
+        if ($item['sequence'] !== null) {
+            $name = $text->of($item['sequence']);
+
+            return [$name, "Implement interface '$name'"];
+        }
+        $owner = $item['interface'] ?? $item['member']?->owner;
+        $args = $owner !== null ? array_map(static fn (string $p): Type => $item['subst'][$p] ?? Type::typeParam($p), $owner->typeParams) : [];
+        $name = $owner === null ? '?' : $text->of(Type::class($owner->fqn, $args));
+
+        return $item['abstract'] ? ["abstract $name", "Implement abstract class '$name'"] : [$name, "Implement interface '$name'"];
+    }
+
+    /**
+     * @param list<Missing> $items
+     * @param list<array<string, mixed>> $related
+     * @return array<string, mixed>
+     */
+    private function action(string $title, TypeDecl $decl, TypeSymbol $symbol, array $items, array $related, bool $preferred): array
+    {
+        $text = $this->typeText($decl, $symbol);
+        [$open, $close, $semicolon] = $this->body($decl);
+        $indent = $this->indentOf($decl->line);
+        $unit = $this->indentUnit();
+        // The members, set apart by empty lines.
+        $code = implode("\n\n", $this->stubs($items, $text, $indent . $unit, $unit)) . "\n";
+        $edits = [];
+        if ($semicolon !== null) {
+            // record Point(int X, int Y);  =>  a body
+            $edits[] = self::edit($semicolon->line, $semicolon->column, $semicolon->line, $semicolon->column + 1, "\n$indent{\n$code$indent}");
+        } elseif ($open !== null && $close !== null) {
+            $between = substr($this->file->text, $open->offset + 1, $close->offset - $open->offset - 1);
+            if (trim($between) === '') {
+                $edits[] = self::edit($open->line, $open->column + 1, $close->line, $close->column + 1, "\n$code$indent}");
+            } elseif ($this->onlyWhitespaceBefore($close)) {
+                // At the start of the line of the closing brace, after an empty line.
+                $edits[] = self::edit($close->line, 1, $close->line, 1, "\n$code");
+            } else {
+                // { int x; }  =>  the brace on a line of its own
+                $before = mb_substr($this->file->line($close->line), 0, $close->column - 1);
+                $from = mb_strlen(rtrim($before)) + 1;
+                $edits[] = self::edit($close->line, $from, $close->line, $close->column, "\n$code$indent");
+            }
+        }
+        array_push($edits, ...$this->usingEdits(array_keys($text->needed)));
+
+        $action = [
+            'title' => $title,
+            'kind' => 'quickfix',
+            'edit' => ['changes' => [Workspace::pathToUri($this->file->path) => $edits]],
+        ];
+        if ($related !== []) {
+            $action['diagnostics'] = $related;
+        }
+        if ($preferred) {
+            $action['isPreferred'] = true;
+        }
+
+        return $action;
+    }
+
+    /**
+     * The members' code, each a block of lines without the last newline.
+     *
+     * @param list<Missing> $items
+     * @return list<string>
+     */
+    private function stubs(array $items, TypeText $text, string $indent, string $unit): array
+    {
+        $stubs = [];
+        $seen = [];
+        $indexers = [];
+        foreach ($items as $item) {
+            $member = $item['member'];
+            if ($member !== null && in_array($member->name, ['get_Item', 'set_Item'], true)) {
+                $indexers[$member->name] = $item;
+                continue;
+            }
+            $code = $item['sequence'] !== null || $member === null
+                ? $this->required($item, $text, $indent, $unit)
+                : $this->memberStub($member, $item, $text, $indent, $unit);
+            if ($code !== null && !isset($seen[$code])) {
+                $seen[$code] = true;
+                $stubs[] = $code;
+            }
+        }
+        if ($indexers !== []) {
+            $stubs[] = $this->indexer($indexers, $text, $indent);
+        }
+
+        return $stubs;
+    }
+
+    /** @param Missing $item */
+    private function memberStub(MemberSymbol $member, array $item, TypeText $text, string $indent, string $unit): string
+    {
+        $subst = $item['subst'];
+        $modifiers = $item['abstract']
+            ? ($member->visibility === 'protected' ? 'protected' : 'public') . ' override'
+            : 'public' . ($member->isStatic ? ' static' : '');
+        $type = $text->of($member->type->substitute($subst));
+        $name = $member->csharpName ?? $member->name;
+        if ($member->isEvent) {
+            // As the interface names its type (EventHandler<T>, which is a delegate type to the compiler).
+            return "{$indent}public event " . ($this->declaredType($member, $subst, $text) ?? $type) . " $name;";
+        }
+        if ($member->kind === 'property') {
+            $accessors = match ($member->setter) {
+                null => '{ get; }',
+                'init' => '{ get; init; }',
+                default => '{ get; set; }',
+            };
+
+            return "$indent$modifiers $type $name $accessors";
+        }
+        $typeParams = $member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '';
+        $params = implode(', ', array_map(
+            static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name,
+            $member->params,
+        ));
+
+        return "$indent$modifiers $type $name$typeParams($params)\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
+    }
+
+    /**
+     * The type of an event as its declaration writes it, with the type arguments put in.
+     *
+     * @param array<string, Type> $subst
+     */
+    private function declaredType(MemberSymbol $member, array $subst, TypeText $text): ?string
+    {
+        [$path, $line] = $member->location ?? [null, 0];
+        $source = $path !== null ? ($this->model->units[$path] ?? null)?->file->line($line) : null;
+        if ($source === null || preg_match('/\bevent\s+(.+?)\s+' . preg_quote($member->name, '/') . '\s*[;{]/', $source, $m) !== 1) {
+            return null;
+        }
+        $type = $m[1];
+        foreach ($subst as $param => $argument) {
+            $type = (string) preg_replace('/\b' . preg_quote($param, '/') . '\b/', $text->of($argument), $type);
+        }
+
+        return $type;
+    }
+
+    /**
+     * The members of the runtime's collection interfaces, CompareTo of IComparable<T> and Equals of IEquatable<T>.
+     *
+     * @param Missing $item
+     */
+    private function required(array $item, TypeText $text, string $indent, string $unit): ?string
+    {
+        $element = $item['sequence'] !== null ? $text->of($item['sequence']->element()) : $text->of($item['subst']['T'] ?? Type::mixed());
+        $method = static fn (string $signature): string => "{$indent}public $signature\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
+
+        return match ($item['required']) {
+            'GetEnumerator' => $method("IEnumerator<$element> GetEnumerator()"),
+            'Count' => "{$indent}public int Count { get; }",
+            'IsReadOnly' => "{$indent}public bool IsReadOnly { get; }",
+            'Add' => $method("void Add($element item)"),
+            'Clear' => $method('void Clear()'),
+            'Contains' => $method("bool Contains($element item)"),
+            'CopyTo' => $method("void CopyTo({$element}[] array, int arrayIndex)"),
+            'Remove' => $method("bool Remove($element item)"),
+            'IndexOf' => $method("int IndexOf($element item)"),
+            'Insert' => $method("void Insert(int index, $element item)"),
+            'RemoveAt' => $method('void RemoveAt(int index)'),
+            'get_Item' => "{$indent}public $element this[int index]\n$indent{\n$indent{$unit}get => throw new NotImplementedException();" . ($this->hasSetter($item) ? "\n$indent{$unit}set => throw new NotImplementedException();" : '') . "\n$indent}",
+            'set_Item' => null, // with get_Item
+            'CompareTo' => $method("int CompareTo($element? other)"),
+            'Equals' => $method("bool Equals($element? other)"),
+            default => null,
+        };
+    }
+
+    /** @param Missing $item */
+    private function hasSetter(array $item): bool
+    {
+        $sequence = $item['sequence'];
+
+        return $sequence !== null && in_array($sequence->collectionInterface(), ['IList'], true);
+    }
+
+    /** @param array<string, Missing> $accessors get_Item and set_Item of an interface's indexer */
+    private function indexer(array $accessors, TypeText $text, string $indent): string
+    {
+        $get = $accessors['get_Item'] ?? null;
+        $set = $accessors['set_Item'] ?? null;
+        $any = $get ?? $set ?? throw new \LogicException('An indexer has an accessor');
+        $member = $any['member'];
+        assert($member instanceof MemberSymbol);
+        $subst = $any['subst'];
+        $params = $get !== null ? $member->params : array_slice($member->params, 0, -1);
+        $value = end($member->params);
+        $type = $get !== null ? $member->type : ($value !== false ? $value->type : Type::mixed());
+        $list = implode(', ', array_map(static fn (ParameterSymbol $p): string => $text->of($p->type->substitute($subst)) . ' ' . $p->name, $params));
+        $unit = $this->indentUnit();
+        $lines = ["{$indent}public {$text->of($type->substitute($subst))} this[$list]", "$indent{"];
+        if ($get !== null) {
+            $lines[] = "$indent{$unit}get => " . self::NOT_IMPLEMENTED;
+        }
+        if ($set !== null) {
+            $lines[] = "$indent{$unit}set => " . self::NOT_IMPLEMENTED;
+        }
+        $lines[] = "$indent}";
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * using X; for a name that a namespace not imported has.
+     *
+     * @param array<string, mixed> $diagnostic
+     * @return list<array<string, mixed>>
+     */
+    private function addUsing(string $name, array $diagnostic): array
+    {
+        $namespaces = self::runtimeTypes()[$name] ?? [];
+        foreach ($this->model->types as $types) {
+            foreach ($types as $type) {
+                if ($type['symbol']->shortName() === $name && $type['symbol']->container === null) {
+                    $namespaces[] = $type['symbol']->csharpNamespace();
+                }
+            }
+        }
+        $actions = [];
+        $have = $this->usingsOf($this->model->units[$this->file->path] ?? null);
+        foreach (array_unique($namespaces) as $namespace) {
+            if ($namespace === '' || in_array($namespace, $have, true)) {
+                continue;
+            }
+            $actions[] = [
+                'title' => "using $namespace;",
+                'kind' => 'quickfix',
+                'diagnostics' => [$diagnostic],
+                'isPreferred' => count($namespaces) === 1,
+                'edit' => ['changes' => [Workspace::pathToUri($this->file->path) => $this->usingEdits([$namespace])]],
+            ];
+        }
+
+        return $actions;
+    }
+
+    /**
+     * Edits that add using directives, after the last one of the file (or at its top).
+     *
+     * @param list<string> $namespaces
+     * @return list<array<string, mixed>>
+     */
+    private function usingEdits(array $namespaces): array
+    {
+        if ($namespaces === []) {
+            return [];
+        }
+        sort($namespaces);
+        $lines = implode('', array_map(static fn (string $ns): string => "using $ns;\n", $namespaces));
+        $last = 0;
+        foreach (preg_split('/\R/', $this->file->text) ?: [] as $i => $text) {
+            if (preg_match('/^\s*using\s+(?!static\b)[\w.]+\s*;/', $text) === 1) {
+                $last = $i + 1;
+            } elseif (preg_match('/^\s*(namespace|class|public|internal|static|abstract|sealed|record|struct|interface|enum)\b/', $text) === 1) {
+                break;
+            }
+        }
+
+        return [self::edit($last + 1, 1, $last + 1, 1, $last === 0 ? $lines . "\n" : $lines)];
+    }
+
+    /** @return list<string> the namespaces the file imports */
+    private function usingsOf(?CompilationUnit $unit): array
+    {
+        if ($unit === null) {
+            return [];
+        }
+        $usings = array_map(static fn ($u): string => $u->name, $unit->usings);
+        foreach ($unit->namespaces as $ns) {
+            foreach ($ns->usings as $u) {
+                $usings[] = $u->name;
+            }
+        }
+
+        return $usings;
+    }
+
+    private function typeText(TypeDecl $decl, TypeSymbol $symbol): TypeText
+    {
+        $namespace = $symbol->csharpNamespace();
+        $parts = $namespace === '' ? [] : explode('.', $namespace);
+        $enclosing = [];
+        for ($length = count($parts); $length > 0; $length--) {
+            $enclosing[] = implode('.', array_slice($parts, 0, $length));
+        }
+
+        return new TypeText($this->model->symbols, [
+            ...$enclosing,
+            ...$this->usingsOf($this->model->units[$this->file->path] ?? null),
+            ...ResolutionContext::IMPLICIT_USINGS,
+            ...ResolutionContext::FALLBACK_USINGS,
+        ]);
+    }
+
+    /**
+     * The braces of a type's body, or the ";" that ends a declaration without one.
+     *
+     * @return array{0: ?Token, 1: ?Token, 2: ?Token}
+     */
+    private function body(TypeDecl $decl): array
+    {
+        $tokens = $this->tokens ??= self::tokensOf($this->file);
+        $parens = 0;
+        $open = null;
+        foreach ($tokens as $i => $token) {
+            if ($token->line < $decl->line || ($token->line === $decl->line && $token->column < $decl->column)) {
+                continue;
+            }
+            if ($token->type !== TokenType::Punct) {
+                continue;
+            }
+            if ($open === null) {
+                $value = $token->value;
+                if ($value === '(') {
+                    $parens++;
+                } elseif ($value === ')') {
+                    $parens--;
+                } elseif ($parens === 0 && $value === ';') {
+                    return [null, null, $token];
+                } elseif ($parens === 0 && $value === '{') {
+                    $open = $i;
+                }
+                continue;
+            }
+            break;
+        }
+        if ($open === null) {
+            return [null, null, null];
+        }
+        $depth = 0;
+        for ($i = $open; $i < count($tokens); $i++) {
+            if ($tokens[$i]->type !== TokenType::Punct) {
+                continue;
+            }
+            $depth += match ($tokens[$i]->value) {
+                '{' => 1,
+                '}' => -1,
+                default => 0,
+            };
+            if ($depth === 0) {
+                return [$tokens[$open], $tokens[$i], null];
+            }
+        }
+
+        return [$tokens[$open], null, null];
+    }
+
+    /** @return list<Token> */
+    private static function tokensOf(SourceFile $file): array
+    {
+        try {
+            return Lexer::tokenize($file);
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    private function onlyWhitespaceBefore(Token $token): bool
+    {
+        return trim(mb_substr($this->file->line($token->line), 0, $token->column - 1)) === '';
+    }
+
+    private function indentOf(int $line): string
+    {
+        return preg_match('/^[ \t]*/', $this->file->line($line), $m) === 1 ? $m[0] : '';
+    }
+
+    /** Four spaces, or what the file indents with. */
+    private function indentUnit(): string
+    {
+        return preg_match('/^\t+\S/m', $this->file->text) === 1 && preg_match('/^ {2,}\S/m', $this->file->text) !== 1 ? "\t" : '    ';
+    }
+
+    /**
+     * Short name => the namespaces of the runtime library's types of that name (StringBuilder => System.Text).
+     *
+     * @return array<string, list<string>>
+     */
+    private static function runtimeTypes(): array
+    {
+        if (self::$runtimeTypes !== null) {
+            return self::$runtimeTypes;
+        }
+        $root = dirname(__DIR__) . '/Runtime/System';
+        $types = [];
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach ($iterator as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+            $relative = substr(str_replace('\\', '/', $file->getPath()), strlen(str_replace('\\', '/', $root)));
+            $namespace = 'System' . str_replace('/', '.', $relative);
+            $types[rtrim($file->getBasename('.php'), '_')][] = $namespace;
+        }
+
+        return self::$runtimeTypes = $types;
+    }
+
+    /** @return array<string, mixed> an LSP TextEdit, from 1-based positions */
+    private static function edit(int $line, int $column, int $endLine, int $endColumn, string $text): array
+    {
+        return [
+            'range' => ['start' => ['line' => $line - 1, 'character' => $column - 1], 'end' => ['line' => $endLine - 1, 'character' => $endColumn - 1]],
+            'newText' => $text,
+        ];
+    }
+}

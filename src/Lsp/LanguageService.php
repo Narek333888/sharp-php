@@ -106,6 +106,75 @@ final class LanguageService
             ?? (new Completion($this->workspace))->complete($path, $line, $character);
     }
 
+    /**
+     * Quick fixes for the lines (0-based, as LSP's range).
+     *
+     * @param list<array<string, mixed>> $diagnostics
+     * @return list<array<string, mixed>> LSP CodeActions
+     */
+    public function codeActions(string $path, int $line, int $endLine, array $diagnostics): array
+    {
+        $path = Workspace::normalize($path);
+        $model = $this->model();
+        $file = $this->sourceOf($path);
+
+        return $file === null ? [] : (new CodeActions($model, $file))->at($line + 1, $endLine + 1, $diagnostics);
+    }
+
+    /** @return list<array<string, mixed>>|null LSP DocumentSymbols: the outline of the file */
+    public function documentSymbols(string $path): ?array
+    {
+        $file = $this->sourceOf(Workspace::normalize($path));
+
+        return $file === null ? [] : (new Navigation($this->model()))->outline($file);
+    }
+
+    /** @return list<array<string, mixed>> LSP Locations of the name at a position, in every file */
+    public function references(string $path, int $line, int $character, bool $includeDeclaration): array
+    {
+        $found = (new Navigation($this->model()))->occurrences(Workspace::normalize($path), $line + 1, $character + 1);
+
+        return array_map(
+            static fn (array $place): array => ['uri' => Workspace::pathToUri($place[0]), 'range' => self::range($place[1], $place[2], $place[3])],
+            $found['places'] ?? [],
+        );
+    }
+
+    /** @return list<array<string, mixed>> LSP DocumentHighlights: the name at a position wherever it is in the file */
+    public function highlights(string $path, int $line, int $character): array
+    {
+        $path = Workspace::normalize($path);
+        $found = (new Navigation($this->model()))->occurrences($path, $line + 1, $character + 1);
+        $places = array_filter($found['places'] ?? [], static fn (array $place): bool => $place[0] === $path);
+
+        return array_values(array_map(static fn (array $place): array => ['range' => self::range($place[1], $place[2], $place[3]), 'kind' => 1], $places));
+    }
+
+    /** @return array<string, mixed>|null LSP WorkspaceEdit */
+    public function rename(string $path, int $line, int $character, string $newName): ?array
+    {
+        $changes = (new Navigation($this->model()))->rename(Workspace::normalize($path), $line + 1, $character + 1, $newName);
+
+        return $changes === null ? null : ['changes' => $changes];
+    }
+
+    /** @return array<string, mixed>|null the range and text of the name to rename */
+    public function prepareRename(string $path, int $line, int $character): ?array
+    {
+        return (new Navigation($this->model()))->prepareRename(Workspace::normalize($path), $line + 1, $character + 1);
+    }
+
+    private function sourceOf(string $path): ?\SharpPhp\Compiler\SourceFile
+    {
+        foreach ($this->workspace->sources() as $file) {
+            if ($file->path === $path) {
+                return $file;
+            }
+        }
+
+        return null;
+    }
+
     /** @return array<string, mixed>|null LSP SignatureHelp: the signature of the call whose arguments the cursor is in */
     public function signatureHelp(string $path, int $line, int $character): ?array
     {

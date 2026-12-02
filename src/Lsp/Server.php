@@ -100,6 +100,13 @@ final class Server
                         'definitionProvider' => true,
                         // Shown when "(" opens the arguments and updated at each ",".
                         'signatureHelpProvider' => ['triggerCharacters' => ['(', ','], 'retriggerCharacters' => [',']],
+                        // Alt+Enter: implement an interface or an abstract class, add a using directive.
+                        'codeActionProvider' => ['codeActionKinds' => ['quickfix']],
+                        // Structure, Find Usages, the highlighting of a name, Rename.
+                        'documentSymbolProvider' => true,
+                        'referencesProvider' => true,
+                        'documentHighlightProvider' => true,
+                        'renameProvider' => ['prepareProvider' => true],
                     ],
                     'serverInfo' => ['name' => 'SharpPHP', 'version' => Emitter::VERSION],
                 ];
@@ -147,6 +154,40 @@ final class Server
                 [$path, $line, $character] = self::position($params);
 
                 return $this->service->definition($path, $line, $character);
+            case 'textDocument/documentSymbol':
+                return $this->service->documentSymbols(self::path(self::arrayOf($params['textDocument'] ?? null)));
+            case 'textDocument/references':
+                [$path, $line, $character] = self::position($params);
+                $context = self::arrayOf($params['context'] ?? null);
+
+                return $this->service->references($path, $line, $character, (bool) ($context['includeDeclaration'] ?? true));
+            case 'textDocument/documentHighlight':
+                [$path, $line, $character] = self::position($params);
+
+                return $this->service->highlights($path, $line, $character);
+            case 'textDocument/prepareRename':
+                [$path, $line, $character] = self::position($params);
+
+                return $this->service->prepareRename($path, $line, $character);
+            case 'textDocument/rename':
+                [$path, $line, $character] = self::position($params);
+
+                return $this->service->rename($path, $line, $character, self::stringOf($params['newName'] ?? ''));
+            case 'textDocument/codeAction':
+                $document = self::arrayOf($params['textDocument'] ?? null);
+                $range = self::arrayOf($params['range'] ?? null);
+                $start = self::arrayOf($range['start'] ?? null);
+                $end = self::arrayOf($range['end'] ?? null);
+                $context = self::arrayOf($params['context'] ?? null);
+                $diagnostics = [];
+                foreach (self::arrayOf($context['diagnostics'] ?? null) as $diagnostic) {
+                    if (is_array($diagnostic)) {
+                        $diagnostics[] = array_filter($diagnostic, 'is_string', ARRAY_FILTER_USE_KEY);
+                    }
+                }
+                $first = is_int($start['line'] ?? null) ? $start['line'] : 0;
+
+                return $this->service->codeActions(self::path($document), $first, is_int($end['line'] ?? null) ? $end['line'] : $first, $diagnostics);
             case 'textDocument/signatureHelp':
                 [$path, $line, $character] = self::position($params);
 

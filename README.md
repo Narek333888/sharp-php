@@ -272,7 +272,8 @@ a browser shows its output as plain text.
 ## PhpStorm setup
 
 PhpStorm (and every other JetBrains IDE) gets highlighting, completion, parameter info, errors while typing,
-hover and go to definition for `.sphp` files. Setting it up takes about two minutes and is done **once per IDE**: it
+hover, go to definition, quick fixes (Implement interface), the file's structure, find usages and rename for `.sphp`
+files. Setting it up takes about two minutes and is done **once per IDE**: it
 then works in every project that requires `armdevstack/sharp-php` (parameter info needs 0.6 or newer:
 `composer show armdevstack/sharp-php` prints the version, [Upgrading](#upgrading) tells how to update).
 Run `composer require armdevstack/sharp-php` first: both steps use files of the installed package.
@@ -286,7 +287,7 @@ Run `composer require armdevstack/sharp-php` first: both steps use files of the 
 
 Keywords, types, strings, numbers and comments in `.sphp` files are now colored.
 
-### 2. Completion, parameter info, errors while typing, hover, go to definition
+### 2. Completion, parameter info, errors, quick fixes, structure, usages, rename
 
 These come from the SharpPHP language server (`vendor/bin/sharp lsp`) through the free
 [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij) plugin by Red Hat (these steps are checked
@@ -312,7 +313,10 @@ What you get:
 
 | Feature | Example |
 |---|---|
-| Members after a dot, also in unfinished code | `user.` → `Name`, `Age`, `Greet()`; `Person.` → static members; `names.` → `Add`, `Count`, `Where`, ... |
+| Members after a dot, also in unfinished code | `user.` → `Name`, `Age`, `Greet()`; `Person.` → static members; `names.` → `Add`, `Count`, `Where`, ...; also in `$"{user.` |
+| Object initializers | `new Person { ` → `Name`, `Age`: the members it can set, without those it sets already |
+| Named arguments | `person.Greet(` → `greeting:`, `times:` next to the names in scope |
+| `override` | `public override ` → the base classes' virtual and abstract members and `ToString`, `Equals`, `GetHashCode`; choosing one writes the whole method (`return base.Sound(times);`, or `throw new NotImplementedException();` for an abstract one) |
 | Names in scope | local variables, parameters, members of the class, types, keywords |
 | Namespaces | `using System.` → `Collections`, `Linq`, `Web`, ... |
 | Parameter info | `new Random(` → `Random(int? seed = ...)`, `title.PadLeft(5, ` → `string string.PadLeft(int totalWidth, string paddingChar = ...)` with the argument being typed in bold; shown at `(` and `,`, and with ⌘P / Ctrl+P |
@@ -320,6 +324,10 @@ What you get:
 | Hover | `(property) string Person.Name`, `(method) string Person.Greet(string greeting)`, with what its `/// <summary>` comment says (also `<param>`, `<returns>`, `<exception>`) |
 | Documentation comments | typing `///` above a member writes the `<summary>` and `<param>` template; parameter info shows each overload with the text of the parameter being typed; the generated PHP has them as PHPDoc |
 | Go to definition | ⌘-click / Ctrl-click a name: its declaration, also in another file |
+| Quick fixes (⌥⏎ / Alt+Enter) | on a class that leaves members of its interfaces or abstract base classes out: **Implement interface 'IShape'**, **Implement abstract class 'Base'**, **Implement all missing members**: methods that throw `NotImplementedException`, auto-properties, events and indexers, with the interface's type arguments put in (`IRepository<Person>` → `Person Find(int id)`) and the `using` directives they need; on a type of a namespace not imported (`StringBuilder`, `JsonSerializer`): **using System.Text;** |
+| Structure (⌘F12 / Ctrl+F12, the Structure tool window) | the file's namespaces, types and members |
+| Find usages (⌥F7 / Alt+F7) and highlighting | every place a variable, parameter, member or type is used, in every file; the name under the cursor is highlighted in the file |
+| Rename (⇧F6 / Shift+F6) | renames it everywhere: a member together with the members that implement or override it (and those it implements), a type together with its constructors; names of .NET's library cannot be renamed |
 
 ### 3. Running programs
 

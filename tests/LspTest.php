@@ -329,6 +329,160 @@ final class LspTest extends TestCase
         $this->assertSame([], $this->service->diagnostics()[Workspace::normalize($this->program)] ?? null);
     }
 
+    public function testImplementInterfaceAndAbstractClass(): void
+    {
+        $root = dirname($this->program, 2);
+        file_put_contents("$root/src/Shapes.sphp", <<<'CS'
+            namespace App.Shapes;
+
+            public interface IShape<T>
+            {
+                T Area();
+                string Name { get; set; }
+                void Scale(double factor, out bool changed);
+                event EventHandler<T> Changed;
+            }
+
+            public abstract class Base
+            {
+                protected abstract System.Text.StringBuilder Describe(List<int> parts);
+            }
+
+            public class Circle : Base, IShape<decimal>
+            {
+                private double r;
+            }
+            CS);
+        $path = "$root/src/Shapes.sphp";
+
+        $actions = $this->service->codeActions($path, 15, 15, []);
+        $this->assertSame(["Implement abstract class 'Base'", "Implement interface 'IShape<decimal>'", 'Implement all missing members'], array_column($actions, 'title'));
+        $this->assertSame([], $this->service->codeActions($path, 17, 17, []), 'only on the declaration, not in the body');
+
+        $code = $this->applied((string) file_get_contents($path), $actions[2]);
+        $this->assertStringContainsString("using System.Text;\n", $code, 'the namespace of StringBuilder');
+        $this->assertStringContainsString(<<<'CS'
+                private double r;
+
+                protected override StringBuilder Describe(List<int> parts)
+                {
+                    throw new NotImplementedException();
+                }
+
+                public decimal Area()
+                {
+                    throw new NotImplementedException();
+                }
+
+                public string Name { get; set; }
+
+                public void Scale(double factor, out bool changed)
+                {
+                    throw new NotImplementedException();
+                }
+
+                public event EventHandler<decimal> Changed;
+            }
+            CS, $code);
+
+        // What it writes compiles.
+        file_put_contents($path, $code);
+        $this->assertSame([], array_merge(...array_values($this->service->diagnostics())));
+    }
+
+    public function testImplementCollectionInterfaces(): void
+    {
+        $root = dirname($this->program, 2);
+        file_put_contents("$root/src/Bag.sphp", "namespace App;\n\npublic class Bag : IReadOnlyList<string>, IComparable<Bag> { }\n");
+        $path = "$root/src/Bag.sphp";
+        $all = array_values(array_filter($this->service->codeActions($path, 2, 2, []), static fn (array $a): bool => $a['title'] === 'Implement all missing members'));
+        $code = $this->applied((string) file_get_contents($path), $all[0]);
+        $this->assertStringContainsString('public IEnumerator<string> GetEnumerator()', $code);
+        $this->assertStringContainsString("public string this[int index]\n    {\n        get => throw new NotImplementedException();\n    }", $code);
+        $this->assertStringContainsString('public int CompareTo(Bag? other)', $code);
+        file_put_contents($path, $code);
+        $this->assertSame([], array_merge(...array_values($this->service->diagnostics())));
+    }
+
+    public function testAddUsing(): void
+    {
+        $root = dirname($this->program, 2);
+        file_put_contents("$root/src/Text.sphp", "namespace App;\n\npublic static class Text\n{\n    public static string Make() => new StringBuilder().Append(\"x\").ToString();\n}\n");
+        $path = "$root/src/Text.sphp";
+        $diagnostic = array_values($this->service->diagnostics()[Workspace::normalize($path)] ?? [])[0] ?? [];
+        $this->assertSame('SP0246', $diagnostic['code'] ?? null);
+        $actions = $this->service->codeActions($path, 4, 4, [$diagnostic]);
+        $this->assertSame(['using System.Text;'], array_column($actions, 'title'));
+        $this->assertStringStartsWith("using System.Text;\n\nnamespace App;", $this->applied((string) file_get_contents($path), $actions[0]));
+    }
+
+    public function testOutline(): void
+    {
+        $symbols = $this->service->documentSymbols(dirname($this->program) . '/Models.sphp') ?? [];
+        $this->assertSame('App.Models', $symbols[0]['name'] ?? null);
+        $person = $symbols[0]['children'][0] ?? [];
+        $this->assertSame(['Person', 5], [$person['name'] ?? null, $person['kind'] ?? null]);
+        $this->assertSame(['Name', 'Age', 'secret', 'Greet', 'Create', 'Peek'], array_column($person['children'] ?? [], 'name'));
+        $this->assertSame(['line' => 7, 'character' => 18], $person['children'][3]['selectionRange']['start'] ?? null, 'Greet');
+        $this->assertSame(['line' => 10, 'character' => 1], $person['range']['end'] ?? null, 'after the closing brace');
+    }
+
+    public function testFindUsagesAndRename(): void
+    {
+        // Person.Name: declared in Models.sphp, used in both files.
+        $models = dirname($this->program) . '/Models.sphp';
+        $places = array_map(static fn (array $l): string => basename((string) $l['uri']) . ':' . ($l['range']['start']['line'] + 1) . ':' . ($l['range']['start']['character'] + 1), $this->service->references($this->program, 13, 35, true));
+        $this->assertSame(['Models.sphp:5:19', 'Models.sphp:8:60', 'Models.sphp:9:62', 'Program.sphp:14:34'], $places);
+        $this->assertSame($places, array_map(static fn (array $l): string => basename((string) $l['uri']) . ':' . ($l['range']['start']['line'] + 1) . ':' . ($l['range']['start']['character'] + 1), $this->service->references($models, 4, 20, true)), 'from the declaration too');
+        $this->assertSame([4, 7, 8], array_map(static fn (array $h): int => $h['range']['start']['line'], $this->service->highlights($models, 4, 20)), 'the places in the file itself');
+
+        $edit = $this->service->rename($this->program, 13, 35, 'FullName');
+        $this->assertCount(3, $edit['changes'][Workspace::pathToUri(Workspace::normalize($models))] ?? []);
+        $this->assertCount(1, $edit['changes'][Workspace::pathToUri(Workspace::normalize($this->program))] ?? []);
+        $this->assertSame('Name', $this->service->prepareRename($this->program, 13, 35)['placeholder'] ?? null);
+
+        // A type: its constructors too; the runtime library's names cannot be renamed.
+        $this->assertNull($this->service->prepareRename($this->program, 13, 18), 'Console.WriteLine');
+        $this->assertNull($this->service->rename($this->program, 13, 18, 'Print'));
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service->rename($this->program, 13, 35, 'class');
+    }
+
+    public function testCompletionInInterpolationsInitializersAndArguments(): void
+    {
+        $this->assertContains('Greet', $this->complete('        var s = $"{person.'), 'in an interpolated string');
+        $this->assertSame(['Age', 'Name'], $this->complete('        var copy = new Person { '), 'the members an initializer sets');
+        $this->assertSame(['Age'], $this->complete('        var copy = new Person { Name = "x", '), 'but those it sets already');
+        $this->assertContains('greeting:', $this->complete('        person.Greet('), 'parameter names');
+    }
+
+    public function testOverrideCompletion(): void
+    {
+        $root = dirname($this->program, 2);
+        $text = "namespace App;\n\npublic abstract class Animal\n{\n    public virtual string Sound(int times) => \"\";\n    public abstract int Legs { get; }\n}\n\npublic class Dog : Animal\n{\n    public override \n}\n";
+        file_put_contents("$root/src/Dog.sphp", $text);
+        $this->workspace->open("$root/src/Dog.sphp", $text);
+        $items = $this->service->completion("$root/src/Dog.sphp", 10, 20);
+        $this->assertSame(['Sound(int times)', 'Legs', 'ToString()', 'Equals(object? obj)', 'GetHashCode()'], array_column($items, 'label'));
+        $this->assertSame("public override string Sound(int times)\n    {\n        return base.Sound(times);\n    }", $items[0]['textEdit']['newText'] ?? null);
+        $this->assertSame('public override int Legs => throw new NotImplementedException();', $items[1]['textEdit']['newText'] ?? null);
+        $this->assertSame(['line' => 10, 'character' => 4], $items[0]['textEdit']['range']['start'] ?? null, 'from "public"');
+    }
+
+    /** The text with the edits of a code action. */
+    private function applied(string $text, array $action): string
+    {
+        $edits = array_merge(...array_values($action['edit']['changes']));
+        usort($edits, static fn (array $a, array $b): int => [$b['range']['start']['line'], $b['range']['start']['character']] <=> [$a['range']['start']['line'], $a['range']['start']['character']]);
+        $lines = explode("\n", $text);
+        $offset = static fn (array $p): int => array_sum(array_map(static fn (string $l): int => strlen($l) + 1, array_slice($lines, 0, $p['line']))) + $p['character'];
+        foreach ($edits as $edit) {
+            $text = substr($text, 0, $offset($edit['range']['start'])) . $edit['newText'] . substr($text, $offset($edit['range']['end']));
+        }
+
+        return $text;
+    }
+
     public function testProtocol(): void
     {
         $root = dirname($this->program, 2);
@@ -339,6 +493,8 @@ final class LspTest extends TestCase
 
         $initialize = $this->request($in, $out, 1, 'initialize', ['rootUri' => Workspace::pathToUri($root), 'capabilities' => new \stdClass()]);
         $this->assertSame(['.', '/', '<'], $initialize['result']['capabilities']['completionProvider']['triggerCharacters']);
+        $capabilities = $initialize['result']['capabilities'];
+        $this->assertSame([true, true, true, ['prepareProvider' => true], ['codeActionKinds' => ['quickfix']]], [$capabilities['documentSymbolProvider'] ?? null, $capabilities['referencesProvider'] ?? null, $capabilities['documentHighlightProvider'] ?? null, $capabilities['renameProvider'] ?? null, $capabilities['codeActionProvider'] ?? null]);
 
         $this->send($in, ['jsonrpc' => '2.0', 'method' => 'initialized', 'params' => new \stdClass()]);
         $this->send($in, ['jsonrpc' => '2.0', 'method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'sharpphp', 'version' => 1, 'text' => str_replace('Console.WriteLine(person.Name);', 'person.', self::PROGRAM)]]]);

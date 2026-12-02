@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.16.0
+
+**The editor** (PhpStorm with LSP4IJ, VS Code, any LSP client) does more of what C# editors do:
+
+- **Quick fixes with Alt+Enter** (⌥⏎) on a class that leaves members out: *Implement interface 'IShape'*,
+  *Implement abstract class 'Base'*, *Implement all missing members*. They write methods that throw
+  `NotImplementedException`, auto-properties, events and indexers, with the interface's type arguments put in
+  (`IRepository<Person>` gives `Person Find(int id)`), the members of .NET's collection interfaces (`IList<int>`,
+  `IEnumerable<string>`), `CompareTo` of `IComparable<T>`, `Equals` of `IEquatable<T>`, and the `using` directives
+  the code needs. On a type of a namespace not imported (`StringBuilder`, `JsonSerializer`): *using System.Text;*
+- **Structure** (⌘F12, the Structure tool window): the file's namespaces, types and members
+- **Find usages** (⌥F7) and the highlighting of the name under the cursor, in every file
+- **Rename** (⇧F6) everywhere, a member together with the members that implement or override it, a type with its
+  constructors; .NET's names cannot be renamed
+- **Completion** in more places: after `override` (the base classes' virtual and abstract members, written out
+  whole), in object initializers (`new Person { ` gives the members to set, without those set already), the names of
+  parameters in a call (`greeting:`), and in the holes of interpolated strings (`$"{user.`)
+- Find usages and rename see constants and enum members named through their type (`Person.Max`, `Color.Red`), methods
+  used as values (`list.ForEach(Print)`) and members set in object initializers
+
+**Conversions, checked against .NET 10 again:**
+
+- `checked((int)d)` of a double out of range throws `OverflowException` (it gave `int.MaxValue`)
+- `(int)decimal.MaxValue` and other constant decimals that do not fit are compile errors (CS0031); `decimal.MaxValue`,
+  `MinValue`, `Zero`, `One` and `MinusOne` are constants, as in C# (`const decimal Limit = decimal.MaxValue;`)
+- A string, a number or a bool is `IComparable`, `IEquatable<T>` (of its own type) and, a number, `IFormattable` and
+  the interfaces of generic math, as in .NET: `object o = "x"; o is IComparable` is true. A string is an
+  `IEnumerable<char>` in `is` too
+
 ## 0.15.0
 
 The three things that still made SharpPHP compute differently from C#: integer overflow, `decimal` and cultures.

@@ -125,6 +125,22 @@ final class Compiler
         $units = $this->each($units, $diagnostics, $declarator->register(...));
         $units = $this->each($units, $diagnostics, $declarator->define(...));
         $declarator->resolvePhpNames();
+        // The types of each file and what they leave out of their interfaces and abstract base classes.
+        $verifier = new ImplementationVerifier($symbols, $declarator);
+        foreach ($units as $unit) {
+            $model->units[$unit->file->path] = $unit;
+            foreach ($unit->namespaces as $ns) {
+                foreach ($ns->types as $decl) {
+                    try {
+                        $symbol = $declarator->symbolOf($decl);
+                        $model->types[$unit->file->path][] = ['decl' => $decl, 'symbol' => $symbol, 'missing' => $verifier->missingMembers($decl, $symbol, $unit->file)];
+                    } catch (\Throwable) {
+                        // (a type the declarator did not take)
+                    }
+                }
+            }
+        }
+        $model->symbols = $symbols;
         foreach ($units as $unit) {
             try {
                 (new Emitter($symbols, $resolver, $declarator, $model))->emit($unit);

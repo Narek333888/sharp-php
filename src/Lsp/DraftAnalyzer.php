@@ -25,8 +25,11 @@ use SharpPhp\Semantics\SymbolTable;
  */
 final class DraftAnalyzer
 {
-    /** Endings tried after the placeholder until the copy parses: "Console.WriteLine(user." needs ");". */
-    private const ENDINGS = ['', ';', ');', '));', ')));', ';}', ';}}'];
+    /**
+     * Endings tried after the placeholder until the copy parses: "Console.WriteLine(user." needs ");", and
+     * $"{user." inside an interpolated string "}\";".
+     */
+    private const ENDINGS = ['', ';', ');', '));', ')));', ';}', ';}}', '}";', '}");', '}"));', '}" ;}', '};', '});', '}};'];
 
     public function __construct(private readonly Workspace $workspace)
     {
@@ -65,6 +68,21 @@ final class DraftAnalyzer
         }
 
         return null;
+    }
+
+    /**
+     * A copy of the document with line $line (0-based) left empty: what the code around a declaration being typed
+     * declares ("override |").
+     *
+     * @param list<string> $lines
+     * @return Analysis|null
+     */
+    public function withoutLine(string $path, array $lines, int $line): ?array
+    {
+        $copy = $lines;
+        $copy[$line] = '';
+
+        return $this->analyze(Workspace::normalize($path), implode("\n", $copy));
     }
 
     /**

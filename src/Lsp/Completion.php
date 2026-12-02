@@ -26,7 +26,7 @@ use SharpPhp\Semantics\TypeSymbol;
  * copy of the document with a placeholder name at the cursor, and the compiler records what the
  * placeholder's receiver is, or what is in scope.
  *
- * @phpstan-type Item array{label: string, kind: int, sortText: string, detail?: string, documentation?: array{kind: string, value: string}}
+ * @phpstan-type Item array{label: string, kind: int, sortText: string, detail?: string, documentation?: array{kind: string, value: string}, filterText?: string, textEdit?: array{range: array{start: array{line: int, character: int}, end: array{line: int, character: int}}, newText: string}}
  * @phpstan-import-type Receiver from SemanticModel
  * @phpstan-import-type ScopeAt from SemanticModel
  */
@@ -98,6 +98,10 @@ final class Completion
             return $this->namespaceItems($dot === false ? '' : substr($u[1], 0, $dot), typesToo: false);
         }
         $afterDot = preg_match('/\.$/', $head) === 1;
+        // override |: the members of the base classes to override, written out.
+        if (preg_match('/^(\s*)(?:(?:public|protected|internal|private|async|sealed|unsafe|new)\s+)*override\s+$/', $head, $o) === 1) {
+            return $this->overrideItems($path, $lines, $line, $character, $o[1]);
+        }
 
         $analysis = $this->drafts->withPlaceholder($path, $lines, $line, $head, $tail);
         if ($analysis === null) {
@@ -110,9 +114,31 @@ final class Completion
 
             return $receiver === null ? [] : self::unique($this->memberItems($receiver, $symbols));
         }
+        // new Person { |: the members to set, but those set already.
+        $initializer = $model->receiverAt($realPath, $line + 1, $start + 1);
+        if ($initializer !== null && $initializer['kind'] === 'initializer' && $initializer['symbol'] !== null) {
+            return $this->initializerItems($initializer['symbol'], $initializer['class'], $symbols, $lines, $line, $head);
+        }
         $scope = $model->scopeAt($realPath, $line + 1, $start + 1);
+        $items = $scope === null ? $this->fallbackItems($symbols) : $this->nameItems($scope, $symbols);
 
-        return $scope === null ? $this->fallbackItems($symbols) : $this->nameItems($scope, $symbols);
+        // In the arguments of a call: its parameters' names (greeting:), those not named yet.
+        $parentheses = SignatureHelp::openParentheses($path, implode("\n", [...array_slice($lines, 0, $line), $head]));
+        $call = $parentheses !== [] ? $model->callAt($realPath, $parentheses[0][0], $parentheses[0][1]) : null;
+        if ($call !== null) {
+            $named = array_filter(array_column($call['arguments'], 'name'));
+            $seen = [];
+            foreach ([['params' => $call['params']], ...$call['overloads']] as $overload) {
+                foreach ($overload['params'] as $param) {
+                    if (!in_array($param->name, $named, true) && !isset($seen[$param->name]) && $param->modifier !== 'params') {
+                        $seen[$param->name] = true;
+                        $items[] = self::item($param->name . ':', self::VARIABLE, $param->type->describe() . ' ' . $param->name, '0');
+                    }
+                }
+            }
+        }
+
+        return $items;
     }
 
     /**
@@ -164,6 +190,80 @@ final class Completion
             $receiver['symbol'] !== null => $this->typeMembers($receiver['symbol'], false, $receiver['class'], $symbols),
             default => self::objectItems(),
         };
+    }
+
+    /**
+     * @param list<string> $lines
+     * @return list<Item>
+     */
+    private function overrideItems(string $path, array $lines, int $line, int $character, string $indent): array
+    {
+        $analysis = $this->drafts->withoutLine($path, $lines, $line);
+        if ($analysis === null) {
+            return [];
+        }
+        [$model, , $realPath] = $analysis;
+        $file = null;
+        foreach ($model->units as $unitPath => $unit) {
+            if ($unitPath === $realPath) {
+                $file = $unit->file;
+            }
+        }
+        if ($file === null) {
+            return [];
+        }
+        $items = [];
+        foreach ((new CodeActions($model, $file))->overrides($line + 1, $indent) as $i => $override) {
+            $items[] = [
+                'label' => $override['label'],
+                'kind' => self::METHOD,
+                'detail' => $override['detail'],
+                'sortText' => sprintf('%03d', $i),
+                'filterText' => (string) preg_replace('/\(.*$/', '', $override['label']),
+                // The whole declaration, from the first modifier on the line.
+                'textEdit' => [
+                    'range' => ['start' => ['line' => $line, 'character' => mb_strlen($indent)], 'end' => ['line' => $line, 'character' => $character]],
+                    'newText' => $override['code'],
+                ],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * The members an object initializer sets: properties with a set or init accessor and fields that are not
+     * readonly, but those it sets already.
+     *
+     * @param list<string> $lines
+     * @return list<Item>
+     */
+    private function initializerItems(TypeSymbol $type, ?TypeSymbol $current, SymbolTable $symbols, array $lines, int $line, string $head): array
+    {
+        // The text of the initializer so far: back to its "{".
+        $text = implode("\n", array_slice($lines, max(0, $line - 50), min(50, $line))) . "\n" . $head;
+        $open = strrpos($text, '{');
+        $set = preg_match_all('/(?:^|[{,])\s*([A-Za-z_]\w*)\s*=(?!=)/', $open === false ? '' : substr($text, $open), $m) > 0 ? array_flip($m[1]) : [];
+        $items = [];
+        foreach ($this->typeMembers($type, false, $current, $symbols) as $item) {
+            if (in_array($item['kind'], [self::PROPERTY, self::FIELD], true) && !isset($set[$item['label']]) && $this->settable($type, $item['label'], $symbols)) {
+                $items[] = $item;
+            }
+        }
+
+        return $items;
+    }
+
+    private function settable(TypeSymbol $type, string $name, SymbolTable $symbols): bool
+    {
+        foreach ($this->hierarchy($type, $symbols) as $symbol) {
+            $member = $symbol->members[$name] ?? null;
+            if ($member !== null) {
+                return !$member->isStatic && ($member->kind === 'field' ? !$member->isReadonly : $member->setter !== null && !$member->isGetOnly);
+            }
+        }
+
+        return false;
     }
 
     /**

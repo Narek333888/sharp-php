@@ -7,9 +7,12 @@ namespace SharpPhp\Compiler;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\ResolutionContext;
+use SharpPhp\Semantics\SymbolTable;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
+use SharpPhp\Syntax\CompilationUnit;
 use SharpPhp\Syntax\Node;
+use SharpPhp\Syntax\TypeDecl;
 
 /**
  * What the compiler learned about the source while compiling it in analysis mode (Compiler::analyze):
@@ -19,6 +22,7 @@ use SharpPhp\Syntax\Node;
  * Positions are 1-based line and column, as in diagnostics.
  *
  * @phpstan-type Location array{0: string, 1: int, 2: int}
+ * @phpstan-import-type Missing from ImplementationVerifier
  * @phpstan-type Reference array{line: int, column: int, length: int, kind: string, name: string, type: Type, member: ?MemberSymbol, symbol: ?TypeSymbol, declaration: Location|null, doc: ?string}
  * @phpstan-type Receiver array{line: int, column: int, kind: string, type: Type, symbol: ?TypeSymbol, namespace: ?string, class: ?TypeSymbol, context: ResolutionContext}
  * @phpstan-type ScopeAt array{line: int, column: int, locals: array<string, Type>, class: ?TypeSymbol, static: bool, context: ResolutionContext}
@@ -66,6 +70,20 @@ final class SemanticModel
      * @var list<Diagnostic>
      */
     public array $errors = [];
+
+    /**
+     * The types declared in each file, with the members of their interfaces and abstract base classes that they do not
+     * implement (see ImplementationVerifier::missingMembers()).
+     *
+     * @var array<string, list<array{decl: TypeDecl, symbol: TypeSymbol, missing: list<Missing>}>>
+     */
+    public array $types = [];
+
+    /** @var array<string, CompilationUnit> the analyzed syntax of each file */
+    public array $units = [];
+
+    /** The symbols of the analysis: the project's types and the runtime library's. */
+    public ?SymbolTable $symbols = null;
 
     /** @var array<string, array{0: int, 1: int}> "file|scope id|name" => declaration line and column of a local */
     private array $locals = [];

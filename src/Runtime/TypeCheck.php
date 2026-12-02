@@ -51,7 +51,7 @@ final class TypeCheck
             is_int($value) => in_array($argument, ['int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort'], true),
             is_float($value) => in_array($argument, ['double', 'float'], true),
             is_bool($value) => $argument === 'bool',
-            default => $argument === 'string' || ($argument === 'char' && mb_strlen((string) $value) === 1),
+            default => $argument === 'string' || ($argument === 'char' && is_string($value) && mb_strlen($value) === 1),
         };
     }
 
