@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.17.2
+
+Inside only: the same generated PHP and behaviour as 0.17.1 (checked byte for byte on 2,791 programs: the tests and
+the cases checked against .NET), in code that is easier to read and review.
+
+- The parser is one class in parts by concern (declarations, members, local functions, statements, expressions,
+  primary expressions, types, patterns, queries), as Roslyn's; the code generator's three largest files are 28 parts
+  by concern (operators, assignments, casts, invocations, arguments, lambdas, object creation, element access,
+  declarations, constructors, methods, metadata, ...); no function of the compiler is longer than 100 lines
+- The code style is PER Coding Style 2.0, checked by PHP-CS-Fixer in CI (`composer cs`, `composer cs-fix`)
+- More tests checked against .NET 10: memory, spans, delegates, reflection and access modifiers (908 tests)
+
 ## 0.17.1
 
 **Access modifiers, checked against .NET 10** (36 cases of access and 26 of the rules below):
