@@ -91,7 +91,7 @@ trait EmitsExpressions
         return match (true) {
             $e instanceof EmittedExpr => $e->value,
             $e instanceof LiteralExpr => $this->literal($e, $expected),
-            $e instanceof InterpolatedStringExpr => $this->interpolatedString($e),
+            $e instanceof InterpolatedStringExpr => $this->formattable($e, $expected) ?? $this->interpolatedString($e),
             $e instanceof NameExpr => $this->valueOf($this->name($e, 'value'), $e),
             $e instanceof MemberAccessExpr => $this->valueOf($this->memberAccess($e, 'value'), $e),
             $e instanceof InvocationExpr => $this->invocation($e),
@@ -243,6 +243,27 @@ trait EmitsExpressions
      * its value (asString()), with a format through Op::format() and an alignment through Op::align(). No parts
      * give '', and a single part is returned as it is.
      */
+    /** FormattableString f = $"{a}": the format and the values. */
+    private function formattable(InterpolatedStringExpr $e, ?Type $expected): ?Emitted
+    {
+        $class = Names::RUNTIME_NAMESPACE . '\\System\\FormattableString';
+        if ($expected === null || !$expected->isClass() || !in_array($expected->class, [$class, Names::RUNTIME_NAMESPACE . '\\System\\IFormattable'], true)) {
+            return null;
+        }
+        $format = '';
+        $values = [];
+        foreach ($e->parts as $part) {
+            if (is_string($part)) {
+                $format .= str_replace(['{', '}'], ['{{', '}}'], $part);
+                continue;
+            }
+            $format .= '{' . count($values) . ($part->alignment !== null ? ',' . $part->alignment : '') . ($part->format !== null ? ':' . $part->format : '') . '}';
+            $values[] = $this->typedNumbers($this->expr($part->expr), false, true)->code;
+        }
+
+        return Emitted::value('new ' . $this->classRef($class) . '(' . self::phpString($format) . ', [' . implode(', ', $values) . '])', Type::class($class));
+    }
+
     private function interpolatedString(InterpolatedStringExpr $e): Emitted
     {
         $parts = [];
