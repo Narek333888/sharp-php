@@ -1094,6 +1094,11 @@ final class SymbolTable
 
     private function selfType(TypeSymbol $self): Type
     {
+        // In the docblocks of an integral type's class, self is that type: Int64's "@sharp-return self" is a long.
+        if (isset(self::INTEGRAL_CLASSES[$self->fqn])) {
+            return Type::integral(self::INTEGRAL_CLASSES[$self->fqn]);
+        }
+
         return Type::class($self->fqn, array_values($self->typeParamTypes));
     }
 

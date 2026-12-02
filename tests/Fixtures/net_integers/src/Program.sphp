@@ -1,0 +1,64 @@
+using System;
+using System.Globalization;
+using System.Linq;
+
+// The integer types' own members on their own bits, as .NET 10 has them (checked against .NET).
+Console.WriteLine(int.PopCount(-1) + " " + sbyte.PopCount(-1) + " " + long.PopCount(long.MinValue) + " " + byte.PopCount(0xF0));
+Console.WriteLine(int.LeadingZeroCount(1) + " " + short.LeadingZeroCount(-1) + " " + ulong.LeadingZeroCount(0) + " " + byte.LeadingZeroCount(1));
+Console.WriteLine(int.TrailingZeroCount(0) + " " + ushort.TrailingZeroCount(0x8000) + " " + long.TrailingZeroCount(long.MinValue));
+Console.WriteLine(int.Log2(1000) + " " + uint.Log2(uint.MaxValue) + " " + long.Log2(long.MaxValue) + " " + byte.Log2(0));
+int negative = -8;
+try { int.Log2(negative); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(int.IsPow2(64) + " " + int.IsPow2(int.MinValue) + " " + sbyte.IsPow2(-128) + " " + ulong.IsPow2(1UL << 62));
+Console.WriteLine(int.RotateLeft(1, 31) + " " + int.RotateLeft(int.MinValue, 1) + " " + byte.RotateLeft(0x81, 1) + " " + sbyte.RotateRight(1, 1) + " " + short.RotateLeft(-2, 17) + " " + long.RotateRight(1, 1) + " " + uint.RotateLeft(0x80000001u, 1));
+Console.WriteLine(int.CopySign(5, -1) + " " + short.CopySign(-5, 0) + " " + long.CopySign(long.MinValue, -1));
+try { int.CopySign(int.MinValue, 1); } catch (OverflowException e) { Console.WriteLine(e.Message); }
+try { sbyte.Abs(sbyte.MinValue); } catch (OverflowException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(int.MaxMagnitude(-5, 5) + " " + int.MinMagnitude(-5, 5) + " " + int.MaxMagnitude(int.MinValue, int.MaxValue) + " " + short.MinMagnitude(short.MinValue, -3));
+Console.WriteLine(int.BigMul(int.MaxValue, int.MaxValue) + " " + uint.BigMul(65536u, 65536u));
+Console.WriteLine(sbyte.DivRem(-128, -1) + " " + int.DivRem(-7, 2));
+try { int.DivRem(int.MinValue, -1); } catch (OverflowException e) { Console.WriteLine(e.GetType().Name); }
+try { int.Clamp(1, 3, 2); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+
+// Each is of its own type: long.PopCount is a long, byte.Max a byte; Sign is an int.
+var p = long.PopCount(1); var m = byte.Max(1, 2); var s = long.Sign(-5);
+Console.WriteLine(p.GetType().Name + " " + m.GetType().Name + " " + s.GetType().Name + " " + ushort.Parse("7").GetType().Name);
+Console.WriteLine(unchecked(int.Parse("2147483647") + 1) + " " + (long.Parse("3000000000") * 2));
+
+// GetTypeCode and TypeCode.
+int i = 42; byte b = 7;
+Console.WriteLine(i.GetTypeCode() + " " + b.GetTypeCode() + " " + (int)((ulong)1).GetTypeCode() + " " + (int)TypeCode.String);
+
+// TryFormat into spans of chars and of UTF-8 bytes.
+var chars = new char[8];
+Console.WriteLine(i.TryFormat(chars, out int written) + " " + new string(chars, 0, written));
+Console.WriteLine(((short)-1).TryFormat(chars, out written, "X") + " " + new string(chars, 0, written));
+Console.WriteLine(int.MaxValue.TryFormat(new char[3], out written) + " " + written);
+Span<char> span = stackalloc char[12];
+Console.WriteLine(1234567.TryFormat(span, out written, "N0", CultureInfo.GetCultureInfo("de-DE")) + " " + span.Slice(0, written).ToString());
+var utf8 = new byte[4];
+Console.WriteLine(255.TryFormat(utf8, out written, "X") + " " + written + " " + utf8[0] + " " + utf8[1]);
+
+// Hexadecimal and binary of the type's bits.
+sbyte sb = -42; long lg = -1;
+Console.WriteLine(sb.ToString("X") + " " + $"{sb:x4}" + " " + string.Format("{0:X} {1:X}", sb, lg) + " " + lg.ToString("X") + " " + ((short)-2).ToString("B"));
+
+// Parse and TryParse with styles and providers.
+Console.WriteLine(int.Parse("ff", NumberStyles.HexNumber) + " " + sbyte.Parse("80", NumberStyles.HexNumber) + " " + int.Parse("12", null) + " " + int.Parse("1.000", NumberStyles.AllowThousands, CultureInfo.GetCultureInfo("de-DE")));
+Console.WriteLine(int.TryParse("5", null, out var r1) + " " + r1 + " " + int.TryParse("ff", NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var r2) + " " + r2 + " " + byte.TryParse("256", null, out var r3) + " " + r3);
+Console.WriteLine(int.Parse("10e-1", NumberStyles.Any) + " " + int.Parse("-5", CultureInfo.GetCultureInfo("sv-SE")));
+try { int.Parse("1e-2", NumberStyles.Any); } catch (OverflowException e) { Console.WriteLine(e.Message); }
+try { short.Parse("40000", NumberStyles.Number); } catch (OverflowException e) { Console.WriteLine(e.Message); }
+try { int.Parse("5", NumberStyles.AllowHexSpecifier | NumberStyles.AllowLeadingSign); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+try { int.Parse(null, NumberStyles.Integer); } catch (ArgumentNullException e) { Console.WriteLine(e.Message); }
+Console.WriteLine(string.Join(",", new[] { "1", "22" }.Select(int.Parse)));
+
+// BitConverter: each type's own bytes.
+Console.WriteLine(BitConverter.ToString(BitConverter.GetBytes(5)) + " " + BitConverter.ToString(BitConverter.GetBytes(5L)) + " " + BitConverter.ToString(BitConverter.GetBytes((short)-2)) + " " + BitConverter.ToString(BitConverter.GetBytes(1.5f)) + " " + BitConverter.ToString(BitConverter.GetBytes('A')) + " " + BitConverter.ToString(BitConverter.GetBytes(Math.PI)));
+var bytes = new byte[] { 1, 2, 3, 4, 5, 6, 7, 0x80 };
+Console.WriteLine(BitConverter.ToUInt16(bytes, 0) + " " + BitConverter.ToUInt32(bytes, 4) + " " + BitConverter.ToInt64(bytes) + " " + BitConverter.ToChar(bytes, 0) + " " + BitConverter.ToBoolean(bytes, 7) + " " + BitConverter.ToSingle(bytes, 0) + " " + BitConverter.ToDouble(bytes.AsSpan()));
+Console.WriteLine(BitConverter.DoubleToInt64Bits(1.0) + " " + BitConverter.Int64BitsToDouble(-4616189618054758400) + " " + BitConverter.SingleToInt32Bits(-1f) + " " + BitConverter.SingleToUInt32Bits(-1f) + " " + BitConverter.Int32BitsToSingle(1065353216) + " " + BitConverter.DoubleToInt64Bits(double.NaN));
+Span<byte> target = stackalloc byte[4];
+Console.WriteLine(BitConverter.TryWriteBytes(target, 258) + " " + target[0] + " " + target[1] + " " + BitConverter.TryWriteBytes(target, 1L));
+try { BitConverter.ToInt32(bytes, 6); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+try { BitConverter.ToInt32(new byte[2]); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.Message); }

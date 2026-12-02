@@ -779,6 +779,17 @@ final class Op
         return is_int($value) || is_float($value) ? NumberFormat::format($value, $format, 'float') : self::format($value, $format);
     }
 
+    /**
+     * value.ToString(format) of an sbyte, a short, a long or a ulong: "X" and "B" write the bits of its type (an
+     * sbyte's -1 is FF, a long's FFFFFFFFFFFFFFFF).
+     *
+     * @internal
+     */
+    public static function formatInteger(mixed $value, string $type, string $format): string
+    {
+        return is_int($value) ? NumberFormat::format($value, $format, $type) : self::format($value, $format);
+    }
+
     /** Standard and custom C# format strings: F2, N0, D5, X, P1, E3, 0.00, yyyy-MM-dd ... */
     public static function format(mixed $value, string $format): string
     {

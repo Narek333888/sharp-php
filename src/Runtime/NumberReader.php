@@ -28,6 +28,9 @@ final class NumberReader
     public static function read(string $text, string $type, ?NumberStyles $styles = null): int|float|System\Decimal|null
     {
         $integer = isset(self::BITS[$type]);
+        if ($integer && $styles !== null) {
+            self::validateInteger($styles->value);
+        }
         $allowed = $styles->value ?? match (true) {
             $integer => NumberStyles::Integer,
             $type === 'decimal' => NumberStyles::Number,
@@ -59,7 +62,12 @@ final class NumberReader
         $currency = $has(NumberStyles::AllowCurrencySymbol) && str_contains($text, $info->CurrencySymbol);
         $text = $currency ? str_replace([$info->CurrencySymbol . ' ', ' ' . $info->CurrencySymbol, $info->CurrencySymbol], '', $text) : $text;
         $sign = '';
-        foreach ([$info->NegativeSign => true, $info->PositiveSign => false] as $symbol => $minus) {
+        // A culture whose minus is a dash of its own (sv-SE's U+2212) takes "-" too, as .NET does.
+        $signs = [$info->NegativeSign => true, $info->PositiveSign => false];
+        if (in_array($info->NegativeSign, ["\u{2012}", "\u{207B}", "\u{208B}", "\u{2212}", "\u{2796}", "\u{FE63}", "\u{FF0D}"], true)) {
+            $signs['-'] = true;
+        }
+        foreach ($signs as $symbol => $minus) {
             if ($has(NumberStyles::AllowLeadingSign) && $sign === '' && str_starts_with($text, (string) $symbol)) {
                 [$text, $sign, $negative] = [substr($text, strlen((string) $symbol)), (string) $symbol, $negative || $minus];
             }
@@ -95,14 +103,20 @@ final class NumberReader
 
             return $negative ? -$value : $value;
         }
-        if (trim($fraction, '0') !== '') {
-            throw self::overflow();
+        // The digits moved by the exponent ("10e-1" is 1); a part after the point that is not 0 does not fit.
+        $all = ltrim($whole . $fraction, '0');
+        $point = strlen($all) - strlen($fraction) + ($exponent === '' ? 0 : (int) substr($exponent, 1));
+        if ($all !== '' && $point > 40) {
+            throw self::overflow($type);
         }
-        $digits = ltrim($whole, '0') . ($exponent !== '' ? str_repeat('0', max(0, (int) substr($exponent, 1))) : '');
+        if (trim(substr($all, max(0, $point)), '0') !== '') {
+            throw self::overflow($type);
+        }
+        $digits = $point <= 0 ? '' : str_pad(substr($all, 0, $point), $point, '0');
         $value = filter_var(($negative && $digits !== '' ? '-' : '') . ($digits === '' ? '0' : $digits), FILTER_VALIDATE_INT);
         [$min, $max] = self::RANGES[$type];
         if ($value === false || $value < $min || $value > $max) {
-            throw self::overflow();
+            throw self::overflow($type);
         }
 
         return $value;
@@ -136,7 +150,7 @@ final class NumberReader
     {
         $bits = self::BITS[$type] ?? 64;
         if (strlen($digits) * ($base === 16 ? 4 : 1) > $bits) {
-            throw self::overflow();
+            throw self::overflow($type);
         }
         $value = 0;
         foreach ($digits === '' ? [] : str_split($digits) as $digit) {
@@ -147,8 +161,30 @@ final class NumberReader
         return $min < 0 && $bits < 64 && $value > $max ? $value - (1 << $bits) : $value;
     }
 
-    private static function overflow(): OverflowException
+    /** .NET's message, which names the type ("an Int32"). */
+    private static function overflow(string $type): OverflowException
     {
-        return new OverflowException('Value was either too large or too small for the type.');
+        $name = [
+            'sbyte' => 'a signed byte', 'byte' => 'an unsigned byte', 'short' => 'an Int16', 'ushort' => 'a UInt16',
+            'int' => 'an Int32', 'uint' => 'a UInt32', 'long' => 'an Int64', 'ulong' => 'a UInt64', 'decimal' => 'a Decimal',
+        ][$type] ?? 'the type';
+
+        return new OverflowException("Value was either too large or too small for $name.");
+    }
+
+    /**
+     * ArgumentException for styles an integer is not read with: bits NumberStyles has not, or a hexadecimal or binary
+     * specifier with more than white space.
+     */
+    private static function validateInteger(int $styles): void
+    {
+        if (($styles & ~0x7FF) !== 0) {
+            throw new System\ArgumentException('An undefined NumberStyles value is being used.', 'style');
+        }
+        $specifiers = $styles & (NumberStyles::AllowHexSpecifier | NumberStyles::AllowBinarySpecifier);
+        if ($specifiers !== 0 && ($styles & ~(NumberStyles::AllowLeadingWhite | NumberStyles::AllowTrailingWhite | $specifiers)) !== 0
+            || $specifiers === (NumberStyles::AllowHexSpecifier | NumberStyles::AllowBinarySpecifier)) {
+            throw new System\ArgumentException('With the AllowHexSpecifier or AllowBinarySpecifier bit set in the enum bit field, the only other valid bits that can be combined into the enum value must be AllowLeadingWhite and AllowTrailingWhite.', 'style');
+        }
     }
 }

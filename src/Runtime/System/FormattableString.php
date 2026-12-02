@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System;
 
 use SharpPhp\Runtime\Op;
+use SharpPhp\Runtime\TypedNumber;
 
 /**
  * System.FormattableString: an interpolated string kept as its format and its values, $"{a} and {b}".
@@ -20,10 +21,12 @@ final class FormattableString implements \Stringable, IFormattable
     {
     }
 
-    /** The value of a hole. */
+    /** The value of a hole (a number as it is, not as the compiler typed it for the format). */
     public function getArgument(int $index): mixed
     {
-        return $this->arguments[$index] ?? throw new IndexOutOfRangeException();
+        $argument = array_key_exists($index, $this->arguments) ? $this->arguments[$index] : throw new IndexOutOfRangeException();
+
+        return $argument instanceof TypedNumber ? $argument->value : $argument;
     }
 
     /**
@@ -34,7 +37,7 @@ final class FormattableString implements \Stringable, IFormattable
      */
     public function getArguments(): Array_
     {
-        return new Array_($this->arguments);
+        return new Array_(array_map(static fn (mixed $a): mixed => $a instanceof TypedNumber ? $a->value : $a, $this->arguments));
     }
 
     /** The text, in the invariant culture. */

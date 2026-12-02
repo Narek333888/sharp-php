@@ -4,134 +4,33 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System;
 
-use SharpPhp\Runtime\IntegerParser;
+use SharpPhp\Runtime\Op;
 
 /**
  * System.UInt32 (C# uint). Stored as a PHP int.
  */
 final class UInt32
 {
+    use IntegerMembers;
+
     public const int MaxValue = 4294967295;
     public const int MinValue = 0;
 
-    /**
-     * uint.Parse(" 42 "): an optional sign and digits, with spaces, tabs or line breaks around (no group separators or
-     * decimals); FormatException otherwise, OverflowException outside 0 to 4294967295 ("-0" is 0).
-     */
-    public static function parse(string $s): int
-    {
-        if (Globalization\CultureInfo::otherNumbers() !== null) {
-            return self::parseStyle($s);
-        }
-        return IntegerParser::parse($s, self::MinValue, self::MaxValue, 'a UInt32');
-    }
-
-    /** @param-out int $result */
-    public static function tryParse(?string $s, ?int &$result): bool
-    {
-        if (Globalization\CultureInfo::otherNumbers() !== null) {
-            return self::tryParseStyle($s, $result);
-        }
-        return IntegerParser::tryParse($s, $result, self::MinValue, self::MaxValue);
-    }
-
-    /** uint.CreateChecked(value): the number, or an OverflowException when it does not fit. */
-    public static function createChecked(int|float $value): int
-    {
-        return (int) \SharpPhp\Runtime\Numbers::type('uint')->createChecked($value);
-    }
-
-    /** uint.CreateSaturating(value): the number, or the nearest one that fits. */
-    public static function createSaturating(int|float $value): int
-    {
-        return (int) \SharpPhp\Runtime\Numbers::type('uint')->createSaturating($value);
-    }
-
-    /** uint.CreateTruncating(value): the low bits of the number. */
-    public static function createTruncating(int|float $value): int
-    {
-        return (int) \SharpPhp\Runtime\Numbers::type('uint')->createTruncating($value);
-    }
-
-    /** uint.Max(x, y): the larger of the two. */
-    public static function max(int $x, int $y): int
-    {
-        return max($x, $y);
-    }
-
-    /** uint.Min(x, y): the smaller of the two. */
-    public static function min(int $x, int $y): int
-    {
-        return min($x, $y);
-    }
-
-    /** uint.Clamp(value, min, max): the value, or the bound it is beyond. */
-    public static function clamp(int $value, int $min, int $max): int
-    {
-        return max($min, min($max, $value));
-    }
-
-    /** uint.IsEvenInteger(value): whether it is even. */
-    public static function isEvenInteger(int $value): bool
-    {
-        return $value % 2 === 0;
-    }
-
-    /** uint.IsOddInteger(value): whether it is odd. */
-    public static function isOddInteger(int $value): bool
-    {
-        return $value % 2 !== 0;
-    }
-
-    /** uint.Sign(value): -1, 0 or 1. */
-    public static function sign(int $value): int
-    {
-        return $value <=> 0;
-    }
-
-    /** uint.IsNegative(value): whether it is below zero. */
-    public static function isNegative(int $value): bool
-    {
-        return $value < 0;
-    }
-
-    /** uint.IsPositive(value): whether it is zero or above. */
-    public static function isPositive(int $value): bool
-    {
-        return $value >= 0;
-    }
+    private const string TYPE = 'uint';
+    private const int BITS = 32;
+    private const bool SIGNED = false;
+    private const string PARSE_NAME = 'a UInt32';
 
     /**
-     * uint.Parse(text, NumberStyles.HexNumber): what the styles allow.
+     * uint.BigMul(left, right): the whole product, as a ulong (above long.MaxValue the negative long of its 64 bits,
+     * as SharpPHP keeps a ulong).
      *
-     * @internal
+     * @sharp-param uint $left
+     * @sharp-param uint $right
+     * @sharp-return ulong
      */
-    public static function parseStyle(string $s, ?Globalization\NumberStyles $style = null): int
+    public static function bigMul(int $left, int $right): int
     {
-        return (int) \SharpPhp\Runtime\NumberReader::parse($s, 'uint', $style);
-    }
-
-    /**
-     * uint.TryParse(text, NumberStyles.HexNumber, null, out number): what the styles allow.
-     *
-     * @internal
-     * @param-out int $result
-     */
-    public static function tryParseStyle(?string $s, ?int &$result, ?Globalization\NumberStyles $style = null): bool
-    {
-        $found = \SharpPhp\Runtime\NumberReader::tryParse($s, $value, 'uint', $style);
-        $result = (int) $value;
-
-        return $found;
-    }
-
-    /**
-     * The quotient and the remainder.
-     *
-     * @sharp-return object{Quotient: int, Remainder: int}
-     */
-    public static function divRem(int $left, int $right): ValueTuple
-    {
-        return Math::divRem($left, $right);
+        return Op::wrapLong($left, '*', $right);
     }
 }

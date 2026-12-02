@@ -1,0 +1,38 @@
+32 8 1 4
+31 0 64 7
+32 15 63
+9 31 62 0
+Non-negative number required. (Parameter 'value')
+True False False True
+-2147483648 1 3 -128 -3 -9223372036854775808 3
+-5 5 -9223372036854775808
+Negating the minimum value of a twos complement number is invalid.
+Negating the minimum value of a twos complement number is invalid.
+5 -5 -2147483648 -3
+4611686014132420609 4294967296
+(-128, 0) (-3, -1)
+OverflowException
+'3' cannot be greater than 2.
+Int64 Byte Int32 UInt16
+-2147483648 6000000000
+Int32 Byte 12 18
+True 42
+True FFFF
+False 0
+True 1.234.567
+True 2 70 70
+D6 00d6 D6 FFFFFFFFFFFFFFFF FFFFFFFFFFFFFFFF 1111111111111110
+255 -128 12 1000
+True 5 True 255 False 0
+1 -5
+Value was either too large or too small for an Int32.
+Value was either too large or too small for an Int16.
+With the AllowHexSpecifier or AllowBinarySpecifier bit set in the enum bit field, the only other valid bits that can be combined into the enum value must be AllowLeadingWhite and AllowTrailingWhite. (Parameter 'style')
+Value cannot be null. (Parameter 's')
+1,22
+05-00-00-00 05-00-00-00-00-00-00-00 FE-FF 00-00-C0-3F 41-00 18-2D-44-54-FB-21-09-40
+513 2147943941 -9221395093405892095 ȁ True 1.5399896E-36 -9.76739841864353E-309
+4607182418800017408 -1 -1082130432 3212836864 1 -2251799813685248
+True 2 1 False
+The array starting from the specified index is not long enough to read a value of the specified type. (Parameter 'value')
+Specified argument was out of the range of valid values. (Parameter 'value')
