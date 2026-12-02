@@ -292,14 +292,18 @@ trait EmitsPatterns
         }
 
         return match ($type->kind) {
+            // A string is an IEnumerable<char>.
             'iterable' => $type->collectionInterface() === 'IEnumerable'
-                ? Emitted::value("\\is_iterable($operand)", Type::bool())
+                ? Emitted::value($type->element()->isChar() ? $this->runtime('TypeCheck') . "::isChars($operand)" : "\\is_iterable($operand)", Type::bool())
                 : Emitted::value($this->runtime('Op') . "::isCollection($operand, '{$type->collectionInterface()}')", Type::bool()),
             'int', 'float', 'string', 'bool' => Emitted::value("\\is_{$type->kind}($operand)", Type::bool()),
             'array' => Emitted::value($type->isPhpArray() ? "\\is_array($operand)" : $this->runtime('TypeCheck') . "::matches($operand, " . self::phpString($type->runtimeSpec()) . ')', Type::bool()),
             'char' => Emitted::value($this->runtime('TypeCheck') . "::matches($operand, 'char')", Type::bool()),
             'closure' => Emitted::value("$wrapped instanceof \\Closure", Type::bool(), Prec::INSTANCEOF),
-            'class' => Emitted::value("$wrapped instanceof " . $this->classRef((string) $type->class), Type::bool(), Prec::INSTANCEOF),
+            // o is IComparable: a string, a number or a bool is one too, as in .NET.
+            'class' => in_array(ltrim((string) $type->class, '\\'), \SharpPhp\Runtime\TypeCheck::PRIMITIVE_INTERFACES, true) || str_starts_with(ltrim((string) $type->class, '\\'), \SharpPhp\Semantics\Names::RUNTIME_NAMESPACE . '\\System\\Numerics\\I')
+                ? Emitted::value($this->runtime('TypeCheck') . "::isInterface($operand, " . $this->classRef((string) $type->class) . '::class' . (isset($type->args[0]) ? ', ' . self::phpString($type->args[0]->runtimeSpec()) : '') . ')', Type::bool())
+                : Emitted::value("$wrapped instanceof " . $this->classRef((string) $type->class), Type::bool(), Prec::INSTANCEOF),
             'typeparam' => ($reified = $this->reifiedParam((string) $type->param)) !== null
                 ? Emitted::value($this->runtime('TypeCheck') . "::isType($operand, $reified)", Type::bool())
                 : ($type->class !== null

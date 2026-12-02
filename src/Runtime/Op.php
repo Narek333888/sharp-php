@@ -616,6 +616,21 @@ final class Op
      * @internal
      * @param 'int'|'long'|'uint'|'ulong' $type
      */
+    /**
+     * checked((int)d): the integer part, or OverflowException when it does not fit the type (also NaN).
+     *
+     * @internal
+     */
+    public static function checkedTruncate(float $value, string $type): int
+    {
+        $whole = $value < 0 ? ceil($value) : floor($value);
+        if (!is_finite($value) || $whole >= 9.2233720368547758E18 || $whole < -9.2233720368547758E18) {
+            throw new System\OverflowException('Arithmetic operation resulted in an overflow.');
+        }
+
+        return self::checked((int) $whole, $type);
+    }
+
     public static function truncate(float $value, string $type): int
     {
         if (is_nan($value)) {

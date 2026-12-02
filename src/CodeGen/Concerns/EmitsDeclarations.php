@@ -2261,6 +2261,10 @@ trait EmitsDeclarations
         } finally {
             unset($this->decimalNames[spl_object_id($expr)]);
         }
+        // decimal.MaxValue, decimal.Zero, ...: constants in C#.
+        if ($member !== null && $member->owner->fqn === Type::DECIMAL_CLASS && in_array($member->name, ['MaxValue', 'MinValue', 'Zero', 'One', 'MinusOne'], true)) {
+            return \SharpPhp\Runtime\System\Decimal::{'get' . $member->name}();
+        }
         if ($member === null || $member->kind !== 'const' || !$member->type->isDecimal() || $member->constantValue === null) {
             return null;
         }

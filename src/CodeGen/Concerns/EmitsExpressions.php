@@ -2152,6 +2152,15 @@ trait EmitsExpressions
             throw $this->error('SP0037', "Cannot convert null to '{$target->describe()}' because it is a non-nullable value type", $e);
         }
         $sourceSymbol = $this->symbolForType($source);
+        // (int)decimal.MaxValue: a constant that the type does not hold, C#'s CS0031.
+        if ($source->isDecimal() && $target->kind === 'int' && $e instanceof \SharpPhp\Syntax\CastExpr && ($decimal = $this->decimalConstant($e->expr, false)) !== null) {
+            $name = $target->integralName() === Type::UNSIZED ? 'int' : $target->integralName();
+            [$min, $max] = Type::INTEGRAL_RANGES[$name] ?? [PHP_INT_MIN, PHP_INT_MAX];
+            $whole = \SharpPhp\Runtime\System\Decimal::truncate($decimal);
+            if (\SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $min)) < 0 || \SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $max)) > 0) {
+                throw $this->error('SP0031', "Constant value '{$decimal->invariantText()}' cannot be converted to a '{$target->withNullable(false)->describe()}'", $e);
+            }
+        }
         if (!$this->conversions->isStandardImplicit($source, $target) && !$this->conversions->isExplicit($source, $target, userDefined: false)
             && ($operator = $this->conversions->userConversion($source, $target, explicit: true)) !== null) {
             return $this->castValue($this->conversionCall($operator, $value, $e), $target, $e);
@@ -2215,6 +2224,10 @@ trait EmitsExpressions
                 // (int)3.9 is 3; out of range a double saturates (.NET 9): (int)3e10 is int.MaxValue,
                 // (uint)-1.0 is 0. byte, short, ... go through int: (byte)300.7 is 44.
                 $name = $plain->integralName();
+                if ($this->overflow === true && $source->kind === 'float') {
+                    // checked((int)1e20): OverflowException, as C#'s checked conversion.
+                    return Emitted::value($this->runtime('Op') . '::checkedTruncate(' . $value->code . ", '" . ($name === Type::UNSIZED ? 'int' : $name) . "')", $target);
+                }
                 $via = in_array($name, ['long', 'ulong', 'uint'], true) ? $name : 'int';
                 $truncated = Emitted::value($this->runtime('Op') . '::truncate(' . $value->code . ", '$via')", $target);
 

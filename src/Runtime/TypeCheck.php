@@ -9,6 +9,52 @@ namespace SharpPhp\Runtime;
  */
 final class TypeCheck
 {
+    /** Interfaces that .NET's strings, numbers and bools implement. */
+    public const array PRIMITIVE_INTERFACES = [
+        System\IComparable::class, System\IEquatable::class, System\IFormattable::class,
+    ];
+
+    /**
+     * value is IEnumerable<char>: a sequence, or a string.
+     *
+     * @internal the compiler emits it
+     */
+    public static function isChars(mixed $value): bool
+    {
+        return is_iterable($value) || is_string($value);
+    }
+
+    /**
+     * value is IComparable, IEquatable<string>, INumber<int>: an object that implements it, or a string, number or
+     * bool that does in .NET (strings and bools are not formattable or numbers).
+     *
+     * @internal the compiler emits it
+     * @param class-string $interface
+     * @param string|null $argument the type argument (IEquatable<int>: "int")
+     */
+    public static function isInterface(mixed $value, string $interface, ?string $argument = null): bool
+    {
+        if (is_object($value)) {
+            return $value instanceof $interface;
+        }
+        $number = is_int($value) || is_float($value);
+        $fits = match (true) {
+            $interface === System\IComparable::class, $interface === System\IEquatable::class => $number || is_string($value) || is_bool($value),
+            default => $number, // IFormattable and the interfaces of generic math
+        };
+        if (!$fits || $argument === null) {
+            return $fits;
+        }
+        $argument = ltrim($argument, '?');
+
+        return match (true) {
+            is_int($value) => in_array($argument, ['int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort'], true),
+            is_float($value) => in_array($argument, ['double', 'float'], true),
+            is_bool($value) => $argument === 'bool',
+            default => $argument === 'string' || ($argument === 'char' && mb_strlen((string) $value) === 1),
+        };
+    }
+
     /** Whether a value is a T, for what T stands for; null is not. */
     public static function isType(mixed $value, ?string $type): bool
     {
