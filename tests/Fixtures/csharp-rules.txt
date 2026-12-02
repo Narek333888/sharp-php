@@ -390,3 +390,4 @@ coll2-g-badlookup	SP0200	var l = new[] { 1 }.ToLookup(x => x); l[1] = null;
 coll2-g-badmember	SP1061	IGrouping<int, string> g = null; var x = g.Foo;	
 coll2-g-badmember2	SP1579	var q = new PriorityQueue<int, int>(); foreach (var x in q) { }	
 coll2-g-badlinq	SP1061	var q = new PriorityQueue<int, int>(); q.Where(x => x > 1);	
+coll2-q-badargs2	SP0411	var l = new List<int> { 1 }; l.GroupBy(1);	
