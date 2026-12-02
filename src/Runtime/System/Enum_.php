@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System;
 
 use SharpPhp\Runtime\FlagsValue;
+use SharpPhp\Runtime\Op;
 /**
  * System.Enum: the names and values of an enum type, and parsing names.
  *
@@ -52,6 +53,63 @@ final class Enum_
     public static function getValues(?Type $enumType = null, ?string $enumClass = null): array
     {
         return self::cases($enumType, $enumClass);
+    }
+
+    /**
+     * The values as numbers: Enum.GetValuesAsUnderlyingType(typeof(Color)).
+     *
+     * @sharp-template TEnum
+     * @sharp-reified TEnum $enumClass
+     * @return Array_<int>
+     * @sharp-return Array_
+     */
+    public static function getValuesAsUnderlyingType(?Type $enumType = null, ?string $enumClass = null): Array_
+    {
+        return new Array_(array_map(static fn (\UnitEnum|FlagsValue $case): int => $case instanceof \BackedEnum || $case instanceof FlagsValue ? (int) $case->value : 0, self::cases($enumType, $enumClass)), 'int');
+    }
+
+    /** An enum's underlying type: System.Int32. */
+    public static function getUnderlyingType(Type $enumType): Type
+    {
+        if (!$enumType->IsEnum) {
+            throw new ArgumentException('Type provided must be an Enum.', 'enumType');
+        }
+
+        return Type::named('System.Int32');
+    }
+
+    /** The member of the enum of that number: Enum.ToObject(typeof(Color), 1). */
+    public static function toObject(Type $enumType, mixed $value): object
+    {
+        if (!$enumType->IsEnum) {
+            throw new ArgumentException('Type provided must be an Enum.', 'enumType');
+        }
+        $number = is_int($value) ? $value : (int) Op::str($value);
+        $class = (string) $enumType->phpClass();
+        if (is_subclass_of($class, FlagsValue::class)) {
+            return $class::from($number);
+        }
+        $found = self::find(self::cases($enumType, null), $number);
+
+        return $found ?? throw new ArgumentException("$number is not a valid backing value for enum {$enumType->Name}");
+    }
+
+    /**
+     * A value of the enum in a format: "G" (its name), "D" (its number), "X" (hex), "F" (flags).
+     *
+     * @sharp-param object $value
+     */
+    public static function format(Type $enumType, mixed $value, string $format): string
+    {
+        $member = $value instanceof \UnitEnum || $value instanceof FlagsValue ? $value : self::toObject($enumType, $value);
+        $number = $member instanceof \BackedEnum || $member instanceof FlagsValue ? (int) $member->value : 0;
+
+        return match (strtoupper($format)) {
+            'D' => (string) $number,
+            'X' => sprintf('%08X', $number & 0xFFFFFFFF),
+            'G', 'F' => $member instanceof FlagsValue ? (string) $member->toString() : ($member instanceof \UnitEnum ? $member->name : (string) $number),
+            default => throw new FormatException('Format string can be only "G", "g", "X", "x", "F", "f", "D" or "d".'),
+        };
     }
 
     /** The name of a value of the enum, or null when no member has it. */

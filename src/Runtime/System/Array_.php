@@ -241,6 +241,33 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
+     * The elements as TResult, for an Array of unknown element type (System.Array): InvalidCastException at the first
+     * that is of another type.
+     *
+     * @sharp-template TResult
+     * @sharp-type TResult $type
+     * @return iterable<mixed>
+     * @sharp-return iterable<TResult>
+     */
+    public function cast(?string $type = null): iterable
+    {
+        return Linq\Enumerable::cast($this, $type);
+    }
+
+    /**
+     * The elements that are of type TResult.
+     *
+     * @sharp-template TResult
+     * @sharp-type TResult $type
+     * @return iterable<mixed>
+     * @sharp-return iterable<TResult>
+     */
+    public function ofType(?string $type = null): iterable
+    {
+        return Linq\Enumerable::ofType($this, $type);
+    }
+
+    /**
      * The elements (or $length of them from $start on) as a Memory<T>, which can be kept and passed around.
      *
      * @return Memory<T>
