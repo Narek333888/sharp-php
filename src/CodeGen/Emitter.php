@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace SharpPhp\CodeGen;
 
-use SharpPhp\CodeGen\Concerns\ChecksTypes;
-use SharpPhp\CodeGen\Concerns\EmitsDeclarations;
-use SharpPhp\CodeGen\Concerns\EmitsExpressions;
-use SharpPhp\CodeGen\Concerns\EmitsMembers;
-use SharpPhp\CodeGen\Concerns\EmitsPatterns;
-use SharpPhp\CodeGen\Concerns\EmitsStatements;
 use SharpPhp\Compiler\CompileError;
 use SharpPhp\Compiler\Declarator;
 use SharpPhp\Compiler\SemanticModel;
@@ -36,14 +30,43 @@ use SharpPhp\Syntax\TypeRef;
  */
 final class Emitter
 {
-    use EmitsDeclarations;
-    use EmitsStatements;
-    use EmitsExpressions;
-    use EmitsMembers;
-    use EmitsPatterns;
-    use ChecksTypes;
+    // Declarations
+    use Concerns\EmitsDeclarations;
+    use Concerns\EmitsDocsAndAttributes;
+    use Concerns\EmitsFieldsAndProperties;
+    use Concerns\EmitsConstructors;
+    use Concerns\EmitsMethods;
+    use Concerns\EmitsRecordMembers;
+    use Concerns\EmitsMemberMetadata;
+    use Concerns\EvaluatesConstants;
+    // Statements
+    use Concerns\EmitsStatements;
+    // Expressions
+    use Concerns\EmitsExpressions;
+    use Concerns\EmitsLiterals;
+    use Concerns\EmitsOperators;
+    use Concerns\EmitsArithmetic;
+    use Concerns\EmitsUserDefinedOperators;
+    use Concerns\EmitsAssignments;
+    use Concerns\EmitsCasts;
+    use Concerns\ChecksTypes;
+    use Concerns\EmitsTypeOperators;
+    use Concerns\EmitsObjectCreation;
+    use Concerns\EmitsArrays;
+    use Concerns\EmitsLambdas;
+    use Concerns\EmitsPatterns;
     use Concerns\EmitsTuples;
+    // Names, members and calls
+    use Concerns\EmitsNames;
+    use Concerns\EmitsMemberAccess;
+    use Concerns\ChecksMemberAccess;
+    use Concerns\EmitsInvocations;
+    use Concerns\EmitsArguments;
     use Concerns\ResolvesOverloads;
+    use Concerns\InfersTypeArguments;
+    use Concerns\EmitsExtensionCalls;
+    use Concerns\EmitsRuntimeCalls;
+    use Concerns\EmitsElementAccess;
 
     /** System.Threading.Tasks.Task, which async methods return. */
     private const TASK_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task';
@@ -322,6 +345,30 @@ final class Emitter
         return $this->typeDecl($this->allowsNull($type) ? $type->withNullable() : $type);
     }
 
+    /**
+     * A new temporary variable of the function being emitted ($__t1, ...). Outside a function, where the code
+     * must be a constant expression, there is none: SP0133.
+     */
+    private function temp(Node|Emitted $at): string
+    {
+        if ($this->fn === null) {
+            throw $this->error('SP0133', 'The expression being assigned must be constant', $at instanceof Node ? $at : ($this->classDecl ?? throw new \LogicException('Outside a function and a class')));
+        }
+
+        return $this->currentFunction()->temp();
+    }
+
+    /** A C# value type: a number, bool, char, an enum, or a struct (the runtime's DateTime and TimeSpan too). */
+    private function isValueType(Type $type): bool
+    {
+        if ($type->isValueType()) {
+            return true;
+        }
+        $symbol = $type->isClass() ? $this->symbolForType($type) : null;
+
+        return $symbol !== null && ($symbol->isEnum() || $symbol->isStruct);
+    }
+
     /** Whether C# lets null into the type at run time: every reference type. */
     private function allowsNull(Type $type): bool
     {
@@ -524,50 +571,5 @@ final class Emitter
         if ($target instanceof \SharpPhp\Syntax\NameExpr) {
             $this->flow->assign($this->scope, $target->name);
         }
-    }
-
-
-    /**
-     * A PHP string literal: single-quoted, with \ and ' escaped, unless the value has control characters; then
-     * double-quoted, with \n, \r, \t, \v, \f, \e and \xNN escapes and \, " and $ escaped.
-     */
-    private static function phpString(string $value): string
-    {
-        if (preg_match('/[\x00-\x1f\x7f]/', $value) !== 1) {
-            return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
-        }
-
-        $out = '';
-        $length = strlen($value);
-        for ($i = 0; $i < $length; $i++) {
-            $c = $value[$i];
-            $out .= match ($c) {
-                "\n" => '\\n',
-                "\r" => '\\r',
-                "\t" => '\\t',
-                "\v" => '\\v',
-                "\f" => '\\f',
-                "\x1B" => '\\e',
-                '\\' => '\\\\',
-                '"' => '\\"',
-                '$' => '\\$',
-                default => ord($c) < 0x20 || ord($c) === 0x7f ? sprintf('\\x%02X', ord($c)) : $c,
-            };
-        }
-
-        return '"' . $out . '"';
-    }
-
-    private static function phpFloat(float $value): string
-    {
-        if (is_nan($value)) {
-            return '\\NAN';
-        }
-        if (is_infinite($value)) {
-            return $value > 0 ? '\\INF' : '-\\INF';
-        }
-        $text = var_export($value, true);
-
-        return str_contains($text, '.') || str_contains($text, 'E') || str_contains($text, 'e') ? $text : $text . '.0';
     }
 }
