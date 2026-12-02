@@ -448,6 +448,18 @@ final class Emitter
         $scope->declare($name, $type, $kind);
         $this->flow->declare($scope, $name, $assigned);
         $this->model?->localDeclared($this->file, $scope->id, $name, $at);
+        if ($this->model !== null) {
+            // The name where it is declared, for coloring, find usages and rename: on the line, at the node or after it.
+            $line = $at->nameLine > 0 ? $at->nameLine : $at->line;
+            $text = $this->file->line($line);
+            $from = strlen(mb_substr($text, 0, max(0, ($at->nameLine > 0 ? $at->nameColumn : $at->column) - 1)));
+            if (preg_match('/(?<![A-Za-z0-9_@])@?' . preg_quote($name, '/') . '(?![A-Za-z0-9_])/', $text, $m, PREG_OFFSET_CAPTURE, $from) === 1) {
+                $place = clone $at;
+                $place->line = $line;
+                $place->column = mb_strlen(substr($text, 0, $m[0][1])) + 1;
+                $this->model->reference($this->file, $place, $name, $kind === 'parameter' ? 'parameter' : 'local', $type, declaration: [$this->file->path, $at->line, $at->column]);
+            }
+        }
     }
 
     /**

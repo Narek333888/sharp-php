@@ -1164,16 +1164,36 @@ final class Declarator
     {
         $params = [];
         foreach ($method->params as $param) {
-            $params[] = new ParameterSymbol(
+            $params[] = $symbol = new ParameterSymbol(
                 $param->name,
                 $this->resolver->resolve($param->type ?? throw new \LogicException('Method parameters are typed'), $ctx, $typeParams),
                 $param->modifier,
                 $param->default !== null || $param->modifier === 'params',
                 callerInfo: $param->callerInfo,
             );
+            $symbol->defaultText = $param->default !== null ? self::defaultText($param->default) : null;
         }
 
         return $params;
+    }
+
+    /** A parameter's default value as written, for editors: a literal, a name, default, -1; else null. */
+    private static function defaultText(\SharpPhp\Syntax\Expr $default): ?string
+    {
+        return match (true) {
+            $default instanceof \SharpPhp\Syntax\LiteralExpr => match ($default->kind) {
+                'string' => '"' . addcslashes($default->stringValue(), "\"\\") . '"',
+                'char' => "'" . addcslashes($default->stringValue(), "'\\") . "'",
+                'null' => 'null',
+                'bool' => $default->value === true ? 'true' : 'false',
+                default => $default->kind === 'float' && $default->digits !== null ? $default->digits . 'm' : (is_scalar($default->value) ? (string) $default->value : null),
+            },
+            $default instanceof \SharpPhp\Syntax\NameExpr => $default->name,
+            $default instanceof \SharpPhp\Syntax\MemberAccessExpr => ($default->target instanceof \SharpPhp\Syntax\NameExpr ? $default->target->name . '.' : '') . $default->name,
+            $default instanceof \SharpPhp\Syntax\DefaultExpr => 'default',
+            $default instanceof \SharpPhp\Syntax\UnaryExpr && $default->operator === '-' && ($inner = self::defaultText($default->operand)) !== null => '-' . $inner,
+            default => null,
+        };
     }
 
     private function add(TypeSymbol $symbol, MemberSymbol $member, SourceFile $file, Node $at): void

@@ -544,6 +544,43 @@ final class SymbolTable
     }
 
     /** Classes of the SharpPHP runtime library keep C# arrays; other PHP code has PHP arrays. */
+    /** A PHP default value as C# code writes it: null, true, 1, 1.5, "x", ' ' (a char), Color.Red. */
+    private static function defaultText(\ReflectionParameter $parameter): ?string
+    {
+        try {
+            $value = $parameter->getDefaultValue();
+        } catch (\ReflectionException) {
+            return null;
+        }
+
+        return match (true) {
+            $value === null => 'null',
+            is_bool($value) => $value ? 'true' : 'false',
+            is_int($value) => (string) $value,
+            is_float($value) => \SharpPhp\Runtime\Op::shortest($value),
+            is_string($value) => mb_strlen($value) === 1 && str_contains(strtolower($parameter->getName()), 'char') ? "'" . addcslashes($value, "'\\") . "'" : '"' . addcslashes($value, "\"\\") . '"',
+            $value instanceof \UnitEnum => substr((string) strrchr('\\' . $value::class, '\\'), 1) . '.' . $value->name,
+            default => null,
+        };
+    }
+
+    /**
+     * Editors show .NET's descriptions of the runtime library's types and members (see DotnetDocs), not the notes of
+     * its PHP code.
+     */
+    private function useDotnetDocs(TypeSymbol $symbol): void
+    {
+        $csharp = $symbol->csharpName();
+        $symbol->doc = DotnetDocs::type($csharp) ?? $symbol->doc;
+        foreach ($symbol->members as $member) {
+            foreach ([$member, ...$member->overloads] as $one) {
+                // string's methods take the string first (PadLeft($s, $totalWidth)): .NET's instance methods.
+                $count = count($one->params) - ($one->isStatic && $csharp === 'System.String' && ($one->params[0]->name ?? '') === 's' ? 1 : 0);
+                $one->doc = DotnetDocs::member($csharp, $one->csharpName ?? $one->name, $one->kind, $count) ?? $one->doc;
+            }
+        }
+    }
+
     private function isRuntime(TypeSymbol $self): bool
     {
         return str_starts_with($self->fqn, Names::RUNTIME_NAMESPACE . '\\');
@@ -804,6 +841,10 @@ final class SymbolTable
         $this->docFile = $class->getFileName() ?: null;
         $this->addMagicMembers($symbol, (string) $class->getDocComment(), $class);
 
+        if (DotnetDocs::$enabled && $this->isRuntime($symbol)) {
+            $this->useDotnetDocs($symbol);
+        }
+
         return $symbol;
     }
 
@@ -943,6 +984,9 @@ final class SymbolTable
                 preg_match('/@sharp-typed-numbers\s+\$' . $name . '\b(\s+elements)?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') !== '' ? 'elements' : 'value') : null,
                 $this->isRuntime($symbol) && !$parameter->isVariadic() && preg_match('/\barray\b/', (string) $parameter->getType()) === 1,
             );
+            if ($parameter->isDefaultValueAvailable()) {
+                end($params)->defaultText = self::defaultText($parameter);
+            }
         }
 
         return $params;

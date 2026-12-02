@@ -71,6 +71,11 @@ final class Completion
 
     private readonly DraftAnalyzer $drafts;
 
+    private ?Display $display = null;
+
+    /** The type of the value whose members are completed, for their details. */
+    private ?Type $receiverType = null;
+
     public function __construct(private readonly Workspace $workspace)
     {
         $this->drafts = new DraftAnalyzer($workspace);
@@ -150,6 +155,10 @@ final class Completion
      */
     private function memberItems(array $receiver, SymbolTable $symbols): array
     {
+        // Details in Visual Studio's style, with the receiver's type arguments: void List<int>.Add(int item).
+        $this->display = new Display($symbols);
+        $this->receiverType = $receiver['kind'] === 'value' ? $receiver['type'] : null;
+
         return match (true) {
             $receiver['kind'] === 'namespace' => $this->namespaceItems((string) $receiver['namespace'], $symbols),
             $receiver['kind'] === 'type' && $receiver['symbol'] !== null => [...$this->typeMembers($receiver['symbol'], true, $receiver['class'], $symbols), ...$this->staticExtensionItems($receiver['type'], $receiver['context'], $symbols)],
@@ -299,7 +308,8 @@ final class Completion
                 $items[] = self::item($method->extensionProperty, self::PROPERTY, $method->type->describe() . " {$method->owner->shortName()}.{$method->extensionProperty}");
                 continue;
             }
-            $detail = $method->type->describe() . " {$method->owner->shortName()}.{$method->name}(" . self::describeParams(array_slice($method->params, 1)) . ')';
+            $display = $this->display ?? new Display($symbols);
+            $detail = '(extension) ' . $display->type($method->type) . ' ' . $display->type($type->withNullable(false)) . ".{$method->name}(" . $display->params(array_slice($method->params, 1)) . ')';
             $items[] = self::item($method->name, self::METHOD, $detail);
         }
 
@@ -319,7 +329,7 @@ final class Completion
             foreach ($extensions->staticMembers($type, $context, null, $property) as $member) {
                 $items[] = $property
                     ? self::item((string) $member->extensionProperty, self::PROPERTY, $member->type->describe() . " {$member->owner->shortName()}.{$member->extensionProperty}")
-                    : self::item($member->name, self::METHOD, $member->type->describe() . " {$member->owner->shortName()}.{$member->name}(" . self::describeParams($member->params) . ')');
+                    : self::item($member->name, self::METHOD, ($this->display ?? new Display($symbols))->member($member), doc: $member->doc);
             }
         }
 
@@ -351,7 +361,7 @@ final class Completion
                 // shouldReceive()), then inherited ones. Reflection lists inherited PHP methods as the
                 // class's own, so the file that declares the member decides.
                 $own = $symbol === $type && ($member->location === null || $type->location === null || $member->location[0] === $type->location[0]);
-                $item = self::memberItem($member);
+                $item = $this->memberItem($member, $static ? null : $this->receiverType, $symbols);
                 $item['sortText'] = ($own ? '0' : '1') . $member->name;
                 $items[] = $item;
             }
@@ -387,8 +397,7 @@ final class Completion
             if ($member->kind !== 'method' || !$member->isStatic || $first === null || !in_array($first->name, ['s', 'source'], true) || $this->hidden($member)) {
                 continue;
             }
-            $params = array_slice($member->params, 1);
-            $items[] = self::item($member->name, self::METHOD, $member->type->describe() . " $receiverName.{$member->name}(" . self::describeParams($params) . ')');
+            $items[] = self::item($member->name, self::METHOD, ($this->display ?? new Display($symbols))->member($member, $this->receiverType), doc: $member->doc);
         }
 
         return $items;
@@ -602,21 +611,18 @@ final class Completion
     }
 
     /** @return Item */
-    private static function memberItem(MemberSymbol $member): array
+    private function memberItem(MemberSymbol $member, ?Type $receiver, SymbolTable $symbols): array
     {
-        $owner = $member->owner->csharpName();
         $name = $member->csharpName ?? $member->name;
-        [$kind, $detail] = match ($member->kind) {
-            'method' => [self::METHOD, $member->type->describe() . " $owner.$name(" . self::describeParams($member->params) . ')'],
-            'field' => [self::FIELD, $member->type->describe() . " $owner.{$member->name}"],
-            'const' => [self::CONSTANT, 'const ' . $member->type->describe() . " $owner.{$member->name}"],
-            'case' => [self::ENUM_MEMBER, "$owner.{$member->name}"],
-            default => [self::PROPERTY, $member->type->describe() . " $owner.{$member->name}"],
+        $kind = match ($member->kind) {
+            'method' => self::METHOD,
+            'field' => self::FIELD,
+            'const' => self::CONSTANT,
+            'case' => self::ENUM_MEMBER,
+            default => self::PROPERTY,
         };
 
-        $more = $member->kind === 'method' ? count($member->overloads) : 0;
-
-        return self::item($name, $kind, $detail . ($more > 0 ? " (+ $more overload" . ($more > 1 ? 's' : '') . ')' : ''), doc: $member->doc);
+        return self::item($name, $kind, ($this->display ?? new Display($symbols))->member($member, $receiver), doc: $member->doc);
     }
 
     /** @return Item */
@@ -630,15 +636,6 @@ final class Completion
         };
 
         return self::item($type->shortName(), $kind, $type->csharpName(), '2', $type->doc);
-    }
-
-    /** @param list<ParameterSymbol> $params */
-    private static function describeParams(array $params): string
-    {
-        return implode(', ', array_map(
-            static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->describe() . ' ' . $p->name,
-            $params,
-        ));
     }
 
     /** @return Item */

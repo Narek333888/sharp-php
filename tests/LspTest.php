@@ -122,13 +122,13 @@ final class LspTest extends TestCase
     public function testHoverAndDefinition(): void
     {
         $hover = $this->service->hover($this->program, 13, 35);
-        $this->assertSame("```csharp\n(property) string Person.Name\n```", $hover['contents']['value'] ?? null);
+        $this->assertSame("```csharp\nstring Person.Name { get; set; }\n```", $hover['contents']['value'] ?? null);
 
         $hover = $this->service->hover($this->program, 10, 30);
-        $this->assertSame("```csharp\n(method) App.Models.Person Person.Create(string name)\n```", $hover['contents']['value'] ?? null);
+        $this->assertSame("```csharp\nPerson Person.Create(string name)\n```", $hover['contents']['value'] ?? null);
 
         $hover = $this->service->hover($this->program, 13, 28);
-        $this->assertSame("```csharp\n(local variable) App.Models.Person person\n```", $hover['contents']['value'] ?? null);
+        $this->assertSame("```csharp\n(local variable) Person person\n```", $hover['contents']['value'] ?? null);
 
         $definition = $this->service->definition($this->program, 13, 35);
         $this->assertStringEndsWith('/src/Models.sphp', (string) ($definition['uri'] ?? ''));
@@ -143,7 +143,7 @@ final class LspTest extends TestCase
         $this->assertSame(['string Person.Greet(string greeting)', 'string greeting'], $this->signature('        person.Greet('), 'an unclosed call');
         $this->assertSame(['string Person.Greet(string greeting)', 'string greeting'], $this->signature('        person.Greet(', ');'), 'a call the editor closed');
         $this->assertSame(['void List.Add(string item)', 'string item'], $this->signature('        names.Add('), "the receiver's type arguments");
-        $this->assertSame(['App.Models.Person Person.Create(string name)', 'string name'], $this->signature('        Person.Create(name: '), 'a named argument');
+        $this->assertSame(['Person Person.Create(string name)', 'string name'], $this->signature('        Person.Create(name: '), 'a named argument');
         $this->assertSame('Person()', $this->signature('        var p = new Person(')[0] ?? null, 'a constructor');
 
         $padLeft = $this->signature('        title.PadLeft(5, ');
@@ -218,7 +218,7 @@ final class LspTest extends TestCase
             return '';
         };
 
-        $move = "```csharp\n(method) int Shape.Move(int dx, int dy) (+ 1 overload)\n```\n\nMoves the shape by `dx`.\n\n- `dx` — How far to the right.\n- `dy` — How far down, see `Name`.\n\n"
+        $move = "```csharp\nint Shape.Move(int dx, int dy) (+ 1 overload)\n```\n\nMoves the shape by `dx`.\n\n- `dx` — How far to the right.\n- `dy` — How far down, see `Name`.\n\n"
             . "**Returns:** The distance > 0.\n\n**Throws:**\n- `ArgumentException` — When both are 0.";
         $this->assertSame($move, $hover('shape.Move', 'Move'));
         $this->assertSame($move, $hover('public int Move(int dx', 'Move'), 'at its declaration');
@@ -291,7 +291,7 @@ final class LspTest extends TestCase
         $lines[13] = '        Console.WriteLine(title.Shout());';
         $this->workspace->open($this->program, implode("\n", $lines));
         $hover = $this->service->hover($this->program, 13, 33);
-        $this->assertSame("```csharp\n(extension) string TextExtensions.Shout(this string text, int times = ...)\n```", $hover['contents']['value'] ?? null);
+        $this->assertSame("```csharp\n(extension) string string.Shout(int times = 1)\n```", $hover['contents']['value'] ?? null);
     }
 
     public function testDateTimeAndNullableMembers(): void
@@ -469,6 +469,30 @@ final class LspTest extends TestCase
         $this->assertSame(['line' => 10, 'character' => 4], $items[0]['textEdit']['range']['start'] ?? null, 'from "public"');
     }
 
+    public function testVisualStudioStyleHoverAndColors(): void
+    {
+        $root = dirname($this->program, 2);
+        $text = "namespace App;\n\npublic static class Lists\n{\n    public static int Run()\n    {\n        var list = new List<int>();\n        list.Add(5);\n        var padded = \"x\".PadLeft(3);\n        return list.Count;\n    }\n}\n";
+        file_put_contents("$root/src/Lists.sphp", $text);
+        $path = "$root/src/Lists.sphp";
+
+        $add = $this->service->hover($path, 7, 15)['contents']['value'] ?? '';
+        $this->assertStringStartsWith("```csharp\nvoid List<int>.Add(int item)\n```\n\nAdds an object to the end of the List.", $add, '.NET\'s description, the receiver\'s type argument');
+        $this->assertStringStartsWith("```csharp\nstring string.PadLeft(int totalWidth, char paddingChar = ' ')\n```", $this->service->hover($path, 8, 26)['contents']['value'] ?? '', "string's methods as instance methods");
+        $this->assertStringStartsWith("```csharp\nint List<int>.Count { get; }\n```", $this->service->hover($path, 9, 22)['contents']['value'] ?? '');
+
+        // Colors: (line, column, length, type, modifiers) of each name, relative to the one before.
+        $data = $this->service->semanticTokens($path);
+        $tokens = [];
+        [$line, $column] = [0, 0];
+        for ($i = 0; $i < count($data); $i += 5) {
+            $line += $data[$i];
+            $column = $data[$i] === 0 ? $column + $data[$i + 1] : $data[$i + 1];
+            $tokens[] = ($line + 1) . ':' . ($column + 1) . ' ' . \SharpPhp\Lsp\SemanticTokens::TYPES[$data[$i + 3]];
+        }
+        $this->assertSame(['3:21 class', '5:23 method', '7:13 variable', '7:24 class', '8:9 variable', '8:14 method', '9:13 variable', '9:26 method', '10:16 variable', '10:21 property'], $tokens);
+    }
+
     /** The text with the edits of a code action. */
     private function applied(string $text, array $action): string
     {
@@ -495,6 +519,7 @@ final class LspTest extends TestCase
         $this->assertSame(['.', '/', '<'], $initialize['result']['capabilities']['completionProvider']['triggerCharacters']);
         $capabilities = $initialize['result']['capabilities'];
         $this->assertSame([true, true, true, ['prepareProvider' => true], ['codeActionKinds' => ['quickfix']]], [$capabilities['documentSymbolProvider'] ?? null, $capabilities['referencesProvider'] ?? null, $capabilities['documentHighlightProvider'] ?? null, $capabilities['renameProvider'] ?? null, $capabilities['codeActionProvider'] ?? null]);
+        $this->assertContains('interface', $capabilities['semanticTokensProvider']['legend']['tokenTypes'] ?? []);
 
         $this->send($in, ['jsonrpc' => '2.0', 'method' => 'initialized', 'params' => new \stdClass()]);
         $this->send($in, ['jsonrpc' => '2.0', 'method' => 'textDocument/didOpen', 'params' => ['textDocument' => ['uri' => $uri, 'languageId' => 'sharpphp', 'version' => 1, 'text' => str_replace('Console.WriteLine(person.Name);', 'person.', self::PROGRAM)]]]);

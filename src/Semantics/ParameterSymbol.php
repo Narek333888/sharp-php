@@ -34,6 +34,9 @@ final class ParameterSymbol
     ) {
     }
 
+    /** The default value as C# writes it ("null", "1", "\" \""), for editors; null when it is not known. */
+    public ?string $defaultText = null;
+
     /**
      * "int, string" for a parameter list, as in C# signatures.
      *

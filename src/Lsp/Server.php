@@ -107,6 +107,8 @@ final class Server
                         'referencesProvider' => true,
                         'documentHighlightProvider' => true,
                         'renameProvider' => ['prepareProvider' => true],
+                        // Colors by meaning: classes, interfaces, methods, parameters, locals, .NET's own names.
+                        'semanticTokensProvider' => ['legend' => ['tokenTypes' => SemanticTokens::TYPES, 'tokenModifiers' => SemanticTokens::MODIFIERS], 'full' => true],
                     ],
                     'serverInfo' => ['name' => 'SharpPHP', 'version' => Emitter::VERSION],
                 ];
@@ -154,6 +156,8 @@ final class Server
                 [$path, $line, $character] = self::position($params);
 
                 return $this->service->definition($path, $line, $character);
+            case 'textDocument/semanticTokens/full':
+                return ['data' => $this->service->semanticTokens(self::path(self::arrayOf($params['textDocument'] ?? null)))];
             case 'textDocument/documentSymbol':
                 return $this->service->documentSymbols(self::path(self::arrayOf($params['textDocument'] ?? null)));
             case 'textDocument/references':

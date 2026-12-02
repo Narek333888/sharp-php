@@ -11,6 +11,7 @@ use SharpPhp\Compiler\SemanticModel;
 use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
+use SharpPhp\Semantics\Type;
 
 /**
  * Editor features on top of the compiler: diagnostics, hover, go to definition, completion and
@@ -25,6 +26,8 @@ final class LanguageService
 
     public function __construct(private readonly Workspace $workspace)
     {
+        // Hover and completion show .NET's descriptions of its types and members.
+        \SharpPhp\Semantics\DotnetDocs::$enabled = true;
     }
 
     /**
@@ -56,13 +59,17 @@ final class LanguageService
     /** @return array<string, mixed>|null LSP Hover */
     public function hover(string $path, int $line, int $character): ?array
     {
-        $ref = $this->model()->referenceAt(Workspace::normalize($path), $line + 1, $character + 1);
+        $model = $this->model();
+        $ref = $model->referenceAt(Workspace::normalize($path), $line + 1, $character + 1);
         if ($ref === null) {
             return null;
         }
+        // The value the member is reached through: List<int> for list.Add.
+        $receiver = $model->receiverAt(Workspace::normalize($path), $ref['line'], $ref['column']);
+        $display = new Display($model->symbols);
 
         return [
-            'contents' => ['kind' => 'markdown', 'value' => "```csharp\n" . self::describe($ref) . self::moreOverloads($ref['member']) . "\n```" . self::documentation($ref['doc'])],
+            'contents' => ['kind' => 'markdown', 'value' => "```csharp\n" . self::describe($ref, $display, $receiver !== null && $receiver['kind'] === 'value' ? $receiver['type'] : null) . "\n```" . self::documentation($ref['doc'])],
             'range' => self::range($ref['line'], $ref['column'], $ref['length']),
         ];
     }
@@ -72,18 +79,6 @@ final class LanguageService
         $markdown = $doc !== null ? DocComment::parse($doc)->markdown() : '';
 
         return $markdown !== '' ? "\n\n" . $markdown : '';
-    }
-
-    /** " (+ 2 overloads)", as C# editors show it. */
-    private static function moreOverloads(?MemberSymbol $member): string
-    {
-        if ($member === null || $member->kind !== 'method' || $member->owner->external) {
-            return '';
-        }
-        $first = $member->owner->members[$member->name] ?? $member;
-        $more = count($first->overloads);
-
-        return $more > 0 ? " (+ $more overload" . ($more > 1 ? 's' : '') . ')' : '';
     }
 
     /** @return array<string, mixed>|null LSP Location */
@@ -119,6 +114,12 @@ final class LanguageService
         $file = $this->sourceOf($path);
 
         return $file === null ? [] : (new CodeActions($model, $file))->at($line + 1, $endLine + 1, $diagnostics);
+    }
+
+    /** @return list<int> LSP's encoded semantic tokens of the file */
+    public function semanticTokens(string $path): array
+    {
+        return SemanticTokens::of($this->model(), Workspace::normalize($path));
     }
 
     /** @return list<array<string, mixed>>|null LSP DocumentSymbols: the outline of the file */
@@ -195,40 +196,29 @@ final class LanguageService
     }
 
     /** @param Reference $ref */
-    private static function describe(array $ref): string
+    private static function describe(array $ref, Display $display, ?Type $receiver): string
     {
         $member = $ref['member'];
         if ($member !== null && $member->extensionProperty !== null) {
             // A property of an extension block (C# 14): shown on the type it extends.
             $extended = $member->staticExtensionOf ?? ($member->params[0]->type ?? null);
 
-            return '(extension) ' . $ref['type']->describe() . ' ' . ($extended?->describe() ?? $member->owner->shortName()) . '.' . $member->extensionProperty;
+            return '(extension) ' . $display->type($ref['type']) . ' ' . ($extended !== null ? $display->type($extended) : $member->owner->shortName()) . '.' . $member->extensionProperty;
         }
         if ($member !== null && $member->staticExtensionOf !== null) {
-            return '(extension) ' . $member->type->describe() . ' ' . $member->staticExtensionOf->describe() . ".{$member->name}(" . implode(', ', array_map(
-                static fn (ParameterSymbol $p): string => $p->type->describe() . ' ' . $p->name,
-                $member->params,
-            )) . ')';
+            return '(extension) ' . $display->type($member->type) . ' ' . $display->type($member->staticExtensionOf) . ".{$member->name}(" . $display->params($member->params) . ')';
         }
         if ($member !== null && $member->isLocalFunction) {
-            return '(local function) ' . $member->type->describe() . " {$member->name}(" . implode(', ', array_map(
-                static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->describe() . ' ' . $p->name . ($p->optional ? ' = ...' : ''),
-                $member->params,
-            )) . ')';
+            return '(local function) ' . $display->type($member->type) . " {$member->name}(" . $display->params($member->params) . ')';
+        }
+        if ($member !== null && $member->isExtension) {
+            // An extension method of the project, on the value it is called on: string.Shout(int times = 1).
+            $this_ = $receiver ?? ($member->params[0]->type ?? Type::mixed());
+
+            return '(extension) ' . $display->type($member->type) . ' ' . $display->type($this_->withNullable(false)) . ".{$member->name}(" . $display->params(array_slice($member->params, 1)) . ')';
         }
         if ($member !== null) {
-            $owner = $member->owner->shortName();
-
-            return match ($member->kind) {
-                'method' => ($member->isExtension ? '(extension) ' : '(method) ') . $member->type->describe() . " $owner." . ($member->csharpName ?? $member->name) . '(' . implode(', ', array_map(
-                    static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->describe() . ' ' . $p->name . ($p->optional ? ' = ...' : ''),
-                    $member->params,
-                )) . ')',
-                'field' => '(field) ' . $member->type->describe() . " $owner.{$member->name}",
-                'const' => '(constant) ' . $member->type->describe() . " $owner.{$member->name}",
-                'case' => "(enum member) $owner.{$member->name}",
-                default => '(property) ' . $member->type->describe() . " $owner.{$member->name}",
-            };
+            return $display->member($member, $receiver);
         }
         $symbol = $ref['symbol'];
         if ($symbol !== null) {
@@ -237,6 +227,7 @@ final class LanguageService
                 $symbol->isEnum() => 'enum',
                 $symbol->isRecord => 'record',
                 $symbol->isStruct => 'struct',
+                $symbol->kind === 'delegate' => 'delegate',
                 default => 'class',
             };
 
@@ -244,10 +235,10 @@ final class LanguageService
         }
 
         return match ($ref['kind']) {
-            'parameter' => '(parameter) ' . $ref['type']->describe() . ' ' . $ref['name'],
-            'local' => '(local variable) ' . $ref['type']->describe() . ' ' . $ref['name'],
+            'parameter' => '(parameter) ' . $display->type($ref['type']) . ' ' . $ref['name'],
+            'local' => '(local variable) ' . $display->type($ref['type']) . ' ' . $ref['name'],
             'namespace' => 'namespace ' . $ref['name'],
-            default => $ref['type']->describe() . ' ' . $ref['name'],
+            default => $display->type($ref['type']) . ' ' . $ref['name'],
         };
     }
 

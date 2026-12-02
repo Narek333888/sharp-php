@@ -328,7 +328,8 @@ What you get:
 | Namespaces | `using System.` → `Collections`, `Linq`, `Web`, ... |
 | Parameter info | `new Random(` → `Random(int? seed = ...)`, `title.PadLeft(5, ` → `string string.PadLeft(int totalWidth, string paddingChar = ...)` with the argument being typed in bold; shown at `(` and `,`, and with ⌘P / Ctrl+P |
 | Errors while typing | the same errors as `sharp build`, underlined where they are |
-| Hover | `(property) string Person.Name`, `(method) string Person.Greet(string greeting)`, with what its `/// <summary>` comment says (also `<param>`, `<returns>`, `<exception>`) |
+| Hover | as Visual Studio shows it: `string Person.Name { get; set; }`, `void List<int>.Add(int item)`, `string string.PadLeft(int totalWidth, char paddingChar = ' ')`, with what its `/// <summary>` comment says (also `<param>`, `<returns>`, `<exception>`), and for .NET's types and members .NET's own descriptions |
+| Colors | classes, interfaces, structs, enums, methods, properties, events, parameters and local variables each in their color, .NET's names apart from the project's (semantic highlighting) |
 | Documentation comments | typing `///` above a member writes the `<summary>` and `<param>` template; parameter info shows each overload with the text of the parameter being typed; the generated PHP has them as PHPDoc |
 | Go to definition | ⌘-click / Ctrl-click a name: its declaration, also in another file |
 | Quick fixes (⌥⏎ / Alt+Enter) | on a class that leaves members of its interfaces or abstract base classes out: **Implement interface 'IShape'**, **Implement abstract class 'Base'**, **Implement all missing members**: methods that throw `NotImplementedException`, auto-properties, events and indexers, with the interface's type arguments put in (`IRepository<Person>` → `Person Find(int id)`) and the `using` directives they need; on a type of a namespace not imported (`StringBuilder`, `JsonSerializer`): **using System.Text;** |
@@ -1050,3 +1051,12 @@ src/
   Project.php  cached builds and running
   Cli/         the `sharp` command
 ```
+
+## License
+
+SharpPHP is released under the MIT license ([LICENSE](LICENSE)).
+
+`resources/dotnet-docs.json`, the descriptions of .NET's types and members that editors show for the runtime
+library, is taken from the IntelliSense files of the .NET 10 SDK, which come from the
+[.NET API documentation](https://github.com/dotnet/dotnet-api-docs), © Microsoft Corporation, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the descriptions are shortened.

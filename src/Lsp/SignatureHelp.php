@@ -214,7 +214,7 @@ final class SignatureHelp
     private static function signature(string $name, array $overload, int $active): array
     {
         $doc = $overload['doc'] !== null ? DocComment::parse($overload['doc']) : null;
-        $label = ($overload['returns'] !== null ? $overload['returns']->describe() . ' ' : '') . $name . '(';
+        $label = ($overload['returns'] !== null ? (new Display(null))->type($overload['returns']) . ' ' : '') . $name . '(';
         $parameters = [];
         foreach ($overload['params'] as $i => $param) {
             if ($i > 0) {
@@ -238,18 +238,10 @@ final class SignatureHelp
         return $signature;
     }
 
-    /** "int count", "out int result", "int count = ..." for an optional one, "params object[] args". */
+    /** "int count", "out int result", "int count = 1" for an optional one, "params object[] args". */
     private static function describe(ParameterSymbol $param): string
     {
-        if ($param->modifier === 'params') {
-            // A PHP variadic (...$args) has the element's type; C# writes the array, and no default.
-            $type = $param->type->kind === 'array' ? $param->type->describe() : $param->type->describe() . '[]';
-
-            return "params $type {$param->name}";
-        }
-
-        return ($param->modifier !== null ? $param->modifier . ' ' : '') . $param->type->describe() . ' ' . $param->name
-            . ($param->optional ? ' = ...' : '');
+        return (new Display(null))->params([$param]);
     }
 
     /** Length in UTF-16 code units, the unit of LSP offsets. */
