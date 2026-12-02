@@ -37,22 +37,26 @@ public record Person(string Name, int Age);
   (also positional and list patterns), `switch` expressions, exceptions with filters, `using` and `IDisposable`,
   `yield return`, `async`/`await` and async streams, attributes, `required` members, `lock`, `goto`, `checked`:
   see the [Language guide](#language-guide)
-- **C#'s semantics, not PHP's:** integer division, value equality of records, banker's rounding, checked casts,
-  `IndexOutOfRangeException` and `NullReferenceException`: see [Semantics that match C#](#semantics-that-match-c)
+- **C#'s semantics, not PHP's:** integer division, `int` and `long` arithmetic that wraps (or throws in `checked`),
+  an exact `decimal` (`0.1m + 0.2m == 0.3m`, 28 decimal places), value equality of records, banker's rounding,
+  checked casts, `IndexOutOfRangeException` and `NullReferenceException`: see
+  [Semantics that match C#](#semantics-that-match-c)
 - **The C# compiler's errors at compile time:** types, arguments, definite assignment, access rules, missing
   returns, with C#'s messages; exceptions are reported with `.sphp` lines: see [Errors](#errors)
 - **A .NET-style library:** `Console`, `Math`, `string`, `StringBuilder`, `DateTime`, `DateOnly`, `TimeOnly`,
   `DateTimeOffset`, `TimeSpan`, every collection of .NET (`List`, `Dictionary`, `HashSet`, sorted, linked,
   concurrent, immutable, frozen, observable, ...), LINQ (also of async sequences), `Span`, `Regex`, `File`, streams,
-  `Uri`, `BigInteger`, `Guid`, `CultureInfo`, hashes (`SHA256`, `HMACSHA256`), `Task`, `SemaphoreSlim`, channels,
+  `Uri`, `BigInteger`, `Guid`, `CultureInfo` (every culture with PHP's `intl`), hashes (`SHA256`, `HMACSHA256`), `Task`, `SemaphoreSlim`, channels,
   `HttpClient`, `JsonSerializer` (both ways), reflection, `GC`: see [Runtime library](#runtime-library)
 - **Web apps** in the style of ASP.NET Core minimal APIs: `app.MapGet("/users/{id:int}", ...)`, see [Web apps](#web-apps)
 - **Async and await** on PHP fibers, with HTTP requests running at the same time: see [Async and await](#async-and-await)
 - **PHP both ways:** SharpPHP calls PHP classes, functions and Composer packages; PHP calls SharpPHP classes;
   collections and PHP arrays are converted: see [Mixing PHP and SharpPHP](#mixing-php-and-sharpphp)
 - **Laravel:** controllers, services, models and jobs written in SharpPHP: see [Laravel](#laravel)
-- **Editors:** PhpStorm and VS Code get highlighting, completion, parameter info, errors while typing, hover
-  and go to definition: see [PhpStorm setup](#phpstorm-setup) and [VS Code setup](#vs-code-setup)
+- **Editors:** PhpStorm and VS Code get highlighting, completion, parameter info, errors while typing, hover and
+  go to definition; PhpStorm (and any other LSP client) also quick fixes (Alt+Enter: *Implement interface*,
+  *Implement abstract class*, `using`), the file's structure, find usages and rename: see
+  [PhpStorm setup](#phpstorm-setup) and [VS Code setup](#vs-code-setup)
 - **Command line:** cached builds, `sharp run`, `sharp serve`, `sharp check` for CI: see [Command line](#command-line)
 
 ## Contents
@@ -84,13 +88,15 @@ composer require armdevstack/sharp-php
 ### Upgrading
 
 ```bash
-composer require armdevstack/sharp-php:^0.12  # a newer minor version: 0.11.x → 0.12.x
-composer update armdevstack/sharp-php         # bug-fix releases: 0.12.0 → 0.12.x
+composer require armdevstack/sharp-php:^0.16  # a newer minor version: 0.15.x → 0.16.x
+composer update armdevstack/sharp-php         # bug-fix releases: 0.16.0 → 0.16.x
 ```
 
 While SharpPHP is 0.x, a plain `composer update` stays within the minor version you installed: the
-constraint Composer writes for you, e.g. `^0.11.0`, means `>=0.11.0 <0.12.0`, because `^` does not cross a 0.x
+constraint Composer writes for you, e.g. `^0.15.0`, means `>=0.15.0 <0.16.0`, because `^` does not cross a 0.x
 minor version. Require the newer version once, as above, and `composer update` follows it from then on.
+A minor version of 0.x may change what code does, to make it behave as C# does (0.15.0: `int` arithmetic wraps,
+`decimal` is exact): read its section of the [CHANGELOG](CHANGELOG.md) before upgrading.
 `composer show armdevstack/sharp-php` prints the installed version; [CHANGELOG.md](CHANGELOG.md) lists
 what changed. The build in `var/sharp` is redone automatically after an upgrade.
 
@@ -274,8 +280,9 @@ a browser shows its output as plain text.
 PhpStorm (and every other JetBrains IDE) gets highlighting, completion, parameter info, errors while typing,
 hover, go to definition, quick fixes (Implement interface), the file's structure, find usages and rename for `.sphp`
 files. Setting it up takes about two minutes and is done **once per IDE**: it
-then works in every project that requires `armdevstack/sharp-php` (parameter info needs 0.6 or newer:
-`composer show armdevstack/sharp-php` prints the version, [Upgrading](#upgrading) tells how to update).
+then works in every project that requires `armdevstack/sharp-php` (quick fixes, structure, find usages and rename
+need 0.16 or newer: `composer show armdevstack/sharp-php` prints the version, [Upgrading](#upgrading) tells how to
+update).
 Run `composer require armdevstack/sharp-php` first: both steps use files of the installed package.
 
 ### 1. Syntax highlighting
@@ -358,9 +365,10 @@ indexed: PhpStorm then completes those classes in `.php` files too. Otherwise ri
 
 ## VS Code setup
 
-VS Code gets the same features through the SharpPHP extension, which ships with the package: highlighting,
-completion, parameter info, errors while typing (also in the **Problems** panel), hover and go to definition
-(F12). It is installed once and works in every project that requires SharpPHP.
+VS Code gets highlighting, completion, parameter info, errors while typing (also in the **Problems** panel), hover
+and go to definition (F12) through the SharpPHP extension, which ships with the package. (Quick fixes, structure,
+find usages and rename are not in the extension yet; PhpStorm has them.) It is installed once and works in every
+project that requires SharpPHP.
 
 1. In a terminal, in the project folder: `vendor/bin/sharp vscode`. It installs the extension with VS Code's
    `code` command (without it: `vendor/bin/sharp vscode --package=sharpphp.vsix`, then
@@ -385,7 +393,8 @@ After upgrading SharpPHP, run `vendor/bin/sharp vscode` again to update the exte
 ### Other editors
 
 Any editor with an LSP client (Neovim, Sublime Text, Zed, Helix, ...) can run `php vendor/bin/sharp lsp`
-for `*.sphp` files, language id `sharpphp`. The TextMate grammar for highlighting is
+for `*.sphp` files, language id `sharpphp`: it gets everything PhpStorm gets (completion, parameter info,
+diagnostics, hover, definition, code actions, document symbols, references, highlights, rename). The TextMate grammar for highlighting is
 `editors/sharpphp/syntaxes/sharpphp.tmLanguage.json`.
 
 ## Configuration

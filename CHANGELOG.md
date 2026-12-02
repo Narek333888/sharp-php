@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.16.1
+
+Documentation only: the README's features list names the editor's quick fixes, structure, find usages and rename,
+the exact `decimal`, wrapping integers and cultures, and says that VS Code's extension does not have the new editor
+features of 0.16.0 yet (they are PhpStorm's and other LSP clients'); *Upgrading* shows 0.16 and says that a 0.x minor version may
+change what code does; the package's description on Packagist says what it is. No code changes.
+
 ## 0.16.0
 
-**The editor** (PhpStorm with LSP4IJ, VS Code, any LSP client) does more of what C# editors do:
+**The editor** (PhpStorm with LSP4IJ, and any other LSP client; not yet VS Code's extension) does more of what C#
+editors do:
 
 - **Quick fixes with Alt+Enter** (⌥⏎) on a class that leaves members out: *Implement interface 'IShape'*,
   *Implement abstract class 'Base'*, *Implement all missing members*. They write methods that throw

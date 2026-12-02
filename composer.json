@@ -1,6 +1,6 @@
 {
     "name": "armdevstack/sharp-php",
-    "description": "SharpPHP: a C#-like language that compiles to modern PHP.",
+    "description": "SharpPHP: write C# that compiles to PHP 8.4+, with .NET's library, LINQ, async/await, Laravel and an editor language server.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -11,7 +11,10 @@
         "dotnet",
         "linq",
         "laravel",
-        "language-server"
+        "language-server",
+        "lsp",
+        "phpstorm",
+        "async"
     ],
     "homepage": "https://github.com/Narek333888/sharp-php",
     "authors": [
