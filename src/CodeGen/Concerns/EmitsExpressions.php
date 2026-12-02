@@ -1165,6 +1165,11 @@ trait EmitsExpressions
             && ($zero = $this->decimalConstant($at->right, false)) !== null && \SharpPhp\Runtime\System\Decimal::sign($zero) === 0 && $this->decimalConstant($at->left, false) !== null) {
             throw $this->error('SP0020', 'Division by constant zero', $at);
         }
+        // 19.99m * 3 + 0.5m: a constant, as in C#.
+        if ($at instanceof BinaryExpr && ($l->type->isDecimal() || $r->type->isDecimal()) && !$l->type->nullable && !$r->type->nullable
+            && in_array($op, ['+', '-', '*', '/', '%'], true) && ($constant = $this->decimalConstant($at)) !== null) {
+            return Emitted::value($this->classRef(Type::DECIMAL_CLASS) . '::lit(' . self::phpString($constant->invariantText()) . ')', Type::decimal());
+        }
         $defined = $this->operatorMethod($op, $l, $r, $at);
         if ($defined !== null) {
             return $defined;

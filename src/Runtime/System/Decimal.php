@@ -21,6 +21,9 @@ final class Decimal implements \JsonSerializable, \Stringable
 {
     private const string MAX = '79228162514264337593543950335';
 
+    private const array POWERS = [1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000, 10000000000, 100000000000, 1000000000000,
+        10000000000000, 100000000000000, 1000000000000000, 10000000000000000, 100000000000000000];
+
     /** @var array<string, self> */
     private static array $literals = [];
 
@@ -32,16 +35,38 @@ final class Decimal implements \JsonSerializable, \Stringable
     /** The number of decimal places: 2 of 12.50. */
     public readonly int $Scale;
 
-    /** (int), (double: 15 significant digits, as in .NET), or the text of a number: new decimal(12.5). */
-    public function __construct(int|float|string $value = 0)
+    /**
+     * new Decimal(5), new Decimal(12.5) (a double: 15 significant digits, as in .NET), new Decimal('12.50').
+     *
+     * @param int|null $scale for the class itself
+     * @param bool $negative for the class itself
+     * @sharp-overload fn(int $value)
+     * @sharp-overload fn(float $value)
+     */
+    public function __construct(int|float|string $value = 0, ?int $scale = null, bool $negative = false)
     {
+        if ($scale !== null) {
+            // (Of the class itself: the digits as they are.)
+            $this->digits = (string) $value;
+            $this->Scale = $scale;
+            $this->negative = $negative;
+
+            return;
+        }
+        if (is_int($value)) {
+            $this->digits = ltrim((string) $value, '-');
+            $this->Scale = 0;
+            $this->negative = $value < 0;
+
+            return;
+        }
         if (is_float($value)) {
             if (!is_finite($value) || abs($value) > 7.9228162514264337E+28) {
                 throw new OverflowException('Value was either too large or too small for a Decimal.');
             }
             $value = self::plain(sprintf('%.15G', $value));
         }
-        $text = (string) $value;
+        $text = $value;
         if (preg_match('/^([+-]?)(\d*)(?:\.(\d*))?$/', $text, $m) !== 1 || $m[2] . ($m[3] ?? '') === '') {
             throw new FormatException("The input string '$text' was not in a correct format.");
         }
@@ -366,12 +391,23 @@ final class Decimal implements \JsonSerializable, \Stringable
      */
     public static function opAddition(self|int $a, self|int $b): self
     {
-        [$a, $b] = [self::of($a), self::of($b)];
-        $scale = max($a->Scale, $b->Scale);
-        $x = self::signed($a, $scale);
-        $y = self::signed($b, $scale);
+        if (is_int($a)) {
+            $a = new self($a);
+        }
+        if (is_int($b)) {
+            $b = new self($b);
+        }
+        $scale = $a->Scale > $b->Scale ? $a->Scale : $b->Scale;
+        // Numbers that PHP's own integers hold: most of them.
+        if (strlen($a->digits) + $scale - $a->Scale <= 17 && strlen($b->digits) + $scale - $b->Scale <= 17) {
+            $x = (int) $a->digits * self::POWERS[$scale - $a->Scale];
+            $y = (int) $b->digits * self::POWERS[$scale - $b->Scale];
+            $sum = ($a->negative ? -$x : $x) + ($b->negative ? -$y : $y);
 
-        return self::make(self::addSigned($x, $y), $scale);
+            return new self((string) abs($sum), $scale, $sum < 0);
+        }
+
+        return self::make(self::addSigned(self::signed($a, $scale), self::signed($b, $scale)), $scale);
     }
 
     /**
@@ -393,12 +429,21 @@ final class Decimal implements \JsonSerializable, \Stringable
      */
     public static function opMultiply(self|int $a, self|int $b): self
     {
-        [$a, $b] = [self::of($a), self::of($b)];
+        if (is_int($a)) {
+            $a = new self($a);
+        }
+        if (is_int($b)) {
+            $b = new self($b);
+        }
         if ($a->digits === '0' || $b->digits === '0') {
             // As .NET: a zero keeps the decimals of two small operands (of 32 bits), and has none otherwise.
             $small = strlen($a->digits) <= 10 && strlen($b->digits) <= 10 && (int) $a->digits <= 0xFFFFFFFF && (int) $b->digits <= 0xFFFFFFFF;
 
             return $small && $a->Scale + $b->Scale <= 47 ? self::make('0', $a->Scale + $b->Scale) : self::lit('0');
+        }
+
+        if (strlen($a->digits) + strlen($b->digits) <= 18 && $a->Scale + $b->Scale <= 28) {
+            return new self((string) ((int) $a->digits * (int) $b->digits), $a->Scale + $b->Scale, $a->negative !== $b->negative);
         }
 
         return self::make(($a->negative !== $b->negative ? '-' : '') . self::imul($a->digits, $b->digits), $a->Scale + $b->Scale);
@@ -416,35 +461,54 @@ final class Decimal implements \JsonSerializable, \Stringable
         if ($b->digits === '0') {
             throw new DivideByZeroException();
         }
-        // The scale that the operands ask for, and more decimals while the division is not exact.
-        $scale = $preferred = max($a->Scale - $b->Scale, 0);
-        $numerator = self::imul($a->digits, self::power($scale + $b->Scale - $a->Scale));
-        [$quotient, $rest] = self::idivmod($numerator, $b->digits);
-        while ($rest !== '0' && $scale < 28 && self::icmp(self::imul($quotient, '10'), self::MAX) < 0) {
-            [$digit, $rest] = self::idivmod(self::imul($rest, '10'), $b->digits);
-            $next = self::iadd(self::imul($quotient, '10'), $digit);
-            if (self::icmp($next, self::MAX) > 0) {
-                $rest = '1'; // not exact: the digit that does not fit is left out below
+        if ($a->digits === '0') {
+            return new self('0', max($a->Scale - $b->Scale, 0), false);
+        }
+        // As .NET: as many digits as a decimal holds (96 bits, 28 decimals), rounded half to even; without the zeros
+        // at the end that the scales of the operands do not ask for (6.00m / 2 is 3.00, 1m / 8 is 0.125).
+        $preferred = max($a->Scale - $b->Scale, 0);
+        $shift = $b->Scale - $a->Scale;
+        $power = min(28 + $shift, 30 - strlen($a->digits) + strlen($b->digits));
+        for (;; $power--) {
+            if ($power < 0 || $power - $shift < 0) {
+                throw new OverflowException('Value was either too large or too small for a Decimal.');
+            }
+            if (strlen($a->digits) <= 18 && strlen($b->digits) <= 9) {
+                // Long division by PHP's own integers, 9 digits at a time.
+                $divisor = (int) $b->digits;
+                $number = (int) $a->digits;
+                $quotient = (string) intdiv($number, $divisor);
+                $left = $number % $divisor;
+                for ($more = $power; $more > 0; $more -= $step) {
+                    $step = $more < 9 ? $more : 9;
+                    $left *= self::POWERS[$step];
+                    $quotient .= str_pad((string) intdiv($left, $divisor), $step, '0', STR_PAD_LEFT);
+                    $left %= $divisor;
+                }
+                $quotient = ltrim($quotient, '0');
+                [$quotient, $rest] = [$quotient === '' ? '0' : $quotient, (string) $left];
+            } else {
+                [$quotient, $rest] = self::idivmod($power === 0 ? $a->digits : $a->digits . str_repeat('0', $power), $b->digits);
+            }
+            if (strlen($quotient) < 29 || self::icmp($quotient, self::MAX) <= 0) {
                 break;
             }
-            $quotient = $next;
-            $scale++;
         }
+        $scale = $power - $shift;
         if ($rest !== '0') {
-            // Half to even, by twice the rest against the divisor.
             $half = self::icmp(self::imul($rest, '2'), $b->digits);
-            if ($half > 0 || ($half === 0 && (int) substr($quotient, -1) % 2 === 1)) {
+            if ($half > 0 || ($half === 0 && (int) $quotient[-1] % 2 === 1)) {
                 $up = self::iadd($quotient, '1');
-                $quotient = self::icmp($up, self::MAX) <= 0 ? $up : $quotient;
+                $quotient = strlen($up) < 29 || self::icmp($up, self::MAX) <= 0 ? $up : $quotient;
             }
-            // (.NET leaves no zeros that the rounding made at the end.)
-            while ($scale > $preferred && str_ends_with($quotient, '0')) {
-                $quotient = substr($quotient, 0, -1);
-                $scale--;
-            }
+        }
+        if ($scale > $preferred && $quotient[-1] === '0') {
+            $zeros = min(strlen($quotient) - strlen(rtrim($quotient, '0')), $scale - $preferred);
+            $quotient = substr($quotient, 0, -$zeros);
+            $scale -= $zeros;
         }
 
-        return self::make(($a->negative !== $b->negative ? '-' : '') . $quotient, $scale);
+        return new self($quotient === '' ? '0' : $quotient, $scale, $a->negative !== $b->negative && $quotient !== '0');
     }
 
     /**
@@ -487,12 +551,24 @@ final class Decimal implements \JsonSerializable, \Stringable
      */
     public static function compare(self|int $d1, self|int $d2): int
     {
-        [$a, $b] = [self::of($d1), self::of($d2)];
+        $a = is_int($d1) ? new self($d1) : $d1;
+        $b = is_int($d2) ? new self($d2) : $d2;
         if ($a->negative !== $b->negative) {
             return $a->negative ? -1 : 1;
         }
-        $scale = max($a->Scale, $b->Scale);
-        $order = self::icmp(self::imul($a->digits, self::power($scale - $a->Scale)), self::imul($b->digits, self::power($scale - $b->Scale)));
+        [$x, $y] = [$a->digits, $b->digits];
+        if ($a->Scale === $b->Scale) {
+            $order = strlen($x) <=> strlen($y) ?: strcmp($x, $y) <=> 0;
+        } elseif ($x === '0' || $y === '0') {
+            $order = ($x !== '0') <=> ($y !== '0');
+        } else {
+            // By where the first digits are, then digit by digit.
+            $order = strlen($x) - $a->Scale <=> strlen($y) - $b->Scale;
+            if ($order === 0) {
+                $length = max(strlen($x), strlen($y));
+                $order = strcmp(str_pad($x, $length, '0'), str_pad($y, $length, '0')) <=> 0;
+            }
+        }
 
         return $a->negative ? -$order : $order;
     }
@@ -701,6 +777,34 @@ final class Decimal implements \JsonSerializable, \Stringable
         return Op::hashCode(($this->negative ? '-' : '') . $int . '.' . rtrim($fraction, '0'));
     }
 
+    /**
+     * Numbers that order as the decimals do, for PHP to sort them by; null when PHP's integers do not hold them all.
+     *
+     * @internal
+     * @param array<int, mixed> $values
+     * @return array<int, int>|null
+     */
+    public static function sortKeys(array $values): ?array
+    {
+        $scale = 0;
+        foreach ($values as $value) {
+            if (!$value instanceof self) {
+                return null;
+            }
+            $scale = $value->Scale > $scale ? $value->Scale : $scale;
+        }
+        $keys = [];
+        foreach ($values as $i => $value) {
+            if (strlen($value->digits) + $scale - $value->Scale > 18) {
+                return null;
+            }
+            $key = (int) $value->digits * self::POWERS[$scale - $value->Scale];
+            $keys[$i] = $value->negative ? -$key : $key;
+        }
+
+        return $keys;
+    }
+
     // ---- internals --------------------------------------------------------------
 
     private static function of(self|int $value): self
@@ -711,10 +815,17 @@ final class Decimal implements \JsonSerializable, \Stringable
     /** A decimal of signed digits and a scale, cut to what a decimal holds. */
     private static function make(string $signed, int $scale): self
     {
-        $negative = str_starts_with($signed, '-');
-        [$digits, $scale] = self::fit(ltrim(ltrim($signed, '-'), '0') ?: '0', $scale);
+        $negative = $signed[0] === '-';
+        $digits = $negative ? substr($signed, 1) : $signed;
+        if ($digits[0] === '0' && $digits !== '0') {
+            $digits = ltrim($digits, '0');
+            $digits = $digits === '' ? '0' : $digits;
+        }
+        if ($scale > 28 || strlen($digits) > 28) {
+            [$digits, $scale] = self::fit($digits, $scale);
+        }
 
-        return new self(($negative ? '-' : '') . self::shift($digits, -$scale)[0] . ($scale > 0 ? '.' . self::shift($digits, -$scale)[1] : ''));
+        return new self($digits, $scale, $negative && $digits !== '0');
     }
 
     /**

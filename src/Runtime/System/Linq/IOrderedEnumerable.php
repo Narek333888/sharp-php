@@ -99,6 +99,10 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
         $keys = [];
         foreach ($this->keys as $k => [$selector, $direction, $comparer]) {
             $column = $selector === null ? $items : array_map($selector, $items);
+            // (Decimals: by numbers that order as they do.)
+            if ($comparer === null && $column !== [] && reset($column) instanceof \SharpPhp\Runtime\System\Decimal) {
+                $column = \SharpPhp\Runtime\System\Decimal::sortKeys($column) ?? $column;
+            }
             $columns[$k] = $column;
             $directions[$k] = $direction;
             $compare[$k] = Ordering::by($comparer);

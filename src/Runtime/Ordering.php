@@ -65,6 +65,12 @@ final class Ordering
 
             return $items;
         }
+        // Decimals: by numbers that PHP sorts itself.
+        if ($comparer === null && $items[0] instanceof System\Decimal && ($numbers = System\Decimal::sortKeys($items)) !== null) {
+            asort($numbers, SORT_NUMERIC);
+
+            return array_map(static fn (int $i): mixed => $items[$i], array_keys($numbers));
+        }
         // Strings in the default order: by ICU's sort keys, which PHP sorts itself, when no two are equal.
         if ($comparer === null && is_string($items[0]) && array_filter($items, static fn (mixed $x): bool => !is_string($x)) === []) {
             $keys = Op::sortKeys($items);

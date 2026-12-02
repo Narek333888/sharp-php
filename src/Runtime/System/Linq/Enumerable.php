@@ -418,8 +418,12 @@ final class Enumerable
         $sum = 0;
         foreach (self::elements($source) as $item) {
             $value = $selector === null ? $item : $selector($item);
-            if ($value instanceof Decimal || $sum instanceof Decimal) {
-                $sum = Decimal::opAddition(Decimal::from($sum) ?? 0, Decimal::from($value) ?? 0); // decimals, exactly
+            if ($sum instanceof Decimal) {
+                $sum = $value instanceof Decimal ? Decimal::opAddition($sum, $value) : Decimal::opAddition($sum, Decimal::from($value) ?? 0);
+                continue;
+            }
+            if ($value instanceof Decimal) {
+                $sum = Decimal::opAddition(Decimal::from($sum) ?? 0, $value); // decimals, exactly
                 continue;
             }
             $sum += self::number($value); // a null counts 0, as .NET skips it
