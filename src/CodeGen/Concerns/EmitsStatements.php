@@ -51,6 +51,9 @@ use SharpPhp\Syntax\WhileStmt;
 use SharpPhp\Syntax\YieldStmt;
 
 /**
+ * Statements: blocks, local declarations and local functions, if, the loops, switch, try, using, lock, goto, yield,
+ * return and throw, with the rules on reachability and definite assignment that C# checks in them.
+ *
  * @internal part of {@see \SharpPhp\CodeGen\Emitter}
  */
 trait EmitsStatements
