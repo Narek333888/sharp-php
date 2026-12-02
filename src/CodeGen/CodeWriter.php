@@ -71,9 +71,11 @@ final class CodeWriter
         $this->indent--;
     }
 
+    /** An empty line, unless one is there, or the line before opens a block (PSR-12). */
     public function blank(): void
     {
-        if ($this->lines !== [] && $this->lines[array_key_last($this->lines)][0] !== '') {
+        $last = $this->lines === [] ? '' : $this->lines[array_key_last($this->lines)][0];
+        if ($last !== '' && trim($last) !== '{') {
             $this->lines[] = ['', $this->sourceLine];
         }
     }

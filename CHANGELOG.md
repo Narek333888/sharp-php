@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.14.0
+
+Most of C# that SharpPHP left out now compiles, and the runtime library has most of .NET's base library. 616 programs
+and 93 compile errors checked against .NET 10 are new in `tests/Fixtures`.
+
+**Breaking: arrays are objects, as in C#.** `int[]` was a PHP array, copied on assignment and when passed. It is a
+reference now: a method that changes an element changes the caller's array, `var b = a;` is the same array, and
+`object[] o = new string[1]; o[0] = 5;` is an `ArrayTypeMismatchException`. Arrays of several dimensions (`int[,]`)
+are new. PHP code still gets and gives PHP arrays (arguments, results, Laravel's `$fillable`); the generated PHP
+reads elements as `$a->items[$i]`.
+
+**Breaking: code that C# rejects** and that compiled before:
+
+- Operators of a type parameter without a constraint that gives them (`T Add<T>(T a, T b) => a + b;`, SP0019); use
+  `where T : INumber<T>`
+- An attribute that is neither .NET's nor a class of the program or of PHP (SP0246): `[HttpGet]` did nothing
+- `a[i + 1..]` (SP0019): a range binds tighter than `+`, as in C#; write `a[(i + 1)..]`
+- A nullable value used as its value without `.Value` or a cast; `(int)null` (SP0037)
+- `HttpClient.BaseAddress = "https://..."`: it is a `Uri`, as in .NET (`new Uri("https://...")`)
+- `required` members left out of an object initializer (SP9035)
+
+**Different results, now as .NET's:**
+
+- `JsonSerializer.Serialize` leaves out public fields (`[JsonInclude]` puts one in), as System.Text.Json does
+- `Math.Round(2.345, 2)` is 2.35: a double is multiplied by 10^digits and rounded, as in .NET (a decimal rounds its
+  decimal digits)
+- A type of the program in the global namespace wins over one of an imported namespace of the same name
+- `EventHandler<T>` is `(object sender, T e) => void` (it was taken for a `Func<T>`)
+- `System.IO` and `System.Threading` are imported implicitly, as in .NET; a type of the program or of a namespace it
+  imports wins over theirs (Laravel's `File`)
+
+**The language:**
+
+- Method and constructor overloading; operators, conversion operators and indexers of your own types
+- Nested and partial types; record structs; primary constructors; `field`; `required`; `init`
+- Tuples, deconstruction, positional and list patterns
+- `IEnumerable<T>` and `IEnumerator<T>` of your own classes, explicit interface members, default and static abstract
+  interface members; generic math (`INumber<T>` and the other interfaces of `System.Numerics`)
+- `new T()`, `typeof(T)`, `is T` and `T.Member` of type parameters; generic local functions
+- Local functions that use the variables around them; two local functions of one name in different methods
+- LINQ query syntax; async streams (`IAsyncEnumerable<T>`, `await foreach`, `await using`, `ValueTask`); LINQ of
+  async sequences
+- `Index` and `Range` values (`^1`, `1..^1`) on arrays, strings, lists, spans and classes with `Length` and `Slice`
+- `[Flags]` enums, also the runtime library's (`RegexOptions.IgnoreCase | RegexOptions.Multiline`); `enum.ToString("D")`
+- Attributes, which become PHP attributes (Laravel's `[ObservedBy]`, `[Config]`), reflection of them; `[Obsolete]`
+- Raw strings, `>>>`, `checked`/`unchecked`, `goto`, `ref` locals and returns, `sizeof`, discards (`_ = Work();`),
+  anonymous methods, `with` of anonymous types, `stackalloc`, event accessors, `using static`, `global using`,
+  type aliases, `params` collections, defaults of lambda parameters, named arguments of `params` parameters
+- XML documentation comments: hover, parameter info with each overload and the parameter's text, `///` completion,
+  PHPDoc in the generated PHP
+
+**The runtime library:** every collection of .NET (sorted, linked, priority, ordered, concurrent, observable,
+immutable, frozen and non-generic ones, comparers) and all of LINQ; `Span`, `ReadOnlySpan`, `ArraySegment`;
+`DateOnly`, `TimeOnly`, `DateTimeOffset`; `Uri`, `UriBuilder`, `BigInteger`, `Version`, `Lazy`, `Tuple`, `HashCode`,
+`BitConverter`, `Buffer`, `BitOperations`; `CultureInfo`, `NumberFormatInfo`, `NumberStyles` (the invariant culture and
+en-US); `JsonSerializer.Deserialize` and the JSON attributes; reflection (`GetProperties`, `GetMethod().Invoke`,
+`Activator`); hashes, HMAC, `RandomNumberGenerator`, PBKDF2; `Stream`, `MemoryStream`, `FileStream`; `SemaphoreSlim`,
+`TaskCompletionSource`, channels, `PeriodicTimer`; `ExpandoObject`, `FormattableString`; more members of `Math`,
+`Random`, `Environment`, `char`, `Convert` (base64, hexadecimal, bases), the number types and `Exception`.
+
 ## 0.13.0
 
 **Breaking: the generated PHP follows PSR-1, PSR-4 and PSR-12.** Methods are camelCase (`GetTotal()` compiles to

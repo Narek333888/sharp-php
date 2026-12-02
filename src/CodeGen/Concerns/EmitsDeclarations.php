@@ -913,33 +913,37 @@ trait EmitsDeclarations
     /** @param list<array{member: MemberSymbol, get: ?MemberSymbol, set: ?MemberSymbol}> $indexers */
     private function emitArrayAccess(array $indexers): void
     {
-        $call = function (string $accessor, string $arguments) use ($indexers): string {
+        /** @return list<string> the lines of "$before<the indexer's call>$after;" */
+        $call = function (string $accessor, string $arguments, string $before, string $after) use ($indexers): array {
             $usable = array_values(array_filter($indexers, static fn (array $i): bool => $i[$accessor] !== null));
             if ($usable === []) {
-                return 'throw new ' . $this->runtime('System\\NotSupportedException') . '()';
+                return ['throw new ' . $this->runtime('System\\NotSupportedException') . '();'];
             }
             $calls = array_map(static fn (array $i): string => '$this->' . $i[$accessor]?->emittedName() . "($arguments)", $usable);
             if (count($calls) === 1) {
-                return $calls[0];
+                return ["$before{$calls[0]}$after;"];
             }
             $specs = array_map(static fn (array $i): string => '[' . self::phpString($i['member']->params[0]->type->runtimeSpec()) . ']', $usable);
 
-            return 'match (' . $this->runtime('Op') . '::overload([$offset], [' . implode(', ', $specs) . '])) { '
-                . implode(', ', array_map(static fn (string $c, int $n): string => "$n => $c", $calls, array_keys($calls))) . ' }';
+            return [
+                $before . 'match (' . $this->runtime('Op') . '::overload([$offset], [' . implode(', ', $specs) . '])) {',
+                ...array_map(static fn (string $c, int $n): string => "    $n => $c,", $calls, array_keys($calls)),
+                "}$after;",
+            ];
         };
-        $get = $call('get', '$offset');
-        $set = $call('set', '$offset, $value');
+        $exists = $call('get', '$offset', '$value = ', '');
+        $indent = static fn (array $lines): array => array_map(static fn (string $line): string => '    ' . $line, $lines);
         foreach ([
-            ['offsetExists(mixed $offset): bool', ['try {', '    return ' . (str_starts_with($get, 'throw') ? 'false' : "($get) !== null") . ';', '} catch (\\Throwable) {', '    return false;', '}']],
-            ['offsetGet(mixed $offset): mixed', [(str_starts_with($get, 'throw') ? '' : 'return ') . $get . ';']],
-            ['offsetSet(mixed $offset, mixed $value): void', [$set . ';']],
+            ['offsetExists(mixed $offset): bool', str_starts_with($exists[0], 'throw') ? ['return false;'] : ['try {', ...$indent($exists), '', '    return $value !== null;', '} catch (\\Throwable) {', '    return false;', '}']],
+            ['offsetGet(mixed $offset): mixed', $call('get', '$offset', 'return ', '')],
+            ['offsetSet(mixed $offset, mixed $value): void', $call('set', '$offset, $value', '', '')],
             ['offsetUnset(mixed $offset): void', ['throw new ' . $this->runtime('System\\NotSupportedException') . '();']],
         ] as [$signature, $body]) {
             $this->w->blank();
             $this->w->line("public function $signature");
             $this->w->line('{');
             foreach ($body as $line) {
-                $this->w->line('    ' . $line);
+                $this->w->line($line === '' ? '' : '    ' . $line);
             }
             $this->w->line('}');
         }
