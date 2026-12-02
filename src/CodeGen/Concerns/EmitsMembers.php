@@ -1898,6 +1898,10 @@ trait EmitsMembers
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
                     $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
                 } elseif ($expected !== null) {
+                    // A delegate's type arguments come from a lambda or a method, not from a number: C#'s CS0411.
+                    if ($declared?->kind === 'closure' && $this->mentions($declared, $infer) && !$value->type->isUnknown() && !in_array($value->type->kind, ['closure', 'null', 'typeparam'], true)) {
+                        throw $this->error('SP0411', 'The type arguments for the method cannot be inferred from the usage. Try specifying the type arguments explicitly.', $arg->value);
+                    }
                     if ($infer !== [] && $declared !== null && $declared->args !== [] && $declared->kind !== 'closure') {
                         // IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says.
                         $known = $subst;
