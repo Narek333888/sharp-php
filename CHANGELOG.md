@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.15.0
+
+The three things that still made SharpPHP compute differently from C#: integer overflow, `decimal` and cultures.
+Each was checked against .NET 10 (the decimal arithmetic on 56,000 random operations, to the last digit).
+
+**Breaking: `int` and `long` arithmetic wraps, as in C#.** `int.MaxValue + 1` was `2147483648` and is
+`int.MinValue` now; a `long` that overflows wraps at 64 bits (it became a double); `1 << 33` is `2` (the shift count
+is masked, as in C#). `checked` still throws `OverflowException`. A constant expression that overflows is a compile
+error (SP0220), as CS0220 in C#: `const int x = int.MaxValue + 1;`. The cost: arithmetic that builds up `int` or
+`long` values in a tight loop is about 1.4 to 2.5 times slower than in 0.14 (counted `for` loops and array indexes
+are not wrapped and cost nothing).
+
+**Breaking: `decimal` is exact.** It was a PHP float. It is now `System.Decimal` of the runtime library, as .NET's:
+a 96-bit integer and a scale of 0 to 28 decimal places, with .NET's rules for the scale of every result.
+
+- `0.1m + 0.2m == 0.3m` is true; `1.50m` prints `1.50`, `10m / 3` is `3.3333333333333333333333333333`,
+  `decimal.MaxValue` is `79228162514264337593543950335` and `OverflowException` beyond it
+- Formats (`N2`, `C`, `0.00`, ...), `Math.Round` and `decimal.Round` (with every `MidpointRounding`), `Floor`,
+  `Ceiling`, `Truncate`, `Abs`, `Max`, `Min`, `Clamp`, `Sum` and `Average` of decimals, `Parse`, `TryParse`,
+  `Convert.ToDecimal`, casts from and to every number, `const decimal`, default parameter values, patterns
+  (`case 1.5m:`, `> 2`), `INumber<decimal>`
+- JSON writes every digit (`19.90`) and reads every digit of the text
+- PHP code gets a `SharpPhp\Runtime\System\Decimal` object instead of a float (`(string) $d` is `"12.50"`,
+  `Decimal::toDouble($d)` a float), and may pass an int, a float or a numeric string where the program takes a
+  decimal
+- It is slower than a float: adding 200,000 decimals takes about 90 ms on PHP 8.4. `ext-bcmath` is used for large
+  numbers when it is there; it is not required
+
+**Cultures other than the invariant culture and en-US**, with PHP's `intl` extension (suggested, not required):
+`new CultureInfo("de-DE")`, `ru-RU`, `ja-JP` and every other culture that ICU knows, as .NET on macOS and Linux reads
+them from ICU: number, currency, percent and date formats, month and day names (also the genitive month of
+`d MMMM` in Russian), `Parse` and `TryParse` of numbers and dates in the culture, `NativeName`, `CompareInfo`,
+`StringComparer.Create(culture, ignoreCase)`. Without `intl` such a culture is a `CultureNotFoundException`, as before.
+A name that ICU does not know (`"xx-unknown"`) is a culture with the invariant culture's data, as in .NET.
+
+**Different results, now as .NET's:**
+
+- With `intl`, strings sort in ICU's order, as .NET's default comparison does: `"_"` before `"1"`, `"ä"` next to
+  `"a"` (`Sort()`, `OrderBy`, `string.Compare`, `CompareTo`, `SortedSet<string>`). Without `intl` they sort as
+  before
+- `x.ToString(CultureInfo.InvariantCulture)` and the other calls with a culture argument use that culture also when
+  `CurrentCulture` is set to another one (the invariant culture was skipped as the same as en-US)
+- `TimeSpan`'s `g` format writes the culture's decimal separator
+
 ## 0.14.0
 
 Most of C# that SharpPHP left out now compiles, and the runtime library has most of .NET's base library. 616 programs

@@ -484,3 +484,18 @@ gmath-g-bad	SP0311	Console.WriteLine(Sum("a", "b")); static T Sum<T>(T a, T b) w
 gmath-g-bad2	SP0019	Console.WriteLine(Sum(1, 2)); static T Sum<T>(T a, T b) => a + b;	
 gmath-r-explicit-bad	SP8866	Console.WriteLine();	record P(int N) { public string N { get; } = ""; }
 wave2-w-checked	SP0221	int m = int.MaxValue; try { checked { m++; } } catch (OverflowException) { Console.WriteLine("ovf"); } Console.WriteLine(unchecked(m + 1)); byte b = 250; b += 10; Console.WriteLine(b); Console.WriteLine((byte)300u + (sbyte)200 + (short)70000);	
+ovf-o-long	SP0220	long a = long.MaxValue; a++; Console.WriteLine(a); long b = long.MaxValue; Console.WriteLine(b + 1); Console.WriteLine(b * 2); long mn = long.MinValue; Console.WriteLine(mn - 1); b += 5; Console.WriteLine(b); Console.WriteLine(3000000000L * 4000000000L);	
+ovf-o-const	SP0220	int a = int.MaxValue + 1;	
+ovf-o-const2	SP0220	const int K = 2000000000; int b = K * 2;	
+ovf-o-const3	SP0220	Console.WriteLine(int.MinValue - 1);	
+ovf-o-const4	SP0220	long x = long.MaxValue + 1;	
+ovf-o-const5	SP0220	uint u = uint.MaxValue + 1u;	
+dec2-e-flow	SP0121	decimal total = 0; for (decimal x = 0; x < 1; x += 0.1m) total += x; decimal i = 3; while (i > 0) i -= 0.5m; var t = (1.5m, "a"); var (q, r) = t; decimal? nn = null; nn ??= 4.5m; nn += 1; decimal? none = null; Console.WriteLine(total + " " + i + " " + t.Item1 + q + r + " " + nn + " " + (none + 1 == null) + " " + (none > 1) + " " + (none == null) + " " + (nn == 5.5m) + " " + (nn.Value * 2) + " " + (none ?? -1) + " " + (nn ?? 0) + " " + nn.GetValueOrDefault(1) + " " + none.GetValueOrDefault(1) + " " + Tax(100) + " " + Tax(amount: 19.99m, rate: 0.07m) + " " + Opt() + " " + O.F(1.5m) + O.F(2) + O.F(2.0) + " " + Sum(1, 2.5m, 3)); object o = 2.5m; switch (o) { case decimal m when m > 2: Console.WriteLine("dec " + m); break; case double: Console.WriteLine("dbl"); break; } Console.WriteLine(o switch { 2.5m => "exact", decimal => "other", _ => "none" }); static decimal Tax(decimal amount, decimal rate = 0.2m) => Math.Round(amount * rate, 2); static decimal Opt(decimal x = 1.50m, decimal y = default, decimal? z = null) => x + y + (z ?? 0); static decimal Sum(params decimal[] xs) => xs.Sum();	static class O { public static string F(decimal x) => "m"; public static string F(double x) => "d"; }
+dec2-e-bad1	SP0664	decimal d = 1.5;	
+dec2-e-bad2	SP0266	decimal d = 1.5m; double x = d;	
+dec2-e-bad3	SP0019	decimal d = 1.5m; var y = d + 1.5;	
+dec2-e-bad4	SP0266	decimal d = 1.5m; int i = d;	
+dec2-e-bad5	SP0266	double x = 2; decimal d = x;	
+dec2-e-bad6	SP0019	decimal d = 1.5m; float f = 1f; var b = d > f;	
+dec2-e-bad7	SP0020	const decimal C = 1m / 0m;	
+culture-c-title	SP0117	Console.WriteLine(System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase("war AND peace") + new System.Globalization.CultureInfo("en-US").Name + "x".ToUpper(System.Globalization.CultureInfo.InvariantCulture) + System.Globalization.CultureInfo.GetSystem.Globalization.CultureInfo("en-US").TwoLetterISOLanguageName);	

@@ -15,6 +15,7 @@ use SharpPhp\Paths;
  *   expected_stderr.txt   (optional) expected stderr; {src} is replaced by the source directory
  *   args.txt              (optional) program arguments
  *   exit_code.txt         (optional) expected exit code, default 0
+ *   requires.txt          (optional) PHP extensions the program needs (intl); skipped without them
  */
 final class FixtureTest extends TestCase
 {
@@ -29,6 +30,12 @@ final class FixtureTest extends TestCase
     #[DataProvider('fixtures')]
     public function testFixture(string $fixture): void
     {
+        $requires = is_file("$fixture/requires.txt") ? preg_split('/\s+/', trim((string) file_get_contents("$fixture/requires.txt"))) : [];
+        foreach ($requires ?: [] as $extension) {
+            if ($extension !== '' && !extension_loaded($extension)) {
+                self::markTestSkipped("Needs ext-$extension");
+            }
+        }
         $files = [];
         $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$fixture/src", \FilesystemIterator::SKIP_DOTS));
         foreach ($iterator as $file) {

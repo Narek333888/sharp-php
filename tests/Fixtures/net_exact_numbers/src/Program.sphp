@@ -1,0 +1,506 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // ovf-o-add
+        public static void Run()
+        {
+int a = int.MaxValue; a++; Console.WriteLine(a); int b = int.MaxValue; Console.WriteLine(b + 1); Console.WriteLine(b * 2); int mn = int.MinValue; Console.WriteLine(mn - 1); b += 5; Console.WriteLine(b); int c = int.MinValue; c--; Console.WriteLine(c); c -= 1; Console.WriteLine(c); c *= 3; Console.WriteLine(c);
+        }
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // ovf-o-shift
+        public static void Run()
+        {
+int one = 1; Console.WriteLine(one << 40); Console.WriteLine(1 << 31); Console.WriteLine(one << 32); Console.WriteLine(-16 >> 34); long l = 1; Console.WriteLine(l << 40); Console.WriteLine(l << 64); uint u = 1; Console.WriteLine(u << 31); Console.WriteLine(u << 32); int x = 0x7FFFFFFF; Console.WriteLine(x << 1); x <<= 4; Console.WriteLine(x);
+        }
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // ovf-o-uint
+        public static void Run()
+        {
+uint u = uint.MaxValue; u++; Console.WriteLine(u); uint v = 0; v--; Console.WriteLine(v); uint um = uint.MaxValue; Console.WriteLine(um + 1u == 0); uint w = 4000000000; Console.WriteLine(w + w); Console.WriteLine(w * 2);
+        }
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // ovf-o-hash
+        public static void Run()
+        {
+int h = 17; foreach (var c in "hello world, this is a long text") h = h * 31 + c; Console.WriteLine(h); int f = 1; for (int i = 1; i <= 20; i++) f *= i; Console.WriteLine(f);
+        }
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // ovf-o-const-ok
+        public static void Run()
+        {
+Console.WriteLine(unchecked(int.MaxValue + 1)); Console.WriteLine(int.MaxValue - 1 + 1); long l = int.MaxValue + 1L; Console.WriteLine(l);
+        }
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // ovf-o-mixed
+        public static void Run()
+        {
+int a = 2000000000; long b = a + a; Console.WriteLine(b); long c = (long)a + a; Console.WriteLine(c); short s = 30000; int t = s + s; Console.WriteLine(t); byte y = 200; Console.WriteLine(y + y); Console.WriteLine(a + 1.5); double d = a * 2; Console.WriteLine(d);
+        }
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // ovf-o-loop
+        public static void Run()
+        {
+int n = 0; for (int i = 0; i < 5; i++) n += i; for (int i = 5; i > 0; i--) n -= 1; Console.WriteLine(n); var list = new List<int> { 1, 2 }; Console.WriteLine(list.Count + 1); int[] arr = { 1, 2, 3 }; int sum = 0; for (int i = 0; i < arr.Length; i++) sum += arr[i] * 1000000000; Console.WriteLine(sum);
+        }
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // ovf-o-checked
+        public static void Run()
+        {
+int m = int.MaxValue; try { checked { m++; } } catch (OverflowException) { Console.WriteLine("ovf"); } try { Console.WriteLine(checked(m + 1)); } catch (OverflowException) { Console.WriteLine("ovf2"); } Console.WriteLine(unchecked(m + 1));
+        }
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // ovf-o-neg
+        public static void Run()
+        {
+int m = int.MinValue; Console.WriteLine(-m); Console.WriteLine(Math.Abs(-5)); int z = 5; Console.WriteLine(-z);
+        }
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // ovf-o-prop
+        public static void Run()
+        {
+var c = new C(); c.N = int.MaxValue; c.N++; Console.WriteLine(c.N); c.N += 10; Console.WriteLine(c.N); C.S = int.MaxValue; C.S += 1; Console.WriteLine(C.S); var a = new[] { int.MaxValue }; a[0]++; a[0] += 1; Console.WriteLine(a[0]);
+        }
+    }
+class C { public int N { get; set; } public static int S; }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // ovf-o-while
+        public static void Run()
+        {
+int j = int.MaxValue - 2; int n = 0; while (j < int.MaxValue) { j++; n++; } Console.WriteLine(j + " " + n); int k = 0; while (k < 3) { for (int q = 0; q < 2; q++) k++; } Console.WriteLine(k); int m = int.MaxValue - 1; while (m <= int.MaxValue) { m++; if (m < 0) break; } Console.WriteLine(m);
+        }
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // ovf-o-chain
+        public static void Run()
+        {
+int a = 2000000000, b = 2000000000, c = 2000000000; Console.WriteLine(a + b + c); Console.WriteLine(a * b + c * a - b * b); Console.WriteLine(a * b * c); Console.WriteLine((a + b) * (c + a) + (a - b * c)); long l = a * b + (long)c; Console.WriteLine(l); Console.WriteLine(a + b + 1L); Console.WriteLine((a + b) / 2); Console.WriteLine((a + b) % 7 + (a * 3 > 0 ? 1 : 2)); Console.WriteLine("x" + (a + b) + (a + b)); double d = a + b; Console.WriteLine(d); Console.WriteLine(Math.Max(a + b, a * 2)); int[] arr = { a + b, a * 3 }; Console.WriteLine(arr[0] + arr[1]);
+        }
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // ovf-o-longchain
+        public static void Run()
+        {
+long a = long.MaxValue, b = 3; Console.WriteLine(a + b + a); Console.WriteLine(a * b - a); Console.WriteLine(F() * a + F()); Console.WriteLine((a + 1) * (b - 5)); long s = 0; for (int i = 0; i < 5; i++) s += a / 2 * i; Console.WriteLine(s); static long F() { Console.Write("f"); return 7; }
+        }
+    }
+
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // dec-d-basic
+        public static void Run()
+        {
+decimal a = 0.1m, b = 0.2m; Console.WriteLine(a + b); Console.WriteLine(a + b == 0.3m); Console.WriteLine(1.50m); Console.WriteLine(1.50m * 2); Console.WriteLine(10m / 3); Console.WriteLine(1m / 3m * 3m); Console.WriteLine(7.5m % 2); Console.WriteLine(-a); decimal c = 5; Console.WriteLine(c / 2); c += 1.25m; c++; Console.WriteLine(c); Console.WriteLine(c > 7 ? "big" : "small"); Console.WriteLine(1.0m == 1.00m); Console.WriteLine((1.0m).GetHashCode() == (1.00m).GetHashCode()); Console.WriteLine(decimal.MaxValue); Console.WriteLine(default(decimal) + " " + decimal.Zero + decimal.One);
+        }
+    }
+
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // dec-d-conv
+        public static void Run()
+        {
+decimal d = 12.99m; int i = (int)d; long l = (long)d; double x = (double)d; decimal e = (decimal)1.1; decimal f = i; Console.WriteLine(i + " " + l + " " + x + " " + e + " " + f + " " + (decimal)0.1f + " " + (float)d + " " + (decimal)(0.1 + 0.2) + " " + (byte)d + " " + (d + i) + " " + (i * d) + " " + (d > i) + " " + Convert.ToDecimal("3.50") + " " + Convert.ToDecimal(2) + " " + Convert.ToInt32(2.5m) + " " + Convert.ToDouble(2.5m) + " " + decimal.Parse("1,234.50") + " " + decimal.TryParse("x", out var q) + q);
+        }
+    }
+
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // dec-d-math
+        public static void Run()
+        {
+Console.WriteLine(Math.Round(2.345m, 2) + " " + Math.Round(2.5m) + " " + Math.Round(2.345m, 2, MidpointRounding.AwayFromZero) + " " + Math.Floor(-2.5m) + " " + Math.Ceiling(2.1m) + " " + Math.Truncate(-2.9m) + " " + Math.Abs(-3.50m) + " " + Math.Max(1.5m, 2m) + " " + Math.Min(1.5m, 2m) + " " + Math.Sign(-2m) + " " + decimal.Round(1.005m, 2) + " " + decimal.Floor(1.9m) + " " + decimal.Add(1m, 2.0m) + " " + decimal.Divide(1m, 8m) + " " + Math.Clamp(5m, 1m, 3m));
+        }
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // dec-d-fmt
+        public static void Run()
+        {
+decimal p = 1234567.891m; Console.WriteLine(p.ToString("N2") + " " + p.ToString("C") + " " + 0.256m.ToString("P1") + " " + p.ToString("F1") + " " + $"{p:N0} {12.5m:F2} {12.5m,8} {0.5m:0.00}" + " " + p.ToString("#,##0.0000") + " " + 12.50m.ToString() + " " + string.Format("{0:C} {1}", 2.5m, 1.10m) + " " + (1.10m).ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + 5m.ToString("E2") + " " + 0.000001m + " " + 100000000000000000000m);
+        }
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // dec-d-coll
+        public static void Run()
+        {
+var l = new List<decimal> { 1.5m, 2.25m, 0.25m }; Console.WriteLine(l.Sum() + " " + l.Average() + " " + l.Max() + " " + l.Min() + " " + l.Contains(2.250m) + " " + l.IndexOf(0.25m) + " " + string.Join(",", l.OrderBy(x => x)) + " " + l.Sum(x => x * 2) + " " + l.Where(x => x > 1).Count() + " " + l.Aggregate(0m, (s, x) => s + x)); var d = new Dictionary<decimal, string> { [1.0m] = "a" }; Console.WriteLine(d[1.00m] + d.ContainsKey(1m)); var h = new HashSet<decimal> { 1m, 1.0m, 2m }; Console.WriteLine(h.Count); decimal[] arr = { 3m, 1m }; Array.Sort(arr); Console.WriteLine(arr[0] + " " + arr.Sum());
+        }
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // dec-d-class
+        public static void Run()
+        {
+var o = new Order { Price = 9.99m, Qty = 3 }; Console.WriteLine(o.Total + " " + o.WithTax(0.2m) + " " + o + " " + Order.Rate + " " + o.Discount + " " + (o with { Price = 1m }).Total + " " + (o == new Order { Price = 9.990m, Qty = 3 }) + " " + Order.Fee(10m) + " " + Order.Fee());
+        }
+    }
+record Order { public const decimal Rate = 0.25m; public decimal Price { get; init; } public int Qty { get; init; } public decimal Discount { get; init; } = 0.5m; public decimal Total => Price * Qty; public decimal WithTax(decimal tax) => Math.Round(Total * (1 + tax), 2); public static decimal Fee(decimal amount = 2.5m) => amount * Rate; }
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // dec-d-null
+        public static void Run()
+        {
+decimal? a = null, b = 2.5m; Console.WriteLine((a ?? 1m) + " " + (a + b == null) + " " + b.Value + " " + (b > 2) + " " + a.GetValueOrDefault() + " " + b.HasValue + " " + (a == null) + " " + (b * 2)); object o = 1.5m; Console.WriteLine((o is decimal) + " " + (o is decimal m ? m + 1 : 0m) + " " + o.GetType().Name + " " + (decimal)o + " " + o);
+        }
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // dec-d-switch
+        public static void Run()
+        {
+decimal x = 1.5m; Console.WriteLine(x switch { 1.5m => "a", > 2 => "b", _ => "c" }); switch (x) { case 1.50m: Console.WriteLine("eq"); break; default: Console.WriteLine("no"); break; } Console.WriteLine(x is > 1 and < 2); Console.WriteLine(x.CompareTo(2m) + " " + x.Equals(1.5m) + " " + decimal.Compare(x, 1m));
+        }
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // dec-d-json
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new P { A = 12.50m, B = 0.1m + 0.2m })); var p = System.Text.Json.JsonSerializer.Deserialize<P>("{\"A\":1.15,\"B\":3}"); Console.WriteLine(p.A + " " + p.B);
+        }
+    }
+class P { public decimal A { get; set; } public decimal B { get; set; } }
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // dec-d-over
+        public static void Run()
+        {
+decimal mx = decimal.MaxValue, zero = 0; try { var x = mx + 1; } catch (OverflowException) { Console.WriteLine("ovf"); } try { var z = 1m / zero; } catch (DivideByZeroException) { Console.WriteLine("div"); } try { var i = (int)mx; } catch (OverflowException) { Console.WriteLine("ovf2"); } decimal tiny = 0.0000000000000000000000000001m; Console.WriteLine(mx / 3 + " " + tiny * 0.1m + " " + mx * 0.5m);
+        }
+    }
+
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // dec-d-gen
+        public static void Run()
+        {
+Console.WriteLine(Sum(new[] { 1.5m, 2.5m }) + " " + Max(1.5m, 2m) + " " + Avg(new List<decimal> { 1m, 2m })); static T Sum<T>(IEnumerable<T> xs) where T : System.Numerics.INumber<T> { T t = T.Zero; foreach (var x in xs) t += x; return t; } static T Max<T>(T a, T b) where T : IComparable<T> => a.CompareTo(b) > 0 ? a : b; static decimal Avg(List<decimal> l) => l.Sum() / l.Count;
+        }
+    }
+
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // dec2-e-default
+        public static void Run()
+        {
+var a = new decimal[3]; a[1] += 2.5m; var p = new P(); p.X += 1; var s = new S(); decimal local = default; Console.WriteLine(a[0] + " " + a[1] + " " + p.X + " " + p.Y + " " + s.V + " " + local + " " + default(decimal) + " " + (a[2] == 0) + " " + P.Total + " " + new decimal[2].Sum() + " " + new List<decimal>().Sum()); P.Total += 0.10m; P.Total += 0.20m; Console.WriteLine(P.Total == 0.3m);
+        }
+    }
+class P { public decimal X; public decimal Y { get; set; } public static decimal Total; } struct S { public decimal V; }
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // dec2-e-linq
+        public static void Run()
+        {
+var xs = new[] { 3.5m, 1.25m, 2m, 1.250m }; Console.WriteLine(string.Join(" ", xs.OrderBy(x => x)) + " | " + string.Join(" ", xs.OrderByDescending(x => x)) + " | " + string.Join(" ", xs.Distinct()) + " | " + xs.Min() + " " + xs.Max() + " " + xs.Average() + " " + xs.Sum() + " | " + string.Join(" ", xs.GroupBy(x => x).Select(g => g.Key + ":" + g.Count())) + " | " + xs.Max(x => x * 2) + " " + xs.Min(x => -x) + " " + xs.Average(x => x / 2) + " | " + xs.Select(x => (int)x).Sum() + " " + xs.Count(x => x == 1.25m) + " " + xs.Contains(2.0m) + " " + xs.ToList().IndexOf(2.00m) + " " + xs.Aggregate((a, b) => a * b) + " " + xs.First(x => x > 2) + " " + xs.ToDictionary(x => x.ToString(), x => x)["2"] + " " + new[] { 1, 2 }.Sum(i => i * 1.5m) + " " + new[] { 1, 2 }.Average(i => i * 1.5m) + " " + new int[0].Sum(i => i * 1.5m)); var arr = new[] { 3m, 1.5m, 2m }; Array.Sort(arr); var l = arr.ToList(); l.Sort((a, b) => b.CompareTo(a)); Console.WriteLine(arr[0] + " " + l[0] + " " + l.Max() + " " + l.BinarySearch(1.5m, Comparer<decimal>.Create((a, b) => b.CompareTo(a))) + " " + new SortedSet<decimal> { 2m, 1.0m, 1m }.Count + " " + new SortedDictionary<decimal, int> { [2m] = 1, [1.5m] = 2 }.First().Key);
+        }
+    }
+
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // dec2-e-fmt
+        public static void Run()
+        {
+decimal d = 1234.5678m; var inv = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(d.ToString("0.##") + " " + d.ToString("0.00") + " " + d.ToString("#,0.0") + " " + d.ToString("F0") + " " + d.ToString("N2") + " " + d.ToString("C0") + " " + d.ToString("G3") + " " + d.ToString("E") + " " + d.ToString("P2") + " " + (-d).ToString("N1") + " " + 0.5m.ToString("0%") + " " + 1.005m.ToString("F2") + " " + 2.5m.ToString("F0") + " " + 3.5m.ToString("F0") + " " + 0.125m.ToString("F2") + " " + 1e3m + " " + 1.0e-2m + " " + 12345678901234567890.123456789m.ToString("N4") + " " + d.ToString("000000.0") + " " + $"{d:C} {d,12:F1}|{d,-10:F0}|" + " " + string.Format(inv, "{0:N1}", d) + " " + d.ToString(inv) + " " + 1.10m.ToString("G") + " " + 1.10m.ToString("G29") + " " + 0m.ToString("C") + " " + (0.1m + 0.2m).ToString("R"));
+        }
+    }
+
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // dec2-e-ops
+        public static void Run()
+        {
+decimal a = 10; a -= 0.5m; a *= 2; a /= 4; a %= 3; a++; ++a; a--; int n = 3; long big = 5000000000; decimal b = n + a; decimal c = big * a; decimal e = n / 2 + a; var f = n > 2 ? a : 0; var g = a + 'a'; Console.WriteLine(a + " " + b + " " + c + " " + e + " " + f + " " + g + " " + (a + n == b) + " " + (a != 0) + " " + (-a) + " " + (+a) + " " + (a > n) + " " + (n <= a) + " " + (a * 0) + " " + (a - a) + " " + (1m / 3 + 1m / 3 + 1m / 3) + " " + (decimal)n / 2 + " " + n / 2m + " " + (a == 2.750m) + " " + a.Equals(2.75m) + " " + a.Equals(2.75) + " " + ((object)a).Equals(2.750m) + " " + (a.GetHashCode() == 2.750m.GetHashCode()) + " " + a.GetType() + " " + decimal.MinValue + " " + decimal.MinusOne + " " + (a is decimal) + " " + (((object)a) is double) + " " + sizeof(decimal));
+        }
+    }
+
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // dec2-e-conv2
+        public static void Run()
+        {
+decimal d = 7.9m; Console.WriteLine((int)d + " " + (int)-d + " " + (long)d + " " + (short)d + " " + (uint)d + " " + (double)d + " " + (float)1.1m + " " + (decimal)1.1f + " " + (decimal)1e10 + " " + (decimal)0.1 + " " + (decimal)123456789.123456789 + " " + (decimal)(1.0 / 3) + " " + Convert.ToDecimal(7) + " " + Convert.ToDecimal(1.5) + " " + Convert.ToDecimal("1.50") + " " + Convert.ToDecimal(true) + " " + Convert.ToInt32(7.5m) + " " + Convert.ToInt32(6.5m) + " " + Convert.ToInt64(-7.5m) + " " + Convert.ToDouble(d) + " " + Convert.ToString(d) + " " + Convert.ToBoolean(d) + " " + decimal.ToInt32(d) + " " + decimal.ToDouble(d) + " " + (char)65.9m + " " + (decimal)'A' + " " + decimal.Parse("-1,234.560") + " " + decimal.Parse("1e2", System.Globalization.NumberStyles.Float) + " " + decimal.Parse(" 12 ") + " " + decimal.TryParse("1.2.3", out var bad) + " " + decimal.TryParse("79228162514264337593543950336", out var ovf) + " " + decimal.Parse("0.10") + " " + decimal.Parse(".5") + " " + decimal.Parse("5.") + " " + (decimal)int.MaxValue + " " + (decimal)long.MinValue);
+        }
+    }
+
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // dec2-e-mathx
+        public static void Run()
+        {
+decimal d = -2.5m; Console.WriteLine(Math.Abs(d) + " " + Math.Round(d) + " " + Math.Round(3.5m) + " " + Math.Round(2.675m, 2) + " " + Math.Round(2.665m, 2) + " " + Math.Round(d, MidpointRounding.AwayFromZero) + " " + Math.Round(1.2345m, 3, MidpointRounding.ToZero) + " " + Math.Floor(d) + " " + Math.Ceiling(d) + " " + Math.Truncate(d) + " " + Math.Sign(d) + " " + Math.Max(d, 1) + " " + Math.Min(d, 1m) + " " + decimal.Round(2.5m) + " " + decimal.Round(1.2550m, 2) + " " + decimal.Truncate(9.99m) + " " + decimal.Negate(d) + " " + decimal.Abs(d) + " " + decimal.Multiply(d, d) + " " + decimal.Remainder(7m, 2m) + " " + decimal.Subtract(1m, 0.9m) + " " + decimal.Max(1m, 1.0m) + " " + Math.Pow((double)d, 2) + " " + Math.Sqrt((double)6.25m) + " " + Math.Round(1.00m, 1) + " " + Math.Round(1.0m, 3) + " " + decimal.Ceiling(1.000m) + " " + decimal.Floor(-0.5m) + " " + Math.Round(-0.4m) + " " + d.CompareTo(-2.50m) + " " + decimal.Compare(1m, 2m) + " " + d.Scale + " " + decimal.IsNegative(d) + " " + decimal.IsInteger(2.0m) + " " + decimal.Clamp(5m, 1m, 3m));
+        }
+    }
+
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // dec2-e-flow2
+        public static void Run()
+        {
+decimal total = 0; for (decimal x = 0; x < 1; x += 0.1m) total += x; decimal i = 3; while (i > 0) i -= 0.5m; var t = (1.5m, "a"); var (q, r) = t; decimal? nn = null; nn ??= 4.5m; nn += 1; decimal? none = null; Console.WriteLine(total + " " + i + " " + t.Item1 + q + r + " " + nn + " " + (none + 1 == null) + " " + (none > 1) + " " + (none == null) + " " + (nn == 5.5m) + " " + (nn.Value * 2) + " " + (none ?? -1) + " " + (nn ?? 0) + " " + nn.GetValueOrDefault(1) + " " + none.GetValueOrDefault(1) + " " + Tax(100) + " " + Tax(amount: 19.99m, rate: 0.07m) + " " + Opt() + " " + O.F(1.5m) + O.F(2.0) + " " + Sum(1, 2.5m, 3)); object o = 2.5m; switch (o) { case decimal m when m > 2: Console.WriteLine("dec " + m); break; case double: Console.WriteLine("dbl"); break; } Console.WriteLine(o switch { 2.5m => "exact", decimal => "other", _ => "none" }); static decimal Tax(decimal amount, decimal rate = 0.2m) => Math.Round(amount * rate, 2); static decimal Opt(decimal x = 1.50m, decimal y = default, decimal? z = null) => x + y + (z ?? 0); static decimal Sum(params decimal[] xs) => xs.Sum();
+        }
+    }
+static class O { public static string F(decimal x) => "m"; public static string F(double x) => "d"; }
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // dec2-e-json2
+        public static void Run()
+        {
+var o = new Inv { Id = 1, Price = 19.90m, Qty = 3, Tags = new List<decimal> { 1.5m, 2m }, Maybe = null }; var json = System.Text.Json.JsonSerializer.Serialize(o); Console.WriteLine(json); var back = System.Text.Json.JsonSerializer.Deserialize<Inv>(json); Console.WriteLine(back.Price * back.Qty + " " + back.Tags.Sum() + " " + (back.Maybe == null) + " " + back.Total); Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, decimal> { ["a"] = 0.10m, ["b"] = 100m }) + System.Text.Json.JsonSerializer.Serialize(new[] { 1.0m, 2.50m }) + System.Text.Json.JsonSerializer.Serialize(12.340m));
+        }
+    }
+class Inv { public int Id { get; set; } public decimal Price { get; set; } public int Qty { get; set; } public List<decimal> Tags { get; set; } public decimal? Maybe { get; set; } public decimal Total => Price * Qty; }
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // dec2-e-ok8
+        public static void Run()
+        {
+const decimal C = 1.5m * 2; const decimal D = C + 1; Console.WriteLine(C + " " + D + " " + K.A + " " + K.B + " " + K.C + " " + (K.B == 0.50m)); switch (0.5m) { case K.B: Console.WriteLine("b"); break; }
+        }
+    }
+static class K { public const decimal A = 100; public const decimal B = A / 200; public const decimal C = -B + 1.25m; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== ovf-o-add");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-shift");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-uint");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-hash");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-const-ok");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-mixed");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-loop");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-checked");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-neg");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-prop");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-while");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-chain");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ovf-o-longchain");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-basic");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-conv");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-math");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-fmt");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-coll");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-class");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-null");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-switch");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-json");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-over");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec-d-gen");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-default");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-linq");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-fmt");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-ops");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-conv2");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-mathx");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-flow2");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-json2");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== dec2-e-ok8");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

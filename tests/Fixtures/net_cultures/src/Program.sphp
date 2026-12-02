@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // culture-c-tostr
+        public static void Run()
+        {
+Console.WriteLine(1.5.ToString(System.Globalization.CultureInfo.InvariantCulture) + 1234.567.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + 0.256.ToString("P1", System.Globalization.CultureInfo.InvariantCulture) + 12.5m.ToString("C", System.Globalization.CultureInfo.InvariantCulture) + (-12.5m).ToString("C", System.Globalization.CultureInfo.InvariantCulture) + 5.ToString("D3", System.Globalization.CultureInfo.InvariantCulture) + 5.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // culture-c-parse
+        public static void Run()
+        {
+Console.WriteLine(double.Parse("2.5", System.Globalization.CultureInfo.InvariantCulture) + int.Parse("7", System.Globalization.CultureInfo.InvariantCulture) + " " + int.Parse("ff", System.Globalization.NumberStyles.HexNumber) + int.Parse("1,000", System.Globalization.NumberStyles.AllowThousands) + " " + int.Parse("1f", System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture) + double.Parse("1,5e2", System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture) + int.Parse("(5)", System.Globalization.NumberStyles.AllowParentheses));
+        }
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // culture-c-try
+        public static void Run()
+        {
+Console.WriteLine(double.TryParse("1.25", System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) + " " + d + int.TryParse("zz", System.Globalization.NumberStyles.HexNumber, null, out var n) + n + int.TryParse("12", System.Globalization.CultureInfo.InvariantCulture, out var m) + m + decimal.TryParse("1,234.5", System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var q) + q + int.TryParse(" 5", System.Globalization.NumberStyles.None, null, out var z) + z);
+        }
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // culture-c-nfi
+        public static void Run()
+        {
+var f = new System.Globalization.NumberFormatInfo { NumberDecimalSeparator = ",", NumberGroupSeparator = " ", CurrencySymbol = "€", CurrencyPositivePattern = 3, CurrencyDecimalSeparator = "," }; Console.WriteLine(1234567.891.ToString("N2", f) + "|" + 1.5.ToString(f) + "|" + 12.5m.ToString("C2", f) + "|" + 1234.5.ToString("#,##0.00", f) + "|" + double.Parse("1 234,5", System.Globalization.NumberStyles.Number, f) + "|" + (-5).ToString("F1", f));
+        }
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // culture-c-fmt
+        public static void Run()
+        {
+Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N1}|{1:P0}|{2}", 1234.56, 0.5, 1.5) + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{0.5:P0}{2.5}")); var sb = new System.Text.StringBuilder(); sb.AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "{0:C}", 3.5); Console.WriteLine(sb);
+        }
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // culture-c-date
+        public static void Run()
+        {
+var d = new DateTime(2024, 3, 5, 14, 7, 9); Console.WriteLine(d.ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + d.ToString("d", System.Globalization.CultureInfo.InvariantCulture) + "|" + d.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture) + "|" + d.ToString("D", System.Globalization.CultureInfo.InvariantCulture) + "|" + d.ToString("g", System.Globalization.CultureInfo.InvariantCulture) + "|" + DateTime.Parse("2024-03-05", System.Globalization.CultureInfo.InvariantCulture).Day + DateTime.ParseExact("05/03/2024", "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture).Month + System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(2));
+        }
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // culture-c-current
+        public static void Run()
+        {
+Console.WriteLine(System.Globalization.CultureInfo.CurrentCulture.Name); System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(0.5.ToString("P0") + new DateTime(2024, 1, 2) + $"{3.5:C}" + double.PositiveInfinity); Console.WriteLine(System.Globalization.CultureInfo.CurrentCulture.Name + "|");
+        }
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // culture-c-bad
+        public static void Run()
+        {
+try { new System.Globalization.CultureInfo("xx-not-real-1234567"); } catch (System.Globalization.CultureNotFoundException) { Console.WriteLine("nf"); }
+        }
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // culture-c-err
+        public static void Run()
+        {
+try { int.Parse("300000000000", System.Globalization.NumberStyles.Integer); } catch (OverflowException) { Console.WriteLine("ovf"); } try { double.Parse("x", System.Globalization.CultureInfo.InvariantCulture); } catch (FormatException e) { Console.WriteLine(e.Message); } try { int.Parse("1.5", System.Globalization.NumberStyles.AllowDecimalPoint); } catch (OverflowException) { Console.WriteLine("ovf2"); }
+        }
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // culture-c-conv
+        public static void Run()
+        {
+Console.WriteLine(Convert.ToDouble("1.5", System.Globalization.CultureInfo.InvariantCulture) + Convert.ToString(2.5, System.Globalization.CultureInfo.InvariantCulture) + Convert.ToDecimal("3.5", System.Globalization.CultureInfo.InvariantCulture) + Convert.ToInt32("5", System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // culture-c-param
+        public static void Run()
+        {
+Console.WriteLine(F(System.Globalization.CultureInfo.InvariantCulture) + F(null)); static string F(IFormatProvider p) => 0.5.ToString("P0", p) + 1.5.ToString(p);
+        }
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // culture2-u-fmt
+        public static void Run()
+        {
+foreach (var n in new[] { "de-DE", "fr-FR", "hy-AM", "es-ES", "pt-BR", "en-GB", "ru-RU" }) { var c = new System.Globalization.CultureInfo(n); var t = new DateTime(2024, 3, 5, 14, 7, 9); Console.WriteLine(n + ": " + 1234567.891.ToString("N", c) + " | " + (-1234.5).ToString("C", c) + " | " + 0.256.ToString("P1", c) + " | " + 1234.5.ToString(c) + " | " + 12.5m.ToString("F1", c) + " | " + 1234.5.ToString("#,##0.00", c) + " | " + t.ToString("d", c) + " | " + t.ToString("D", c) + " | " + t.ToString("g", c) + " | " + t.ToString("M", c) + " | " + t.ToString("Y", c) + " | " + t.ToString("dddd d MMMM", c) + " | " + t.ToString("MMMM", c) + " | " + t.ToString("MMM yy", c) + " | " + string.Format(c, "{0:N1} {1:d}", 1234.56, t)); }
+        }
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // culture2-u-parse
+        public static void Run()
+        {
+var de = new System.Globalization.CultureInfo("de-DE"); var fr = new System.Globalization.CultureInfo("fr-FR"); Console.WriteLine(double.Parse("1.234,5", de) + " " + decimal.Parse("1 234,5", System.Globalization.NumberStyles.Number, new System.Globalization.CultureInfo("ru-RU")) + " " + double.TryParse("1,5", System.Globalization.NumberStyles.Float, de, out var d) + d + " " + int.Parse("1.000", System.Globalization.NumberStyles.AllowThousands, de) + " " + double.TryParse("1.5", System.Globalization.NumberStyles.Float, fr, out var f) + f); Console.WriteLine(DateTime.Parse("05.03.2024 14:07:09", de).Month + " " + DateTime.Parse("5. März 2024", de).Day + " " + DateTime.Parse("05/03/2024", fr).Month + " " + DateTime.Parse("5 mars 2024", fr).Year + " " + DateTime.Parse("2024-03-05", de).Day + " " + DateTime.TryParse("31.12.2024", de, System.Globalization.DateTimeStyles.None, out var x) + x.Month + " " + DateTime.ParseExact("5 марта 2024", "d MMMM yyyy", new System.Globalization.CultureInfo("ru-RU")).Month);
+        }
+    }
+
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // culture2-u-current
+        public static void Run()
+        {
+System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("de-DE"); var t = new DateTime(2024, 3, 5, 14, 7, 9); Console.WriteLine(1234.5 + " " + 1234.5.ToString("N2") + " " + $"{0.5:P0} {t:D} {12.5m:C}" + " " + t + " " + double.Parse("1,5") + " " + 1.5f + " " + string.Join(";", new[] { 1.5, 2.5 }) + " " + 1e20 + " " + (1.0 / 3)); Console.WriteLine(System.Globalization.CultureInfo.CurrentCulture.Name + " " + System.Globalization.CultureInfo.CurrentCulture.NumberFormat.CurrencySymbol + " " + new List<string> { "z", "ä", "a" }.Order().Last() + " " + 1.5.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + Convert.ToString(2.5) + " " + Convert.ToDouble("3,5"));
+        }
+    }
+
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // culture2-u-info
+        public static void Run()
+        {
+var c = new System.Globalization.CultureInfo("fr-FR"); Console.WriteLine(c.Name + "|" + c.EnglishName + "|" + c.NativeName + "|" + c.TwoLetterISOLanguageName + "|" + c.DateTimeFormat.GetMonthName(8) + "|" + c.DateTimeFormat.GetDayName(DayOfWeek.Monday) + "|" + c.DateTimeFormat.FirstDayOfWeek + "|" + c.NumberFormat.CurrencySymbol + "|" + c.DateTimeFormat.ShortDatePattern + "|" + c.DateTimeFormat.MonthNames.Length + "|" + c.TextInfo.ToTitleCase("bonjour le monde") + "|" + System.Globalization.CultureInfo.GetCultureInfo("de-AT").NumberFormat.CurrencySymbol + "|" + new System.Globalization.CultureInfo("de").Name + "|" + c.Equals(new System.Globalization.CultureInfo("fr-FR")));
+        }
+    }
+
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // culture2-u-bad
+        public static void Run()
+        {
+try { new System.Globalization.CultureInfo("xx-not-real-1234567"); Console.WriteLine("ok"); } catch (System.Globalization.CultureNotFoundException) { Console.WriteLine("nf"); } try { new System.Globalization.CultureInfo("zz9"); Console.WriteLine("ok2"); } catch (System.Globalization.CultureNotFoundException) { Console.WriteLine("nf2"); }
+        }
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // culture2-u-ts
+        public static void Run()
+        {
+var de = new System.Globalization.CultureInfo("de-DE"); Console.WriteLine(TimeSpan.FromSeconds(90.5).ToString("g", de) + " " + TimeSpan.FromSeconds(90.5).ToString("c", de) + " " + new DateOnly(2024, 3, 5).ToString(de) + " " + new TimeOnly(14, 7).ToString(de) + " " + new DateOnly(2024, 3, 5).ToString("D", de) + " " + new DateTimeOffset(2024, 3, 5, 1, 2, 3, TimeSpan.Zero).ToString(de));
+        }
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // collate-s-sort
+        public static void Run()
+        {
+var l = new List<string> { "b", "A", "a", "_", "1", "ä", "B", "ab", "a b", "a-b", "Ab", "aB", "é", "e", "z", "10", "9", "", "ß", "ss", "co-op", "coop", "Zebra", "apple", "Äpfel", "résumé", "resume", "$5", "#1", "a.b", "a,b", "(x)", "x" }; l.Sort(); Console.WriteLine(string.Join("|", l)); Console.WriteLine(string.Join("|", l.OrderByDescending(x => x).Take(5))); var arr = l.ToArray(); Array.Sort(arr, StringComparer.InvariantCultureIgnoreCase); Console.WriteLine(string.Join("|", arr.Take(12)));
+        }
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // collate-s-cmp
+        public static void Run()
+        {
+Console.WriteLine(string.Compare("a", "B") + " " + string.Compare("a", "A") + " " + string.Compare("ä", "b") + " " + string.Compare("_", "1") + " " + "a".CompareTo("A") + " " + string.Compare("a", "A", true) + " " + string.Compare("é", "E", StringComparison.CurrentCultureIgnoreCase) + " " + string.Compare("a", "B", StringComparison.Ordinal) + " " + string.Compare("co-op", "coop") + " " + string.Compare("a b", "ab") + " " + string.Compare("", "a") + " " + string.Compare("ß", "ss") + " " + StringComparer.CurrentCulture.Compare("x", "X") + " " + StringComparer.Ordinal.Compare("x", "X"));
+        }
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // collate-s-linq
+        public static void Run()
+        {
+var w = new[] { "pear", "Apple", "apple", "Élan", "elan", "zoo", "_x", "1a", "Ångström", "angstrom" }; Console.WriteLine(string.Join(",", w.OrderBy(x => x))); Console.WriteLine(string.Join(",", w.Order(StringComparer.Ordinal))); Console.WriteLine(w.Max() + " " + w.Min()); var d = new SortedDictionary<string, int> { ["b"] = 1, ["A"] = 2, ["ä"] = 3, ["a"] = 4 }; Console.WriteLine(string.Join(",", d.Keys));
+        }
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // collate-s-culture
+        public static void Run()
+        {
+var de = new System.Globalization.CultureInfo("de-DE"); var sv = new System.Globalization.CultureInfo("sv-SE"); var w = new List<string> { "z", "ä", "a", "ö", "o" }; w.Sort(StringComparer.Create(de, false)); Console.WriteLine(string.Join(",", w)); w.Sort(StringComparer.Create(sv, false)); Console.WriteLine(string.Join(",", w)); Console.WriteLine(string.Compare("ä", "z", sv, System.Globalization.CompareOptions.None) + " " + string.Compare("ä", "z", de, System.Globalization.CompareOptions.None) + " " + string.Compare("A", "a", false, de) + " " + sv.CompareInfo.Compare("ö", "z"));
+        }
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== culture-c-tostr");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-parse");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-try");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-nfi");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-fmt");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-date");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-current");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-bad");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-err");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-conv");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture-c-param");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture2-u-fmt");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture2-u-parse");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture2-u-current");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture2-u-info");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture2-u-bad");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== culture2-u-ts");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== collate-s-sort");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== collate-s-cmp");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== collate-s-linq");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== collate-s-culture");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

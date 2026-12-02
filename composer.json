@@ -68,6 +68,8 @@
     },
     "suggest": {
         "ext-curl": "Needed by HttpClient (System.Net.Http) to send HTTP requests",
+        "ext-intl": "Cultures other than the invariant culture and en-US (new CultureInfo(\"de-DE\")), and strings sorted in .NET's order",
+        "ext-bcmath": "Faster arithmetic of large decimals",
         "laravel/framework": "Write controllers, services and models in SharpPHP inside a Laravel app (registered automatically)"
     }
 }
