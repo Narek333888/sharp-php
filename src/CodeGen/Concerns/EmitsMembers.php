@@ -1090,8 +1090,9 @@ trait EmitsMembers
         } else {
             $call = fn (): Emitted => $this->invocation((new InvocationExpr($callee, $args))->at($e));
         }
-        // (CultureInfo.InvariantCulture too: the current culture may be another one.)
-        return $provider === null || $provider instanceof \SharpPhp\Syntax\LiteralExpr ? $call() : $this->inCulture($provider, $call, str_starts_with($name, 'TryParse'));
+        // (CultureInfo.InvariantCulture too: the current culture may be another one. TryParse and TryFormat assign
+        // their out arguments, so they are not called in a closure.)
+        return $provider === null || $provider instanceof \SharpPhp\Syntax\LiteralExpr ? $call() : $this->inCulture($provider, $call, str_starts_with($name, 'Try'));
     }
 
     /** @param \Closure(): Emitted $call */
@@ -1672,12 +1673,24 @@ trait EmitsMembers
                         'float' => 'formatSingle',
                         default => 'format',
                     };
+                    // X and B write the bits of an sbyte, a short, a long or a ulong ((sbyte)-1 is FF).
+                    if ($t->isInt() && in_array($t->integralName(), ['sbyte', 'short', 'long', 'ulong'], true)) {
+                        return Emitted::value("$op::formatInteger({$target->code}, '{$t->integralName()}', $code)", Type::string());
+                    }
 
                     return Emitted::value("$op::$helper({$target->code}, $code)", Type::string());
                 }
                 $text = $this->asString(new Emitted($target->code, $t->withNullable(false), $target->prec));
 
                 return $text->type->isString() ? $text : Emitted::value("$op::str({$target->code})", Type::string());
+            }
+            // value.GetTypeCode(), value.TryFormat(...): C#'s instance methods of a number, a bool or a char are
+            // internal static methods of its type's runtime class (Int32) tagged "@sharp-receiver", which take the
+            // value first.
+            $own = ($t->nullable && !$nc) || $name === lcfirst($name) ? null : $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\' . str_replace('.', '\\', $this->netTypeName($t->withNullable(false))));
+            $method = $own !== null ? $this->findMethod($own, lcfirst($name)) : null;
+            if ($own !== null && $method !== null && $method->isStatic && str_contains((string) $method->doc, '@sharp-receiver')) {
+                return $this->callWithReceiver($this->classRef($own->fqn), $method, $target, $callee, $call, $t->withNullable(false)->describe(), runtime: true);
             }
             $extension = $this->callExtension($target, $callee, $call);
             if ($extension !== null) {
@@ -2528,6 +2541,10 @@ trait EmitsMembers
         };
         $class = $this->runtime('TypedNumber');
         $own = $type($value->type);
+        // "{0:X}" of an sbyte, a short, a long or a ulong writes the bits of its type ((sbyte)-1 is FF).
+        if ($formatArguments && !$elements && $value->type->isInt() && in_array($value->type->integralName(), ['sbyte', 'short', 'long', 'ulong'], true)) {
+            return Emitted::value("new $class({$value->code}, '{$value->type->integralName()}')", Type::mixed());
+        }
         if ($own !== null) {
             return $formatArguments && !$elements
                 ? Emitted::value("new $class({$value->code}, '$own')", Type::mixed())

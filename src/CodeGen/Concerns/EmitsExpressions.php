@@ -300,12 +300,14 @@ trait EmitsExpressions
     private function interpolationHole(InterpolationHole $hole): Emitted
     {
         $value = $this->expr($hole->expr);
+        // {b:X2} writes the bits of an sbyte, a short, a long or a ulong ((sbyte)-1 is FF).
+        $integral = $value->type->isInt() && in_array($value->type->integralName(), ['sbyte', 'short', 'long', 'ulong'], true);
         $text = $hole->format !== null
-            ? Emitted::value($this->runtime('Op') . '::' . ($value->type->kind !== 'float' ? 'format' : match ($value->type->floatingName()) {
+            ? Emitted::value($this->runtime('Op') . '::' . ($value->type->kind !== 'float' ? ($integral ? 'formatInteger' : 'format') : match ($value->type->floatingName()) {
                 'decimal' => 'formatDecimal',
                 'float' => 'formatSingle',
                 default => 'format',
-            }) . '(' . $value->code . ', ' . self::phpString($hole->format) . ')', Type::string())
+            }) . '(' . $value->code . ', ' . ($integral ? "'{$value->type->integralName()}', " : '') . self::phpString($hole->format) . ')', Type::string())
             : $this->asString($value);
         if ($hole->alignment === null) {
             return $text;

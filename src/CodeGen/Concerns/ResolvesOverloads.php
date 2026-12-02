@@ -208,6 +208,13 @@ trait ResolvesOverloads
             return 0;
         }
         if ($type !== null) {
+            // A PHP number of no known size (of PHP code, or a runtime method's int) is taken for an int or a double:
+            // BitConverter.GetBytes(list.Count) is GetBytes(int), not GetBytes(short).
+            if ($type->isInt() && $type->integralName() === Type::UNSIZED) {
+                $type = Type::int()->withNullable($type->nullable);
+            } elseif ($type->isFloat() && $type->floatingName() === Type::UNSIZED) {
+                $type = Type::float()->withNullable($type->nullable);
+            }
             $identity = $this->signatures->identity($type);
             $exact = ($identity === $this->signatures->identity($a) ? 1 : 0) - ($identity === $this->signatures->identity($b) ? 1 : 0);
             if ($exact !== 0) {

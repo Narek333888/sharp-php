@@ -40,7 +40,7 @@ final class NumberFormat
      */
     private static array $parsed = [];
 
-    /** @param 'double'|'float'|'decimal' $type the C# type of a PHP float */
+    /** @param string $type the C# type of a PHP float ('double', 'float', 'decimal'), or of an int ('sbyte', 'long') */
     public static function format(int|float $value, string $format, string $type = 'double'): string
     {
         $info = System\Globalization\CultureInfo::otherNumbers();
@@ -54,7 +54,7 @@ final class NumberFormat
     /**
      * A number that was written as en-US does, as another culture writes it.
      *
-     * @param 'double'|'float'|'decimal' $type
+     * @param string $type 'double', 'float', 'decimal', or an integral type
      */
     private static function localized(int|float $value, string $format, string $type, System\Globalization\NumberFormatInfo $info): string
     {
@@ -92,7 +92,7 @@ final class NumberFormat
         return ($negative ? $info->NegativeSign : '') . strtr(['n %', 'n%', '%n', '% n'][$info->PercentPositivePattern] ?? 'n %', ['n' => $number, '%' => $info->PercentSymbol]);
     }
 
-    /** @param 'double'|'float'|'decimal' $type */
+    /** @param string $type 'double', 'float', 'decimal', or an integral type */
     private static function english(int|float $value, string $format, string $type): string
     {
         if (is_float($value) && !is_finite($value)) {
@@ -145,7 +145,7 @@ final class NumberFormat
 
     // ---- standard formats --------------------------------------------------
 
-    /** @param 'double'|'float'|'decimal' $type */
+    /** @param string $type 'double', 'float', 'decimal', or an integral type */
     private static function standard(int|float $value, string $letter, ?int $precision, string $type): string
     {
         $decimal = $type === 'decimal';
@@ -201,8 +201,15 @@ final class NumberFormat
             case 'X':
             case 'B':
                 if (is_int($value)) {
-                    // A negative int is two's complement of 32 bits when it fits an int (-1 is FFFFFFFF).
-                    $bits = $value < 0 && $value >= -2147483648 ? $value & 0xFFFFFFFF : $value;
+                    // A negative number is its two's complement in its type's bits (an sbyte's -1 is FF, a long's
+                    // sixteen F); of an unknown type in 32 bits when it fits an int (-1 is FFFFFFFF).
+                    $width = match ($type) {
+                        'sbyte', 'byte' => 8,
+                        'short', 'ushort' => 16,
+                        'long', 'ulong' => 64,
+                        default => $value >= -2147483648 ? 32 : 64,
+                    };
+                    $bits = $value < 0 && $width < 64 ? $value & ((1 << $width) - 1) : $value;
                     $text = $upper === 'B' ? decbin($bits) : ($letter === 'x' ? dechex($bits) : strtoupper(dechex($bits)));
 
                     return str_pad($text, $precision ?? 0, '0', STR_PAD_LEFT);
@@ -304,7 +311,7 @@ final class NumberFormat
 
     // ---- custom formats ----------------------------------------------------
 
-    /** @param 'double'|'float'|'decimal' $type */
+    /** @param string $type 'double', 'float', 'decimal', or an integral type */
     private static function custom(int|float $value, string $format, string $type): string
     {
         $sections = self::$sections[$format] ??= self::sections($format);
