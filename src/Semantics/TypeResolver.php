@@ -122,7 +122,8 @@ final class TypeResolver
         }
 
         // A ValueTask is a Task.
-        if (in_array($simple, ['ValueTask', 'Threading.Tasks.ValueTask'], true) && $this->findClass($ref->name, $ctx) === null) {
+        $found = in_array($simple, ['ValueTask', 'Threading.Tasks.ValueTask'], true) ? $this->findClass($ref->name, $ctx) : null;
+        if (in_array($simple, ['ValueTask', 'Threading.Tasks.ValueTask'], true) && ($found === null || $found->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\ValueTask')) {
             return Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task', $args, $ref->nullable);
         }
         $symbol = $this->findClass($ref->name, $ctx, $ref);

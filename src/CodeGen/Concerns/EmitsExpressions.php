@@ -1512,6 +1512,16 @@ trait EmitsExpressions
      */
     private function assignment(AssignExpr $e): Emitted
     {
+        // _ = Work(); a discard: the value is computed and dropped.
+        if ($e->operator === '=' && $e->target instanceof NameExpr && $e->target->name === '_' && $this->scope->lookup('_') === null
+            && ($this->class === null || $this->symbols->findMember($this->class, '_') === null)) {
+            $value = $this->expr($e->value);
+            if ($value->type->isNull()) {
+                throw $this->error('SP8183', "Cannot infer the type of implicitly-typed discard.", $e);
+            }
+
+            return $value;
+        }
         // order?.Total = 5, order?.Lines[0].Qty = 5, list?[0] = 5 (C# 14): assigns, and evaluates 5, only when
         // order (list) is not null; the value is null otherwise.
         if (($e->target instanceof MemberAccessExpr || $e->target instanceof ElementAccessExpr)
@@ -2269,6 +2279,10 @@ trait EmitsExpressions
             return Emitted::value('new \\stdClass()', Type::mixed());
         }
         $type = $e->type !== null ? $this->resolveType($e->type) : $expected?->withNullable(false);
+        // new ValueTask<int>(5): a completed task.
+        if ($e->type !== null && preg_match('/(^|\.)ValueTask$/', $e->type->name) === 1 && $type?->class === self::TASK_CLASS) {
+            $type = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\ValueTask', $type->args);
+        }
         // new Transform(Twice), new Action(() => ...): a delegate made from a method or a lambda.
         if ($type !== null && $type->kind === 'closure' && $e->initializer === null) {
             if (count($e->args) !== 1 || $e->args[0]->name !== null || $e->args[0]->modifier !== null) {
@@ -2668,7 +2682,7 @@ trait EmitsExpressions
         $type = $task->type;
         $result = match (true) {
             $type->isUnknown() => Type::mixed(),
-            $type->kind === 'class' && strcasecmp((string) $type->class, self::TASK_CLASS) === 0 => $type->args[0] ?? Type::void(),
+            $type->kind === 'class' && (strcasecmp((string) $type->class, self::TASK_CLASS) === 0 || $this->symbols->isSubtypeOf((string) $type->class, self::TASK_CLASS)) => $type->args[0] ?? Type::void(),
             $type->kind === 'void' => throw $this->error('SP4008', "Cannot await 'void'", $e),
             default => throw $this->error('SP1061', "'{$type->describe()}' does not contain a definition for 'GetAwaiter' (only tasks can be awaited)", $e),
         };

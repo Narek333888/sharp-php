@@ -403,3 +403,5 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     {
     }
 }
+
+Task::$CompletedTask = Task::fromResult(null);

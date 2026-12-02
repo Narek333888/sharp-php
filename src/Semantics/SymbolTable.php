@@ -982,6 +982,9 @@ final class SymbolTable
 
     private function docClass(string $name, TypeSymbol $self): string
     {
+        if ($name === 'ValueTask') {
+            return Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task'; // a ValueTask is a Task
+        }
         if (str_starts_with($name, '\\')) {
             return ltrim($name, '\\');
         }
