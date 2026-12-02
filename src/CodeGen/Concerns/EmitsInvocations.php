@@ -11,6 +11,7 @@ use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
+use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
 use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\InvocationExpr;
@@ -298,31 +299,25 @@ trait EmitsInvocations
         return $this->valueTypeDefault($member->name, $result, $elementHint);
     }
 
-    /** target.Method(...): $call is the whole call, $callee its "target.Method" part. */
+    /**
+     * target.Method(...): $call is the whole call, $callee its "target.Method" part. By the receiver's type: GetType()
+     * of any value, the methods of strings, arrays and sequences (callOnSequence()), of numbers, bools and chars
+     * (callOnPrimitive()), of delegates (callOnDelegate()), of the project's and the runtime's classes (callOnClass()),
+     * and on a value of unknown type an extension method, Dyn::call() for common names, or PHP's call.
+     */
     private function callInstance(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call): Emitted
     {
         $args = $call->args;
         $name = $callee->name;
         $nc = $callee->nullConditional;
         $t = $target->type;
-        $recv = $this->wrap($target, Prec::ATOM);
-        $arrow = $nc ? '?->' : '->';
 
         if (!$nc && ($orDefault = $this->nullableGetValueOrDefault($target, $callee, $args)) !== null) {
             return $orDefault;
         }
-
         // object.GetType(), for every value (numbers and strings too).
         if ($name === 'GetType' && $args === [] && $t->kind !== 'closure') {
-            $typeClass = $this->runtime('System\\Type');
-            // A value type is sealed, so its static type is its type at run time (5L is an Int64), and an
-            // array's element type is known only here.
-            $static = !$t->nullable && (($t->isInt() && $t->integralName() !== Type::UNSIZED) || $t->isChar() || $t->isBool() || $t->kind === 'float' || ($t->kind === 'array' && !$t->isPhpArray()));
-            if ($static) {
-                return Emitted::value("$typeClass::named(" . self::phpString($this->netTypeName($t)) . ')', Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
-            }
-
-            return $this->nullSafe($target, $nc, static fn (string $c): string => "$typeClass::fromValue($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
+            return $this->callGetType($target, $nc);
         }
 
         // text.Split(',', ';'): C#'s params char[] overload (a char second argument is neither a count nor options).
@@ -331,6 +326,71 @@ trait EmitsInvocations
             $args = [(new Argument(null, null, $separators))->at($callee)];
             $call = (new InvocationExpr($callee, $args))->at($call);
         }
+        $sequence = $this->callOnSequence($target, $callee, $call);
+        if ($sequence !== null) {
+            return $sequence;
+        }
+        if ($t->isNumeric() || $t->isBool() || $t->isChar()) {
+            return $this->callOnPrimitive($target, $callee, $call);
+        }
+        if ($t->kind === 'closure') {
+            return $this->callOnDelegate($target, $callee, $call);
+        }
+        if ($t->kind === 'typeparam' && in_array($name, self::DYNAMIC_METHODS, true)) {
+            return $this->callDynamically($target, $callee, $args);
+        }
+
+        // LINQ of async sequences: ReadAsync().Where(...).ToListAsync().
+        $async = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\AsyncEnumerable');
+        if ($async !== null && $t->isClass() && $this->symbols->isSubtypeOf((string) $t->class, Type::ASYNC_SEQUENCE_CLASS) && $this->findMethod($async, $name) !== null
+            && ($this->symbolForType($t) === null || $this->findMethod($this->symbolForType($t), $name) === null)) {
+            return $this->callHelper('System\\Linq\\AsyncEnumerable', $target, $callee, $call, $t->describe());
+        }
+        $symbol = $this->symbolForType($t);
+        if ($symbol !== null) {
+            return $this->callOnClass($target, $callee, $call, $symbol);
+        }
+
+        $extension = $this->callExtension($target, $callee, $call);
+        if ($extension !== null) {
+            return $extension;
+        }
+        if (in_array($name, self::DYNAMIC_METHODS, true)) {
+            return $this->callDynamically($target, $callee, $args);
+        }
+        // A method of a value of unknown type (dynamic, object): PHP code, as far as the compiler knows.
+        $code = $this->untypedPhpArguments($args);
+
+        return Emitted::value($this->wrap($target, Prec::ATOM) . ($nc ? '?->' : '->') . "$name($code)", Type::mixed());
+    }
+
+    /** value.GetType() of any value: of a value type known here (5L is an Int64), else what the value is at run time. */
+    private function callGetType(Emitted $target, bool $nullConditional): Emitted
+    {
+        $t = $target->type;
+        $typeClass = $this->runtime('System\\Type');
+        // A value type is sealed, so its static type is its type at run time (5L is an Int64), and an
+        // array's element type is known only here.
+        $static = !$t->nullable && (($t->isInt() && $t->integralName() !== Type::UNSIZED) || $t->isChar() || $t->isBool() || $t->kind === 'float' || ($t->kind === 'array' && !$t->isPhpArray()));
+        if ($static) {
+            return Emitted::value("$typeClass::named(" . self::phpString($this->netTypeName($t)) . ')', Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
+        }
+
+        return $this->nullSafe($target, $nullConditional, static fn (string $c): string => "$typeClass::fromValue($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
+    }
+
+    /**
+     * A method of a string, an array or a sequence: LINQ's (also with an index from the end), a string's own
+     * (String_), the methods of ICollection<T> and IList<T>, System.Array's, and an enumerator. Null for a receiver of
+     * another type.
+     */
+    private function callOnSequence(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call): ?Emitted
+    {
+        $args = $call->args;
+        $name = $callee->name;
+        $nc = $callee->nullConditional;
+        $t = $target->type;
+
         $indexed = $this->indexedLinq($target, $callee, $args);
         if ($indexed !== null) {
             return $indexed;
@@ -381,176 +441,232 @@ trait EmitsInvocations
         if ($t->kind === 'array' || $t->kind === 'iterable') {
             return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
         }
-        if ($t->isNumeric() || $t->isBool() || $t->isChar()) {
-            $op = $this->runtime('Op');
-            if ($name === 'ToString') {
-                [$code] = $this->arguments($args, []);
 
-                if ($code !== '') {
-                    $helper = $t->kind !== 'float' ? 'format' : match ($t->floatingName()) {
-                        'decimal' => 'formatDecimal',
-                        'float' => 'formatSingle',
-                        default => 'format',
-                    };
-                    // X and B write the bits of an sbyte, a short, a long or a ulong ((sbyte)-1 is FF).
-                    if ($t->isInt() && in_array($t->integralName(), ['sbyte', 'short', 'long', 'ulong'], true)) {
-                        return Emitted::value("$op::formatInteger({$target->code}, '{$t->integralName()}', $code)", Type::string());
-                    }
+        return null;
+    }
 
-                    return Emitted::value("$op::$helper({$target->code}, $code)", Type::string());
-                }
-                $text = $this->asString(new Emitted($target->code, $t->withNullable(false), $target->prec));
-
-                return $text->type->isString() ? $text : Emitted::value("$op::str({$target->code})", Type::string());
-            }
-            // value.GetTypeCode(), value.TryFormat(...): C#'s instance methods of a number, a bool or a char are
-            // internal static methods of its type's runtime class (Int32) tagged "@sharp-receiver", which take the
-            // value first.
-            $own = ($t->nullable && !$nc) || $name === lcfirst($name) ? null : $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\' . str_replace('.', '\\', $this->netTypeName($t->withNullable(false))));
-            $method = $own !== null ? $this->findMethod($own, lcfirst($name)) : null;
-            if ($own !== null && $method !== null && $method->isStatic && str_contains((string) $method->doc, '@sharp-receiver')) {
-                return $this->callWithReceiver($this->classRef($own->fqn), $method, $target, $callee, $call, $t->withNullable(false)->describe(), runtime: true);
-            }
-            $extension = $this->callExtension($target, $callee, $call);
-            if ($extension !== null) {
-                return $extension;
-            }
-            // Dyn::call() answers System.Object's methods of a number, a bool or a char; C# knows no other.
-            if (!in_array($name, ['Equals', 'CompareTo', 'GetHashCode'], true)) {
-                throw $this->noSuchMethod($target, $callee, $this->receiverType($target, $callee)->describe());
-            }
-            [$code] = $this->arguments($args, []);
-            $dyn = $this->runtime('Dyn');
-
-            return Emitted::value("$dyn::call({$target->code}, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
+    /**
+     * A method of a number, a bool or a char: ToString() as its type writes it (with a format, Op::format()), the
+     * instance methods that its type's runtime class declares, an extension method, or System.Object's Equals,
+     * CompareTo and GetHashCode through Dyn::call().
+     */
+    private function callOnPrimitive(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call): Emitted
+    {
+        $args = $call->args;
+        $name = $callee->name;
+        $t = $target->type;
+        $op = $this->runtime('Op');
+        if ($name === 'ToString') {
+            return $this->primitiveToString($target, $args, $op);
         }
-        if ($t->kind === 'closure') {
-            if ($name === 'Invoke') {
-                return $this->callClosure($target, $args, $callee);
-            }
-            if ($name === 'GetInvocationList' && $args === []) {
-                $delegate = $this->runtime('System\\Delegate');
-
-                return $this->newArray("$delegate::getInvocationList({$target->code})", $t->withNullable(false));
-            }
-            // handler.DynamicInvoke(1, "a"): the arguments as an object[], checked at run time; handler.Clone().
-            if ($name === 'DynamicInvoke') {
-                $delegate = $this->runtime('System\\Delegate');
-                $values = array_map(fn (Argument $a): Emitted => $this->expr($a->value), $args);
-                // params object[]: one object[] argument is the array itself, as in C#.
-                $list = count($values) === 1 && $values[0]->type->kind === 'array'
-                    ? $values[0]->code
-                    : '[' . implode(', ', array_map(static fn (Emitted $v): string => $v->code, $values)) . ']';
-
-                return Emitted::value("$delegate::dynamicInvoke({$target->code}, $list)", Type::mixed());
-            }
-            if ($name === 'Clone' && $args === []) {
-                return Emitted::value($target->code, Type::mixed());
-            }
-
-            return $this->callExtension($target, $callee, $call)
-                ?? throw $this->noSuchMethod($target, $callee, 'delegate');
+        // value.GetTypeCode(), value.TryFormat(...): C#'s instance methods of a number, a bool or a char are
+        // internal static methods of its type's runtime class (Int32) tagged "@sharp-receiver", which take the
+        // value first.
+        $own = ($t->nullable && !$callee->nullConditional) || $name === lcfirst($name) ? null : $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\' . str_replace('.', '\\', $this->netTypeName($t->withNullable(false))));
+        $method = $own !== null ? $this->findMethod($own, lcfirst($name)) : null;
+        if ($own !== null && $method !== null && $method->isStatic && str_contains((string) $method->doc, '@sharp-receiver')) {
+            return $this->callWithReceiver($this->classRef($own->fqn), $method, $target, $callee, $call, $t->withNullable(false)->describe(), runtime: true);
         }
-
-        if ($t->kind === 'typeparam' && in_array($name, self::DYNAMIC_METHODS, true)) {
-            [$code] = $this->arguments($args, []);
-            $dyn = $this->runtime('Dyn');
-
-            return $this->nullSafe($target, $nc, static fn (string $c): string => "$dyn::call($c, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
-        }
-
-        // LINQ of async sequences: ReadAsync().Where(...).ToListAsync().
-        $async = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\AsyncEnumerable');
-        if ($async !== null && $t->isClass() && $this->symbols->isSubtypeOf((string) $t->class, Type::ASYNC_SEQUENCE_CLASS) && $this->findMethod($async, $name) !== null
-            && ($this->symbolForType($t) === null || $this->findMethod($this->symbolForType($t), $name) === null)) {
-            return $this->callHelper('System\\Linq\\AsyncEnumerable', $target, $callee, $call, $t->describe());
-        }
-        $symbol = $this->symbolForType($t);
-        if ($symbol !== null) {
-            if ($symbol->isEnum() && $name === 'ToString' && $args === []) {
-                return Emitted::value("$recv{$arrow}name", Type::string());
-            }
-            if ($symbol->isEnum() && $name === 'ToString') {
-                return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Op') . "::enumText($c, " . $this->convert($args[0]->value, Type::string())->code . ')', Type::string());
-            }
-            if ($symbol->isEnum() && in_array($name, ['CompareTo', 'Equals', 'GetHashCode'], true)) {
-                if ($name === 'CompareTo' && count($args) === 1) {
-                    $other = $this->convert($args[0]->value, $t->withNullable(false));
-
-                    return $this->nullSafe($target, $nc, fn (string $c): string => "({$c}->value <=> " . $this->wrap($other, Prec::ATOM) . '->value)', Type::int());
-                }
-                $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
-                if ($method !== null && !$nc) {
-                    return $method;
-                }
-            }
-            if ($symbol->isEnum() && $name === 'HasFlag' && count($args) === 1) {
-                $flag = $this->convert($args[0]->value, $t->withNullable(false));
-
-                return Emitted::value($symbol->isFlags ? "$recv{$arrow}hasFlag({$flag->code})" : "($recv{$arrow}value & " . $this->wrap($flag, Prec::ATOM) . '->value) === ' . $this->wrap($flag, Prec::ATOM) . '->value', Type::bool(), $symbol->isFlags ? Prec::ATOM : Prec::EQ);
-            }
-            $this->requireNotNullableStruct($t, $symbol, $name, $callee->nullConditional, $callee);
-            $member = $this->findMethod($symbol, $name);
-            if ($member !== null && $member->isStatic && $member->instanceVariant !== null) {
-                $member = $member->instanceVariant;
-            }
-            $applicable = $member !== null && !$member->isLinq && (!self::isRuntimeLibrary($member->owner) || $this->accepts($member, $callee, $args));
-            if ($member !== null && ($applicable || (!$member->isLinq && !$this->extends($target, $callee, $symbol)))) {
-                $member = $this->anyOverload($member, static: false);
-                if ($this->onlyInInterface($member, $symbol, $t)) {
-                    throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $callee);
-                }
-                if ($member->isStatic) {
-                    throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
-                }
-                $this->requireAccessible($member, $callee);
-                $this->requireQualifier($member, $target, $symbol, $callee);
-
-                return $this->callMember($recv . $arrow, $member, $call, $t, $callee->typeArgs, $this->elementTypeOf($t), $callee);
-            }
-            $property = $this->symbols->findMember($symbol, $name);
-            if ($property !== null && $property->isValue() && $property->type->kind === 'closure') {
-                $this->requireEventAccess($property, $callee);
-
-                return $this->callClosure(Emitted::value("$recv$arrow$name", $property->type), $args, $callee);
-            }
-            $fallback = $this->objectMethod($target, $name, $args) ?? $this->callExtension($target, $callee, $call);
-            if ($fallback !== null) {
-                return $fallback;
-            }
-            // A collection of the program or the library: its enumerator, and LINQ.
-            $element = $this->symbols->elementType($t);
-            if ($name === 'GetEnumerator' && $args === [] && $element !== null) {
-                return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$element]));
-            }
-            $linq = $element !== null && (!$symbol->external || self::isRuntimeLibrary($symbol)) ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
-            if ($linq !== null && $this->findMethod($linq, $name) !== null) {
-                return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
-            }
-            // SharpPHP's own library is known in full: list.Foo() is an error, as in C#, not a PHP call.
-            if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__call')) {
-                throw $this->noSuchMethod($target, $callee, $symbol->csharpName());
-            }
-            // A PHP class answers any name through __call (a SharpPHP class too when it inherits __call).
-            $code = $this->untypedPhpArguments($args);
-
-            return Emitted::value("$recv$arrow$name($code)", Type::mixed());
-        }
-
         $extension = $this->callExtension($target, $callee, $call);
         if ($extension !== null) {
             return $extension;
         }
-        if (in_array($name, self::DYNAMIC_METHODS, true)) {
-            [$code] = $this->arguments($args, []);
-            $dyn = $this->runtime('Dyn');
-
-            return $this->nullSafe($target, $nc, static fn (string $c): string => "$dyn::call($c, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
+        // Dyn::call() answers System.Object's methods of a number, a bool or a char; C# knows no other.
+        if (!in_array($name, ['Equals', 'CompareTo', 'GetHashCode'], true)) {
+            throw $this->noSuchMethod($target, $callee, $this->receiverType($target, $callee)->describe());
         }
-        // A method of a value of unknown type (dynamic, object): PHP code, as far as the compiler knows.
+        [$code] = $this->arguments($args, []);
+        $dyn = $this->runtime('Dyn');
+
+        return Emitted::value("$dyn::call({$target->code}, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
+    }
+
+    /**
+     * number.ToString() and ToString(format) of a number, a bool or a char: as its type writes it (a float in single
+     * precision, a decimal exactly), and X and B formats of the bits of its type.
+     *
+     * @param list<Argument> $args
+     * @param string $op the runtime's Op class, as imported
+     */
+    private function primitiveToString(Emitted $target, array $args, string $op): Emitted
+    {
+        $t = $target->type;
+        [$code] = $this->arguments($args, []);
+
+        if ($code !== '') {
+            $helper = $t->kind !== 'float' ? 'format' : match ($t->floatingName()) {
+                'decimal' => 'formatDecimal',
+                'float' => 'formatSingle',
+                default => 'format',
+            };
+            // X and B write the bits of an sbyte, a short, a long or a ulong ((sbyte)-1 is FF).
+            if ($t->isInt() && in_array($t->integralName(), ['sbyte', 'short', 'long', 'ulong'], true)) {
+                return Emitted::value("$op::formatInteger({$target->code}, '{$t->integralName()}', $code)", Type::string());
+            }
+
+            return Emitted::value("$op::$helper({$target->code}, $code)", Type::string());
+        }
+        $text = $this->asString(new Emitted($target->code, $t->withNullable(false), $target->prec));
+
+        return $text->type->isString() ? $text : Emitted::value("$op::str({$target->code})", Type::string());
+    }
+
+    /**
+     * A method of a delegate: Invoke(), GetInvocationList(), DynamicInvoke() with the arguments as an object[],
+     * Clone(), or an extension method.
+     */
+    private function callOnDelegate(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call): Emitted
+    {
+        $args = $call->args;
+        $name = $callee->name;
+        if ($name === 'Invoke') {
+            return $this->callClosure($target, $args, $callee);
+        }
+        if ($name === 'GetInvocationList' && $args === []) {
+            $delegate = $this->runtime('System\\Delegate');
+
+            return $this->newArray("$delegate::getInvocationList({$target->code})", $target->type->withNullable(false));
+        }
+        // handler.DynamicInvoke(1, "a"): the arguments as an object[], checked at run time; handler.Clone().
+        if ($name === 'DynamicInvoke') {
+            $delegate = $this->runtime('System\\Delegate');
+            $values = array_map(fn (Argument $a): Emitted => $this->expr($a->value), $args);
+            // params object[]: one object[] argument is the array itself, as in C#.
+            $list = count($values) === 1 && $values[0]->type->kind === 'array'
+                ? $values[0]->code
+                : '[' . implode(', ', array_map(static fn (Emitted $v): string => $v->code, $values)) . ']';
+
+            return Emitted::value("$delegate::dynamicInvoke({$target->code}, $list)", Type::mixed());
+        }
+        if ($name === 'Clone' && $args === []) {
+            return Emitted::value($target->code, Type::mixed());
+        }
+
+        return $this->callExtension($target, $callee, $call)
+            ?? throw $this->noSuchMethod($target, $callee, 'delegate');
+    }
+
+    /**
+     * Dyn::call(): a method that the runtime answers by the value it is called on (a type parameter's, or a common
+     * name on a value of unknown type).
+     *
+     * @param list<Argument> $args
+     */
+    private function callDynamically(Emitted $target, MemberAccessExpr $callee, array $args): Emitted
+    {
+        $name = $callee->name;
+        [$code] = $this->arguments($args, []);
+        $dyn = $this->runtime('Dyn');
+
+        return $this->nullSafe($target, $callee->nullConditional, static fn (string $c): string => "$dyn::call($c, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
+    }
+
+    /**
+     * A method of a value of a class, a struct or an enum of the project, the runtime library or PHP code: an enum's
+     * own methods (callOnEnum()), the class's method with C#'s checks (CS1061, CS0176, accessibility), a delegate in a
+     * field or property, System.Object's methods, an extension method, the enumerator and LINQ of a collection, and
+     * what a PHP class answers through __call. SP1061 for a method that the runtime library does not have.
+     */
+    private function callOnClass(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call, TypeSymbol $symbol): Emitted
+    {
+        $args = $call->args;
+        $name = $callee->name;
+        $nc = $callee->nullConditional;
+        $t = $target->type;
+        $recv = $this->wrap($target, Prec::ATOM);
+        $arrow = $nc ? '?->' : '->';
+
+        if ($symbol->isEnum()) {
+            $enumMethod = $this->callOnEnum($target, $callee, $call, $symbol);
+            if ($enumMethod !== null) {
+                return $enumMethod;
+            }
+        }
+        $this->requireNotNullableStruct($t, $symbol, $name, $callee->nullConditional, $callee);
+        $member = $this->findMethod($symbol, $name);
+        if ($member !== null && $member->isStatic && $member->instanceVariant !== null) {
+            $member = $member->instanceVariant;
+        }
+        $applicable = $member !== null && !$member->isLinq && (!self::isRuntimeLibrary($member->owner) || $this->accepts($member, $callee, $args));
+        if ($member !== null && ($applicable || (!$member->isLinq && !$this->extends($target, $callee, $symbol)))) {
+            $member = $this->anyOverload($member, static: false);
+            if ($this->onlyInInterface($member, $symbol, $t)) {
+                throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $callee);
+            }
+            if ($member->isStatic) {
+                throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
+            }
+            $this->requireAccessible($member, $callee);
+            $this->requireQualifier($member, $target, $symbol, $callee);
+
+            return $this->callMember($recv . $arrow, $member, $call, $t, $callee->typeArgs, $this->elementTypeOf($t), $callee);
+        }
+        $property = $this->symbols->findMember($symbol, $name);
+        if ($property !== null && $property->isValue() && $property->type->kind === 'closure') {
+            $this->requireEventAccess($property, $callee);
+
+            return $this->callClosure(Emitted::value("$recv$arrow$name", $property->type), $args, $callee);
+        }
+        $fallback = $this->objectMethod($target, $name, $args) ?? $this->callExtension($target, $callee, $call);
+        if ($fallback !== null) {
+            return $fallback;
+        }
+        // A collection of the program or the library: its enumerator, and LINQ.
+        $element = $this->symbols->elementType($t);
+        if ($name === 'GetEnumerator' && $args === [] && $element !== null) {
+            return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$element]));
+        }
+        $linq = $element !== null && (!$symbol->external || self::isRuntimeLibrary($symbol)) ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
+        if ($linq !== null && $this->findMethod($linq, $name) !== null) {
+            return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
+        }
+        // SharpPHP's own library is known in full: list.Foo() is an error, as in C#, not a PHP call.
+        if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__call')) {
+            throw $this->noSuchMethod($target, $callee, $symbol->csharpName());
+        }
+        // A PHP class answers any name through __call (a SharpPHP class too when it inherits __call).
         $code = $this->untypedPhpArguments($args);
 
         return Emitted::value("$recv$arrow$name($code)", Type::mixed());
+    }
+
+    /**
+     * The methods of an enum value: ToString() as its member's name (or with a format), CompareTo, Equals and
+     * GetHashCode by its value, and HasFlag. Null for the others.
+     */
+    private function callOnEnum(Emitted $target, MemberAccessExpr $callee, InvocationExpr $call, TypeSymbol $symbol): ?Emitted
+    {
+        $args = $call->args;
+        $name = $callee->name;
+        $nc = $callee->nullConditional;
+        $t = $target->type;
+        $recv = $this->wrap($target, Prec::ATOM);
+        $arrow = $nc ? '?->' : '->';
+
+        if ($name === 'ToString' && $args === []) {
+            return Emitted::value("$recv{$arrow}name", Type::string());
+        }
+        if ($name === 'ToString') {
+            return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Op') . "::enumText($c, " . $this->convert($args[0]->value, Type::string())->code . ')', Type::string());
+        }
+        if (in_array($name, ['CompareTo', 'Equals', 'GetHashCode'], true)) {
+            if ($name === 'CompareTo' && count($args) === 1) {
+                $other = $this->convert($args[0]->value, $t->withNullable(false));
+
+                return $this->nullSafe($target, $nc, fn (string $c): string => "({$c}->value <=> " . $this->wrap($other, Prec::ATOM) . '->value)', Type::int());
+            }
+            $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
+            if ($method !== null && !$nc) {
+                return $method;
+            }
+        }
+        if ($name === 'HasFlag' && count($args) === 1) {
+            $flag = $this->convert($args[0]->value, $t->withNullable(false));
+
+            return Emitted::value($symbol->isFlags ? "$recv{$arrow}hasFlag({$flag->code})" : "($recv{$arrow}value & " . $this->wrap($flag, Prec::ATOM) . '->value) === ' . $this->wrap($flag, Prec::ATOM) . '->value', Type::bool(), $symbol->isFlags ? Prec::ATOM : Prec::EQ);
+        }
+
+        return null;
     }
 
     /**

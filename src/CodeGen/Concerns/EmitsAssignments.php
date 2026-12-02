@@ -33,6 +33,51 @@ trait EmitsAssignments
      */
     private function assignment(AssignExpr $e): Emitted
     {
+        $special = $this->assignmentOfSpecialTarget($e);
+        if ($special !== null) {
+            return $special;
+        }
+        // button.Clicked += handler: an event allows += and -= from outside its class.
+        $this->eventTargetOfAddOrRemove = $e->operator === '+=' || $e->operator === '-=';
+        $this->compoundPlace = $e->operator !== '=';
+        try {
+            $target = $this->place($e->target);
+        } finally {
+            $this->eventTargetOfAddOrRemove = false;
+            $this->compoundPlace = false;
+        }
+        $type = $target->type;
+        $op = $e->operator;
+
+        if ($target->setter !== null) {
+            return $this->staticPropertyAssignment($e, $target);
+        }
+
+        if ($op !== '=' && $e->target instanceof NameExpr) {
+            $this->requireAssigned($e->target->name, $e->target);
+        }
+        if ($op === '=') {
+            $value = $this->convert($e->value, $type);
+            $this->markAssigned($e->target);
+
+            return Emitted::value($target->code . ' = ' . $this->wrap($value, Prec::ASSIGN), $type->isUnknown() ? $value->type : $type, Prec::ASSIGN);
+        }
+        if ($op === '??=') {
+            $value = $this->convert($e->value, $type);
+
+            return Emitted::value($target->code . ' ??= ' . $this->wrap($value, Prec::ASSIGN), $type, Prec::ASSIGN);
+        }
+
+        return $this->compoundAssignment($e, $target);
+    }
+
+    /**
+     * Assignments that are not a store into a place: a discard (_ = Work()), C# 14's null-conditional assignment,
+     * a compound assignment of a collection's element (Op::update()), deconstruction into a tuple, the ref result
+     * of a method, and this = of a struct. Null for the others.
+     */
+    private function assignmentOfSpecialTarget(AssignExpr $e): ?Emitted
+    {
         // _ = Work(); a discard: the value is computed and dropped.
         if ($e->operator === '=' && $e->target instanceof NameExpr && $e->target->name === '_' && $this->scope->lookup('_') === null
             && ($this->class === null || $this->symbols->findMember($this->class, '_') === null)) {
@@ -81,51 +126,40 @@ trait EmitsAssignments
         if ($e->target instanceof ThisExpr && $e->operator === '=' && $this->class?->isStruct === true) {
             return Emitted::value($this->runtime('Op') . '::assignStruct($this, ' . $this->convert($e->value, Type::class($this->class->fqn, array_values($this->class->typeParamTypes)))->code . ')', Type::class($this->class->fqn));
         }
-        // button.Clicked += handler: an event allows += and -= from outside its class.
-        $this->eventTargetOfAddOrRemove = $e->operator === '+=' || $e->operator === '-=';
-        $this->compoundPlace = $e->operator !== '=';
-        try {
-            $target = $this->place($e->target);
-        } finally {
-            $this->eventTargetOfAddOrRemove = false;
-            $this->compoundPlace = false;
-        }
+
+        return null;
+    }
+
+    /** An assignment to a static property with accessors, through its setter; ??= sets it only when it is null. */
+    private function staticPropertyAssignment(AssignExpr $e, Emitted $target): Emitted
+    {
         $type = $target->type;
         $op = $e->operator;
-
-        if ($target->setter !== null) {
-            if ($op === '??=') {
-                // Only a null value is replaced: Type::get_X() ?? Type::set_X(value)
-                $set = $this->callStaticSetter($target, $this->convert($e->value, $type), $e);
-
-                return Emitted::value($target->code . ' ?? ' . $this->wrap($set, Prec::COALESCE), $type, Prec::COALESCE);
-            }
-            $value = $op === '='
-                ? $this->convert($e->value, $type)
-                : $this->binaryOperation(substr($op, 0, -1), $target, $this->expr($e->value), $e);
-            if ($type->isChar() && !$value->type->isChar() && !$value->type->isString()) {
-                $value = $this->intToChar($value);
-            }
-
-            return $this->callStaticSetter($target, $value, $e);
-        }
-
-        if ($op !== '=' && $e->target instanceof NameExpr) {
-            $this->requireAssigned($e->target->name, $e->target);
-        }
-        if ($op === '=') {
-            $value = $this->convert($e->value, $type);
-            $this->markAssigned($e->target);
-
-            return Emitted::value($target->code . ' = ' . $this->wrap($value, Prec::ASSIGN), $type->isUnknown() ? $value->type : $type, Prec::ASSIGN);
-        }
         if ($op === '??=') {
-            $value = $this->convert($e->value, $type);
+            // Only a null value is replaced: Type::get_X() ?? Type::set_X(value)
+            $set = $this->callStaticSetter($target, $this->convert($e->value, $type), $e);
 
-            return Emitted::value($target->code . ' ??= ' . $this->wrap($value, Prec::ASSIGN), $type, Prec::ASSIGN);
+            return Emitted::value($target->code . ' ?? ' . $this->wrap($set, Prec::COALESCE), $type, Prec::COALESCE);
+        }
+        $value = $op === '='
+            ? $this->convert($e->value, $type)
+            : $this->binaryOperation(substr($op, 0, -1), $target, $this->expr($e->value), $e);
+        if ($type->isChar() && !$value->type->isChar() && !$value->type->isString()) {
+            $value = $this->intToChar($value);
         }
 
-        $binaryOp = substr($op, 0, -1);
+        return $this->callStaticSetter($target, $value, $e);
+    }
+
+    /**
+     * x op= value of a variable, field, property or indexer: an event's add or remove accessor for += and -=, a char
+     * through \mb_chr(), a byte or short cut to its type, ints and longs that wrap (or throw in checked code), a
+     * nullable target lifted, a float in single precision; the value must convert to the target's type (SP0266).
+     */
+    private function compoundAssignment(AssignExpr $e, Emitted $target): Emitted
+    {
+        $type = $target->type;
+        $binaryOp = substr($e->operator, 0, -1);
         // Clicked += () => ...: the lambda gets the delegate's parameter types.
         $value = $this->expr($e->value, $type->kind === 'closure' ? $type->withNullable(false) : null);
         if ($target->member?->hasEventAccessors === true) {
@@ -182,8 +216,20 @@ trait EmitsAssignments
             return Emitted::value($target->code . ' = ' . $this->wrap($combined, Prec::ASSIGN), $type, Prec::ASSIGN);
         }
 
-        // Use PHP's compound operator when it has the same meaning as the C# one (s -= "b" is still CS0019;
-        // class operands go through binaryOperation(), which finds the operators classes define first).
+        return $this->phpCompoundAssignment($e, $target, $binaryOp, $value);
+    }
+
+    /**
+     * x op= value with PHP's compound operator where it means the same as C#'s (+=, .= of strings, %= of ints, the
+     * bitwise and shift operators of numbers), else `$x = $x op value` with C#'s binary operator; s -= "b" is still
+     * CS0019, and class operands go through binaryOperation(), which finds the operators classes define first.
+     */
+    private function phpCompoundAssignment(AssignExpr $e, Emitted $target, string $binaryOp, Emitted $value): Emitted
+    {
+        $type = $target->type;
+        $vt = $value->type;
+        $bothNumeric = $type->isNumeric() && $vt->isNumeric();
+        $bothInt = $type->isInt() && $vt->isInt();
         if (!$type->isClass() && !$vt->isClass()) {
             $this->checkBinaryOperands($binaryOp, $target, $value, $e);
         }

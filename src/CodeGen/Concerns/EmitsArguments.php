@@ -26,6 +26,11 @@ use SharpPhp\Syntax\Node;
 trait EmitsArguments
 {
     /**
+     * The arguments of a call as PHP passes them, each converted to its parameter's type (with the type arguments
+     * of $subst, and those that the arguments before it inferred for a lambda's parameters), then what C# passes for
+     * the caller information parameters that the call leaves out. It also returns the arguments' values by position,
+     * and leaves the value-type out variables of a runtime method in $lastOutDefaults (see withOutDefaults()).
+     *
      * @param list<Argument> $args
      * @param list<ParameterSymbol> $params
      * @param array<string, Type> $subst
@@ -40,32 +45,12 @@ trait EmitsArguments
         $codes = [];
         $values = [];
         $outDefaults = [];
-        $last = $params !== [] ? $params[array_key_last($params)] : null;
         $inferred = $subst;
 
         foreach ($args as $i => $arg) {
-            $param = null;
-            if ($arg->name !== null) {
-                foreach ($params as $candidate) {
-                    if ($candidate->name === $arg->name) {
-                        $param = $candidate;
-                    }
-                }
-            } else {
-                $param = $params[$i] ?? ($last?->modifier === 'params' ? $last : null);
-            }
-
-            // C#'s CS1620 and CS1615: ref and out are written at the call as the parameter declares them
-            // (see SymbolTable::csharpModifier() for the runtime's parameters).
+            $param = $this->parameterOf($arg, $i, $params);
             if ($param !== null && !$phpCode) {
-                $byReference = in_array($param->modifier, ['ref', 'out'], true);
-                $passed = in_array($arg->modifier, ['ref', 'out'], true);
-                if ($byReference && (!$passed || $arg->modifier !== $param->modifier)) {
-                    throw $this->error('SP1620', 'Argument ' . ($i + 1) . " must be passed with the '{$param->modifier}' keyword", $arg->value);
-                }
-                if (!$byReference && $passed) {
-                    throw $this->error('SP1615', 'Argument ' . ($i + 1) . " may not be passed with the '{$arg->modifier}' keyword", $arg->value);
-                }
+                $this->requireDeclaredModifier($arg, $param, $i + 1);
             }
             $expected = $param === null ? null : $param->type->substitute($param->type->kind === 'closure' ? $inferred : $subst);
             $declared = $param === null ? null : ($param->modifier === 'params' ? $param->type->element() : $param->type);
@@ -80,47 +65,11 @@ trait EmitsArguments
                 $expected = Type::closure([$elementHint, $expected?->closureReturn() ?? Type::mixed()]);
             }
 
-            if ($arg->value instanceof DeclarationExpr) {
-                $declType = $arg->value->type !== null
-                    ? $this->resolveType($arg->value->type)
-                    : ($expected?->withNullable(false) ?? Type::mixed());
-                $this->declareLocal($arg->value->name, $declType, $arg->value);
-                $value = Emitted::value('$' . $arg->value->name, $declType);
-            } elseif ($arg->modifier === 'out' && $arg->value instanceof NameExpr && $arg->value->name === '_' && $this->scope->lookup('_') === null) {
-                // out _: a discard; PHP passes a variable by reference, so a fresh one nobody reads.
-                $value = Emitted::value($this->currentFunction()->temp('discard'), $expected ?? Type::mixed());
-            } elseif ($arg->modifier === 'ref' || $arg->modifier === 'out') {
-                $value = $this->place($arg->value, reference: true);
-                if ($value->setter !== null) {
-                    throw $this->error('SP0206', 'A property or indexer may not be passed as an out or ref parameter', $arg->value);
-                }
-                if ($arg->modifier === 'out') {
-                    $this->markAssigned($arg->value);
-                } elseif ($arg->value instanceof NameExpr) {
-                    $this->requireAssigned($arg->value->name, $arg->value);
-                }
+            if ($arg->value instanceof DeclarationExpr || $arg->modifier === 'ref' || $arg->modifier === 'out') {
+                $value = $this->variableArgument($arg, $expected);
             } else {
-                $hint = $this->delegateHint;
-                $this->delegateHint = match (true) {
-                    $expected?->kind === 'closure' && $expected->args !== [] && !$expected->args[0]->isUnknown() => $expected,
-                    $elementHint !== null && ($arg->value instanceof NameExpr || $arg->value instanceof MemberAccessExpr) => Type::closure([$elementHint, Type::mixed()]),
-                    default => $expected?->kind === 'closure' && $expected->args !== [] ? $expected : null,
-                };
-                try {
-                    $value = $this->expr($arg->value, $expected);
-                } finally {
-                    $this->delegateHint = $hint;
-                }
-                // typeof(Comment) where PHP takes a class name: C# has no conversion from Type to string, so
-                // a string parameter can only mean that; an untyped one of PHP code too.
-                if ($this->isSystemType($value->type) && ($expected?->isString() === true || ($phpCode && ($expected === null || $expected->isUnknown())))) {
-                    $value = $this->phpClassName($value, $arg->value);
-                }
-                // view("posts", new Dictionary<...> { ... }): an untyped parameter of PHP code takes a PHP array.
-                if ($phpCode && ($expected === null || $expected->isUnknown()) && $arg->modifier === null
-                    && $this->conversions->collectionName($value->type) !== null) {
-                    $value = Emitted::value($this->runtime('Interop') . '::toArray(' . $value->code . ')', Type::phpArray($this->elementTypeOf($value->type)));
-                }
+                $value = $this->argumentExpr($arg, $expected, $elementHint);
+                $value = $this->phpInteropArgument($value, $arg, $expected, $phpCode);
                 // string.Format("{0}", 0.1 + 0.2), sb.Append(price): a number the method writes as text keeps
                 // its C# type, which a PHP float does not know.
                 if ($runtime && $param?->typedNumbers !== null) {
@@ -140,17 +89,7 @@ trait EmitsArguments
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
                     $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
                 } elseif ($expected !== null) {
-                    // A delegate's type arguments come from a lambda or a method, not from a number: C#'s CS0411.
-                    if ($declared?->kind === 'closure' && $this->mentions($declared, $infer) && !$value->type->isUnknown() && !in_array($value->type->kind, ['closure', 'null', 'typeparam'], true)) {
-                        throw $this->error('SP0411', 'The type arguments for the method cannot be inferred from the usage. Try specifying the type arguments explicitly.', $arg->value);
-                    }
-                    if ($infer !== [] && $declared !== null && $declared->args !== [] && $declared->kind !== 'closure') {
-                        // IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says.
-                        $known = $subst;
-                        $this->inferTypeArguments($declared, $value->type, $infer, $known);
-                        $expected = $declared->substitute($known);
-                    }
-                    $value = $this->converted($value, $expected, $arg->value, $i + 1, $runtime);
+                    [$value, $expected] = $this->convertedArgument($value, $arg, $i + 1, $expected, $declared, $runtime, $subst, $infer);
                 }
                 if ($param?->numeric) {
                     $value = $this->charToInt($value);
@@ -162,15 +101,8 @@ trait EmitsArguments
             if (!$phpCode && $expected !== null && in_array($arg->modifier, ['out', 'ref'], true) && !$this->mentions($expected, $infer) && !$this->samePlace($value->type, $expected)) {
                 throw $this->error('SP1503', 'Argument ' . ($i + 1) . ": cannot convert from '{$arg->modifier} {$value->type->describe()}' to '{$arg->modifier} {$expected->describe()}'", $arg->value);
             }
-            // d.TryGetValue(key, out p): p is a copy of the struct in the dictionary.
-            if ($runtime && $arg->modifier === 'out' && !$value->type->nullable && $this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
-                $outDefaults[] = [$value->code, 'copy:' . $this->defaultValue($value->type)->code];
-            }
-
-            // A value-type out variable of a runtime method gets its default when the method leaves it
-            // null (TryGetValue of a missing key gives 0, as in C#).
-            if ($runtime && $arg->modifier === 'out' && !$value->type->nullable && $this->isValueType($value->type) && !$this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
-                $outDefaults[] = [$value->code, $this->defaultValue($value->type->withNullable(false))->code];
+            if ($runtime && $arg->modifier === 'out') {
+                array_push($outDefaults, ...$this->outDefaultsOf($value));
             }
 
             // A method of the runtime library takes the PHP array in a C# array, or any sequence.
@@ -186,8 +118,176 @@ trait EmitsArguments
                 $this->inferTypeArguments($param->modifier === 'params' && $value->type->kind !== 'array' ? $param->type->element() : $param->type, $value->type, $infer, $inferred);
             }
         }
-        // [CallerMemberName], [CallerLineNumber], [CallerFilePath], [CallerArgumentExpression("x")] of
-        // the parameters the call leaves out: what C# passes there.
+        $codes = [...$codes, ...$this->callerInfoArguments($args, $params)];
+        $this->lastOutDefaults = $outDefaults;
+
+        return [implode(', ', $codes), $values];
+    }
+
+    /**
+     * The parameter an argument is passed to: the one it names, or the one at its position (the params parameter
+     * for the arguments after the last).
+     *
+     * @param list<ParameterSymbol> $params
+     */
+    private function parameterOf(Argument $arg, int $position, array $params): ?ParameterSymbol
+    {
+        if ($arg->name === null) {
+            $last = $params !== [] ? $params[array_key_last($params)] : null;
+
+            return $params[$position] ?? ($last?->modifier === 'params' ? $last : null);
+        }
+        $param = null;
+        foreach ($params as $candidate) {
+            if ($candidate->name === $arg->name) {
+                $param = $candidate;
+            }
+        }
+
+        return $param;
+    }
+
+    /**
+     * C#'s CS1620 and CS1615: ref and out are written at the call as the parameter declares them
+     * (see SymbolTable::csharpModifier() for the runtime's parameters).
+     */
+    private function requireDeclaredModifier(Argument $arg, ParameterSymbol $param, int $number): void
+    {
+        $byReference = in_array($param->modifier, ['ref', 'out'], true);
+        $passed = in_array($arg->modifier, ['ref', 'out'], true);
+        if ($byReference && (!$passed || $arg->modifier !== $param->modifier)) {
+            throw $this->error('SP1620', 'Argument ' . $number . " must be passed with the '{$param->modifier}' keyword", $arg->value);
+        }
+        if (!$byReference && $passed) {
+            throw $this->error('SP1615', 'Argument ' . $number . " may not be passed with the '{$arg->modifier}' keyword", $arg->value);
+        }
+    }
+
+    /**
+     * An argument that PHP passes by reference: out var x declares x, out _ is a fresh variable nobody reads, and
+     * ref x and out x pass a variable, a field or an element (SP0206 for a property or an indexer), out marking it
+     * assigned.
+     */
+    private function variableArgument(Argument $arg, ?Type $expected): Emitted
+    {
+        if ($arg->value instanceof DeclarationExpr) {
+            $declType = $arg->value->type !== null
+                ? $this->resolveType($arg->value->type)
+                : ($expected?->withNullable(false) ?? Type::mixed());
+            $this->declareLocal($arg->value->name, $declType, $arg->value);
+
+            return Emitted::value('$' . $arg->value->name, $declType);
+        }
+        if ($arg->modifier === 'out' && $arg->value instanceof NameExpr && $arg->value->name === '_' && $this->scope->lookup('_') === null) {
+            // out _: a discard; PHP passes a variable by reference, so a fresh one nobody reads.
+            return Emitted::value($this->currentFunction()->temp('discard'), $expected ?? Type::mixed());
+        }
+        $value = $this->place($arg->value, reference: true);
+        if ($value->setter !== null) {
+            throw $this->error('SP0206', 'A property or indexer may not be passed as an out or ref parameter', $arg->value);
+        }
+        if ($arg->modifier === 'out') {
+            $this->markAssigned($arg->value);
+        } elseif ($arg->value instanceof NameExpr) {
+            $this->requireAssigned($arg->value->name, $arg->value);
+        }
+
+        return $value;
+    }
+
+    /**
+     * The value of an argument, with the delegate type that a method group in it converts to (the parameter's, or
+     * one that takes the element type of the receiver: numbers.Select(Twice)).
+     */
+    private function argumentExpr(Argument $arg, ?Type $expected, ?Type $elementHint): Emitted
+    {
+        $hint = $this->delegateHint;
+        $this->delegateHint = match (true) {
+            $expected?->kind === 'closure' && $expected->args !== [] && !$expected->args[0]->isUnknown() => $expected,
+            $elementHint !== null && ($arg->value instanceof NameExpr || $arg->value instanceof MemberAccessExpr) => Type::closure([$elementHint, Type::mixed()]),
+            default => $expected?->kind === 'closure' && $expected->args !== [] ? $expected : null,
+        };
+        try {
+            return $this->expr($arg->value, $expected);
+        } finally {
+            $this->delegateHint = $hint;
+        }
+    }
+
+    /**
+     * An argument where PHP code takes something else than C#: typeof(Comment) where PHP takes a class name (C# has
+     * no conversion from Type to string, so a string parameter can only mean that; an untyped one of PHP code too),
+     * and a collection as a PHP array for an untyped parameter of PHP code (view("posts", new Dictionary<...>)).
+     */
+    private function phpInteropArgument(Emitted $value, Argument $arg, ?Type $expected, bool $phpCode): Emitted
+    {
+        if ($this->isSystemType($value->type) && ($expected?->isString() === true || ($phpCode && ($expected === null || $expected->isUnknown())))) {
+            $value = $this->phpClassName($value, $arg->value);
+        }
+        if ($phpCode && ($expected === null || $expected->isUnknown()) && $arg->modifier === null
+            && $this->conversions->collectionName($value->type) !== null) {
+            $value = Emitted::value($this->runtime('Interop') . '::toArray(' . $value->code . ')', Type::phpArray($this->elementTypeOf($value->type)));
+        }
+
+        return $value;
+    }
+
+    /**
+     * An argument converted to its parameter's type, which the argument may tell type arguments of first
+     * (IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says); C#'s CS0411 for a delegate whose type
+     * arguments would come from something else than a lambda or a method. Also returns the type converted to.
+     *
+     * @param array<string, Type> $subst
+     * @param list<string> $infer
+     * @return array{0: Emitted, 1: Type}
+     */
+    private function convertedArgument(Emitted $value, Argument $arg, int $number, Type $expected, ?Type $declared, bool $runtime, array $subst, array $infer): array
+    {
+        // A delegate's type arguments come from a lambda or a method, not from a number: C#'s CS0411.
+        if ($declared?->kind === 'closure' && $this->mentions($declared, $infer) && !$value->type->isUnknown() && !in_array($value->type->kind, ['closure', 'null', 'typeparam'], true)) {
+            throw $this->error('SP0411', 'The type arguments for the method cannot be inferred from the usage. Try specifying the type arguments explicitly.', $arg->value);
+        }
+        if ($infer !== [] && $declared !== null && $declared->args !== [] && $declared->kind !== 'closure') {
+            // IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says.
+            $known = $subst;
+            $this->inferTypeArguments($declared, $value->type, $infer, $known);
+            $expected = $declared->substitute($known);
+        }
+
+        return [$this->converted($value, $expected, $arg->value, $number, $runtime), $expected];
+    }
+
+    /**
+     * The defaults that an out variable of a runtime method gets when the method leaves it null (TryGetValue of a
+     * missing key gives 0, as in C#): a value type's default, or for a struct a copy of the one in the collection
+     * (d.TryGetValue(key, out p): p is a copy of the struct in the dictionary).
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private function outDefaultsOf(Emitted $value): array
+    {
+        $outDefaults = [];
+        if (!$value->type->nullable && $this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
+            $outDefaults[] = [$value->code, 'copy:' . $this->defaultValue($value->type)->code];
+        }
+        if (!$value->type->nullable && $this->isValueType($value->type) && !$this->isMutableStruct($value->type) && str_starts_with($value->code, '$')) {
+            $outDefaults[] = [$value->code, $this->defaultValue($value->type->withNullable(false))->code];
+        }
+
+        return $outDefaults;
+    }
+
+    /**
+     * [CallerMemberName], [CallerLineNumber], [CallerFilePath], [CallerArgumentExpression("x")] of the parameters
+     * the call leaves out: what C# passes there, as named arguments.
+     *
+     * @param list<Argument> $args
+     * @param list<ParameterSymbol> $params
+     * @return list<string>
+     */
+    private function callerInfoArguments(array $args, array $params): array
+    {
+        $codes = [];
         $positional = count(array_filter($args, static fn ($a): bool => $a->name === null));
         $named = array_values(array_filter(array_map(static fn ($a): ?string => $a->name, $args)));
         foreach ($params as $j => $param) {
@@ -213,9 +313,8 @@ trait EmitsArguments
                 $codes[] = $param->name . ': ' . $value;
             }
         }
-        $this->lastOutDefaults = $outDefaults;
 
-        return [implode(', ', $codes), $values];
+        return $codes;
     }
 
     /**

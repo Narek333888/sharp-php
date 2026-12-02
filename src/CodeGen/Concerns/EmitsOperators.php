@@ -23,11 +23,8 @@ use SharpPhp\Syntax\UnaryExpr;
 trait EmitsOperators
 {
     /**
-     * Prefix and postfix operators. ++ and -- write the target as C# does: list[i]++ through Op::update(), an enum
-     * to its next case (`E::from($e->value + 1)`), a static property through its setter, a char by its code (PHP's
-     * 'z'++ is 'aa'), an int? stays null, a byte or short wraps (Op::narrow()); used as a value, a postfix gives the
-     * old value. -, +, ~ and ! are checked (SP0023), promoted as in C# (-x of a uint is a long), folded for constants
-     * and lifted for nullable operands; -x of a class calls its negation operator. SP1059 for ++ on a ?. chain.
+     * Prefix and postfix operators: ^ (an index from the end), ++ and -- (increment()), and -, +, ~ and !
+     * (unaryOperation()).
      */
     private function unary(UnaryExpr $e): Emitted
     {
@@ -35,120 +32,167 @@ trait EmitsOperators
         if ($op === '^') {
             return $this->indexValue($e);
         }
-
         if ($op === '++' || $op === '--') {
-            // n?.Count++ is not C# 14's null-conditional assignment, which takes = and compound operators only.
-            if (self::hasConditionalAccess($e->operand)) {
-                throw $this->error('SP1059', 'The operand of an increment or decrement operator must be a variable, property or indexer', $e);
-            }
-            $update = $this->collectionElementUpdate($e->operand, $op === '++' ? '+' : '-', null, $e, $e->postfix && $this->discarded !== $e);
-            if ($update !== null) {
-                return $update;
-            }
-            if ($e->operand instanceof InvocationExpr && ($call = $this->expr($e->operand))->member?->returnsRef === true) {
-                // c.At(0)++, of a method with a ref result.
-                $next = $this->binaryOperation($op === '++' ? '+' : '-', new Emitted('$old', $call->type), new Emitted('1', Type::int(), Prec::ATOM, intValue: 1), $e);
-
-                return Emitted::value($this->runtime('Op') . "::change({$call->code}, static fn (mixed \$old): mixed => {$next->code})", $call->type);
-            }
-            $this->compoundPlace = true;
-            try {
-                $target = $this->place($e->operand);
-            } finally {
-                $this->compoundPlace = false;
-            }
-            if ($e->operand instanceof NameExpr) {
-                $this->requireAssigned($e->operand->name, $e->operand);
-            }
-            $stepped = $this->userStep($op, $target, $e);
-            if ($stepped !== null) {
-                return $stepped;
-            }
-            $this->checkUnaryOperand($op, $target, $e);
-            if ($this->conversions->isEnum($target->type) && !$target->type->nullable && $target->setter === null) {
-                // e++: the next value of the enum (PHP's enums have no operators).
-                $enum = $this->classRef((string) $target->type->class);
-                $step = $op === '++' ? '+' : '-';
-                $assign = "{$target->code} = $enum::from({$target->code}->value $step 1)";
-                if (!$e->postfix || $this->discarded === $e) {
-                    return Emitted::value($assign, $target->type, Prec::ASSIGN);
-                }
-                $back = $op === '++' ? '-' : '+';
-
-                return Emitted::value("$enum::from(($assign)->value $back 1)", $target->type);
-            }
-            if ($target->setter !== null) {
-                $step = $op === '++' ? '+' : '-';
-                $setter = $target->setter;
-                $char = $target->type->isChar();
-                if ($e->postfix && $this->discarded !== $e) {
-                    // The old value: (set_X(($t = get_X()) + 1) ?? $t)
-                    $temp = $this->temp($e);
-                    $next = $char ? "\\mb_chr(\\mb_ord($temp = {$target->code}) $step 1)" : "($temp = {$target->code}) $step 1";
-
-                    return Emitted::value("($setter$next) ?? $temp)", $target->type);
-                }
-                $next = $char ? "\\mb_chr(\\mb_ord({$target->code}) $step 1)" : "{$target->code} $step 1";
-
-                return $this->callStaticSetter($target, Emitted::value($next, $target->type, $char ? Prec::ATOM : Prec::ADD), $e);
-            }
-
-            if ($target->type->isChar()) {
-                // PHP's string increment ('z'++ === 'aa') is not C#'s ('z' + 1 === '{').
-                $step = $op === '++' ? '+' : '-';
-                $assign = "{$target->code} = \\mb_chr(\\mb_ord({$target->code}) $step 1)";
-                if (!$e->postfix || $this->discarded === $e) {
-                    return Emitted::value($assign, Type::char(), Prec::ASSIGN);
-                }
-                $back = $op === '++' ? '-' : '+';
-
-                return Emitted::value("\\mb_chr(\\mb_ord($assign) $back 1)", Type::char());
-            }
-
-            // An int? that is null stays null (C#'s lifted ++); a float keeps single precision.
-            $single = $target->type->kind === 'float' && $target->type->floatingName() === 'float';
-            if (($target->type->nullable && $target->type->isNumeric()) || $single) {
-                $step = $op === '++' ? '+' : '-';
-                $one = new Emitted('1', Type::int(), Prec::ATOM, intValue: 1);
-                $next = $this->binaryOperation($step, new Emitted($target->code, $target->type, Prec::ATOM), $one, $e);
-                $assign = "{$target->code} = " . $this->wrap($next, Prec::ASSIGN);
-                if (!$e->postfix || $this->discarded === $e) {
-                    return Emitted::value($assign, $target->type, Prec::ASSIGN);
-                }
-                $temp = $this->temp($e);
-
-                return Emitted::value("(($temp = {$target->code}) === null ? null : (($assign) !== null ? $temp : $temp))", $target->type);
-            }
-
-            $wraps = $this->overflow !== null || (in_array($target->type->integralName(), ['int', 'long', 'ulong'], true) && $this->boundedStep !== $target->code && ($target->isRepeatablePath() || $this->readAgain($target) !== $target));
-            if ($wraps && $target->type->isInt() && !$target->type->nullable) {
-                $next = $this->binaryOperation($op === '++' ? '+' : '-', $this->readAgain(new Emitted($target->code, $target->type)), new Emitted('1', $target->type, Prec::ATOM, intValue: 1), $e);
-                $name = $target->type->integralName();
-                $code = $this->overflow !== null && in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint' ? $this->runtime('Op') . ($this->overflow ? '::checked(' : '::narrow(') . "{$target->code} " . ($op === '++' ? '+' : '-') . " 1, '$name')" : $next->code;
-                if (!$e->postfix || $this->discarded === $e) {
-                    return Emitted::value("{$target->code} = $code", $target->type, Prec::ASSIGN);
-                }
-                $temp = $this->temp($e);
-
-                return Emitted::value($this->runtime('Op') . "::first($temp = {$target->code}, {$target->code} = $code)", $target->type);
-            }
-            $narrow = $target->type->isInt() ? $target->type->withNullable(false)->integralName() : null;
-            if ($narrow !== null && in_array($narrow, self::NARROW_INTEGRALS, true)) {
-                // byte 255 + 1 is 0 in C#: the variable keeps its type's range.
-                $step = $op === '++' ? '+' : '-';
-                $narrowFn = $this->runtime('Op') . '::narrow';
-                $assign = "{$target->code} = $narrowFn({$target->code} $step 1, '$narrow')";
-                if (!$e->postfix || $this->discarded === $e) {
-                    return Emitted::value($assign, $target->type, Prec::ASSIGN);
-                }
-                $back = $op === '++' ? '-' : '+';
-
-                return Emitted::value("$narrowFn(($assign) $back 1, '$narrow')", $target->type);
-            }
-
-            return Emitted::value($e->postfix ? $target->code . $op : $op . $target->code, $target->type, Prec::UNARY);
+            return $this->increment($e);
         }
 
+        return $this->unaryOperation($e);
+    }
+
+    /**
+     * ++ and --, which write the target as C# does: list[i]++ through Op::update(), c.At(0)++ of a method with a ref
+     * result through Op::change(), an operator the target's type declares, then by the target's type (incremented()).
+     * SP1059 for ++ on a ?. chain.
+     */
+    private function increment(UnaryExpr $e): Emitted
+    {
+        $op = $e->operator;
+        // n?.Count++ is not C# 14's null-conditional assignment, which takes = and compound operators only.
+        if (self::hasConditionalAccess($e->operand)) {
+            throw $this->error('SP1059', 'The operand of an increment or decrement operator must be a variable, property or indexer', $e);
+        }
+        $update = $this->collectionElementUpdate($e->operand, $op === '++' ? '+' : '-', null, $e, $this->givesOldValue($e));
+        if ($update !== null) {
+            return $update;
+        }
+        if ($e->operand instanceof InvocationExpr && ($call = $this->expr($e->operand))->member?->returnsRef === true) {
+            // c.At(0)++, of a method with a ref result.
+            $next = $this->binaryOperation($op === '++' ? '+' : '-', new Emitted('$old', $call->type), new Emitted('1', Type::int(), Prec::ATOM, intValue: 1), $e);
+
+            return Emitted::value($this->runtime('Op') . "::change({$call->code}, static fn (mixed \$old): mixed => {$next->code})", $call->type);
+        }
+        $this->compoundPlace = true;
+        try {
+            $target = $this->place($e->operand);
+        } finally {
+            $this->compoundPlace = false;
+        }
+        if ($e->operand instanceof NameExpr) {
+            $this->requireAssigned($e->operand->name, $e->operand);
+        }
+        $stepped = $this->userStep($op, $target, $e);
+        if ($stepped !== null) {
+            return $stepped;
+        }
+        $this->checkUnaryOperand($op, $target, $e);
+
+        return $this->incremented($e, $target);
+    }
+
+    /** x++ used as a value gives the old value of x; ++x, and x++ whose value is not used, the new one. */
+    private function givesOldValue(UnaryExpr $e): bool
+    {
+        return $e->postfix && $this->discarded !== $e;
+    }
+
+    /**
+     * ++ and -- of a target already emitted, by its type: an enum to its next case (`E::from($e->value + 1)`), a static
+     * property through its setter, a char by its code (PHP's 'z'++ is 'aa'), an int? stays null and a float keeps
+     * single precision (lifted), an int or long wraps (or throws in checked code), a byte or short wraps
+     * (Op::narrow()); used as a value, a postfix gives the old value.
+     */
+    private function incremented(UnaryExpr $e, Emitted $target): Emitted
+    {
+        $op = $e->operator;
+        $step = $op === '++' ? '+' : '-';
+        $back = $op === '++' ? '-' : '+';
+        if ($this->conversions->isEnum($target->type) && !$target->type->nullable && $target->setter === null) {
+            // e++: the next value of the enum (PHP's enums have no operators).
+            $enum = $this->classRef((string) $target->type->class);
+            $assign = "{$target->code} = $enum::from({$target->code}->value $step 1)";
+
+            return $this->givesOldValue($e)
+                ? Emitted::value("$enum::from(($assign)->value $back 1)", $target->type)
+                : Emitted::value($assign, $target->type, Prec::ASSIGN);
+        }
+        if ($target->setter !== null) {
+            return $this->incrementedThroughSetter($e, $target);
+        }
+        if ($target->type->isChar()) {
+            // PHP's string increment ('z'++ === 'aa') is not C#'s ('z' + 1 === '{').
+            $assign = "{$target->code} = \\mb_chr(\\mb_ord({$target->code}) $step 1)";
+
+            return $this->givesOldValue($e)
+                ? Emitted::value("\\mb_chr(\\mb_ord($assign) $back 1)", Type::char())
+                : Emitted::value($assign, Type::char(), Prec::ASSIGN);
+        }
+
+        // An int? that is null stays null (C#'s lifted ++); a float keeps single precision.
+        $single = $target->type->kind === 'float' && $target->type->floatingName() === 'float';
+        if (($target->type->nullable && $target->type->isNumeric()) || $single) {
+            $one = new Emitted('1', Type::int(), Prec::ATOM, intValue: 1);
+            $next = $this->binaryOperation($step, new Emitted($target->code, $target->type, Prec::ATOM), $one, $e);
+            $assign = "{$target->code} = " . $this->wrap($next, Prec::ASSIGN);
+            if (!$this->givesOldValue($e)) {
+                return Emitted::value($assign, $target->type, Prec::ASSIGN);
+            }
+            $temp = $this->temp($e);
+
+            return Emitted::value("(($temp = {$target->code}) === null ? null : (($assign) !== null ? $temp : $temp))", $target->type);
+        }
+
+        $wraps = $this->overflow !== null || (in_array($target->type->integralName(), ['int', 'long', 'ulong'], true) && $this->boundedStep !== $target->code && ($target->isRepeatablePath() || $this->readAgain($target) !== $target));
+        if ($wraps && $target->type->isInt() && !$target->type->nullable) {
+            return $this->incrementedWithOverflow($e, $target);
+        }
+        $narrow = $target->type->isInt() ? $target->type->withNullable(false)->integralName() : null;
+        if ($narrow !== null && in_array($narrow, self::NARROW_INTEGRALS, true)) {
+            // byte 255 + 1 is 0 in C#: the variable keeps its type's range.
+            $narrowFn = $this->runtime('Op') . '::narrow';
+            $assign = "{$target->code} = $narrowFn({$target->code} $step 1, '$narrow')";
+
+            return $this->givesOldValue($e)
+                ? Emitted::value("$narrowFn(($assign) $back 1, '$narrow')", $target->type)
+                : Emitted::value($assign, $target->type, Prec::ASSIGN);
+        }
+
+        return Emitted::value($e->postfix ? $target->code . $op : $op . $target->code, $target->type, Prec::UNARY);
+    }
+
+    /** ++ and -- of a static property with accessors: Type::set_X(Type::get_X() + 1), the old value of a postfix kept. */
+    private function incrementedThroughSetter(UnaryExpr $e, Emitted $target): Emitted
+    {
+        $step = $e->operator === '++' ? '+' : '-';
+        $setter = $target->setter;
+        $char = $target->type->isChar();
+        if ($this->givesOldValue($e)) {
+            // The old value: (set_X(($t = get_X()) + 1) ?? $t)
+            $temp = $this->temp($e);
+            $next = $char ? "\\mb_chr(\\mb_ord($temp = {$target->code}) $step 1)" : "($temp = {$target->code}) $step 1";
+
+            return Emitted::value("($setter$next) ?? $temp)", $target->type);
+        }
+        $next = $char ? "\\mb_chr(\\mb_ord({$target->code}) $step 1)" : "{$target->code} $step 1";
+
+        return $this->callStaticSetter($target, Emitted::value($next, $target->type, $char ? Prec::ATOM : Prec::ADD), $e);
+    }
+
+    /**
+     * ++ and -- of an int or a long that wraps (int.MaxValue + 1 is int.MinValue) or, in checked code, throws; in
+     * unchecked and checked code a byte or short is cut to its type too.
+     */
+    private function incrementedWithOverflow(UnaryExpr $e, Emitted $target): Emitted
+    {
+        $op = $e->operator;
+        $next = $this->binaryOperation($op === '++' ? '+' : '-', $this->readAgain(new Emitted($target->code, $target->type)), new Emitted('1', $target->type, Prec::ATOM, intValue: 1), $e);
+        $name = $target->type->integralName();
+        $code = $this->overflow !== null && in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint' ? $this->runtime('Op') . ($this->overflow ? '::checked(' : '::narrow(') . "{$target->code} " . ($op === '++' ? '+' : '-') . " 1, '$name')" : $next->code;
+        if (!$this->givesOldValue($e)) {
+            return Emitted::value("{$target->code} = $code", $target->type, Prec::ASSIGN);
+        }
+        $temp = $this->temp($e);
+
+        return Emitted::value($this->runtime('Op') . "::first($temp = {$target->code}, {$target->code} = $code)", $target->type);
+    }
+
+    /**
+     * -x, +x, ~x and !x, checked (SP0023) and promoted as in C# (-x of a uint is a long), folded for constants and
+     * lifted for nullable operands: ~ of a [Flags] enum, an operator the operand's type declares (or a type
+     * parameter's constraint), -x of a class through its negation operator; -x of int.MinValue wraps.
+     */
+    private function unaryOperation(UnaryExpr $e): Emitted
+    {
+        $op = $e->operator;
         $operand = $this->expr($e->operand, $op === '!' ? Type::bool() : null);
         if ($op === '~' && !$operand->type->nullable && $this->symbolForType($operand->type)?->isFlags === true) {
             return Emitted::value($this->classRef((string) $operand->type->class) . '::from(~' . $this->wrap($operand, Prec::ATOM) . '->value)', $operand->type);
@@ -187,16 +231,7 @@ trait EmitsOperators
 
         // -x, +x, ~x of an int? (and !b of a bool?) are null when x is null, as in C#.
         if (in_array($op, ['-', '~', '!'], true) && $operand->type->nullable && ($operand->type->isNumeric() || $operand->type->isBool())) {
-            $x = $this->fn !== null ? $this->currentFunction()->temp() : '$__x';
-            $inner = match ($op) {
-                '-' => Emitted::value("-$x", $negated->withNullable(false), Prec::UNARY),
-                '~' => Emitted::value("~$x", $negated->withNullable(false), Prec::UNARY),
-                default => Emitted::value("!$x", Type::bool(), Prec::NOT),
-            };
-
-            return $this->fn !== null
-                ? Emitted::value("(($x = {$operand->code}) === null ? null : {$inner->code})", $inner->type->withNullable())
-                : Emitted::value($this->runtime('Op') . "::lifted(static fn (\$__x) => {$inner->code}, {$operand->code})", $inner->type->withNullable());
+            return $this->liftedUnary($op, $operand, $negated);
         }
 
         // -x of int.MinValue is int.MinValue: it wraps, outside checked code.
@@ -215,6 +250,24 @@ trait EmitsOperators
             '~' => Emitted::value('~' . $this->unaryOperand($operand, '~'), $operand->type->isInt() ? self::promotedIntegral($operand->type, $operand->type) : Type::int(), Prec::UNARY),
             default => throw $this->error('SP1010', "Unsupported operator '$op'", $e),
         };
+    }
+
+    /**
+     * -x, ~x of an int? and !b of a bool?: null when the operand is null, as in C#; outside a function (a field's
+     * initializer) through Op::lifted().
+     */
+    private function liftedUnary(string $op, Emitted $operand, Type $negated): Emitted
+    {
+        $x = $this->fn !== null ? $this->currentFunction()->temp() : '$__x';
+        $inner = match ($op) {
+            '-' => Emitted::value("-$x", $negated->withNullable(false), Prec::UNARY),
+            '~' => Emitted::value("~$x", $negated->withNullable(false), Prec::UNARY),
+            default => Emitted::value("!$x", Type::bool(), Prec::NOT),
+        };
+
+        return $this->fn !== null
+            ? Emitted::value("(($x = {$operand->code}) === null ? null : {$inner->code})", $inner->type->withNullable())
+            : Emitted::value($this->runtime('Op') . "::lifted(static fn (\$__x) => {$inner->code}, {$operand->code})", $inner->type->withNullable());
     }
 
     private function unaryOperand(Emitted $operand, string $op): string
