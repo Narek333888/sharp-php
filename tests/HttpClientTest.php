@@ -48,7 +48,7 @@ final class HttpClientTest extends TestCase
             using System;
             using System.Linq;
 
-            var http = new HttpClient { BaseAddress = "$url" };
+            var http = new HttpClient { BaseAddress = new Uri("$url") };
             await http.GetStringAsync("/warm-up");
 
             foreach (var server in new[] { "$a", "$b", "$c" }) await http.GetStringAsync(server + "/warm-up");
