@@ -1189,6 +1189,10 @@ trait EmitsMembers
                 return Emitted::value($this->classRef($member->owner->fqn) . "::absOf($code, $min)", $first);
             }
         }
+        // Math.Round(2.345m, 2): a decimal rounds its decimal digits, not the double's.
+        if ($class === 'math' && $member->name === 'Round' && $first->kind === 'float' && $first->floatingName() === 'decimal') {
+            return Emitted::value($this->classRef($member->owner->fqn) . "::round($code, decimal: true)", $member->type);
+        }
         if ($class === 'object_' && count($values) === 2 && isset($values[1]) && in_array($member->name, ['ReferenceEquals', 'Equals'], true)) {
             $second = $values[1]->type;
             $simple = static fn (Type $t): bool => ($t->isNumeric() || $t->isBool() || $t->isChar()) && !$t->nullable;

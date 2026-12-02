@@ -141,9 +141,10 @@ final class Math
 
     /**
      * Banker's rounding by default, like C#: Round(2.5) is 2. Round(x, digits), Round(x, mode),
-     * Round(x, digits, mode) with a MidpointRounding (AwayFromZero: Round(2.5) is 3).
+     * Round(x, digits, mode) with a MidpointRounding (AwayFromZero: Round(2.5) is 3). A double is multiplied by
+     * 10^digits, rounded and divided again, as in .NET; a decimal ($decimal) rounds its decimal digits.
      */
-    public static function round(float $value, int|MidpointRounding $digitsOrMode = 0, ?MidpointRounding $mode = null): float
+    public static function round(float $value, int|MidpointRounding $digitsOrMode = 0, ?MidpointRounding $mode = null, bool $decimal = false): float
     {
         if ($digitsOrMode instanceof MidpointRounding) {
             [$digits, $mode] = [0, $digitsOrMode];
@@ -152,6 +153,13 @@ final class Math
         }
         if ($digits < 0 || $digits > 15) {
             throw new ArgumentOutOfRangeException('digits', 'Rounding digits must be between 0 and 15, inclusive.');
+        }
+
+        // As .NET: the value times 10^digits, rounded, divided again (2.345 is 2.35, as 234.50000000000003 is 235).
+        if ($digits > 0 && abs($value) < 1e16 && !$decimal) {
+            $power = 10.0 ** $digits;
+
+            return self::round($value * $power, $mode ?? MidpointRounding::ToEven) / $power;
         }
 
         return match ($mode ?? MidpointRounding::ToEven) {
