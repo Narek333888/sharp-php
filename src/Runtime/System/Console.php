@@ -69,7 +69,7 @@ final class Console
 
             return;
         }
-        echo self::text($value, array_values($args)), "\n";
+        echo self::text($value, array_values($args)), PHP_EOL;
     }
 
     /**

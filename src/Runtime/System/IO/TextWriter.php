@@ -16,8 +16,8 @@ use SharpPhp\Runtime\System\Threading\Tasks\Task;
  */
 abstract class TextWriter implements IDisposable
 {
-    /** What WriteLine() ends a line with: "\n" (as .NET on Linux and macOS). */
-    public string $NewLine = "\n";
+    /** What WriteLine() ends a line with: Environment.NewLine ("\n" on Linux and macOS, "\r\n" on Windows), as .NET's. */
+    public string $NewLine = PHP_EOL;
 
     abstract protected function append(string $text): void;
 

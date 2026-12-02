@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.17.0
+
+**The editor** (PhpStorm with LSP4IJ, and other LSP clients) shows code as Visual Studio does:
+
+- Hover and completion write signatures in C#'s words: `string Person.Name { get; set; }`, `void List<int>.Add(int
+  item)` (with the receiver's type arguments), `string string.PadLeft(int totalWidth, char paddingChar = ' ')` (default
+  values), `(extension) ...`, `(+ 2 overloads)`, and .NET's own description of each member of its library (from .NET's
+  documentation, CC BY 4.0, shortened)
+- Colors by meaning (semantic highlighting): classes, interfaces, structs, enums, methods, properties, events,
+  parameters and local variables, .NET's names apart from the project's
+
+**More of .NET's library, each member checked against .NET 10:**
+
+- `Console` has all of .NET's members on Linux and macOS: colors, the cursor, the window's size, `ReadKey` and
+  `KeyAvailable`, `Read`, `Clear`, `Beep`, `Out`/`Error`/`In` and `SetOut`/`SetError`/`SetIn`, the standard streams,
+  encodings, `TreatControlCAsInput` and `CancelKeyPress` (Ctrl+C, with PHP's `pcntl`, on the command line only); what
+  .NET has only on Windows throws `PlatformNotSupportedException`
+- Memory: `Memory<T>`, `ReadOnlyMemory<T>`, `ArrayPool<T>`, `SearchValues`, `Buffer` for every primitive array, the
+  methods of `MemoryExtensions` on spans (searching, `*InRange`, counting, trimming, comparing, `Overlaps`,
+  `Split`/`SplitAny` into a `Span<Range>`, `EnumerateLines`, `ReplaceAny`, `Sort` of keys and items) and on the class
+  itself, `(ReadOnlySpan<int>)span` casts
+- Arrays of several dimensions: `Array` methods check the rank as .NET (`RankException`), `x[^1]` of any expression,
+  `StructuralComparisons`
+- The integer types: `PopCount`, `LeadingZeroCount`, `TrailingZeroCount`, `Log2`, `IsPow2`, `RotateLeft`,
+  `RotateRight` on the type's own bits, `CopySign`, `MaxMagnitude`, `MinMagnitude`, `BigMul`, `TryFormat`,
+  `GetTypeCode` (and `TypeCode`), `Parse`/`TryParse` with styles and providers; their results are of the type itself
+  (`long.Max(a, b)` is a `long`, so it wraps as one); `Abs(int.MinValue)` throws `OverflowException`; the `X` format of
+  an `sbyte`, `short` or `long` is of its own bits (`((sbyte)-1).ToString("X")` is `FF`)
+- `BitConverter` in full (a `long` gives 8 bytes; it gave 4), but for `Half`, `Int128`, `UInt128`
+- Reflection: `MethodInfo.ReturnType` and `GetParameters()` with their C# types, `out`/`ref` and default values,
+  `GetConstructors`/`GetConstructor(...).Invoke`, `GetMembers`, `MemberType`, property accessors as methods
+  (`get_Name`), `typeof(List<int>)` and `typeof(Dictionary<,>)` with `GetGenericArguments`,
+  `GetGenericTypeDefinition`, `MakeGenericType`, `Type.GetType("System.Int32")`, the enum members of `Type`,
+  `Type.GetTypeCode`, `IsNested`, `DeclaringType`; `GetInterfaces()` of a `List<T>` lists .NET's collection interfaces
+- Delegates: `Method`, `Target`, `HasSingleTarget`, `DynamicInvoke`, `Clone`, `Delegate.RemoveAll`
+- `Task`: `new Task(action)` with `Start` and `RunSynchronously`, `Status`, `Id`, `ContinueWith` with options,
+  `WaitAll`/`WaitAny` with timeouts, `WaitAsync`, `Task.Factory`, `WhenEach`, `FromCanceled`; `ValueTask.AsTask`;
+  `TaskCompletionSource.SetFromTask`; `CancellationTokenSource(TimeSpan)`, `CancelAsync`, `TryReset`
+- `ArgumentOutOfRangeException.ThrowIfNegative`, `ThrowIfZero`, `ThrowIfGreaterThan`, ... and
+  `ArgumentException.ThrowIfNullOrEmpty`/`ThrowIfNullOrWhiteSpace`, with .NET's messages; `Enum.Format`, `ToObject`,
+  `GetUnderlyingType`, `GetValuesAsUnderlyingType`
+
+**May change what code does** (to behave as C#):
+
+- `typeof(List<int>).FullName` and `ToString()` are `System.Collections.Generic.List`1[System.Int32]` (they had no
+  type arguments), and `typeof(Box<int>) == typeof(Box<string>)` is false. An object's `GetType()` does not know its
+  type arguments (PHP erases them), so `list.GetType() == typeof(List<int>)` stays true
+- Results of integer methods have the integer's type, so `int.Parse("2147483647") + 1` wraps
+- `BitConverter.GetBytes(someLong)` gives 8 bytes
+
 ## 0.16.1
 
 Documentation only: the README's features list names the editor's quick fixes, structure, find usages and rename,
