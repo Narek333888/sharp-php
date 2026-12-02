@@ -619,7 +619,35 @@ final class SymbolTable
         if ($class->getFileName() !== false) {
             $symbol->location = [$class->getFileName(), (int) $class->getStartLine(), 1];
         }
+        $this->loadTypeInfo($class, $symbol);
+        $this->loadConstructor($class, $symbol);
+        // A runtime class that is a struct in .NET (DateTime, TimeSpan): a value type to C# code.
+        $symbol->isStruct = str_contains((string) $class->getDocComment(), '@sharp-struct');
+        $this->loadConstants($class, $symbol);
+        // The protected members of a runtime class that C# code may derive from (Collection<T>.InsertItem).
+        $protected = $this->isRuntime($symbol) && !$class->isFinal() && str_contains((string) $class->getDocComment(), '@sharp-inheritable');
+        $this->loadProperties($class, $symbol, $protected);
+        $this->loadMethods($class, $symbol, $protected);
+        $this->addStaticAccessorProperties($symbol);
+        $this->docFile = $class->getFileName() ?: null;
+        $this->addMagicMembers($symbol, (string) $class->getDocComment(), $class);
 
+        if (DotnetDocs::$enabled && $this->isRuntime($symbol)) {
+            $this->useDotnetDocs($symbol);
+        }
+
+        return $symbol;
+    }
+
+    /**
+     * What a runtime or PHP class is: its base class and interfaces, abstract or sealed, its docblock's type parameters
+     * (@template), collection interfaces (@sharp-collection), builder, the type arguments of what it extends
+     * (@implements), and its element type (@sharp-element, or its base class's).
+     *
+     * @param ReflectionClass<object> $class
+     */
+    private function loadTypeInfo(ReflectionClass $class, TypeSymbol $symbol): void
+    {
         $symbol->baseClass = $class->getParentClass() !== false ? $class->getParentClass()->getName() : null;
         $symbol->interfaces = $class->getInterfaceNames();
         $symbol->isAbstract = $class->isAbstract() && !$class->isInterface();
@@ -667,6 +695,16 @@ final class SymbolTable
         } elseif ($base !== null) {
             $symbol->elementType = $base->elementType?->substitute($this->inheritedTypes[$symbol->fqn]);
         }
+    }
+
+    /**
+     * The parameters of its public constructor, read after the class's @template tags ("@param iterable<T> $collection"
+     * is the class's T); a runtime class's last parameter "of" takes the type arguments (new List<int>()).
+     *
+     * @param ReflectionClass<object> $class
+     */
+    private function loadConstructor(ReflectionClass $class, TypeSymbol $symbol): void
+    {
         // After the class's @template tags: "@param iterable<T> $collection" means the class's T.
         if ($class->getConstructor()?->isPublic()) {
             $this->docFile = $class->getConstructor()->getFileName() ?: null;
@@ -683,9 +721,16 @@ final class SymbolTable
             }
             $this->methodTemplates = [];
         }
-        // A runtime class that is a struct in .NET (DateTime, TimeSpan): a value type to C# code.
-        $symbol->isStruct = str_contains($doc, '@sharp-struct');
+    }
 
+    /**
+     * Its public constants: an enum's cases (a flags enum's int constants too), and constants typed as C# has them
+     * (int.MaxValue is an int, long.MaxValue a long, float.MaxValue a float).
+     *
+     * @param ReflectionClass<object> $class
+     */
+    private function loadConstants(ReflectionClass $class, TypeSymbol $symbol): void
+    {
         foreach ($class->getReflectionConstants() as $constant) {
             if (!$constant->isPublic()) {
                 continue;
@@ -710,9 +755,16 @@ final class SymbolTable
             $member->doc = $constant->getDocComment() ?: null;
             $symbol->addMember($member);
         }
+    }
 
-        // The protected members of a runtime class that C# code may derive from (Collection<T>.InsertItem).
-        $protected = $this->isRuntime($symbol) && !$class->isFinal() && str_contains((string) $class->getDocComment(), '@sharp-inheritable');
+    /**
+     * Its public properties (and protected ones of a class C# may derive from), typed by @sharp-var or @var, events
+     * (@sharp-event), and which of them cannot be assigned.
+     *
+     * @param ReflectionClass<object> $class
+     */
+    private function loadProperties(ReflectionClass $class, TypeSymbol $symbol, bool $protected): void
+    {
         foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC | ($protected ? ReflectionProperty::IS_PROTECTED : 0)) as $property) {
             if ($this->isRuntime($symbol) && str_contains((string) $property->getDocComment(), '@internal')) {
                 continue;
@@ -728,79 +780,24 @@ final class SymbolTable
                 && ($property->isReadOnly() || $property->isPrivateSet() || ($property->isVirtual() && !$property->hasHook(\PropertyHookType::Set)));
             $symbol->addMember($member);
         }
+    }
 
+    /**
+     * Its public methods (and protected ones of a class C# may derive from), each with its C# overloads; a method
+     * tagged @sharp-name joins the overloads of another, one tagged @sharp-instance is the instance form of a static
+     * method (regex.IsMatch next to Regex.IsMatch).
+     *
+     * @param ReflectionClass<object> $class
+     */
+    private function loadMethods(ReflectionClass $class, TypeSymbol $symbol, bool $protected): void
+    {
         $instanceVariants = [];
         foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC | ($protected ? ReflectionMethod::IS_PROTECTED : 0)) as $method) {
             if ($method->isConstructor() || ($method->class === \Countable::class && $this->isRuntime($symbol))) {
                 continue; // (Count() of an interface that is Countable is LINQ's.)
             }
             $doc = (string) $method->getDocComment();
-            $this->docFile = $method->getFileName() ?: null;
-            // Generic methods (Enumerable::Where<TSource>): their type parameters are in scope in their docs.
-            $this->methodTemplates = preg_match_all('/@(?:sharp-)?template\s+(\w+)/', $doc, $m) > 0 ? $m[1] : [];
-            // "@sharp-return char" states a C# type PHP has no name for; "@return" is the PHP view.
-            $type = $this->docTag($doc, 'sharp-return', $symbol)
-                ?? $this->docTag($doc, 'return', $symbol)
-                ?? $this->reflectionType($method->getReturnType(), $symbol);
-            $params = $this->reflectionParams($method, $symbol);
-            // "@sharp-reified TEnum $enumClass": the compiler passes the PHP class of TEnum there
-            // (Enum.Parse<Color>("Red")); C# code does not see the parameter.
-            $reified = [];
-            if (preg_match_all('/@sharp-reified\s+(\w+)\s+\$(\w+)/', $doc, $rm, PREG_SET_ORDER) > 0) {
-                foreach ($rm as [, $typeParam, $paramName]) {
-                    $reified[$typeParam] = $paramName;
-                }
-                $params = array_values(array_filter($params, static fn (ParameterSymbol $p): bool => !in_array($p->name, $reified, true)));
-            }
-            $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
-            // "@sharp-implicit": a conversion operator, BigInteger x = 5;
-            $name = match (true) {
-                $this->isRuntime($symbol) && str_contains($doc, '@sharp-implicit') => 'op_Implicit',
-                $this->isRuntime($symbol) && str_contains($doc, '@sharp-explicit') => 'op_Explicit',
-                default => $name,
-            };
-            if (isset($symbol->members[$name]) && in_array($name, ['op_Implicit', 'op_Explicit'], true)) {
-                $name .= '#' . $method->getName();
-            }
-            $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates, $method->isPublic() ? 'public' : 'protected');
-            $member->phpName = $method->getName();
-            // The indexer of IReadOnlyDictionary<K, V>, ILookup<K, T>, an immutable collection: nothing to assign.
-            $member->isGetOnly = $this->isRuntime($symbol) && $method->getName() === 'offsetSet'
-                && ($method->class === \ArrayAccess::class || (string) $method->getReturnType() === 'never');
-            $member->isAbstract = $method->isAbstract() && !$class->isInterface() && $this->isRuntime($symbol);
-            $member->isExtension = $this->isRuntime($symbol) && str_contains($doc, '@sharp-extension');
-            $member->isLinq = basename((string) $method->getFileName()) === 'EnumerableMethods.php';
-            // "@sharp-default T $value": the compiler passes default(T) there when the call leaves it out; "@sharp-type T
-            // $type" the type spec of T ("int"); "@sharp-ordinal T $comparer" a comparer, when T is char.
-            foreach (['default' => 'defaultOf', 'type' => 'typeSpecOf', 'ordinal' => 'ordinalOf'] as $tag => $field) {
-                if (preg_match("/@sharp-$tag\s+(\w+)\s+\\$(\w+)/", $doc, $dm) === 1) {
-                    $member->$field = [$dm[1], $dm[2]];
-                }
-            }
-            $member->rawArray = $this->isRuntime($symbol) && $method->getReturnType() instanceof \ReflectionNamedType && $method->getReturnType()->getName() === 'array';
-            $member->doc = $doc !== '' ? $doc : null;
-            $member->reified = $reified;
-            if ($method->getFileName() !== false) {
-                $member->location = [$method->getFileName(), (int) $method->getStartLine(), 1];
-            }
-            if ($method->isStatic() && preg_match('/@sharp-operator\s+(\S+)/', $doc, $m) === 1) {
-                $member->operator = $m[1];
-            }
-            // The C# overloads that one PHP method answers, or (with "@sharp-name") several.
-            $overloads = [];
-            foreach ($this->isRuntime($symbol) ? $this->docOverloads($method, $symbol) : [] as [$overloadParams, $overloadType]) {
-                $overload = clone $member;
-                $overload->params = $overloadParams;
-                $overload->type = $overloadType ?? $member->type;
-                // Only the type parameters it uses: C# infers each of an overload's.
-                $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn (string $t): bool => preg_match('/\b' . $t . '\b/', ParameterSymbol::describeTypes($overloadParams) . ' ' . $overload->type->describe()) === 1));
-                $overloads[] = $overload;
-            }
-            if ($overloads !== []) {
-                $member = array_shift($overloads);
-                $member->overloads = $overloads;
-            }
-            $this->methodTemplates = [];
+            [$name, $member] = $this->methodMember($method, $symbol, $class);
             $same = $this->isRuntime($symbol) && str_contains($doc, '@sharp-name') ? $symbol->members[$name . '()'] ?? $symbol->members[$name] ?? null : null;
             if ($same !== null && $same->kind === 'method') {
                 array_push($same->overloads, $member, ...$member->overloads);
@@ -822,7 +819,95 @@ final class SymbolTable
                 $static->instanceVariant = $variant;
             }
         }
+    }
 
+    /**
+     * The C# member of a PHP method: its name (an operator's, a conversion's), C# return and parameter types from
+     * the docblock, the type parameters the compiler passes (@sharp-reified, @sharp-default, @sharp-type,
+     * @sharp-ordinal), and the overloads it answers (@sharp-overload).
+     *
+     * @param ReflectionClass<object> $class
+     * @return array{0: string, 1: MemberSymbol} its C# name and the member
+     */
+    private function methodMember(ReflectionMethod $method, TypeSymbol $symbol, ReflectionClass $class): array
+    {
+        $doc = (string) $method->getDocComment();
+        $this->docFile = $method->getFileName() ?: null;
+        // Generic methods (Enumerable::Where<TSource>): their type parameters are in scope in their docs.
+        $this->methodTemplates = preg_match_all('/@(?:sharp-)?template\s+(\w+)/', $doc, $m) > 0 ? $m[1] : [];
+        // "@sharp-return char" states a C# type PHP has no name for; "@return" is the PHP view.
+        $type = $this->docTag($doc, 'sharp-return', $symbol)
+            ?? $this->docTag($doc, 'return', $symbol)
+            ?? $this->reflectionType($method->getReturnType(), $symbol);
+        $params = $this->reflectionParams($method, $symbol);
+        // "@sharp-reified TEnum $enumClass": the compiler passes the PHP class of TEnum there
+        // (Enum.Parse<Color>("Red")); C# code does not see the parameter.
+        $reified = [];
+        if (preg_match_all('/@sharp-reified\s+(\w+)\s+\$(\w+)/', $doc, $rm, PREG_SET_ORDER) > 0) {
+            foreach ($rm as [, $typeParam, $paramName]) {
+                $reified[$typeParam] = $paramName;
+            }
+            $params = array_values(array_filter($params, static fn (ParameterSymbol $p): bool => !in_array($p->name, $reified, true)));
+        }
+        $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
+        // "@sharp-implicit": a conversion operator, BigInteger x = 5;
+        $name = match (true) {
+            $this->isRuntime($symbol) && str_contains($doc, '@sharp-implicit') => 'op_Implicit',
+            $this->isRuntime($symbol) && str_contains($doc, '@sharp-explicit') => 'op_Explicit',
+            default => $name,
+        };
+        if (isset($symbol->members[$name]) && in_array($name, ['op_Implicit', 'op_Explicit'], true)) {
+            $name .= '#' . $method->getName();
+        }
+        $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates, $method->isPublic() ? 'public' : 'protected');
+        $member->phpName = $method->getName();
+        // The indexer of IReadOnlyDictionary<K, V>, ILookup<K, T>, an immutable collection: nothing to assign.
+        $member->isGetOnly = $this->isRuntime($symbol) && $method->getName() === 'offsetSet'
+            && ($method->class === \ArrayAccess::class || (string) $method->getReturnType() === 'never');
+        $member->isAbstract = $method->isAbstract() && !$class->isInterface() && $this->isRuntime($symbol);
+        $member->isExtension = $this->isRuntime($symbol) && str_contains($doc, '@sharp-extension');
+        $member->isLinq = basename((string) $method->getFileName()) === 'EnumerableMethods.php';
+        // "@sharp-default T $value": the compiler passes default(T) there when the call leaves it out; "@sharp-type T
+        // $type" the type spec of T ("int"); "@sharp-ordinal T $comparer" a comparer, when T is char.
+        foreach (['default' => 'defaultOf', 'type' => 'typeSpecOf', 'ordinal' => 'ordinalOf'] as $tag => $field) {
+            if (preg_match("/@sharp-$tag\s+(\w+)\s+\\$(\w+)/", $doc, $dm) === 1) {
+                $member->$field = [$dm[1], $dm[2]];
+            }
+        }
+        $member->rawArray = $this->isRuntime($symbol) && $method->getReturnType() instanceof \ReflectionNamedType && $method->getReturnType()->getName() === 'array';
+        $member->doc = $doc !== '' ? $doc : null;
+        $member->reified = $reified;
+        if ($method->getFileName() !== false) {
+            $member->location = [$method->getFileName(), (int) $method->getStartLine(), 1];
+        }
+        if ($method->isStatic() && preg_match('/@sharp-operator\s+(\S+)/', $doc, $m) === 1) {
+            $member->operator = $m[1];
+        }
+        // The C# overloads that one PHP method answers, or (with "@sharp-name") several.
+        $overloads = [];
+        foreach ($this->isRuntime($symbol) ? $this->docOverloads($method, $symbol) : [] as [$overloadParams, $overloadType]) {
+            $overload = clone $member;
+            $overload->params = $overloadParams;
+            $overload->type = $overloadType ?? $member->type;
+            // Only the type parameters it uses: C# infers each of an overload's.
+            $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn (string $t): bool => preg_match('/\b' . $t . '\b/', ParameterSymbol::describeTypes($overloadParams) . ' ' . $overload->type->describe()) === 1));
+            $overloads[] = $overload;
+        }
+        if ($overloads !== []) {
+            $member = array_shift($overloads);
+            $member->overloads = $overloads;
+        }
+        $this->methodTemplates = [];
+
+        return [$name, $member];
+    }
+
+    /**
+     * A static method tagged "@sharp-property" (getTickCount) is the static property TickCount, as for project
+     * classes: PHP has no static property hooks.
+     */
+    private function addStaticAccessorProperties(TypeSymbol $symbol): void
+    {
         // A static method tagged "@sharp-property" (getTickCount) is the static property TickCount, as for project
         // classes: PHP has no static property hooks.
         foreach ($symbol->members as $member) {
@@ -838,15 +923,6 @@ final class SymbolTable
                 }
             }
         }
-
-        $this->docFile = $class->getFileName() ?: null;
-        $this->addMagicMembers($symbol, (string) $class->getDocComment(), $class);
-
-        if (DotnetDocs::$enabled && $this->isRuntime($symbol)) {
-            $this->useDotnetDocs($symbol);
-        }
-
-        return $symbol;
     }
 
     /**
