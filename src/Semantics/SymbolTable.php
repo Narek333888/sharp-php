@@ -634,7 +634,7 @@ final class SymbolTable
             $this->docFile = $class->getConstructor()->getFileName() ?: null;
             $this->methodTemplates = preg_match_all('/@(?:sharp-)?template\s+(\w+)/', (string) $class->getConstructor()->getDocComment(), $cm) > 0 ? $cm[1] : [];
             $symbol->constructorParams = $this->reflectionParams($class->getConstructor(), $symbol);
-            $last = $symbol->constructorParams[array_key_last($symbol->constructorParams)] ?? null;
+            $last = $symbol->constructorParams === [] ? null : $symbol->constructorParams[array_key_last($symbol->constructorParams)];
             if ($this->isRuntime($symbol) && $last?->name === 'of') {
                 $symbol->takesTypeArguments = true;
                 array_pop($symbol->constructorParams);
