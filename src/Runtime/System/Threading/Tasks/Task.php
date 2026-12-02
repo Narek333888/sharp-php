@@ -49,6 +49,314 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     /** @var list<\Closure(): void> */
     private array $continuations = [];
 
+    /** What new Task(action) runs when started; null for tasks that other code completes. */
+    private ?\Closure $body = null;
+
+    private bool $started = false;
+
+    /** Whether it is an async method's (WaitingForActivation while it runs). */
+    private bool $promise = true;
+
+    private mixed $asyncState = null;
+
+    private int $options = 0;
+
+    private ?int $id = null;
+
+    private static int $lastId = 0;
+
+    /** @var Task<mixed>|null the task whose body is running */
+    private static ?Task $running = null;
+
+    /**
+     * new Task(action), new Task(action, state), new Task<TResult>(function), with a CancellationToken and
+     * TaskCreationOptions: a task that runs when started (Start()).
+     *
+     * @param (\Closure(): T)|(\Closure(mixed): T)|null $action
+     * @sharp-overload fn(\Closure(): void $action)
+     * @sharp-overload fn(\Closure(): void $action, CancellationToken $cancellationToken)
+     * @sharp-overload fn(\Closure(): void $action, TaskCreationOptions $creationOptions)
+     * @sharp-overload fn(\Closure(mixed): void $action, mixed $state)
+     * @sharp-overload fn(\Closure(mixed): void $action, mixed $state, CancellationToken $cancellationToken)
+     */
+    public function __construct(?\Closure $action = null, mixed $stateOrToken = null, mixed $options = null)
+    {
+        if ($action === null) {
+            return;
+        }
+        $this->promise = false;
+        if ($stateOrToken instanceof TaskCreationOptions) {
+            [$stateOrToken, $options] = [null, $stateOrToken];
+        }
+        $this->options = $options instanceof TaskCreationOptions ? $options->value : 0;
+        if ($stateOrToken instanceof CancellationToken) {
+            $stateOrToken->register(function (): void {
+                if (!$this->started) {
+                    $this->started = true;
+                    $this->fail(new TaskCanceledException());
+                }
+            });
+        } elseif ((new \ReflectionFunction($action))->getNumberOfParameters() > 0) {
+            $this->asyncState = $stateOrToken;
+        }
+        $state = $this->asyncState;
+        $this->body = (new \ReflectionFunction($action))->getNumberOfParameters() > 0 ? static fn () => $action($state) : $action;
+    }
+
+    /** A number of its own, given at first use (from 1), as .NET's Task.Id. */
+    public int $Id {
+        get => $this->id ??= ++self::$lastId;
+    }
+
+    /**
+     * The Id of the task whose code is running, or null outside a task.
+     *
+     * @sharp-property
+     */
+    public static function getCurrentId(): ?int
+    {
+        return self::$running?->Id;
+    }
+
+    /** Where the task is: Created, WaitingForActivation, Running, RanToCompletion, Canceled, Faulted. */
+    public TaskStatus $Status {
+        get => match (true) {
+            $this->state === self::SUCCEEDED => TaskStatus::RanToCompletion,
+            $this->IsCanceled => TaskStatus::Canceled,
+            $this->state === self::FAULTED => TaskStatus::Faulted,
+            $this->body !== null && !$this->started => TaskStatus::Created,
+            $this->promise => TaskStatus::WaitingForActivation,
+            self::$running === $this => TaskStatus::Running,
+            default => TaskStatus::WaitingToRun,
+        };
+    }
+
+    /** The state object given to new Task(action, state), or null. */
+    public mixed $AsyncState {
+        get => $this->asyncState;
+    }
+
+    public TaskCreationOptions $CreationOptions {
+        get => TaskCreationOptions::from($this->options);
+    }
+
+    /**
+     * Task.Factory: StartNew, ContinueWhenAll, ContinueWhenAny.
+     *
+     * @sharp-property
+     */
+    public static function getFactory(): TaskFactory
+    {
+        return new TaskFactory();
+    }
+
+    /** Starts a task made with new Task(action): it runs as Task.Run's do. */
+    public function start(mixed $scheduler = null): void
+    {
+        if ($this->body === null || $this->started) {
+            throw new \SharpPhp\Runtime\System\InvalidOperationException(match (true) {
+                $this->body === null => 'Start may not be called on a promise-style task.',
+                $this->IsCompleted => 'Start may not be called on a task that has completed.',
+                default => 'Start may not be called on a task that was already started.',
+            });
+        }
+        $this->started = true;
+        $body = $this->body;
+        EventLoop::defer(fn () => EventLoop::start(fn () => $this->runBody($body)));
+    }
+
+    /** Runs a task made with new Task(action) now, until it has finished. */
+    public function runSynchronously(mixed $scheduler = null): void
+    {
+        if ($this->body === null || $this->started) {
+            throw new \SharpPhp\Runtime\System\InvalidOperationException('RunSynchronously may not be called on a task that was already started.');
+        }
+        $this->started = true;
+        $body = $this->body;
+        EventLoop::start(fn () => $this->runBody($body));
+        self::await($this->IsCompleted ? $this : $this->continueWith(static fn () => null));
+    }
+
+    /**
+     * A task that runs $continuation(this task) when this one has finished (or is canceled when $options say it
+     * should not run); its result is what the continuation returns.
+     *
+     * @template TNewResult
+     * @param \Closure(Task<T>): TNewResult|\Closure(Task<T>, mixed): TNewResult $continuation
+     * @return Task<mixed>
+     * @sharp-return Task<TNewResult>
+     */
+    public function continueWith(\Closure $continuation, mixed $stateOrOptions = null, mixed $options = null, mixed $more = null, mixed $scheduler = null): self
+    {
+        $flags = 0;
+        foreach ([$stateOrOptions, $options, $more] as $argument) {
+            if ($argument instanceof TaskContinuationOptions) {
+                $flags = $argument->value;
+            }
+        }
+        $state = $stateOrOptions instanceof TaskContinuationOptions || $stateOrOptions instanceof CancellationToken ? null : $stateOrOptions;
+        $next = new self();
+        $next->promise = false;
+        $next->started = true;
+        $next->asyncState = $state;
+        $this->onComplete(function () use ($next, $continuation, $flags, $state): void {
+            $skip = ($flags & TaskContinuationOptions::NotOnRanToCompletion && $this->state === self::SUCCEEDED)
+                || ($flags & TaskContinuationOptions::NotOnFaulted && $this->IsFaulted)
+                || ($flags & TaskContinuationOptions::NotOnCanceled && $this->IsCanceled);
+            if ($skip) {
+                $next->fail(new TaskCanceledException());
+
+                return;
+            }
+            $takesState = (new \ReflectionFunction($continuation))->getNumberOfParameters() > 1;
+            EventLoop::defer(fn () => EventLoop::start(fn () => $next->runBody(fn () => $takesState ? $continuation($this, $state) : $continuation($this))));
+        });
+
+        return $next;
+    }
+
+    /**
+     * task.GetAwaiter().GetResult(): the result, or the exception itself.
+     *
+     * @return TaskAwaiter<T>
+     */
+    public function getAwaiter(): TaskAwaiter
+    {
+        return new TaskAwaiter($this);
+    }
+
+    /**
+     * A task that completes as this one does, or fails with TimeoutException after $timeout, or is canceled by the
+     * token, whatever comes first.
+     *
+     * @sharp-overload fn(\SharpPhp\Runtime\System\TimeSpan $timeout)
+     * @sharp-overload fn(CancellationToken $cancellationToken)
+     * @sharp-overload fn(\SharpPhp\Runtime\System\TimeSpan $timeout, CancellationToken $cancellationToken)
+     * @return Task<T>
+     */
+    public function waitAsync(mixed $timeoutOrToken, ?CancellationToken $cancellationToken = null): self
+    {
+        $token = $timeoutOrToken instanceof CancellationToken ? $timeoutOrToken : $cancellationToken;
+        $timeout = $timeoutOrToken instanceof \SharpPhp\Runtime\System\TimeSpan ? $timeoutOrToken->TotalMilliseconds : null;
+        /** @var Task<T> $result */
+        $result = new self();
+        $this->onComplete(function () use ($result): void {
+            if ($this->error !== null) {
+                $result->failWith($this->errors !== [] ? $this->errors : [$this->error]);
+            } else {
+                $result->succeed($this->result);
+            }
+        });
+        $token?->register(static fn () => $result->fail(new TaskCanceledException()));
+        if ($timeout !== null && $timeout >= 0 && $result->state === self::PENDING) {
+            EventLoop::delay($timeout / 1000, static fn () => $result->fail(new \SharpPhp\Runtime\System\TimeoutException('The operation has timed out.')));
+        }
+
+        return $result;
+    }
+
+    /**
+     * Waits for all the tasks; an AggregateException with the exceptions of every one that failed. With a timeout
+     * (milliseconds or TimeSpan): whether they finished in time.
+     *
+     * @sharp-overload fn(Task ...$tasks)
+     * @sharp-overload fn(Task[] $tasks, int $millisecondsTimeout)
+     * @sharp-overload fn(Task[] $tasks, \SharpPhp\Runtime\System\TimeSpan $timeout)
+     * @sharp-overload fn(Task[] $tasks, CancellationToken $cancellationToken)
+     */
+    public static function waitAll(mixed ...$tasks): bool
+    {
+        $limit = null;
+        $last = end($tasks);
+        if (count($tasks) === 2 && !$last instanceof self) {
+            $limit = $last instanceof \SharpPhp\Runtime\System\TimeSpan ? $last->TotalMilliseconds : (is_int($last) ? $last : null);
+            array_pop($tasks);
+        }
+        $all = self::taskList(array_values($tasks));
+        $whenAll = self::whenAll($all);
+        if ($limit !== null && $limit >= 0) {
+            $deadline = self::delay((int) $limit);
+            self::await(self::whenAny($whenAll, $deadline));
+            if (!$whenAll->IsCompleted) {
+                return false;
+            }
+        } else {
+            EventLoop::runUntil(static fn (): bool => !$whenAll->isPending());
+        }
+        $errors = [];
+        foreach ($all as $task) {
+            array_push($errors, ...$task->errors);
+        }
+        if ($errors !== []) {
+            throw new \SharpPhp\Runtime\System\AggregateException($errors);
+        }
+
+        return true;
+    }
+
+    /**
+     * Waits for the first of the tasks to finish: its index (-1 after a timeout).
+     *
+     * @sharp-overload fn(Task ...$tasks)
+     * @sharp-overload fn(Task[] $tasks, int $millisecondsTimeout)
+     * @sharp-overload fn(Task[] $tasks, \SharpPhp\Runtime\System\TimeSpan $timeout)
+     * @sharp-overload fn(Task[] $tasks, CancellationToken $cancellationToken)
+     */
+    public static function waitAny(mixed ...$tasks): int
+    {
+        $limit = null;
+        $last = end($tasks);
+        if (count($tasks) === 2 && !$last instanceof self) {
+            $limit = $last instanceof \SharpPhp\Runtime\System\TimeSpan ? $last->TotalMilliseconds : (is_int($last) ? $last : null);
+            array_pop($tasks);
+        }
+        $all = self::taskList(array_values($tasks));
+        $candidates = $all;
+        if ($limit !== null && $limit >= 0) {
+            $candidates[] = self::delay((int) $limit);
+        }
+        $first = self::await(self::whenAny($candidates));
+        $index = array_search($first, $all, true);
+
+        return $index === false ? -1 : $index;
+    }
+
+    /**
+     * A task canceled by the token.
+     *
+     * @return Task<mixed>
+     */
+    public static function fromCanceled(CancellationToken $cancellationToken): self
+    {
+        if (!$cancellationToken->IsCancellationRequested) {
+            throw new ArgumentException("The cancellation token has not been canceled. (Parameter 'cancellationToken')");
+        }
+        $task = new self();
+        $task->fail(new TaskCanceledException());
+
+        return $task;
+    }
+
+    /**
+     * The tasks as they finish, for await foreach: Task.WhenEach(tasks).
+     *
+     * @return \SharpPhp\Runtime\AsyncSequence<Task<mixed>>
+     * @sharp-return \SharpPhp\Runtime\System\Collections\Generic\IAsyncEnumerable<Task>
+     */
+    public static function whenEach(mixed ...$tasks): \SharpPhp\Runtime\AsyncSequence
+    {
+        $all = self::taskList($tasks);
+
+        return new \SharpPhp\Runtime\AsyncSequence(static function () use ($all): \Generator {
+            $left = $all;
+            while ($left !== []) {
+                $done = self::await(self::whenAny($left));
+                $left = array_values(array_filter($left, static fn (self $t): bool => $t !== $done));
+                yield $done;
+            }
+        });
+    }
+
     /** True once the task has finished, successfully or not. */
     public bool $IsCompleted {
         get => $this->state !== self::PENDING;
@@ -96,6 +404,8 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     public static function run(\Closure $function, ?CancellationToken $cancellationToken = null): self
     {
         $task = new self();
+        $task->promise = false;
+        $task->started = true;
         if ($cancellationToken?->IsCancellationRequested === true) {
             $task->fail(new TaskCanceledException());
 
@@ -352,10 +662,14 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
 
     private function runBody(\Closure $body): void
     {
+        $outer = self::$running;
+        self::$running = $this;
         try {
             $this->succeed($body());
         } catch (\Throwable $e) {
             $this->fail($e);
+        } finally {
+            self::$running = $outer;
         }
     }
 

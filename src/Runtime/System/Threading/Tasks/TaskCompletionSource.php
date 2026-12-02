@@ -81,6 +81,36 @@ final class TaskCompletionSource
         return $this->trySetException(new TaskCanceledException());
     }
 
+    /**
+     * Completes the task as $completedTask completed (its result, exception or cancellation).
+     *
+     * @param Task<TResult> $completedTask
+     */
+    public function setFromTask(Task $completedTask): void
+    {
+        if (!$this->trySetFromTask($completedTask)) {
+            throw self::completed();
+        }
+    }
+
+    /** @param Task<TResult> $completedTask */
+    public function trySetFromTask(Task $completedTask): bool
+    {
+        if (!$completedTask->IsCompleted) {
+            throw new \SharpPhp\Runtime\System\ArgumentException('The provided task must have already completed.', 'completedTask');
+        }
+        if ($this->Task->IsCompleted) {
+            return false;
+        }
+        try {
+            $this->Task->succeed(Task::await($completedTask));
+        } catch (\Throwable $e) {
+            $this->Task->fail($e);
+        }
+
+        return true;
+    }
+
     private static function completed(): InvalidOperationException
     {
         return new InvalidOperationException('An attempt was made to transition a task to a final state when it had already completed.');

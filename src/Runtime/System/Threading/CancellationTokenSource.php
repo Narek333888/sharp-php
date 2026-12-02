@@ -23,11 +23,41 @@ class CancellationTokenSource implements IDisposable
     /** @var list<\Closure(): void> */
     private array $callbacks = [];
 
-    public function __construct(int $millisecondsDelay = -1)
+    /**
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $millisecondsDelay)
+     * @sharp-overload fn(\SharpPhp\Runtime\System\TimeSpan $delay)
+     */
+    public function __construct(int|\SharpPhp\Runtime\System\TimeSpan $millisecondsDelay = -1)
     {
-        if ($millisecondsDelay >= 0) {
-            $this->cancelAfter($millisecondsDelay);
+        $milliseconds = $millisecondsDelay instanceof \SharpPhp\Runtime\System\TimeSpan ? (int) $millisecondsDelay->TotalMilliseconds : $millisecondsDelay;
+        if ($milliseconds >= 0) {
+            $this->cancelAfter($milliseconds);
         }
+    }
+
+    /**
+     * Cancels, as a task.
+     *
+     * @return \SharpPhp\Runtime\System\Threading\Tasks\Task<mixed>
+     */
+    public function cancelAsync(): \SharpPhp\Runtime\System\Threading\Tasks\Task
+    {
+        $this->cancel();
+
+        return \SharpPhp\Runtime\System\Threading\Tasks\Task::$CompletedTask;
+    }
+
+    /** Makes a source that was not canceled reusable: its registrations are forgotten. Whether it could. */
+    public function tryReset(): bool
+    {
+        $this->requireNotDisposed();
+        if ($this->canceled) {
+            return false;
+        }
+        $this->callbacks = [];
+
+        return true;
     }
 
     public bool $IsCancellationRequested {
