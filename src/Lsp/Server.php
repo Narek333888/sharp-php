@@ -92,26 +92,7 @@ final class Server
             case 'initialize':
                 $this->workspace->setRoot(self::rootOf($params));
 
-                return [
-                    'capabilities' => [
-                        'textDocumentSync' => ['openClose' => true, 'change' => 1, 'save' => ['includeText' => false]],
-                        'completionProvider' => ['triggerCharacters' => ['.', '/', '<'], 'resolveProvider' => false],
-                        'hoverProvider' => true,
-                        'definitionProvider' => true,
-                        // Shown when "(" opens the arguments and updated at each ",".
-                        'signatureHelpProvider' => ['triggerCharacters' => ['(', ','], 'retriggerCharacters' => [',']],
-                        // Alt+Enter: implement an interface or an abstract class, add a using directive.
-                        'codeActionProvider' => ['codeActionKinds' => ['quickfix']],
-                        // Structure, Find Usages, the highlighting of a name, Rename.
-                        'documentSymbolProvider' => true,
-                        'referencesProvider' => true,
-                        'documentHighlightProvider' => true,
-                        'renameProvider' => ['prepareProvider' => true],
-                        // Colors by meaning: classes, interfaces, methods, parameters, locals, .NET's own names.
-                        'semanticTokensProvider' => ['legend' => ['tokenTypes' => SemanticTokens::TYPES, 'tokenModifiers' => SemanticTokens::MODIFIERS], 'full' => true],
-                    ],
-                    'serverInfo' => ['name' => 'SharpPHP', 'version' => Emitter::VERSION],
-                ];
+                return ['capabilities' => self::capabilities(), 'serverInfo' => ['name' => 'SharpPHP', 'version' => Emitter::VERSION]];
             case 'initialized':
                 $this->diagnosticsPending = true;
 
@@ -178,20 +159,7 @@ final class Server
 
                 return $this->service->rename($path, $line, $character, self::stringOf($params['newName'] ?? ''));
             case 'textDocument/codeAction':
-                $document = self::arrayOf($params['textDocument'] ?? null);
-                $range = self::arrayOf($params['range'] ?? null);
-                $start = self::arrayOf($range['start'] ?? null);
-                $end = self::arrayOf($range['end'] ?? null);
-                $context = self::arrayOf($params['context'] ?? null);
-                $diagnostics = [];
-                foreach (self::arrayOf($context['diagnostics'] ?? null) as $diagnostic) {
-                    if (is_array($diagnostic)) {
-                        $diagnostics[] = array_filter($diagnostic, 'is_string', ARRAY_FILTER_USE_KEY);
-                    }
-                }
-                $first = is_int($start['line'] ?? null) ? $start['line'] : 0;
-
-                return $this->service->codeActions(self::path($document), $first, is_int($end['line'] ?? null) ? $end['line'] : $first, $diagnostics);
+                return $this->codeActions($params);
             case 'textDocument/signatureHelp':
                 [$path, $line, $character] = self::position($params);
 
@@ -199,6 +167,56 @@ final class Server
             default:
                 return null; // notifications we do not use ($/cancelRequest, workspace/didChangeConfiguration, ...)
         }
+    }
+
+    /**
+     * What the server answers: LSP's ServerCapabilities.
+     *
+     * @return array<string, mixed>
+     */
+    private static function capabilities(): array
+    {
+        return [
+            'textDocumentSync' => ['openClose' => true, 'change' => 1, 'save' => ['includeText' => false]],
+            'completionProvider' => ['triggerCharacters' => ['.', '/', '<'], 'resolveProvider' => false],
+            'hoverProvider' => true,
+            'definitionProvider' => true,
+            // Shown when "(" opens the arguments and updated at each ",".
+            'signatureHelpProvider' => ['triggerCharacters' => ['(', ','], 'retriggerCharacters' => [',']],
+            // Alt+Enter: implement an interface or an abstract class, add a using directive.
+            'codeActionProvider' => ['codeActionKinds' => ['quickfix']],
+            // Structure, Find Usages, the highlighting of a name, Rename.
+            'documentSymbolProvider' => true,
+            'referencesProvider' => true,
+            'documentHighlightProvider' => true,
+            'renameProvider' => ['prepareProvider' => true],
+            // Colors by meaning: classes, interfaces, methods, parameters, locals, .NET's own names.
+            'semanticTokensProvider' => ['legend' => ['tokenTypes' => SemanticTokens::TYPES, 'tokenModifiers' => SemanticTokens::MODIFIERS], 'full' => true],
+        ];
+    }
+
+    /**
+     * Alt+Enter: the quick fixes for the lines of the range, given the diagnostics the editor shows there.
+     *
+     * @param array<mixed> $params
+     * @return list<array<string, mixed>>
+     */
+    private function codeActions(array $params): array
+    {
+        $document = self::arrayOf($params['textDocument'] ?? null);
+        $range = self::arrayOf($params['range'] ?? null);
+        $start = self::arrayOf($range['start'] ?? null);
+        $end = self::arrayOf($range['end'] ?? null);
+        $context = self::arrayOf($params['context'] ?? null);
+        $diagnostics = [];
+        foreach (self::arrayOf($context['diagnostics'] ?? null) as $diagnostic) {
+            if (is_array($diagnostic)) {
+                $diagnostics[] = array_filter($diagnostic, 'is_string', ARRAY_FILTER_USE_KEY);
+            }
+        }
+        $first = is_int($start['line'] ?? null) ? $start['line'] : 0;
+
+        return $this->service->codeActions(self::path($document), $first, is_int($end['line'] ?? null) ? $end['line'] : $first, $diagnostics);
     }
 
     /**

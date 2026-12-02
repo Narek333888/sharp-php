@@ -76,22 +76,38 @@ final class TypeResolver
         if ($ref->name === '()') {
             return Type::tuple($args, $ref->names)->withNullable($ref->nullable);
         }
-
         if (isset(self::KEYWORDS[$ref->name])) {
-            if (isset(Type::INTEGRAL_RANGES[$ref->name])) {
-                return Type::integral($ref->name)->withNullable($ref->nullable);
-            }
-            if (in_array($ref->name, ['float', 'decimal'], true)) {
-                return Type::floating($ref->name)->withNullable($ref->nullable && $ref->name === 'float' || $ref->nullable);
-            }
-
-            return $this->primitive(self::KEYWORDS[$ref->name])->withNullable($ref->nullable);
+            return $this->keywordType($ref);
         }
-
         if (isset($typeParams[$ref->name]) && $ref->args === []) {
             return $typeParams[$ref->name]->withNullable($ref->nullable);
         }
 
+        return $this->libraryType($ref, $ctx, $args) ?? $this->declaredType($ref, $ctx, $typeParams, $args);
+    }
+
+    /** int, long, double, string, object, ...: C#'s keywords for types. */
+    private function keywordType(TypeRef $ref): Type
+    {
+        if (isset(Type::INTEGRAL_RANGES[$ref->name])) {
+            return Type::integral($ref->name)->withNullable($ref->nullable);
+        }
+        if (in_array($ref->name, ['float', 'decimal'], true)) {
+            return Type::floating($ref->name)->withNullable($ref->nullable && $ref->name === 'float' || $ref->nullable);
+        }
+
+        return $this->primitive(self::KEYWORDS[$ref->name])->withNullable($ref->nullable);
+    }
+
+    /**
+     * What .NET's names stand for in SharpPHP: System's primitives by name (Int32, System.String), the delegates
+     * (Func, Action, EventHandler, Predicate, the runtime library's event handlers), the sequence interfaces
+     * (IEnumerable<T>, IList<T>, ...), IEnumerator and ValueTask (a Task); null for any other name.
+     *
+     * @param list<Type> $args the type arguments, resolved
+     */
+    private function libraryType(TypeRef $ref, ResolutionContext $ctx, array $args): ?Type
+    {
         $simple = str_starts_with($ref->name, 'System.') ? substr($ref->name, 7) : $ref->name;
         // A project type named like a System alias (class Single) shadows it, as in C#.
         if (isset(self::SYSTEM_PRIMITIVES[$simple]) && $args === [] && !$this->isProjectType($ref->name, $ctx)) {
@@ -141,6 +157,20 @@ final class TypeResolver
         if (in_array($simple, ['ValueTask', 'Threading.Tasks.ValueTask'], true) && ($found === null || $found->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\ValueTask')) {
             return Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task', $args, $ref->nullable);
         }
+
+        return null;
+    }
+
+    /**
+     * A class, struct, interface, enum, record or delegate declared in the project or a PHP library: SP0246 when there
+     * is none, SP0122 for a private nested type used outside its container, SP0305/SP0308 for the wrong number of
+     * type arguments. A nested type of a generic type takes the outer type's arguments (Node in Tree<T>).
+     *
+     * @param array<string, Type> $typeParams
+     * @param list<Type> $args
+     */
+    private function declaredType(TypeRef $ref, ResolutionContext $ctx, array $typeParams, array $args): Type
+    {
         $symbol = $this->findClass($ref->name, $ctx, $ref);
         if ($symbol === null) {
             throw CompileError::at(
