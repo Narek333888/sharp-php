@@ -353,6 +353,10 @@ trait ResolvesOverloads
         if ($expected->kind === 'class') {
             return $type->kind === 'class' && $this->symbols->isSubtypeOf((string) $type->class, (string) $expected->class);
         }
+        // T[] takes arrays of one dimension: an int[,] is not one (Array.Sort(Array) is its overload).
+        if ($expected->isArray() && $type->isArray()) {
+            return $type->rank() === $expected->rank();
+        }
 
         return $type->kind === $expected->kind;
     }

@@ -241,6 +241,16 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
+     * The elements (or $length of them from $start on) as a Memory<T>, which can be kept and passed around.
+     *
+     * @return Memory<T>
+     */
+    public function asMemory(int $start = 0, ?int $length = null): Memory
+    {
+        return new Memory($this, $start, $length);
+    }
+
+    /**
      * A span of the array, or of a part of it.
      *
      * @return Span<T>
@@ -330,6 +340,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * @param IComparer<TItem>|int|null $length
      * @param IComparer<TItem>|int|null $comparer
      * @param IComparer<TItem>|null $last
+     * @sharp-overload fn(Array_ $array)
      * @sharp-overload fn(TItem[] $array)
      * @sharp-overload fn(TItem[] $array, \Closure(TItem, TItem): int $comparison)
      * @sharp-overload fn(TItem[] $array, IComparer<TItem>|null $comparer)
@@ -343,6 +354,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     public static function sort(?self $array, self|\Closure|IComparer|int|null $comparison = null, IComparer|int|null $length = null, IComparer|int|null $comparer = null, ?IComparer $last = null): void
     {
         $array ??= throw new ArgumentNullException('array');
+        self::oneDimension($array);
         $default = Ordering::of($array->of);
         if ($comparison instanceof self) {
             $index = is_int($length) ? $length : 0;
@@ -365,11 +377,12 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Reverses the elements, or $length of them from $index on.
      *
      * @param self<mixed>|null $array
-     * @sharp-param Array_<mixed> $array
+     * @sharp-param Array_ $array
      */
     public static function reverse(?self $array, int $index = 0, ?int $length = null): void
     {
         $array ??= throw new ArgumentNullException('array');
+        self::oneDimension($array);
         $length ??= count($array->items) - $index;
         self::checkRange($array, $index, $length);
         array_splice($array->items, $index, $length, array_reverse(array_slice($array->items, $index, $length)));
@@ -382,10 +395,15 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * @param self<TItem>|null $array
      * @sharp-param TItem[] $array
      * @param TItem $value
+     * @sharp-overload fn(TItem[] $array, TItem $value)
+     * @sharp-overload fn(TItem[] $array, TItem $value, int $startIndex)
+     * @sharp-overload fn(TItem[] $array, TItem $value, int $startIndex, int $count)
+     * @sharp-overload fn(Array_ $array, mixed $value)
      */
     public static function indexOf(?self $array, mixed $value, int $startIndex = 0, ?int $count = null): int
     {
         $array ??= throw new ArgumentNullException('array');
+        self::oneDimension($array);
         $end = $count === null ? count($array->items) : $startIndex + $count;
         self::checkRange($array, $startIndex, $end - $startIndex);
         for ($i = $startIndex; $i < $end; $i++) {
@@ -626,10 +644,22 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
+     * RankException for an array of several dimensions, as .NET's methods for one dimension throw.
+     *
+     * @param self<mixed> $array
+     */
+    private static function oneDimension(self $array): void
+    {
+        if ($array->lengths !== null && count($array->lengths) > 1) {
+            throw new RankException('Only single dimension arrays are supported here.');
+        }
+    }
+
+    /**
      * Sets every element (or $length of them from $index on) to its type's default.
      *
      * @param self<mixed>|null $array
-     * @sharp-param Array_<mixed> $array
+     * @sharp-param Array_ $array
      */
     public static function clear(?self $array, int $index = 0, ?int $length = null): void
     {
@@ -654,11 +684,15 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Array.Copy(source, target, length), and Array.Copy(source, index, target, index, length).
      *
      * @param self<covariant mixed>|null $sourceArray
-     * @sharp-param mixed[] $sourceArray
+     * @sharp-param Array_ $sourceArray
      */
     public static function copy(?self $sourceArray, mixed $sourceIndexOrTarget, mixed $targetOrLength, ?int $destinationIndex = null, ?int $length = null): void
     {
         $sourceArray ??= throw new ArgumentNullException('sourceArray');
+        $target = $sourceIndexOrTarget instanceof self ? $sourceIndexOrTarget : $targetOrLength;
+        if ($target instanceof self && count($sourceArray->lengths ?? [0]) !== count($target->lengths ?? [0])) {
+            throw new RankException('The specified arrays must have the same number of dimensions.');
+        }
         if ($sourceIndexOrTarget instanceof self) {
             self::copyRange($sourceArray, 0, $sourceIndexOrTarget, 0, is_int($targetOrLength) ? $targetOrLength : 0);
 

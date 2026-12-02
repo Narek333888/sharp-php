@@ -16,6 +16,36 @@ namespace SharpPhp\Runtime\System;
  */
 final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
 {
+    /** @use SpanMethods<T> */
+    use SpanMethods;
+
+    /**
+     * An empty span.
+     *
+     * @sharp-property
+     * @return self<mixed>
+     * @sharp-return self<T>
+     */
+    public static function getEmpty(): self
+    {
+        return new self();
+    }
+
+    /**
+     * Replaces every element equal to $oldValue with $newValue.
+     *
+     * @param T $oldValue
+     * @param T $newValue
+     */
+    public function replace(mixed $oldValue, mixed $newValue): void
+    {
+        foreach ($this->items() as $i => $item) {
+            if (\SharpPhp\Runtime\Op::equals($item, $oldValue)) {
+                $this->array->items[$this->start + $i] = $newValue;
+            }
+        }
+    }
+
     /** The number of elements. */
     public private(set) int $Length;
 
@@ -108,7 +138,7 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
     /**
      * Copies the elements to another span or array.
      *
-     * @param Span<T>|Array_<T> $destination
+     * @param Span<mixed>|Array_<mixed> $destination
      * @sharp-param object $destination
      */
     public function copyTo(Span|Array_ $destination): void
@@ -138,17 +168,7 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
         return true;
     }
 
-    /** The index of the first element equal to $value, or -1. */
-    public function indexOf(mixed $value): int
-    {
-        return Array_::indexOf($this->toArray(), $value);
-    }
 
-    /** Whether an element equals $value. */
-    public function contains(mixed $value): bool
-    {
-        return $this->indexOf($value) >= 0;
-    }
 
     /** Sets every element. */
     public function fill(mixed $value): void
@@ -181,13 +201,9 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
     /** The characters as a string; the type's name for other elements. */
     public function toString(): string
     {
-        return $this->array->of === 'char' ? implode('', array_map(\SharpPhp\Runtime\Op::str(...), $this->toArray()->items)) : 'System.Span<' . \SharpPhp\Runtime\TypeName::ofSpec($this->array->of ?? 'mixed') . ">[$this->Length]";
+        return $this->array->of === 'char' ? implode('', array_map(\SharpPhp\Runtime\Op::str(...), $this->toArray()->items)) : 'System.Span<' . self::shortName($this->array->of) . ">[$this->Length]";
     }
 
-    public function count(): int
-    {
-        return max(0, $this->Length);
-    }
 
     /** @return \Iterator<int, T> */
     public function getIterator(): \Iterator
@@ -224,4 +240,13 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
 
         return $this->start + $index;
     }
+
+    /** "Int32" for int: the element's type as .NET writes it in ToString(). */
+    private static function shortName(?string $of): string
+    {
+        $name = \SharpPhp\Runtime\TypeName::ofSpec($of ?? 'mixed');
+
+        return substr((string) strrchr('.' . $name, '.'), 1);
+    }
+
 }

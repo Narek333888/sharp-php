@@ -36,13 +36,14 @@ final class SymbolTable
 
     /** The extension methods of the runtime library that are not LINQ's: the class of each. */
     private const RUNTIME_EXTENSIONS = [
-        'AsReadOnly' => 'Generic\\CollectionExtensions', 'GetValueOrDefault' => 'Generic\\CollectionExtensions',
-        'Remove' => 'Generic\\CollectionExtensions', 'TryAdd' => 'Generic\\CollectionExtensions',
-        'ToFrozenDictionary' => 'Frozen\\FrozenDictionary', 'ToFrozenSet' => 'Frozen\\FrozenSet',
-        'ToImmutableArray' => 'Immutable\\ImmutableArray', 'ToImmutableDictionary' => 'Immutable\\ImmutableDictionary',
-        'ToImmutableHashSet' => 'Immutable\\ImmutableHashSet', 'ToImmutableList' => 'Immutable\\ImmutableList',
-        'ToImmutableSortedDictionary' => 'Immutable\\ImmutableSortedDictionary',
-        'ToImmutableSortedSet' => 'Immutable\\ImmutableSortedSet',
+        'AsReadOnly' => 'Collections\\Generic\\CollectionExtensions', 'GetValueOrDefault' => 'Collections\\Generic\\CollectionExtensions',
+        'Remove' => 'Collections\\Generic\\CollectionExtensions', 'TryAdd' => 'Collections\\Generic\\CollectionExtensions',
+        'ToFrozenDictionary' => 'Collections\\Frozen\\FrozenDictionary', 'ToFrozenSet' => 'Collections\\Frozen\\FrozenSet',
+        'ToImmutableArray' => 'Collections\\Immutable\\ImmutableArray', 'ToImmutableDictionary' => 'Collections\\Immutable\\ImmutableDictionary',
+        'ToImmutableHashSet' => 'Collections\\Immutable\\ImmutableHashSet', 'ToImmutableList' => 'Collections\\Immutable\\ImmutableList',
+        'ToImmutableSortedDictionary' => 'Collections\\Immutable\\ImmutableSortedDictionary',
+        'ToImmutableSortedSet' => 'Collections\\Immutable\\ImmutableSortedSet',
+        'AsMemory' => 'MemoryExtensions',
     ];
 
     /** A closure type in a docblock: \Closure(int, string): bool (PHPStan syntax). */
@@ -131,7 +132,7 @@ final class SymbolTable
     {
         $methods = [];
         foreach ($name === null ? self::RUNTIME_EXTENSIONS : array_intersect_key(self::RUNTIME_EXTENSIONS, [$name => true]) as $method => $class) {
-            $member = $this->find(Names::RUNTIME_NAMESPACE . '\\System\\Collections\\' . $class)?->members[$method] ?? null;
+            $member = $this->find(Names::RUNTIME_NAMESPACE . '\\System\\' . $class)?->members[$method] ?? null;
             foreach ($member !== null ? [$member, ...$member->overloads] : [] as $overload) {
                 if ($overload->isExtension) {
                     $methods[] = $overload;
@@ -1180,6 +1181,8 @@ final class SymbolTable
                 'iterable', 'iterator', 'traversable', 'generator', 'iteratoraggregate' => Type::iterable($last),
                 // C#'s own (@sharp-var ICollection<TKey>): no PHP interfaces.
                 'icollection', 'ilist', 'ireadonlycollection', 'ireadonlylist' => Type::iterable($last, $m[1]),
+                // self<T> (Span<T>.Slice): the class itself, with those type arguments.
+                'self', 'static' => Type::class($self->fqn, $args),
                 default => Type::class($this->docClass($m[1], $self), $args),
             };
 

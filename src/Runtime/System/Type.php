@@ -202,6 +202,55 @@ final class Type
         get => str_ends_with($this->FullName, ']');
     }
 
+    /** Whether it is an array of one dimension indexed from 0 (int[], not int[,]). */
+    public bool $IsSZArray {
+        get => str_ends_with($this->FullName, '[]');
+    }
+
+    /** Whether it is an array of several dimensions (int[,]). */
+    public bool $IsVariableBoundArray {
+        get => $this->IsArray && !$this->IsSZArray;
+    }
+
+    /** Whether it has an element type: an array's. */
+    public bool $HasElementType {
+        get => $this->IsArray;
+    }
+
+    /** The number of dimensions of an array type: 2 of int[,]; ArgumentException for another type. */
+    public function getArrayRank(): int
+    {
+        if (!$this->IsArray) {
+            throw new ArgumentException('Must be an array type.');
+        }
+
+        return substr_count((string) strrchr($this->FullName, '['), ',') + 1;
+    }
+
+    /** The type of an array's elements (int of int[], int[] of int[][]); null for another type. */
+    public function getElementType(): ?self
+    {
+        if (!$this->IsArray) {
+            return null;
+        }
+        $element = substr($this->FullName, 0, (int) strrpos($this->FullName, '['));
+        if (in_array(strtolower($element), ['int32', 'system.int32'], true)) {
+            return self::named('System.Int32');
+        }
+
+        return self::named($element);
+    }
+
+    /** The type of arrays of this type: int[] of int, int[,] for MakeArrayType(2). */
+    public function makeArrayType(?int $rank = null): self
+    {
+        if ($rank !== null && $rank < 1) {
+            throw new IndexOutOfRangeException();
+        }
+
+        return self::named($this->FullName . ($rank === null ? '[]' : '[' . str_repeat(',', $rank - 1) . ']'));
+    }
+
     public bool $IsGenericType {
         get => str_contains($this->FullName, '`');
     }

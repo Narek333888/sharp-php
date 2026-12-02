@@ -2687,6 +2687,16 @@ trait EmitsMembers
         if (!$fromEnd && ($index instanceof \SharpPhp\Syntax\LiteralExpr || $index instanceof \SharpPhp\CodeGen\EmittedExpr || !$isIndex($this->trial(fn (): Emitted => $this->expr($index))->type))) {
             return null;
         }
+        // arr.AsSpan()[^1]: the value is taken once, into a temporary, which the count reads.
+        $taken = null;
+        if (!$target->isRepeatablePath()) {
+            if ($this->fn === null) {
+                throw $this->error('SP1010', 'An element counted from the end (^1) is taken of a variable, field or property only', $e);
+            }
+            $temp = $this->fn->temp('end');
+            $taken = Emitted::value("($temp = {$target->code})", $target->type);
+            $target = Emitted::value($temp, $target->type);
+        }
         if ($target->type->isString() || $target->type->kind === 'array' || $this->isList($target->type)) {
             $count = ($target->type->isString() ? '\\mb_strlen(' : '\\count(') . ($target->type->isArray() ? $this->itemsOf($target) : $target->code) . ')';
         } elseif ($length !== null) {
@@ -2694,13 +2704,11 @@ trait EmitsMembers
         } else {
             return null;
         }
-        if (!$target->isRepeatablePath()) {
-            throw $this->error('SP1010', 'An element counted from the end (^1) is taken of a variable, field or property only', $e);
-        }
         $code = $fromEnd ? "$count - " . $this->wrap($this->convert($index->operand, Type::int()), Prec::ADD + 1) : $this->wrap($this->expr($index), Prec::ATOM) . "->getOffset($count)";
         $value = Emitted::value($code, Type::int(), $fromEnd ? Prec::ADD : Prec::ATOM);
+        $source = $taken !== null ? (new \SharpPhp\CodeGen\EmittedExpr($taken))->at($e->target) : $e->target;
 
-        return (new ElementAccessExpr($e->target, [(new \SharpPhp\CodeGen\EmittedExpr($value))->at($index)], $e->nullConditional))->at($e);
+        return (new ElementAccessExpr($source, [(new \SharpPhp\CodeGen\EmittedExpr($value))->at($index)], $e->nullConditional))->at($e);
     }
 
     /** a[1..^1] of an array or a string (a copy of the part), as Op::slice(). */
@@ -2774,7 +2782,7 @@ trait EmitsMembers
         $array = $this->symbols->find(Type::ARRAY_CLASS);
         $method = $array !== null ? $this->findMethod($array, $name) : null;
 
-        return $method !== null && !$method->isStatic && in_array($name, ['Clone', 'CopyTo', 'GetLength', 'GetLongLength', 'GetLowerBound', 'GetUpperBound', 'GetValue', 'SetValue', 'AsSpan'], true) ? $method : null;
+        return $method !== null && !$method->isStatic && in_array($name, ['Clone', 'CopyTo', 'GetLength', 'GetLongLength', 'GetLowerBound', 'GetUpperBound', 'GetValue', 'SetValue', 'AsSpan', 'AsMemory'], true) ? $method : null;
     }
 
     /** A C# array that a method of the runtime library returns as a PHP array. */

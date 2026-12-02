@@ -15,6 +15,33 @@ final class TypeCheck
     ];
 
     /**
+     * default(T) for a type spec ("int", "double", "char", "System\\Guid", "?int"): what a new array's elements are.
+     *
+     * @internal
+     */
+    public static function defaultOf(?string $spec): mixed
+    {
+        if ($spec === null || str_starts_with($spec, '?') || str_ends_with($spec, '[]')) {
+            return null;
+        }
+
+        return match ($spec) {
+            'int', 'long', 'short', 'byte', 'sbyte', 'ushort', 'uint', 'ulong' => 0,
+            'double', 'float' => 0.0,
+            'bool' => false,
+            'char' => "\0",
+            'decimal' => System\Decimal::lit('0'),
+            'string', 'mixed', 'object' => null,
+            default => match (true) {
+                enum_exists($spec) && is_subclass_of($spec, \BackedEnum::class) => $spec::tryFrom(0),
+                is_subclass_of($spec, FlagsValue::class) => $spec::from(0),
+                is_subclass_of($spec, ValueType::class) => new $spec(),
+                default => null,
+            },
+        };
+    }
+
+    /**
      * value is IEnumerable<char>: a sequence, or a string.
      *
      * @internal the compiler emits it
