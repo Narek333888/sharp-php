@@ -159,6 +159,14 @@ final class JsonReader
         if (!$value instanceof \stdClass) {
             throw $this->error($type, $path);
         }
+        // IDictionary<K, V>, ISet<T>, ...: the collection that implements them.
+        $short = substr((string) strrchr('\\' . $class, '\\'), 1);
+        if (interface_exists($class) && in_array($short, ['IDictionary', 'IReadOnlyDictionary'], true)) {
+            return $this->dictionary($value, $typeArguments, $type, $path);
+        }
+        if (interface_exists($class) && in_array($short, ['ISet', 'IReadOnlySet'], true)) {
+            return new HashSet($this->items($value, $typeArguments[0] ?? 'mixed', $type, $path));
+        }
         if (!class_exists($class) || (new \ReflectionClass($class))->isAbstract()) {
             throw new NotSupportedException("Deserialization of interface or abstract types is not supported. Type '" . TypeName::ofClass($class) . "'.");
         }

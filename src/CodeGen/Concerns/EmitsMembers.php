@@ -1491,6 +1491,12 @@ trait EmitsMembers
 
         // Select(x => ...) and Zip(other, (a, b) => ...) produce a sequence of whatever the lambda returns;
         // SelectMany(x => ...) one of the elements of what it returns.
+        // first.Zip(second): a sequence of (First, Second) tuples.
+        if ($member->name === 'Zip' && self::isRuntimeLibrary($member->owner) && count($values) === 2 && end($values)->type->kind !== 'closure') {
+            $second = end($values)->type;
+
+            return Type::iterable(Type::tuple([$element ?? Type::mixed(), $second->isString() ? Type::char() : $this->elementTypeOf($second)], ['First', 'Second']));
+        }
         if (in_array($member->name, ['Select', 'Zip', 'SelectMany'], true) && ($type->isClass() || $type->kind === 'iterable')) {
             $selector = end($values);
             if ($selector !== false && $selector->type->kind === 'closure') {

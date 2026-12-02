@@ -129,19 +129,45 @@ final class String_
         }
 
         return match (true) {
-            $ignoreCase === StringComparison::Ordinal => self::compareOrdinal($a, $b, firstCharFirst: true),
+            $ignoreCase === StringComparison::Ordinal => self::ordinal($a, $b, firstCharFirst: true),
             // As .NET: OrdinalIgnoreCase compares the upper-case forms.
-            $ignoreCase === StringComparison::OrdinalIgnoreCase => self::compareOrdinal(self::upper($a), self::upper($b), firstCharFirst: false),
+            $ignoreCase === StringComparison::OrdinalIgnoreCase => self::ordinal(self::upper($a), self::upper($b), firstCharFirst: false),
             $ignoreCase === true || ($ignoreCase instanceof StringComparison && $ignoreCase->ignoresCase()) => strcmp(self::lower($a), self::lower($b)) <=> 0,
             default => Op::compareStrings($a, $b),
         };
     }
 
     /**
+     * string.CompareOrdinal(a, b), or of $length characters from $indexA and $indexB: the difference of the first
+     * characters that differ, or of the lengths; null comes first.
+     */
+    public static function compareOrdinal(?string $strA, int|string|null $indexAOrStrB, ?string $strB = null, ?int $indexB = null, ?int $length = null): int
+    {
+        if (is_int($indexAOrStrB)) {
+            $strA = $strA === null ? null : mb_substr($strA, $indexAOrStrB, $length);
+            $strB = $strB === null ? null : mb_substr($strB, $indexB ?? 0, $length);
+        } else {
+            $strB = $indexAOrStrB;
+        }
+        if ($strA === null || $strB === null) {
+            return $strA === $strB ? 0 : ($strA === null ? -1 : 1);
+        }
+        $x = mb_str_split($strA);
+        $y = mb_str_split($strB);
+        for ($i = 0, $n = min(count($x), count($y)); $i < $n; $i++) {
+            if ($x[$i] !== $y[$i]) {
+                return mb_ord($x[$i]) - mb_ord($y[$i]);
+            }
+        }
+
+        return count($x) - count($y);
+    }
+
+    /**
      * .NET's ordinal comparison: the difference of the first chars when they differ (an empty string's
      * is 0: "" against "a" is -97), else of the first chars that differ, else of the lengths.
      */
-    private static function compareOrdinal(string $a, string $b, bool $firstCharFirst): int
+    private static function ordinal(string $a, string $b, bool $firstCharFirst): int
     {
         if ($a === $b) {
             return 0;

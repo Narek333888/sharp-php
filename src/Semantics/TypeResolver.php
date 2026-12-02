@@ -44,6 +44,11 @@ final class TypeResolver
 
     private const DELEGATES = ['Func', 'Action', 'Predicate', 'Comparison', 'Converter', 'EventHandler'];
 
+    private const array EVENT_HANDLERS = [
+        'PropertyChangedEventHandler' => 'ComponentModel\\PropertyChangedEventArgs', 'ComponentModel.PropertyChangedEventHandler' => 'ComponentModel\\PropertyChangedEventArgs',
+        'NotifyCollectionChangedEventHandler' => 'Collections\\Specialized\\NotifyCollectionChangedEventArgs', 'Collections.Specialized.NotifyCollectionChangedEventHandler' => 'Collections\\Specialized\\NotifyCollectionChangedEventArgs',
+    ];
+
     private const SEQUENCE_INTERFACES = [
         'IEnumerable', 'ICollection', 'IList', 'IReadOnlyList', 'IReadOnlyCollection',
     ];
@@ -99,9 +104,16 @@ final class TypeResolver
 
             return $this->primitive(self::SYSTEM_PRIMITIVES[$simple])->withNullable($ref->nullable);
         }
+        // Delegates of the runtime library's events: (object sender, PropertyChangedEventArgs e) => void.
+        $eventArgs = self::EVENT_HANDLERS[$simple] ?? null;
+        if ($eventArgs !== null && $this->findClass($ref->name, $ctx) === null) {
+            return Type::closure([Type::mixed(), Type::class(Names::RUNTIME_NAMESPACE . '\\System\\' . $eventArgs), Type::void()])->withNullable($ref->nullable);
+        }
         if (in_array($simple, self::DELEGATES, true)) {
             if ($simple === 'Action') {
                 $args[] = Type::void();
+            } elseif ($simple === 'EventHandler' && $args === [] && $ref->args === []) {
+                $args = [Type::mixed(), Type::class(Names::RUNTIME_NAMESPACE . '\\System\\EventArgs'), Type::void()];
             } elseif ($simple === 'EventHandler') {
                 // (object sender, TEventArgs e) => void
                 $args = [Type::mixed(), $args[0] ?? Type::class(Names::RUNTIME_NAMESPACE . '\\System\\EventArgs'), Type::void()];

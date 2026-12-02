@@ -580,10 +580,10 @@ final class Enumerable
      * @template TResult
      * @param iterable<TFirst>|null $first
      * @param iterable<TSecond>|null $second
-     * @param \Closure(TFirst, TSecond): TResult $resultSelector
+     * @param (\Closure(TFirst, TSecond): TResult)|null $resultSelector
      * @return iterable<TResult>
      */
-    public static function zip(?iterable $first, ?iterable $second, \Closure $resultSelector): iterable
+    public static function zip(?iterable $first, ?iterable $second, ?\Closure $resultSelector = null): iterable
     {
         $first ??= throw new ArgumentNullException('first');
         $second ??= throw new ArgumentNullException('second');
@@ -595,7 +595,7 @@ final class Enumerable
                 if (!$other->valid()) {
                     return;
                 }
-                yield $resultSelector($item, $other->current());
+                yield $resultSelector !== null ? $resultSelector($item, $other->current()) : new \SharpPhp\Runtime\System\ValueTuple([$item, $other->current()]);
                 $other->next();
             }
         });
@@ -1910,5 +1910,25 @@ final class Enumerable
     public static function toAsyncEnumerable(iterable $source): \SharpPhp\Runtime\System\Collections\Generic\IAsyncEnumerable
     {
         return AsyncEnumerable::toAsyncEnumerable($source);
+    }
+
+    /**
+     * Each element with its index: (0, a), (1, b), ...
+     *
+     * @template TSource
+     * @param iterable<TSource>|null $source
+     * @return iterable<mixed>
+     * @sharp-return iterable<object{Index: int, Item: TSource}>
+     */
+    public static function index(?iterable $source): iterable
+    {
+        $source ??= throw new ArgumentNullException('source');
+
+        return new Sequence(static function () use ($source): \Generator {
+            $i = 0;
+            foreach (self::read($source) as $item) {
+                yield new \SharpPhp\Runtime\System\ValueTuple([$i++, $item]);
+            }
+        });
     }
 }
