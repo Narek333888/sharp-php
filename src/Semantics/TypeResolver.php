@@ -238,6 +238,11 @@ final class TypeResolver
             }
         }
 
-        return $this->symbols->find(Names::phpClass($dotted));
+        $found = $this->symbols->find(Names::phpClass($dotted));
+        // Dictionary<string, int>.KeyCollection: a type of the runtime library nested in one that is in scope.
+        [$outer, $nested] = explode('.', $dotted, 2) + [1 => ''];
+        $container = $found === null && $nested !== '' && $outer !== $dotted ? $this->findClass($outer, $ctx) : null;
+
+        return $container !== null && $container->external ? $this->symbols->find($container->fqn . '\\' . Names::phpClass($nested)) : $found;
     }
 }
