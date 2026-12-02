@@ -1692,6 +1692,13 @@ trait EmitsExpressions
                 ? $this->infix($equal ? '===' : '!==', $l, $r, Prec::EQ, Type::bool())
                 : ($equal ? Emitted::value($equals, Type::bool()) : Emitted::value('!' . $equals, Type::bool(), Prec::UNARY));
         }
+        // Type's == operator: a generic object's type (arguments erased) equals typeof of each instantiation.
+        $typeClass = Names::RUNTIME_NAMESPACE . '\\System\\Type';
+        if (($lt->class === $typeClass || $rt->class === $typeClass) && !$lt->isNull() && !$rt->isNull()) {
+            $same = $this->runtime('System\\Type') . "::same({$l->code}, {$r->code})";
+
+            return $equal ? Emitted::value($same, Type::bool()) : Emitted::value('!' . $same, Type::bool(), Prec::UNARY);
+        }
         $loose = ($lt->isInt() && $rt->isFloat()) || ($lt->isFloat() && $rt->isInt());
         $op = $loose ? ($equal ? '==' : '!=') : ($equal ? '===' : '!==');
 

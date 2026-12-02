@@ -157,19 +157,61 @@ final class Type
             throw new NullReferenceException();
         }
 
-        return is_object($value) && !$value instanceof \Closure && !$value instanceof Array_ && !$value instanceof ValueTuple ? self::ofClass($value::class) : self::named(TypeName::of($value));
+        if (!is_object($value) || $value instanceof \Closure || $value instanceof Array_ || $value instanceof ValueTuple) {
+            return self::named(TypeName::of($value));
+        }
+        $type = self::ofClass($value::class);
+        if (!$type->IsGenericType) {
+            return $type;
+        }
+        // An object of a generic class does not keep its type arguments (they are erased in PHP): its type is List`1 of
+        // some arguments, equal to typeof(List<int>) and typeof(List<string>), not to typeof(List<>).
+        $erased = self::$erasedTypes[$type->FullName] ??= new self($type->FullName);
+        $erased->class = $type->class;
+        $erased->erased = true;
+
+        return $erased;
     }
 
-    /** type.Equals(other): true for the same type; there is one Type per name, so this compares identity. */
+    /** @var array<string, self> */
+    private static array $erasedTypes = [];
+
+    /** Whether it is the type of an object whose type arguments are not known (x.GetType() of a List<int>). */
+    private bool $erased = false;
+
+    /** type.Equals(other): true for the same type (see same()). */
     public function equals(mixed $other): bool
     {
-        return $other === $this;
+        return $other instanceof self && self::same($this, $other);
     }
 
-    /** From the full name, as Equals: the same type always has the same hash code. */
+    /**
+     * a == b of two types: the same type. A generic object's type, whose arguments are erased, equals the type of each
+     * instantiation of its class: list.GetType() == typeof(List<int>).
+     *
+     * @internal the compiler emits it for ==
+     */
+    public static function same(?self $a, ?self $b): bool
+    {
+        if ($a === $b) {
+            return true;
+        }
+        if ($a === null || $b === null) {
+            return false;
+        }
+        if (!$a->erased && !$b->erased) {
+            return $a->FullName === $b->FullName;
+        }
+        $other = $a->erased ? $b : $a;
+
+        return self::withoutArguments($other->FullName) === $a->FullName && ($other->erased || $other->IsConstructedGenericType)
+            || self::withoutArguments($other->FullName) === $b->FullName && ($other->erased || $other->IsConstructedGenericType);
+    }
+
+    /** From the name without type arguments, as Equals: equal types always have the same hash code. */
     public function getHashCode(): int
     {
-        return crc32($this->FullName);
+        return crc32(self::withoutArguments($this->FullName));
     }
 
     /** type.ToString(): its FullName ("System.Int32", "App.Models.Person"). */
@@ -214,7 +256,7 @@ final class Type
     }
 
     public bool $IsArray {
-        get => str_ends_with($this->FullName, ']');
+        get => preg_match('/\[,*\]$/', $this->FullName) === 1;
     }
 
     /** Whether it is an array of one dimension indexed from 0 (int[], not int[,]). */
@@ -321,8 +363,27 @@ final class Type
     public function getInterfaces(): Array_
     {
         $interfaces = $this->class !== null ? array_values(array_filter(class_implements($this->class) ?: [], static fn (string $i): bool => !str_starts_with($i, 'Stringable') && !in_array($i, ['JsonSerializable', 'ArrayAccess', 'IteratorAggregate', 'Traversable', 'Countable', \SharpPhp\Runtime\ValueType::class, \SharpPhp\Runtime\FlagsEnum::class, 'UnitEnum', 'BackedEnum'], true))) : [];
+        $types = array_map(self::ofClass(...), $interfaces);
+        // The collections of the runtime library name their .NET interfaces in a docblock (@sharp-collection IList, ...):
+        // IList<T>, ICollection<T>, IEnumerable<T> and the non-generic IList, ICollection, IEnumerable.
+        $doc = $this->class !== null && class_exists($this->class) ? (string) (new \ReflectionClass($this->class))->getDocComment() : '';
+        if (preg_match('/@sharp-collection\s+([\w, ]+)/', $doc, $m) === 1) {
+            $names = array_map('trim', explode(',', $m[1]));
+            $pairs = str_contains($this->FullName, 'Dictionary');
+            foreach ([...$names, 'IEnumerable'] as $name) {
+                $generic = 'System.Collections.Generic.' . $name . (in_array($name, ['IDictionary', 'IReadOnlyDictionary'], true) ? '`2' : '`1');
+                $types[] = self::named($generic);
+                if (in_array($name, ['IList', 'ICollection', 'IEnumerable', 'IDictionary'], true)) {
+                    $types[] = self::named('System.Collections.' . $name);
+                }
+            }
+        }
+        $unique = [];
+        foreach ($types as $type) {
+            $unique[$type->FullName] ??= $type;
+        }
 
-        return new Array_(array_map(self::ofClass(...), $interfaces), self::class);
+        return new Array_(array_values($unique), self::class);
     }
 
     /**
@@ -575,15 +636,329 @@ final class Type
 
     /** Whether it is a generic type without type arguments (typeof(List<>)). */
     public bool $IsGenericTypeDefinition {
-        get => $this->IsGenericType && !str_contains($this->FullName, '[');
+        get => $this->IsGenericType && !$this->erased && !str_contains($this->FullName, '[');
     }
 
     public bool $IsConstructedGenericType {
-        get => $this->IsGenericType && str_contains($this->FullName, '[');
+        get => $this->IsGenericType && ($this->erased || str_contains($this->FullName, '['));
     }
 
     public bool $ContainsGenericParameters {
         get => $this->IsGenericTypeDefinition;
+    }
+
+    /** The separator of namespaces in a type's name. */
+    public const string Delimiter = '.';
+
+    /** Whether it is declared inside another type: Outer+Inner. */
+    public bool $IsNested {
+        get => str_contains(self::withoutArguments($this->FullName), '+');
+    }
+
+    /** The type it is declared in, for a nested type; else null. */
+    public ?self $DeclaringType {
+        get => $this->IsNested ? self::named(substr(self::withoutArguments($this->FullName), 0, (int) strrpos(self::withoutArguments($this->FullName), '+'))) : null;
+    }
+
+    /** The type it was reached through: its DeclaringType for a nested type. */
+    public ?self $ReflectedType {
+        get => $this->DeclaringType;
+    }
+
+    public bool $IsNestedPublic {
+        get => $this->IsNested;
+    }
+
+    public bool $IsNestedPrivate {
+        get => false;
+    }
+
+    public bool $IsNestedFamily {
+        get => false;
+    }
+
+    public bool $IsNestedAssembly {
+        get => false;
+    }
+
+    public bool $IsNestedFamANDAssem {
+        get => false;
+    }
+
+    public bool $IsNestedFamORAssem {
+        get => false;
+    }
+
+    /** Whether code outside the assembly can see it: the public types (all of them here). */
+    public bool $IsVisible {
+        get => true;
+    }
+
+    /** Whether it is a top-level type that is not public (none here: the access is not kept at run time). */
+    public bool $IsNotPublic {
+        get => false;
+    }
+
+    /** Whether it stands for a type parameter (T of List<T>); never, as typeof(T) gives what T stands for. */
+    public bool $IsGenericParameter {
+        get => false;
+    }
+
+    public bool $IsGenericTypeParameter {
+        get => false;
+    }
+
+    public bool $IsGenericMethodParameter {
+        get => false;
+    }
+
+    /** Whether it is a by-reference type (Int32&, of a ref or out parameter). */
+    public bool $IsByRef {
+        get => str_ends_with($this->FullName, '&');
+    }
+
+    /** Whether it is a pointer type (Int32*). */
+    public bool $IsPointer {
+        get => str_ends_with($this->FullName, '*');
+    }
+
+    /** Whether it is a ref struct: Span<T>, ReadOnlySpan<T>. */
+    public bool $IsByRefLike {
+        get => in_array(self::withoutArguments($this->FullName), ['System.Span`1', 'System.ReadOnlySpan`1'], true);
+    }
+
+    /** Whether it is a type as declared (not an array, a by-reference type, a pointer or a generic instantiation). */
+    public bool $IsTypeDefinition {
+        get => !$this->IsArray && !$this->IsByRef && !$this->IsPointer && !$this->IsConstructedGenericType;
+    }
+
+    /** A class's fields laid out by the runtime, a struct's in order: as C# declares them by default. */
+    public bool $IsAutoLayout {
+        get => !$this->IsLayoutSequential;
+    }
+
+    public bool $IsLayoutSequential {
+        get => $this->IsValueType && !$this->IsEnum;
+    }
+
+    public bool $IsExplicitLayout {
+        get => false;
+    }
+
+    public bool $IsAnsiClass {
+        get => true;
+    }
+
+    public bool $IsUnicodeClass {
+        get => false;
+    }
+
+    public bool $IsAutoClass {
+        get => false;
+    }
+
+    public bool $IsCOMObject {
+        get => false;
+    }
+
+    public bool $IsContextful {
+        get => false;
+    }
+
+    public bool $IsMarshalByRef {
+        get => false;
+    }
+
+    public bool $IsImport {
+        get => false;
+    }
+
+    public bool $IsSpecialName {
+        get => false;
+    }
+
+    public bool $IsFunctionPointer {
+        get => false;
+    }
+
+    public bool $IsUnmanagedFunctionPointer {
+        get => false;
+    }
+
+    public bool $IsSignatureType {
+        get => false;
+    }
+
+    /** Whether it is marked [Serializable]: the primitive types, string and arrays, as in .NET. */
+    public bool $IsSerializable {
+        get => $this->IsPrimitive || $this->IsArray || $this->IsEnum || in_array($this->FullName, ['System.String', 'System.Decimal', 'System.Object'], true);
+    }
+
+    /** Every type is "security critical" in .NET Core (the transparency model is gone). */
+    public bool $IsSecurityCritical {
+        get => true;
+    }
+
+    public bool $IsSecuritySafeCritical {
+        get => false;
+    }
+
+    public bool $IsSecurityTransparent {
+        get => false;
+    }
+
+    /** The type itself. */
+    public self $UnderlyingSystemType {
+        get => $this;
+    }
+
+    /**
+     * The type arguments of a generic instantiation; empty for another type.
+     *
+     * @var Array_<Type>
+     */
+    public Array_ $GenericTypeArguments {
+        get => $this->IsConstructedGenericType ? $this->getGenericArguments() : new Array_([], self::class);
+    }
+
+    /** What member a Type is: TypeInfo, or NestedType for a nested one. */
+    public Reflection\MemberTypes $MemberType {
+        get => Reflection\MemberTypes::from($this->IsNested ? 128 : 32);
+    }
+
+    /** The generic method a type parameter belongs to; null (no type stands for a type parameter here). */
+    public ?Reflection\MethodInfo $DeclaringMethod {
+        get => null;
+    }
+
+    /** The by-reference type of it: Int32& of int. */
+    public function makeByRefType(): self
+    {
+        return self::named($this->FullName . '&');
+    }
+
+    /** The pointer type of it: Int32* of int. */
+    public function makePointerType(): self
+    {
+        return self::named($this->FullName . '*');
+    }
+
+    /** Whether both are the same type. */
+    public function isEquivalentTo(?self $other): bool
+    {
+        return self::same($this, $other);
+    }
+
+    /**
+     * An enum type's values as numbers.
+     *
+     * @return Array_<int>
+     * @sharp-return Array_
+     */
+    public function getEnumValuesAsUnderlyingType(): Array_
+    {
+        return Enum_::getValuesAsUnderlyingType($this->enumOnly());
+    }
+
+    /**
+     * The interfaces it implements that $filter accepts (with $filterCriteria).
+     *
+     * @param \Closure(Type, mixed): bool $filter
+     * @return Array_<Type>
+     * @sharp-return Type[]
+     */
+    public function findInterfaces(\Closure $filter, mixed $filterCriteria): Array_
+    {
+        return new Array_(array_values(array_filter($this->getInterfaces()->items, static fn (self $t): bool => (bool) $filter($t, $filterCriteria))), self::class);
+    }
+
+    /**
+     * The members marked [DefaultMember]: the indexer (Item) of a type that has one.
+     *
+     * @return Array_<Reflection\MemberInfo>
+     * @sharp-return Reflection.MemberInfo[]
+     */
+    public function getDefaultMembers(): Array_
+    {
+        return $this->getMember('Item');
+    }
+
+    /**
+     * The types nested in it.
+     *
+     * @return Array_<Type>
+     * @sharp-return Type[]
+     */
+    public function getNestedTypes(mixed $bindingAttr = null): Array_
+    {
+        $nested = [];
+        $prefix = self::withoutArguments($this->FullName) . '+';
+        foreach (get_declared_classes() as $class) {
+            $name = TypeName::ofClass($class);
+            if (str_starts_with($name, $prefix) && !str_contains(substr($name, strlen($prefix)), '+')) {
+                $nested[] = self::ofClass($class);
+            }
+        }
+
+        return new Array_($nested, self::class);
+    }
+
+    /** The type nested in it of that name, or null. */
+    public function getNestedType(string $name, mixed $bindingAttr = null): ?self
+    {
+        foreach ($this->getNestedTypes()->items as $type) {
+            if ($type->Name === $name) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The types of the values: Type.GetTypeArray(new object[] { 1, "a" }) is Int32, String.
+     *
+     * @param Array_<mixed>|null $args
+     * @return Array_<Type>
+     * @sharp-param object[] $args
+     * @sharp-return Type[]
+     */
+    public static function getTypeArray(?Array_ $args): Array_
+    {
+        $args ??= throw new ArgumentNullException('args');
+
+        return new Array_(array_map(static fn (mixed $v): self => $v === null ? throw new ArgumentNullException(null, 'The array contains a null element.') : self::fromValue($v), array_values($args->items)), self::class);
+    }
+
+    /** The TypeCode of a type: Int32 of typeof(int), Object of a class, Empty of null; an enum's of its underlying type. */
+    public static function getTypeCode(?self $type): TypeCode
+    {
+        if ($type === null) {
+            return TypeCode::Empty;
+        }
+        if ($type->IsEnum) {
+            return TypeCode::Int32;
+        }
+
+        return match ($type->FullName) {
+            'System.Boolean' => TypeCode::Boolean,
+            'System.Char' => TypeCode::Char,
+            'System.SByte' => TypeCode::SByte,
+            'System.Byte' => TypeCode::Byte,
+            'System.Int16' => TypeCode::Int16,
+            'System.UInt16' => TypeCode::UInt16,
+            'System.Int32' => TypeCode::Int32,
+            'System.UInt32' => TypeCode::UInt32,
+            'System.Int64' => TypeCode::Int64,
+            'System.UInt64' => TypeCode::UInt64,
+            'System.Single' => TypeCode::Single,
+            'System.Double' => TypeCode::Double,
+            'System.Decimal' => TypeCode::Decimal,
+            'System.DateTime' => TypeCode::DateTime,
+            'System.String' => TypeCode::String,
+            'System.DBNull' => TypeCode::DBNull,
+            default => TypeCode::Object,
+        };
     }
 
     /** "System.Int32, System.Private.CoreLib"-like: here its full name. */
