@@ -42,6 +42,7 @@ final class Host
         }
 
         ErrorHandler::register();
+        self::handleControlC();
         try {
             $main = new \ReflectionMethod($entry, 'Main');
             $result = $main->getNumberOfParameters() > 0 ? $main->invoke(null, $args) : $main->invoke(null);
@@ -58,6 +59,29 @@ final class Host
         } finally {
             ErrorHandler::restore();
         }
+    }
+
+    /**
+     * Ctrl+C raises Console.CancelKeyPress (with PHP's pcntl extension, on the command line); the program stops as
+     * before unless a handler sets Cancel.
+     */
+    private static function handleControlC(): void
+    {
+        if (PHP_SAPI !== 'cli' || !function_exists('pcntl_signal') || !function_exists('pcntl_async_signals') || !defined('SIGINT')) {
+            return;
+        }
+        pcntl_async_signals(true);
+        pcntl_signal(SIGINT, static function (): void {
+            if (System\Console::cancelKeyPressed()) {
+                return;
+            }
+            // Stop as without the handler: by the signal (exit code 130).
+            pcntl_signal(SIGINT, SIG_DFL);
+            if (function_exists('posix_kill') && function_exists('posix_getpid')) {
+                posix_kill(posix_getpid(), SIGINT);
+            }
+            exit(130);
+        });
     }
 
     /** True under a web server, false on the command line. */
