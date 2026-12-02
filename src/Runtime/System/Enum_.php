@@ -60,9 +60,21 @@ final class Enum_
         return self::find(self::cases($enumType, null), $value)?->name;
     }
 
-    /** Whether the enum has a member with that value (a number, a member, or a name). */
-    public static function isDefined(Type $enumType, mixed $value): bool
+    /**
+     * Whether the enum has a member with that value (a number, a member, or a name): Enum.IsDefined(typeof(Color), 2),
+     * Enum.IsDefined(color).
+     *
+     * @sharp-template TEnum
+     * @sharp-reified TEnum $enumClass
+     */
+    public static function isDefined(mixed $enumType, mixed $value = null, ?string $enumClass = null): bool
     {
+        if (!$enumType instanceof Type) {
+            [$value, $enumClass] = [$enumType, $enumClass ?? (is_object($enumType) ? $enumType::class : null)];
+
+            return self::find(self::cases(null, $enumClass), $value) !== null;
+        }
+
         return self::find(self::cases($enumType, null), $value) !== null;
     }
 
@@ -92,17 +104,19 @@ final class Enum_
     }
 
     /**
-     * Enum.TryParse<Color>("Green", out var color): false (and the default member) when no member matches.
+     * Enum.TryParse<Color>("Green", out var color), Enum.TryParse<Color>("green", true, out var color): false (and
+     * the default member) when no member matches. The compiler passes ignoreCase after the result.
      *
      * @sharp-template TEnum
      * @sharp-reified TEnum $enumClass
      * @sharp-param-out TEnum $result
      * @param-out \UnitEnum|FlagsValue|null $result
      */
-    public static function tryParse(string $value, mixed &$result, ?string $enumClass = null): bool
+    public static function tryParse(string $value, mixed &$result, ?bool $ignoreCase = null, ?string $enumClass = null): bool
     {
+        $ignore = $ignoreCase === true;
         $cases = self::cases(null, $enumClass);
-        $found = self::combination(self::flagsClass(null, $enumClass), $value, false) ?? self::match($cases, $value, false) ?? self::alias($enumClass, $value, false);
+        $found = self::combination(self::flagsClass(null, $enumClass), $value, $ignore) ?? self::match($cases, $value, $ignore) ?? self::alias($enumClass, $value, $ignore);
         $result = $found ?? self::find($cases, 0) ?? ($cases[0] ?? null);
 
         return $found !== null;

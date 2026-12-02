@@ -75,6 +75,10 @@ final class Conversions
         if ($to->isUnknown() || $to->kind === 'typeparam' || $to->kind === 'void') {
             return true;
         }
+        // int.Parse(text.AsSpan()): the runtime library's string parameters stand for ReadOnlySpan<char> too.
+        if ($charAsString && $to->isString() && self::isCharSpan($from)) {
+            return true;
+        }
         if ($from->kind === 'void') {
             return false;
         }
@@ -176,6 +180,12 @@ final class Conversions
         $interface = self::numericInterface($constraint);
 
         return $interface !== null && $this->isNumberOf($argument->withNullable(false), $interface);
+    }
+
+    /** ReadOnlySpan<char> or Span<char>. */
+    public static function isCharSpan(Type $type): bool
+    {
+        return $type->isClass() && in_array($type->class, [Names::RUNTIME_NAMESPACE . '\\System\\ReadOnlySpan', Names::RUNTIME_NAMESPACE . '\\System\\Span'], true) && ($type->args[0] ?? Type::mixed())->isChar();
     }
 
     /** Index i = 1; */

@@ -22,8 +22,12 @@ final class Convert
      *
      * @sharp-char-as-int $value Convert.ToInt32('A') is 65, as in C#
      */
-    public static function toInt32(mixed $value): int
+    public static function toInt32(mixed $value, mixed $fromBaseOrProvider = null): int
     {
+        if (is_int($fromBaseOrProvider) && is_string($value)) {
+            return self::fromBase($value, $fromBaseOrProvider, 'int');
+        }
+
         return self::integral($value, 'int', 'an Int32', Int32::parse(...));
     }
 
@@ -31,8 +35,12 @@ final class Convert
      * @sharp-return byte
      * @sharp-char-as-int $value
      */
-    public static function toByte(mixed $value): int
+    public static function toByte(mixed $value, mixed $fromBaseOrProvider = null): int
     {
+        if (is_int($fromBaseOrProvider) && is_string($value)) {
+            return self::fromBase($value, $fromBaseOrProvider, 'byte');
+        }
+
         return self::integral($value, 'byte', 'an unsigned byte', Byte::parse(...));
     }
 
@@ -49,8 +57,12 @@ final class Convert
      * @sharp-return short
      * @sharp-char-as-int $value
      */
-    public static function toInt16(mixed $value): int
+    public static function toInt16(mixed $value, mixed $fromBaseOrProvider = null): int
     {
+        if (is_int($fromBaseOrProvider) && is_string($value)) {
+            return self::fromBase($value, $fromBaseOrProvider, 'short');
+        }
+
         return self::integral($value, 'short', 'an Int16', Int16::parse(...));
     }
 
@@ -76,8 +88,12 @@ final class Convert
      * @sharp-return long
      * @sharp-char-as-int $value
      */
-    public static function toInt64(mixed $value): int
+    public static function toInt64(mixed $value, mixed $fromBaseOrProvider = null): int
     {
+        if (is_int($fromBaseOrProvider) && is_string($value)) {
+            return self::fromBase($value, $fromBaseOrProvider, 'long');
+        }
+
         return self::integral($value, 'long', 'an Int64', Int64::parse(...));
     }
 
@@ -156,8 +172,21 @@ final class Convert
     }
 
     /** @sharp-typed-numbers $value */
-    public static function toString(mixed $value): string
+    public static function toString(mixed $value, mixed $toBaseOrProvider = null): string
     {
+        if (is_int($toBaseOrProvider) && is_int($value)) {
+            // Convert.ToString(-1, 16) is the 32 bits of an int: ffffffff.
+            $bits = $value < 0 && $value >= -2147483648 ? $value & 0xFFFFFFFF : $value;
+
+            return match ($toBaseOrProvider) {
+                2 => decbin($bits),
+                8 => decoct($bits),
+                10 => (string) $value,
+                16 => dechex($bits),
+                default => throw new ArgumentException('Invalid Base.'),
+            };
+        }
+
         return Op::str($value);
     }
 
@@ -258,5 +287,28 @@ final class Convert
             is_string($value) => DateTime::parse($value),
             default => throw new InvalidCastException(),
         };
+    }
+
+    /** Convert.ToInt32("ff", 16): the digits of a base, two's complement for the type's bits. */
+    private static function fromBase(string $value, int $base, string $type): int
+    {
+        if (!in_array($base, [2, 8, 10, 16], true)) {
+            throw new ArgumentException('Invalid Base.');
+        }
+        $digits = $base === 16 ? (string) preg_replace('/^0x/i', '', trim($value)) : trim($value);
+        $pattern = ['2' => '/^[01]+$/', '8' => '/^[0-7]+$/', '10' => '/^-?\d+$/', '16' => '/^[0-9a-f]+$/i'][(string) $base];
+        if (preg_match($pattern, $digits) !== 1) {
+            throw new FormatException('Could not find any recognizable digits.');
+        }
+        if ($base === 10) {
+            return self::integral($digits, $type, 'the type', static fn (string $s): int => (int) $s);
+        }
+        $bits = ['byte' => 8, 'short' => 16, 'int' => 32, 'long' => 64][$type] ?? 64;
+        $number = (int) base_convert($digits, $base, 10);
+        if (strlen(ltrim(base_convert($digits, $base, 2), '0')) > $bits) {
+            throw new OverflowException('Value was either too large or too small for the type.');
+        }
+
+        return $bits < 64 && $type !== 'byte' && $number >= 1 << ($bits - 1) ? $number - (1 << $bits) : $number;
     }
 }

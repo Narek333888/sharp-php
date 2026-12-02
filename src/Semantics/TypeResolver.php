@@ -102,6 +102,9 @@ final class TypeResolver
         if (in_array($simple, self::DELEGATES, true)) {
             if ($simple === 'Action') {
                 $args[] = Type::void();
+            } elseif ($simple === 'EventHandler') {
+                // (object sender, TEventArgs e) => void
+                $args = [Type::mixed(), $args[0] ?? Type::class(Names::RUNTIME_NAMESPACE . '\\System\\EventArgs'), Type::void()];
             } elseif ($simple === 'Predicate') {
                 $args[] = Type::bool();
             }

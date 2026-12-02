@@ -73,6 +73,9 @@ trait ChecksTypes
         if ($isZero && $this->conversions->isEnum($target)) {
             return Emitted::value($this->classRef((string) $target->class) . '::from(0)', $target->withNullable(false));
         }
+        if ($target->isString() && \SharpPhp\Semantics\Conversions::isCharSpan($value->type)) {
+            return Emitted::value($this->wrap($value, \SharpPhp\CodeGen\Prec::ATOM) . '->toString()', Type::string());
+        }
         if ($this->conversions->isIndexConversion($value->type, $target)) {
             return Emitted::value('new ' . $this->classRef((string) $target->class) . "({$value->code})", $target->withNullable(false));
         }

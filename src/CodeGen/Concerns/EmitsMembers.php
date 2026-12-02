@@ -1079,6 +1079,11 @@ trait EmitsMembers
             };
         }
 
+        // Enum.TryParse<E>(text, ignoreCase, out e): the PHP method takes the result second.
+        if ($callee instanceof MemberAccessExpr && $callee->name === 'TryParse' && count($e->args) === 3 && $e->args[2]->modifier === 'out' && $e->args[1]->modifier === null
+            && $this->trial(fn (): Emitted => $this->target($callee->target))->symbol?->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Enum_') {
+            $e = (new InvocationExpr($callee, [$e->args[0], $e->args[2], $e->args[1]]))->at($e);
+        }
         if ($callee instanceof MemberAccessExpr) {
             $localized = $this->callWithCulture($e, $callee);
             if ($localized !== null) {
