@@ -846,4 +846,16 @@ final class Enumerable
 
         throw new InvalidCastException(sprintf("Unable to cast object of type '%s' to type 'System.Double'.", \SharpPhp\Runtime\TypeName::of($value)));
     }
+
+    /**
+     * The elements, as an async sequence.
+     *
+     * @template TSource
+     * @param iterable<TSource> $source
+     * @return \SharpPhp\Runtime\System\Collections\Generic\IAsyncEnumerable<TSource>
+     */
+    public static function toAsyncEnumerable(iterable $source): \SharpPhp\Runtime\System\Collections\Generic\IAsyncEnumerable
+    {
+        return AsyncEnumerable::toAsyncEnumerable($source);
+    }
 }

@@ -1597,6 +1597,12 @@ trait EmitsMembers
             return $this->nullSafe($target, $nc, static fn (string $c): string => "$dyn::call($c, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
         }
 
+        // LINQ of async sequences: ReadAsync().Where(...).ToListAsync().
+        $async = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\AsyncEnumerable');
+        if ($async !== null && $t->isClass() && $this->symbols->isSubtypeOf((string) $t->class, Type::ASYNC_SEQUENCE_CLASS) && $this->findMethod($async, $name) !== null
+            && ($this->symbolForType($t) === null || $this->findMethod($this->symbolForType($t), $name) === null)) {
+            return $this->callHelper('System\\Linq\\AsyncEnumerable', $target, $callee, $call, $t->describe());
+        }
         $symbol = $this->symbolForType($t);
         if ($symbol !== null) {
             if ($symbol->isEnum() && $name === 'ToString' && $args === []) {

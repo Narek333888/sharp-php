@@ -759,7 +759,9 @@ final class SymbolTable
             // "@param iterable<TSource> $source": the element type, which binds TSource from the receiver.
             $untypedSequence = $type->kind === 'iterable' && $type->element()->isUnknown();
             $untypedArray = $type->isClass() && $type->class === Type::ARRAY_CLASS;
-            if ($spec !== null && ($type->isUnknown() || $untypedClosure || $untypedSequence || $untypedArray || $parameter->isPassedByReference())) {
+            // "@param IAsyncEnumerable<TSource> $source" of a parameter of a generic interface.
+            $untypedGeneric = $type->isClass() && $type->args === [] && str_contains((string) $spec, '<') && (class_exists((string) $type->class) || interface_exists((string) $type->class)) && preg_match('/@template/', (string) (new \ReflectionClass((string) $type->class))->getDocComment()) === 1;
+            if ($spec !== null && ($type->isUnknown() || $untypedClosure || $untypedSequence || $untypedArray || $untypedGeneric || $parameter->isPassedByReference())) {
                 $type = $this->docType($spec, $symbol);
             }
             $params[] = new ParameterSymbol(
