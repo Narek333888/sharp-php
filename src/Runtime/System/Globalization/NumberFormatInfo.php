@@ -44,6 +44,12 @@ final class NumberFormatInfo implements IFormatProvider
     /** 0 is "n %", 1 is "n%", 2 is "%n", 3 is "% n". */
     public int $PercentPositivePattern = 0;
 
+    /** 0 is -n %, 1 is -n%, 2 is -%n, 3 is %-n, ... as in .NET. */
+    public int $PercentNegativePattern = 0;
+
+    /** 1 is -n. */
+    public int $NumberNegativePattern = 1;
+
     public string $NegativeSign = '-';
 
     public string $PositiveSign = '+';
@@ -101,6 +107,48 @@ final class NumberFormatInfo implements IFormatProvider
         }
 
         return self::$english;
+    }
+
+    /**
+     * The numbers of a locale of ICU (PHP's intl extension), as .NET reads them there.
+     *
+     * @internal
+     */
+    public static function ofLocale(string $locale): self
+    {
+        $info = new self();
+        $decimal = new \NumberFormatter($locale, \NumberFormatter::DECIMAL);
+        $currency = new \NumberFormatter($locale, \NumberFormatter::CURRENCY);
+        $percent = new \NumberFormatter($locale, \NumberFormatter::PERCENT);
+        $info->NumberDecimalSeparator = $decimal->getSymbol(\NumberFormatter::DECIMAL_SEPARATOR_SYMBOL);
+        $info->NumberGroupSeparator = $decimal->getSymbol(\NumberFormatter::GROUPING_SEPARATOR_SYMBOL);
+        $info->NumberDecimalDigits = 3;
+        $info->NegativeSign = $decimal->getSymbol(\NumberFormatter::MINUS_SIGN_SYMBOL);
+        $info->PositiveSign = $decimal->getSymbol(\NumberFormatter::PLUS_SIGN_SYMBOL);
+        $info->NaNSymbol = $decimal->getSymbol(\NumberFormatter::NAN_SYMBOL);
+        $info->PositiveInfinitySymbol = $decimal->getSymbol(\NumberFormatter::INFINITY_SYMBOL);
+        $info->NegativeInfinitySymbol = $info->NegativeSign . $info->PositiveInfinitySymbol;
+        $info->CurrencySymbol = $currency->getSymbol(\NumberFormatter::CURRENCY_SYMBOL);
+        $info->CurrencyDecimalSeparator = $currency->getSymbol(\NumberFormatter::MONETARY_SEPARATOR_SYMBOL);
+        $info->CurrencyGroupSeparator = $currency->getSymbol(\NumberFormatter::MONETARY_GROUPING_SEPARATOR_SYMBOL);
+        $info->CurrencyDecimalDigits = (int) $currency->getAttribute(\NumberFormatter::MAX_FRACTION_DIGITS);
+        // "#,##0.00 ¤", "¤#,##0.00", "¤ #,##0.00": where the symbol is, and whether a space is between.
+        $pattern = explode(';', $currency->getPattern())[0];
+        $spaced = preg_match('/¤[\s\x{a0}\x{202f}]|[\s\x{a0}\x{202f}]¤/u', $pattern) === 1;
+        $first = str_starts_with($pattern, '¤');
+        $info->CurrencyPositivePattern = $first ? ($spaced ? 2 : 0) : ($spaced ? 3 : 1);
+        $info->CurrencyNegativePattern = $first ? ($spaced ? 9 : 1) : ($spaced ? 8 : 5);
+        $info->PercentSymbol = $percent->getSymbol(\NumberFormatter::PERCENT_SYMBOL);
+        $info->PercentDecimalSeparator = $info->NumberDecimalSeparator;
+        $info->PercentGroupSeparator = $info->NumberGroupSeparator;
+        $info->PercentDecimalDigits = 3;
+        $pattern = explode(';', $percent->getPattern())[0];
+        $spaced = preg_match('/[\s\x{a0}\x{202f}]%|%[\s\x{a0}\x{202f}]/u', $pattern) === 1;
+        $first = str_starts_with($pattern, '%');
+        $info->PercentPositivePattern = $first ? ($spaced ? 3 : 2) : ($spaced ? 0 : 1);
+        $info->PercentNegativePattern = $first ? ($spaced ? 3 : 2) : ($spaced ? 0 : 1);
+
+        return $info;
     }
 
     /** A copy, which can be changed. */

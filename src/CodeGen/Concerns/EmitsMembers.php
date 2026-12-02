@@ -1023,6 +1023,14 @@ trait EmitsMembers
         if ($receiver->kind === 'namespace' || (!$simple && !(str_starts_with($class, $prefix) && !str_starts_with($class, self::GLOBALIZATION)))) {
             return null;
         }
+        // A method that takes the culture itself (StringComparer.Create(culture, ignoreCase)) is called as it is.
+        $owner = $receiver->kind === 'type' ? $receiver->symbol : $this->symbolForType($type);
+        $method = $owner !== null ? $this->findMethod($owner, $callee->name) : null;
+        foreach ($method->params ?? [] as $param) {
+            if ($param->type->isClass() && (str_starts_with((string) $param->type->class, self::GLOBALIZATION) || $param->type->class === Names::RUNTIME_NAMESPACE . '\\System\\IFormatProvider')) {
+                return null;
+            }
+        }
         $short = substr($class, strlen($prefix));
         $isNumber = ($receiver->kind === 'type' && in_array($short, self::NUMBER_CLASSES, true)) || ($receiver->kind !== 'type' && $type->isNumeric());
         $parses = $isNumber && in_array($callee->name, ['Parse', 'TryParse'], true);
@@ -1032,6 +1040,8 @@ trait EmitsMembers
             $isNull = $argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $argument->value->kind === 'null';
             if ($provider === null && $argument->modifier === null && (($isNull && $i > 0 && $isNumber) || $this->isFormatProvider($argument->value))) {
                 $provider = $argument->value;
+            } elseif ($i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $this->trial(fn (): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'DateTimeStyles') {
+                continue; // DateTimeStyles: dates are read one way
             } elseif ($parses && $style === null && $i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr
                 && $this->trial(fn (): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'NumberStyles') {
                 $style = $argument;
@@ -1063,14 +1073,8 @@ trait EmitsMembers
         } else {
             $call = fn (): Emitted => $this->invocation((new InvocationExpr($callee, $args))->at($e));
         }
-        // What invariant numbers look like is what en-US numbers do, but for currencies and percents.
-        $format = ($args[0] ?? null)?->value;
-        $literal = $format instanceof \SharpPhp\Syntax\LiteralExpr && $format->kind === 'string' ? $format->stringValue() : null;
-        $same = $isInvariant && (($isNumber && ($name !== 'ToString' || $args === [] || ($literal !== null && preg_match('/^[CP]\d*$/i', $literal) !== 1)))
-            || ($receiver->kind !== 'type' && !$isNumber && $literal !== null && strlen($literal) > 1 && $name === 'ToString')
-            || ($receiver->kind === 'type' && !$isNumber && $short !== 'String_') || $type->isString() && $receiver->kind !== 'type');
-
-        return $provider === null || $same || $provider instanceof \SharpPhp\Syntax\LiteralExpr ? $call() : $this->inCulture($provider, $call, str_starts_with($name, 'TryParse'));
+        // (CultureInfo.InvariantCulture too: the current culture may be another one.)
+        return $provider === null || $provider instanceof \SharpPhp\Syntax\LiteralExpr ? $call() : $this->inCulture($provider, $call, str_starts_with($name, 'TryParse'));
     }
 
     /** @param \Closure(): Emitted $call */

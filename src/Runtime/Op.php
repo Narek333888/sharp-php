@@ -677,6 +677,15 @@ final class Op
         if (is_nan($value) || is_infinite($value)) {
             return self::shortest($value);
         }
+        $info = System\Globalization\CultureInfo::otherNumbers();
+        if ($info !== null && !self::$plainSingle) {
+            self::$plainSingle = true;
+            try {
+                return strtr(self::singleText($value), ['.' => $info->NumberDecimalSeparator, '-' => $info->NegativeSign]);
+            } finally {
+                self::$plainSingle = false;
+            }
+        }
         for ($digits = 1; $digits <= 9; $digits++) {
             $candidate = (float) sprintf('%.' . ($digits - 1) . 'e', $value);
             if (self::single($candidate) === self::single($value)) {
@@ -1064,9 +1073,59 @@ final class Op
     }
 
     /** string.Compare(a, b): case-insensitive order first; on a tie, lowercase sorts before uppercase. */
-    public static function compareStrings(string $a, string $b): int
+    public static function compareStrings(string $a, string $b, bool $ignoreCase = false): int
     {
-        return (strcmp(mb_strtolower($a), mb_strtolower($b)) <=> 0) ?: (strcmp($b, $a) <=> 0);
+        // Letters and digits of ASCII are in the order of every culture: by letter, lower case first.
+        if (self::$collation === false || (ctype_alnum($a) && ctype_alnum($b))) {
+            $order = strcmp(mb_strtolower($a), mb_strtolower($b)) <=> 0;
+
+            return $ignoreCase ? $order : ($order ?: (strcmp($b, $a) <=> 0));
+        }
+        self::$collation ??= extension_loaded('intl');
+        if (self::$collation === false) {
+            return self::compareStrings($a, $b, $ignoreCase);
+        }
+        // As .NET on Linux and macOS: the order of ICU for the current culture.
+        $locale = System\Globalization\CultureInfo::collationLocale();
+        $collator = self::$collators[$locale . ($ignoreCase ? '/i' : '')] ??= self::collator($locale, $ignoreCase);
+
+        return (int) $collator->compare($a, $b) <=> 0;
+    }
+
+    /**
+     * For each string a key whose bytes are in the order of the strings (ICU's sort keys), or null without PHP's intl
+     * extension: sorting many strings compares the keys.
+     *
+     * @internal
+     * @param array<int, mixed> $strings
+     * @return array<int, string>|null
+     */
+    public static function sortKeys(array $strings): ?array
+    {
+        self::$collation ??= extension_loaded('intl');
+        if (self::$collation === false) {
+            return null;
+        }
+        $locale = System\Globalization\CultureInfo::collationLocale();
+        $collator = self::$collators[$locale] ??= self::collator($locale, false);
+
+        return array_map(static fn (mixed $s): string => (string) $collator->getSortKey(is_string($s) ? $s : ''), $strings);
+    }
+
+    private static bool $plainSingle = false;
+
+    /** Whether PHP's intl extension orders the strings; null until it is known. */
+    private static ?bool $collation = null;
+
+    /** @var array<string, \Collator> */
+    private static array $collators = [];
+
+    private static function collator(string $locale, bool $ignoreCase): \Collator
+    {
+        $collator = new \Collator($locale);
+        $collator->setStrength($ignoreCase ? \Collator::SECONDARY : \Collator::TERTIARY);
+
+        return $collator;
     }
 
     /**

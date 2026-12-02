@@ -75,7 +75,8 @@ final class NumberReader
         [$whole, $fraction] = $has(NumberStyles::AllowDecimalPoint) && $point !== '' ? [...explode($point, $text, 2), ''] : [$text, ''];
         $separator = $currency ? $info->CurrencyGroupSeparator : $info->NumberGroupSeparator;
         if ($has(NumberStyles::AllowThousands) && $whole !== '' && !str_starts_with($whole, $separator)) {
-            $whole = str_replace($separator, '', $whole);
+            // A space is as good as the no-break spaces that many cultures group with.
+            $whole = str_replace(in_array($separator, ["\u{a0}", "\u{202f}"], true) ? ["\u{a0}", "\u{202f}", ' '] : [$separator], '', $whole);
         }
         if (preg_match('/^\d*$/', $whole) !== 1 || preg_match('/^\d*$/', $fraction) !== 1 || $whole . $fraction === '') {
             return null;

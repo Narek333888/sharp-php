@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Linq;
 
+use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\Ordering;
 use SharpPhp\Runtime\System\Collections\Generic\IComparer;
 use SharpPhp\Runtime\System\InvalidOperationException;
@@ -94,6 +95,8 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
         $directions = [];
         $lowered = [];
         $compare = [];
+        /** @var array<int, array<int, string>|null> $keys ICU's sort keys of a column of strings */
+        $keys = [];
         foreach ($this->keys as $k => [$selector, $direction, $comparer]) {
             $column = $selector === null ? $items : array_map($selector, $items);
             $columns[$k] = $column;
@@ -101,17 +104,20 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
             $compare[$k] = Ordering::by($comparer);
             $kind = $comparer === null ? self::kindOf($column) : 'mixed';
             if ($kind === 'string') {
-                $lowered[$k] = array_map(static fn (mixed $s): string => mb_strtolower((string) (is_string($s) ? $s : '')), $column);
+                $keys[$k] = Op::sortKeys($column);
+                $lowered[$k] = $keys[$k] !== null ? [] : array_map(static fn (mixed $s): string => mb_strtolower((string) (is_string($s) ? $s : '')), $column);
             } elseif ($kind === 'mixed') {
                 $lowered[$k] = null;
             }
         }
         $order = array_keys($items);
         try {
-            usort($order, static function (int $a, int $b) use ($columns, $directions, $lowered, $compare): int {
+            usort($order, static function (int $a, int $b) use ($columns, $directions, $lowered, $compare, $keys): int {
                 foreach ($columns as $k => $column) {
                     if (!array_key_exists($k, $lowered)) {
                         $c = $column[$a] <=> $column[$b];                                   // numbers
+                    } elseif (isset($keys[$k])) {
+                        $c = strcmp($keys[$k][$a], $keys[$k][$b]) <=> 0;                    // strings, in ICU's order
                     } elseif ($lowered[$k] !== null) {
                         // As Op::compareStrings (strcmp, not <=>, which compares numeric strings as numbers).
                         $c = (strcmp($lowered[$k][$a], $lowered[$k][$b]) <=> 0)

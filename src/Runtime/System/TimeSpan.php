@@ -320,7 +320,7 @@ final class TimeSpan implements \JsonSerializable
             null, '', 'c', 't', 'T' => $sign . ($days > 0 ? $days . '.' : '') . sprintf('%02d:%02d:%02d', $hours, $minutes, $seconds)
                 . ($fraction > 0 ? '.' . $fraction7 : ''),
             'g' => $sign . ($days > 0 ? $days . ':' : '') . sprintf('%d:%02d:%02d', $hours, $minutes, $seconds)
-                . ($fraction > 0 ? '.' . rtrim($fraction7, '0') : ''),
+                . ($fraction > 0 ? (Globalization\CultureInfo::otherNumbers()->NumberDecimalSeparator ?? '.') . rtrim($fraction7, '0') : ''),
             'G' => $sign . sprintf('%d:%02d:%02d:%02d.%s', $days, $hours, $minutes, $seconds, $fraction7),
             default => $this->custom($format, $days, $hours, $minutes, $seconds, $fraction7),
         };

@@ -21,12 +21,25 @@ final class CultureInfo implements IFormatProvider
 
     public DateTimeFormatInfo $DateTimeFormat;
 
+    public CompareInfo $CompareInfo {
+        get => new CompareInfo($this);
+    }
+
     public TextInfo $TextInfo {
         get => new TextInfo();
     }
 
     public string $EnglishName {
-        get => $this->Name === '' ? 'Invariant Language (Invariant Country)' : ($this->Name === 'en' ? 'English' : 'English (United States)');
+        get => match (true) {
+            $this->locale !== null => (string) \Locale::getDisplayName($this->locale, 'en'),
+            $this->Name === '' => 'Invariant Language (Invariant Country)',
+            default => $this->Name === 'en' ? 'English' : 'English (United States)',
+        };
+    }
+
+    /** The name in the culture's own language: "Deutsch (Deutschland)". */
+    public string $NativeName {
+        get => $this->locale !== null ? (string) \Locale::getDisplayName($this->locale, $this->locale) : $this->EnglishName;
     }
 
     public string $DisplayName {
@@ -34,7 +47,20 @@ final class CultureInfo implements IFormatProvider
     }
 
     public string $TwoLetterISOLanguageName {
-        get => $this->Name === '' ? 'iv' : 'en';
+        get => $this->locale !== null ? (string) \Locale::getPrimaryLanguage($this->locale) : ($this->Name === '' ? 'iv' : 'en');
+    }
+
+    /** The locale of ICU that the culture's data are of; null for the invariant culture and SharpPHP's own en-US. */
+    private ?string $locale = null;
+
+    /**
+     * The locale of ICU, for comparing text: null for the invariant culture and en-US, which compare as ICU's root.
+     *
+     * @internal
+     */
+    public function icuLocale(): ?string
+    {
+        return $this->locale;
     }
 
     private static ?self $invariant = null;
@@ -43,13 +69,41 @@ final class CultureInfo implements IFormatProvider
 
     public function __construct(string $name)
     {
-        $this->Name = match (strtolower($name)) {
+        $known = match (strtolower($name)) {
             '', 'en' => strtolower($name),
             'en-us' => 'en-US',
-            default => throw new CultureNotFoundException("Culture is not supported: SharpPHP has the data of the invariant culture and of en-US. (Parameter 'name')\n$name is an invalid culture identifier.", 'name'),
+            default => null,
         };
-        $this->NumberFormat = $name === '' ? new NumberFormatInfo() : NumberFormatInfo::english()->clone();
-        $this->DateTimeFormat = clone ($name === '' ? DateTimeFormatInfo::getInvariantInfo() : DateTimeFormatInfo::english());
+        if ($known !== null) {
+            $this->Name = $known;
+            $this->NumberFormat = $name === '' ? new NumberFormatInfo() : NumberFormatInfo::english()->clone();
+            $this->DateTimeFormat = clone ($name === '' ? DateTimeFormatInfo::getInvariantInfo() : DateTimeFormatInfo::english());
+
+            return;
+        }
+        // Every other culture comes from ICU, where .NET has it from too (on Linux and macOS).
+        if (!extension_loaded('intl')) {
+            throw new CultureNotFoundException("Culture is not supported without PHP's intl extension: SharpPHP itself has the invariant culture and en-US. (Parameter 'name')\n$name is an invalid culture identifier.", 'name');
+        }
+        // As .NET with ICU: a name that is well formed is a culture, also when ICU does not know it.
+        if (preg_match('/^[A-Za-z0-9]{1,8}([-_][A-Za-z0-9]{1,8})*$/', $name) !== 1) {
+            throw new CultureNotFoundException("Culture is not supported. (Parameter 'name')\n$name is an invalid culture identifier.", 'name');
+        }
+        $locale = (string) \Locale::canonicalize(str_replace('-', '_', $name));
+        try {
+            [$numbers, $dates] = [NumberFormatInfo::ofLocale($locale), DateTimeFormatInfo::ofLocale($locale)];
+        } catch (\Throwable) {
+            // A culture that ICU has no data of: the invariant culture's.
+            $this->Name = $name;
+            $this->NumberFormat = new NumberFormatInfo();
+            $this->DateTimeFormat = clone DateTimeFormatInfo::getInvariantInfo();
+
+            return;
+        }
+        $this->locale = $locale;
+        $this->Name = str_replace('_', '-', $locale);
+        $this->NumberFormat = $numbers;
+        $this->DateTimeFormat = $dates;
     }
 
     /**
@@ -131,6 +185,18 @@ final class CultureInfo implements IFormatProvider
         return $copy;
     }
 
+    /** Whether the other is the culture of the same name. */
+    public function equals(mixed $value): bool
+    {
+        return $value instanceof self && $value->Name === $this->Name;
+    }
+
+    /** A hash code: the same one for cultures of one name. */
+    public function getHashCode(): int
+    {
+        return \SharpPhp\Runtime\Op::hashCode($this->Name);
+    }
+
     /** "en-US" */
     public function toString(): string
     {
@@ -198,6 +264,16 @@ final class CultureInfo implements IFormatProvider
         self::$current = array_pop(self::$outer);
 
         return $result;
+    }
+
+    /**
+     * The locale of ICU whose order strings are compared in: the current culture's, or ICU's root.
+     *
+     * @internal
+     */
+    public static function collationLocale(): string
+    {
+        return self::$current->locale ?? 'root';
     }
 
     /**

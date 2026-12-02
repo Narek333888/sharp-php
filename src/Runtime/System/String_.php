@@ -122,8 +122,11 @@ final class String_
      * string.Compare(a, b), string.Compare(a, b, ignoreCase) and string.Compare(a, b, StringComparison):
      * negative, zero or positive; null comes first.
      */
-    public static function compare(?string $a, ?string $b, bool|StringComparison $ignoreCase = false): int
+    public static function compare(?string $a, ?string $b, bool|StringComparison|Globalization\CompareOptions $ignoreCase = false): int
     {
+        if ($ignoreCase instanceof Globalization\CompareOptions) {
+            $ignoreCase = Globalization\CompareInfo::comparison($ignoreCase);
+        }
         if ($a === null || $b === null) {
             return ($a === null ? 0 : 1) - ($b === null ? 0 : 1);
         }
@@ -132,7 +135,7 @@ final class String_
             $ignoreCase === StringComparison::Ordinal => self::ordinal($a, $b, firstCharFirst: true),
             // As .NET: OrdinalIgnoreCase compares the upper-case forms.
             $ignoreCase === StringComparison::OrdinalIgnoreCase => self::ordinal(self::upper($a), self::upper($b), firstCharFirst: false),
-            $ignoreCase === true || ($ignoreCase instanceof StringComparison && $ignoreCase->ignoresCase()) => strcmp(self::lower($a), self::lower($b)) <=> 0,
+            $ignoreCase === true || ($ignoreCase instanceof StringComparison && $ignoreCase->ignoresCase()) => Op::compareStrings($a, $b, true),
             default => Op::compareStrings($a, $b),
         };
     }

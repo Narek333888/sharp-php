@@ -21,8 +21,18 @@ final class StringComparer implements IComparer, IEqualityComparer
     /** @var array<int, self> */
     private static array $all = [];
 
-    private function __construct(private readonly StringComparison $comparison)
+    private function __construct(private readonly StringComparison $comparison, private readonly ?Globalization\CultureInfo $culture = null)
     {
+    }
+
+    /** StringComparer.Create(culture, ignoreCase): the order of a culture. */
+    public static function create(Globalization\CultureInfo $culture, bool|Globalization\CompareOptions $ignoreCase = false): self
+    {
+        $comparison = $ignoreCase instanceof Globalization\CompareOptions
+            ? Globalization\CompareInfo::comparison($ignoreCase)
+            : ($ignoreCase ? StringComparison::CurrentCultureIgnoreCase : StringComparison::CurrentCulture);
+
+        return new self($comparison, $culture);
     }
 
     /**
@@ -103,7 +113,9 @@ final class StringComparer implements IComparer, IEqualityComparer
     public function compare(mixed $x, mixed $y): int
     {
         if (($x === null || is_string($x)) && ($y === null || is_string($y))) {
-            return String_::compare($x, $y, $this->comparison);
+            return $this->culture === null
+                ? String_::compare($x, $y, $this->comparison)
+                : Globalization\CultureInfo::using($this->culture, fn (): int => String_::compare($x, $y, $this->comparison));
         }
 
         return Op::compare($x, $y);

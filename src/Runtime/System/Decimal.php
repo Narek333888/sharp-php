@@ -22,12 +22,18 @@ final class Decimal
      */
     public static function parse(string $s): float
     {
+        if (Globalization\CultureInfo::otherNumbers() !== null) {
+            return self::parseStyle($s);
+        }
         return self::read($s) ?? throw new FormatException("The input string '$s' was not in a correct format.");
     }
 
     /** @param-out float $result */
     public static function tryParse(?string $s, ?float &$result): bool
     {
+        if (Globalization\CultureInfo::otherNumbers() !== null) {
+            return self::tryParseStyle($s, $result);
+        }
         $value = $s === null ? null : self::read($s);
         $result = $value ?? 0.0;
 

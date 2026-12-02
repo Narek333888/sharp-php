@@ -23,12 +23,18 @@ final class Single
     /** As double.Parse, then rounded to single precision. */
     public static function parse(string $s): float
     {
+        if (Globalization\CultureInfo::otherNumbers() !== null) {
+            return self::parseStyle($s);
+        }
         return (float) Op::single(Double::parse($s));
     }
 
     /** @param-out float $result */
     public static function tryParse(?string $s, ?float &$result): bool
     {
+        if (Globalization\CultureInfo::otherNumbers() !== null) {
+            return self::tryParseStyle($s, $result);
+        }
         $ok = Double::tryParse($s, $value);
         $result = (float) Op::single($value);
 

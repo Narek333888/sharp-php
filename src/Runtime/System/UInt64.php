@@ -20,12 +20,18 @@ final class UInt64
      */
     public static function parse(string $s): int
     {
+        if (Globalization\CultureInfo::otherNumbers() !== null) {
+            return self::parseStyle($s);
+        }
         return IntegerParser::parse($s, self::MinValue, PHP_INT_MAX, 'a UInt64');
     }
 
     /** @param-out int $result */
     public static function tryParse(?string $s, ?int &$result): bool
     {
+        if (Globalization\CultureInfo::otherNumbers() !== null) {
+            return self::tryParseStyle($s, $result);
+        }
         return IntegerParser::tryParse($s, $result, self::MinValue, PHP_INT_MAX);
     }
 

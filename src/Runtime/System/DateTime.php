@@ -431,7 +431,7 @@ final class DateTime implements \JsonSerializable
     }
 
     /** @param-out DateTime $result DateTime.MinValue when the text is not a date */
-    public static function tryParse(?string $s, ?DateTime &$result): bool
+    public static function tryParse(?string $s, ?DateTime &$result, mixed $styles = null): bool
     {
         $parsed = $s === null ? null : self::tryParseText($s);
         $result = $parsed ?? self::$MinValue;
@@ -443,7 +443,7 @@ final class DateTime implements \JsonSerializable
     public static function parseExact(string $s, string $format, mixed $provider = null): self
     {
         $pattern = self::phpPattern($format);
-        $parsed = \DateTimeImmutable::createFromFormat($pattern . '|', $s, self::localZone());
+        $parsed = \DateTimeImmutable::createFromFormat($pattern . '|', self::inEnglish($s), self::localZone());
         $errors = \DateTimeImmutable::getLastErrors();
         if ($parsed === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
             throw new FormatException("String '$s' was not recognized as a valid DateTime.");
@@ -509,10 +509,19 @@ final class DateTime implements \JsonSerializable
         };
     }
 
+    /** The names of the culture that a date is being written in; null for English ones. */
+    private ?Globalization\DateTimeFormatInfo $names = null;
+
+    /** The format being written has a day, so that a month's name is the one of a date ("5 марта"). */
+    private bool $withDay = false;
+
     private function formatCustom(string $format): string
     {
         $out = '';
-        foreach (self::tokens($format) as $token) {
+        $tokens = self::tokens($format);
+        $this->names = Globalization\CultureInfo::dates();
+        $this->withDay = in_array('d', $tokens, true) || in_array('dd', $tokens, true);
+        foreach ($tokens as $token) {
             $text = $this->formatToken($token);
             // An F fraction that is all zeros is left out, with the "." before it.
             if ($token[0] === 'F' && $text === '' && str_ends_with($out, '.')) {
@@ -544,12 +553,12 @@ final class DateTime implements \JsonSerializable
             $token[0] === 'y' => str_pad((string) $year, strlen($token), '0', STR_PAD_LEFT),
             $token === 'M' => (string) $month,
             $token === 'MM' => sprintf('%02d', $month),
-            $token === 'MMM' => substr(self::MONTH_NAMES[$month - 1], 0, 3),
-            $token === 'MMMM' => self::MONTH_NAMES[$month - 1],
+            $token === 'MMM' => $this->names?->monthIn($month, $this->withDay, true) ?? substr(self::MONTH_NAMES[$month - 1], 0, 3),
+            $token === 'MMMM' => $this->names?->monthIn($month, $this->withDay, false) ?? self::MONTH_NAMES[$month - 1],
             $token === 'd' => (string) $day,
             $token === 'dd' => sprintf('%02d', $day),
-            $token === 'ddd' => substr(self::DAY_NAMES[$this->DayOfWeek->value], 0, 3),
-            $token === 'dddd' => self::DAY_NAMES[$this->DayOfWeek->value],
+            $token === 'ddd' => $this->names?->getAbbreviatedDayName($this->DayOfWeek) ?? substr(self::DAY_NAMES[$this->DayOfWeek->value], 0, 3),
+            $token === 'dddd' => $this->names?->getDayName($this->DayOfWeek) ?? self::DAY_NAMES[$this->DayOfWeek->value],
             $token === 'h' => (string) ($hour % 12 ?: 12),
             $token === 'hh' => sprintf('%02d', $hour % 12 ?: 12),
             $token === 'H' => (string) $hour,
@@ -560,8 +569,8 @@ final class DateTime implements \JsonSerializable
             $token === 'ss' => sprintf('%02d', $this->Second),
             $token[0] === 'f' => substr($fraction, 0, strlen($token)),
             $token[0] === 'F' => rtrim(substr($fraction, 0, strlen($token)), '0'),
-            $token === 't' => $hour < 12 ? 'A' : 'P',
-            $token === 'tt' => $hour < 12 ? 'AM' : 'PM',
+            $token === 't' => mb_substr($hour < 12 ? $this->names->AMDesignator ?? 'AM' : $this->names->PMDesignator ?? 'PM', 0, 1),
+            $token === 'tt' => $hour < 12 ? $this->names->AMDesignator ?? 'AM' : $this->names->PMDesignator ?? 'PM',
             $token[0] === 'z' => $this->offset(strlen($token)),
             $token === 'K' => match ($this->Kind) {
                 DateTimeKind::Utc => 'Z',
@@ -618,9 +627,78 @@ final class DateTime implements \JsonSerializable
         return $pattern;
     }
 
+    /** Text of a date with the names of the current culture as English ones, and plain spaces. */
+    private static function inEnglish(string $s): string
+    {
+        $info = Globalization\CultureInfo::dates();
+        $s = str_replace(["\u{a0}", "\u{202f}"], ' ', $s);
+        if ($info === null || $info->MonthNames->items[0] === 'January') {
+            return $s;
+        }
+        $names = [];
+        foreach (range(1, 12) as $month) {
+            foreach ([[true, false], [false, false], [true, true], [false, true]] as [$genitive, $short]) {
+                $names[mb_strtolower($info->monthIn($month, $genitive, $short))] ??= $short ? substr(self::MONTH_NAMES[$month - 1], 0, 3) : self::MONTH_NAMES[$month - 1];
+            }
+        }
+        foreach (DayOfWeek::cases() as $day) {
+            $names[mb_strtolower($info->getDayName($day))] ??= self::DAY_NAMES[$day->value];
+            $names[mb_strtolower($info->getAbbreviatedDayName($day))] ??= substr(self::DAY_NAMES[$day->value], 0, 3);
+        }
+        $names[mb_strtolower($info->AMDesignator)] ??= 'AM';
+        $names[mb_strtolower($info->PMDesignator)] ??= 'PM';
+        unset($names['']);
+        uksort($names, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+
+        return (string) preg_replace_callback(
+            '/(?<![\p{L}])(' . implode('|', array_map(static fn (string $n): string => preg_quote($n, '/'), array_keys($names))) . ')(?![\p{L}])/iu',
+            static fn (array $m): string => $names[mb_strtolower($m[0])] ?? $m[0],
+            $s,
+        );
+    }
+
+    /** A date as the current culture writes it, when that is not as English does: by its patterns. */
+    private static function parseInCulture(string $s): ?self
+    {
+        $info = Globalization\CultureInfo::dates();
+        if ($info === null) {
+            return null;
+        }
+        $text = self::inEnglish(trim($s));
+        $plain = static fn (string $pattern): string => str_replace(["\u{a0}", "\u{202f}"], ' ', $pattern);
+        $patterns = [
+            $info->ShortDatePattern . ' ' . $info->LongTimePattern, $info->ShortDatePattern . ' ' . $info->ShortTimePattern, $info->ShortDatePattern,
+            $info->FullDateTimePattern, $info->LongDatePattern . ' ' . $info->ShortTimePattern, $info->LongDatePattern,
+            (string) preg_replace('/^dddd,?\s*|,?\s*dddd$/u', '', $info->LongDatePattern), $info->MonthDayPattern, $info->YearMonthPattern,
+        ];
+        foreach ($patterns as $pattern) {
+            try {
+                // d and dd, M and MM read one or two digits.
+                $php = strtr(self::phpPattern($plain($pattern)), ['d' => 'j', 'm' => 'n', 'H' => 'G', 'h' => 'g']);
+            } catch (FormatException) {
+                continue;
+            }
+            $parsed = \DateTimeImmutable::createFromFormat($php . '|', $text, self::localZone());
+            $errors = \DateTimeImmutable::getLastErrors();
+            if ($parsed !== false && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))) {
+                return self::fromPhp($parsed, DateTimeKind::Unspecified);
+            }
+        }
+
+        return null;
+    }
+
     private static function tryParseText(string $s): ?self
     {
         $s = trim($s);
+        $local = self::parseInCulture($s);
+        if ($local !== null) {
+            return $local;
+        }
+        // (1/2/2024 is read as English: a culture's own order was tried above.)
+        if (Globalization\CultureInfo::dates() !== null && Globalization\CultureInfo::dates()->MonthNames->items[0] !== 'January' && preg_match('/^\d{4}-\d\d-\d\d/', $s) !== 1) {
+            return null;
+        }
         $info = date_parse($s);
         // PHP also reads relative dates ("tomorrow", "+1 week"), which .NET does not.
         if (preg_match('/\d/', $s) !== 1 || $info['error_count'] > 0 || $info['warning_count'] > 0 || isset($info['relative'])) {
