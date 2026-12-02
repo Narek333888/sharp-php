@@ -217,7 +217,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Copies the elements to another array, from its index on.
      *
      * @param self<T> $array
-     * @sharp-param mixed[] $array
+     * @sharp-param Array_<mixed> $array
      */
     public function copyTo(self $array, int $index): void
     {
@@ -321,7 +321,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Reverses the elements, or $length of them from $index on.
      *
      * @param self<mixed>|null $array
-     * @sharp-param mixed[] $array
+     * @sharp-param Array_<mixed> $array
      */
     public static function reverse(?self $array, int $index = 0, ?int $length = null): void
     {
@@ -385,9 +385,9 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Copies elements from one array to another: all of them, or none.
      *
      * @param self<mixed>|null $sourceArray
-     * @sharp-param mixed[] $sourceArray
+     * @sharp-param Array_<mixed> $sourceArray
      * @param self<mixed>|null $destinationArray
-     * @sharp-param mixed[] $destinationArray
+     * @sharp-param Array_<mixed> $destinationArray
      */
     public static function constrainedCopy(?self $sourceArray, int $sourceIndex, ?self $destinationArray, int $destinationIndex, int $length): void
     {
@@ -585,7 +585,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Sets every element (or $length of them from $index on) to its type's default.
      *
      * @param self<mixed>|null $array
-     * @sharp-param mixed[] $array
+     * @sharp-param Array_<mixed> $array
      */
     public static function clear(?self $array, int $index = 0, ?int $length = null): void
     {
@@ -609,7 +609,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Array.Copy(source, target, length), and Array.Copy(source, index, target, index, length).
      *
      * @param self<mixed>|null $sourceArray
-     * @sharp-param mixed[] $sourceArray
+     * @sharp-param Array_<mixed> $sourceArray
      */
     public static function copy(?self $sourceArray, mixed $sourceIndexOrTarget, mixed $targetOrLength, ?int $destinationIndex = null, ?int $length = null): void
     {
