@@ -61,8 +61,9 @@ abstract class Attribute
     /**
      * @param class-string<self> $class
      * @param array<int|string, mixed> $values the constructor's arguments and the properties to set
+     * @internal
      */
-    private static function create(string $class, array $values): self
+    public static function create(string $class, array $values): self
     {
         $arguments = [];
         $parameters = [];

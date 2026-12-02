@@ -48,6 +48,9 @@ final class Declarator
     /** @var array<int, array{0: MethodDecl, 1: TypeSymbol, 2: MemberSymbol}> the generic local functions that are closures */
     private array $genericClosures = [];
 
+    /** The program reads the members of its types. */
+    public bool $usesReflection = false;
+
     /** The program may write JSON. */
     public bool $usesJson = false;
 
@@ -93,6 +96,7 @@ final class Declarator
     {
         foreach ($units as $unit) {
             $this->usesDeserialize = $this->usesDeserialize || str_contains($unit->file->text, 'Deserialize');
+            $this->usesReflection = $this->usesReflection || preg_match('/GetPropert|GetField/', $unit->file->text) === 1;
             $this->usesJson = $this->usesJson || preg_match('/Json|Results|WebApp/', $unit->file->text) === 1;
         }
         foreach ($units as $unit) {
@@ -906,8 +910,8 @@ final class Declarator
      */
     private function findReified(): void
     {
-        /** @var array<string, true> $names methods that take types, by name */
-        $names = [];
+        /** @var array<string, true> $names methods that take types, by name: those of the runtime library, and the program's */
+        $names = array_fill_keys(['CreateInstance', 'Deserialize', 'GetCustomAttribute', 'GetNames', 'GetValues', 'Parse', 'TryParse'], true);
         $this->findGenericClosures();
         do {
             $changed = $this->shareReified();
@@ -1037,7 +1041,7 @@ final class Declarator
                 $n instanceof \SharpPhp\Syntax\TypeOfExpr => $mentions($n->type),
                 $n instanceof \SharpPhp\Syntax\NewExpr => $isParam($n->type) || ($n->type !== null && $mentions($n->type) && ($this->isReifiedClass($n->type->name, $type))),
                 $n instanceof \SharpPhp\Syntax\MemberAccessExpr => ($n->target instanceof \SharpPhp\Syntax\NameExpr && $n->target->name === $param)
-                    || (array_filter($n->typeArgs, $mentions) !== [] && (isset($names[$n->name]) || $n->name === 'Deserialize')),
+                    || (array_filter($n->typeArgs, $mentions) !== [] && isset($names[$n->name])),
                 $n instanceof \SharpPhp\Syntax\NameExpr => array_filter($n->typeArgs, $mentions) !== [] && isset($names[$n->name]),
                 $n instanceof \SharpPhp\Syntax\Pattern => $isParam($n->type) || ($n->expr instanceof \SharpPhp\Syntax\NameExpr && $n->expr->name === $param),
                 $n instanceof \SharpPhp\Syntax\AsExpr => $isParam($n->type),

@@ -1303,8 +1303,9 @@ trait EmitsMembers
                 $code .= ($code !== '' ? ', ' : '') . "$paramName: " . $this->jsonSpecCode($argument);
                 continue;
             }
-            if ($argument !== null && $argument->kind === 'class') {
-                $code .= ($code !== '' ? ', ' : '') . "$paramName: " . $this->classRef((string) $argument->class) . '::class';
+            $spec = $argument !== null && ($argument->kind === 'class' || $argument->kind === 'typeparam') ? $this->typeArgument($argument) : null;
+            if ($spec !== null) {
+                $code .= ($code !== '' ? ', ' : '') . "$paramName: $spec";
             }
         }
 

@@ -368,6 +368,9 @@ trait EmitsDeclarations
         if ($this->declarator->usesJson && !$symbol->isStatic) {
             $this->emitMemberTypes($symbol, $sections);
         }
+        if ($this->declarator->usesReflection) {
+            $this->emitMemberKinds($symbol, $sections);
+        }
         $ownReified = $this->ownReified($symbol);
         foreach ($ownReified as $param) {
             if ($sections++ > 0) {
@@ -1015,6 +1018,26 @@ trait EmitsDeclarations
         }
 
         return $code;
+    }
+
+    /** For reflection: which members are fields and which properties, and their C# types. */
+    private function emitMemberKinds(TypeSymbol $symbol, int &$sections): void
+    {
+        $members = [];
+        foreach ($symbol->members as $member) {
+            if (in_array($member->kind, ['field', 'property'], true) && $member->visibility === 'public' && !$member->isEvent && !$member->isStaticAccessor) {
+                $spec = $member->type->isClass() && !$member->type->isTuple() ? (string) $member->type->class : $member->type->describe();
+                $members[] = self::phpString($member->name) . ' => [' . self::phpString($member->kind) . ', ' . self::phpString($spec) . ']';
+            }
+        }
+        if ($members === []) {
+            return;
+        }
+        if ($sections++ > 0) {
+            $this->w->blank();
+        }
+        $this->w->line('/** @internal the kinds and types of the members, for reflection */');
+        $this->w->line('public const array SHARP_MEMBERS = [' . implode(', ', $members) . '];');
     }
 
     /** What JsonSerializer knows about the members: their types (PHP's reflection does not know List<Line>), names, which are left out. */

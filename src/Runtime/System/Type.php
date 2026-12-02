@@ -28,7 +28,11 @@ final class Type
         get => str_contains($this->FullName, '.') ? substr($this->FullName, 0, (int) strrpos($this->FullName, '.')) : null;
     }
 
-    /** The PHP class, when the type came from one (typeof(Color)). */
+    /**
+     * The PHP class, when the type came from one (typeof(Color)).
+     *
+     * @var class-string|null
+     */
     private ?string $class = null;
 
     private function __construct(public readonly string $FullName)
@@ -43,7 +47,10 @@ final class Type
     public static function ofClass(string $class): self
     {
         $type = self::named(TypeName::ofClass($class));
-        $type->class ??= ltrim($class, '\\');
+        $name = ltrim($class, '\\');
+        if (class_exists($name) || interface_exists($name)) {
+            $type->class ??= $name;
+        }
 
         return $type;
     }
@@ -52,6 +59,7 @@ final class Type
      * The PHP class of typeof(T) / x.GetType() for a class or enum, or null.
      *
      * @internal used by the runtime library (Enum.GetNames(typeof(Color)))
+     * @return class-string|null
      */
     public function phpClass(): ?string
     {
@@ -159,5 +167,213 @@ final class Type
     public function __toString(): string
     {
         return $this->FullName;
+    }
+
+    public bool $IsClass {
+        get => $this->class !== null && class_exists($this->class) && !enum_exists($this->class) && !is_subclass_of($this->class, \SharpPhp\Runtime\ValueType::class) && !$this->isFlags();
+    }
+
+    public bool $IsInterface {
+        get => $this->class !== null && interface_exists($this->class);
+    }
+
+    public bool $IsEnum {
+        get => $this->class !== null && (enum_exists($this->class) || $this->isFlags());
+    }
+
+    public bool $IsValueType {
+        get => in_array($this->FullName, ['System.Int32', 'System.Int64', 'System.Int16', 'System.Byte', 'System.SByte', 'System.UInt16', 'System.UInt32', 'System.UInt64', 'System.Double', 'System.Single', 'System.Decimal', 'System.Boolean', 'System.Char'], true)
+            || $this->IsEnum || ($this->class !== null && (is_subclass_of($this->class, \SharpPhp\Runtime\ValueType::class) || str_contains((string) (new \ReflectionClass($this->class))->getDocComment(), '@sharp-struct')));
+    }
+
+    public bool $IsPrimitive {
+        get => in_array($this->FullName, ['System.Int32', 'System.Int64', 'System.Int16', 'System.Byte', 'System.SByte', 'System.UInt16', 'System.UInt32', 'System.UInt64', 'System.Double', 'System.Single', 'System.Boolean', 'System.Char'], true);
+    }
+
+    public bool $IsAbstract {
+        get => $this->class !== null && (new \ReflectionClass($this->class))->isAbstract();
+    }
+
+    public bool $IsSealed {
+        get => $this->class !== null && (new \ReflectionClass($this->class))->isFinal();
+    }
+
+    public bool $IsArray {
+        get => str_ends_with($this->FullName, ']');
+    }
+
+    public bool $IsGenericType {
+        get => str_contains($this->FullName, '`');
+    }
+
+    public bool $IsPublic {
+        get => true;
+    }
+
+    public ?Type $BaseType {
+        get {
+            if ($this->class === null || $this->IsInterface) {
+                return $this->IsInterface ? null : ($this->FullName === 'System.Object' ? null : ($this->IsValueType ? self::named('System.ValueType') : self::named('System.Object')));
+            }
+            if ($this->IsEnum) {
+                return self::named('System.Enum');
+            }
+            $parent = get_parent_class($this->class);
+
+            return $parent !== false ? self::ofClass($parent) : ($this->IsValueType ? self::named('System.ValueType') : self::named('System.Object'));
+        }
+    }
+
+    /** Whether a value of the other type can be stored in a variable of this one. */
+    public function isAssignableFrom(?Type $c): bool
+    {
+        return $c !== null && ($c === $this || $this->FullName === 'System.Object' || ($this->class !== null && $c->class !== null && is_a($c->class, $this->class, true)));
+    }
+
+    /** Whether this type derives from (or implements) the other. */
+    public function isAssignableTo(?Type $targetType): bool
+    {
+        return $targetType !== null && $targetType->isAssignableFrom($this);
+    }
+
+    /** Whether this type derives from the other class. */
+    public function isSubclassOf(Type $c): bool
+    {
+        return $this->class !== null && $c->class !== null && $this->class !== $c->class && is_subclass_of($this->class, $c->class);
+    }
+
+    /** Whether the value is of this type. */
+    public function isInstanceOfType(mixed $o): bool
+    {
+        return $o !== null && $this->isAssignableFrom(self::fromValue($o));
+    }
+
+    /**
+     * The interfaces it implements.
+     *
+     * @return Array_<Type>
+     * @sharp-return Type[]
+     */
+    public function getInterfaces(): Array_
+    {
+        $interfaces = $this->class !== null ? array_values(array_filter(class_implements($this->class) ?: [], static fn (string $i): bool => !str_starts_with($i, 'Stringable') && !in_array($i, ['JsonSerializable', 'ArrayAccess', 'IteratorAggregate', 'Traversable', 'Countable', \SharpPhp\Runtime\ValueType::class, \SharpPhp\Runtime\FlagsEnum::class, 'UnitEnum', 'BackedEnum'], true))) : [];
+
+        return new Array_(array_map(self::ofClass(...), $interfaces), self::class);
+    }
+
+    /**
+     * The public properties.
+     *
+     * @return Array_<Reflection\PropertyInfo>
+     * @sharp-return Reflection.PropertyInfo[]
+     */
+    public function getProperties(mixed $bindingAttr = null): Array_
+    {
+        return new Array_(array_values(array_filter($this->members(), static fn (Reflection\MemberInfo $m): bool => $m instanceof Reflection\PropertyInfo)), Reflection\PropertyInfo::class);
+    }
+
+    /** The public property of that name, or null. */
+    public function getProperty(string $name, mixed $bindingAttr = null): ?Reflection\PropertyInfo
+    {
+        $member = $this->members()[$name] ?? null;
+
+        return $member instanceof Reflection\PropertyInfo ? $member : null;
+    }
+
+    /**
+     * The public fields.
+     *
+     * @return Array_<Reflection\FieldInfo>
+     * @sharp-return Reflection.FieldInfo[]
+     */
+    public function getFields(mixed $bindingAttr = null): Array_
+    {
+        return new Array_(array_values(array_filter($this->members(), static fn (Reflection\MemberInfo $m): bool => $m instanceof Reflection\FieldInfo)), Reflection\FieldInfo::class);
+    }
+
+    /** The public field of that name, or null. */
+    public function getField(string $name, mixed $bindingAttr = null): ?Reflection\FieldInfo
+    {
+        $member = $this->members()[$name] ?? null;
+
+        return $member instanceof Reflection\FieldInfo ? $member : null;
+    }
+
+    /**
+     * The public methods.
+     *
+     * @return Array_<Reflection\MethodInfo>
+     * @sharp-return Reflection.MethodInfo[]
+     */
+    public function getMethods(mixed $bindingAttr = null): Array_
+    {
+        $methods = [];
+        foreach ($this->class !== null ? (new \ReflectionClass($this->class))->getMethods(\ReflectionMethod::IS_PUBLIC) : [] as $method) {
+            if (!$method->isConstructor() && !str_starts_with($method->getName(), '__') && !str_contains((string) $method->getDocComment(), '@internal')) {
+                $methods[] = new Reflection\MethodInfo(ucfirst($method->getName()), self::ofClass($method->getDeclaringClass()->getName()), $method->getName(), $method->isStatic());
+            }
+        }
+
+        return new Array_($methods, Reflection\MethodInfo::class);
+    }
+
+    /** The public method of that name, or null. */
+    public function getMethod(string $name, mixed $bindingAttrOrTypes = null): ?Reflection\MethodInfo
+    {
+        foreach ($this->getMethods()->items as $method) {
+            if ($method->Name === $name) {
+                return $method;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The members, by name.
+     *
+     * @return array<string, Reflection\MemberInfo>
+     */
+    private function members(): array
+    {
+        if ($this->class === null || !class_exists($this->class)) {
+            return [];
+        }
+        /** @var array<string, array{0: string, 1: string}> $declared */
+        $declared = defined($this->class . '::SHARP_MEMBERS') ? constant($this->class . '::SHARP_MEMBERS') : [];
+        $members = [];
+        foreach ((new \ReflectionClass($this->class))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            $name = $property->getName();
+            if (str_contains((string) $property->getDocComment(), '@internal')) {
+                continue;
+            }
+            [$kind, $spec] = $declared[$name] ?? ['property', TypeName::ofSpec(self::specOf($property->getType()))];
+            $type = class_exists($spec) || interface_exists($spec) || enum_exists($spec) ? self::ofClass($spec) : self::named(TypeName::ofSpec($spec));
+            $owner = self::ofClass($property->getDeclaringClass()->getName());
+            $members[$name] = $kind === 'field'
+                ? new Reflection\FieldInfo($name, $owner, $type, $property->isStatic(), $property->isReadOnly())
+                : new Reflection\PropertyInfo($name, $owner, $type, !$property->isVirtual() || $property->hasHook(\PropertyHookType::Get), !$property->isReadOnly() && (!$property->isVirtual() || $property->hasHook(\PropertyHookType::Set)) && !$property->isPrivateSet(), $property->isStatic());
+        }
+
+        return $members;
+    }
+
+    private static function specOf(?\ReflectionType $type): string
+    {
+        return match (true) {
+            $type instanceof \ReflectionNamedType => match ($type->getName()) {
+                'int' => 'int',
+                'float' => 'double',
+                'bool' => 'bool',
+                'string' => 'string',
+                default => $type->getName(),
+            },
+            default => 'mixed',
+        };
+    }
+
+    private function isFlags(): bool
+    {
+        return $this->class !== null && is_subclass_of($this->class, \SharpPhp\Runtime\FlagsValue::class);
     }
 }
