@@ -186,10 +186,10 @@ trait ParsesDeclarations
     }
 
     /**
-     * One type declaration (attributes skipped): its modifiers, then a class, struct, interface, enum, record (record
-     * class) or delegate, with type parameters (in/out only on interfaces), a record's positional parameters, the base
-     * list, where constraints and the body. Members of extension blocks and local functions become members of the type.
-     * A record struct and arguments to a base record are SP1010.
+     * One type declaration: its attributes and modifiers, then a class, struct, interface, enum, record (record class,
+     * record struct) or delegate, with type parameters (in/out only on interfaces), a record's positional parameters or
+     * the primary constructor of a class or struct, the base list (with arguments to the base of a record or of a class
+     * with a primary constructor), where constraints and the body.
      */
     private function parseTypeDecl(): TypeDecl
     {
@@ -219,7 +219,6 @@ trait ParsesDeclarations
             throw $this->error('Type declaration expected (class, interface, enum, struct or record)', $kindToken);
         }
 
-        $nested = [];
         $nameToken = $this->expectIdentifier('type name');
         $name = $nameToken->text();
         $variance = [];
@@ -242,28 +241,13 @@ trait ParsesDeclarations
 
         $members = [];
         $enumMembers = [];
+        $nested = [];
         if ($kind === 'enum') {
             $enumMembers = $this->parseEnumBody();
         } elseif (($kind === 'record' || $isRecordStruct || $primary !== null) && $this->accept(';')) {
             // positional record, or a class with a primary constructor, without body
         } else {
-            $this->expect('{');
-            $outerNested = $this->nestedTypes;
-            $this->nestedTypes = [];
-            while (!$this->check('}') && !$this->atEnd()) {
-                $member = $this->parseMember($name, $kind);
-                if ($member instanceof ExtensionBlock) {
-                    array_push($members, ...$member->members);
-                } else {
-                    $members[] = $member;
-                }
-                array_push($members, ...$this->takeLocalFunctions([$member]));
-            }
-            $members = $this->closuresOfClashes($members);
-            $this->expect('}');
-            $this->accept(';');
-            $nested = $this->nestedTypes;
-            $this->nestedTypes = $outerNested;
+            [$members, $nested] = $this->parseTypeBody($name, $kind);
         }
 
         if ($primary !== null) {
@@ -278,6 +262,36 @@ trait ParsesDeclarations
         $type->isRecordStruct = $isRecordStruct;
 
         return $type;
+    }
+
+    /**
+     * The { ... } of a class, struct, interface or record: its members, where the members of its extension blocks and
+     * its local functions become members of the type, and the types nested in it.
+     *
+     * @return array{0: list<Node>, 1: list<TypeDecl>}
+     */
+    private function parseTypeBody(string $name, string $kind): array
+    {
+        $this->expect('{');
+        $outerNested = $this->nestedTypes;
+        $this->nestedTypes = [];
+        $members = [];
+        while (!$this->check('}') && !$this->atEnd()) {
+            $member = $this->parseMember($name, $kind);
+            if ($member instanceof ExtensionBlock) {
+                array_push($members, ...$member->members);
+            } else {
+                $members[] = $member;
+            }
+            array_push($members, ...$this->takeLocalFunctions([$member]));
+        }
+        $members = $this->closuresOfClashes($members);
+        $this->expect('}');
+        $this->accept(';');
+        $nested = $this->nestedTypes;
+        $this->nestedTypes = $outerNested;
+
+        return [$members, $nested];
     }
 
     /**

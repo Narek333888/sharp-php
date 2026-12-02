@@ -44,9 +44,9 @@ trait ParsesPrimaryExpressions
 {
     /**
      * A primary expression: a literal (an integer typed by its value and suffix, a real number as float, decimal or
-     * double by its suffix), an interpolated string, nameof(...), a name with optional type arguments, a keyword
-     * expression, a parenthesized expression or a collection expression ([1, 2, 3]). Tuples and spread elements (..xs)
-     * are SP1010, anything else SP1003 ("Invalid expression term").
+     * double by its suffix), an interpolated string, nameof(...), the variables a deconstruction declares
+     * (var (a, b)), a name with optional type arguments, a keyword expression, a parenthesized expression or tuple, or
+     * a collection expression ([1, 2, ..rest]); anything else is SP1003 ("Invalid expression term").
      */
     private function parsePrimary(): Expr
     {
@@ -59,27 +59,8 @@ trait ParsesPrimaryExpressions
                 return (new LiteralExpr('int', $token->value, $this->integerLiteralType($token)))->at($token);
             case TokenType::Float:
                 $this->advance();
-                $suffix = strtolower(substr($this->file->text, $token->offset + $token->length - 1, 1));
 
-                $literal = (new LiteralExpr('float', $token->value, floating: match ($suffix) {
-                    'f' => 'float',
-                    'm' => 'decimal',
-                    default => 'double',
-                }))->at($token);
-                if ($suffix === 'm') {
-                    // A decimal keeps its digits: 1.50m is not 1.5m, and 0.1m is exact.
-                    $text = str_replace('_', '', substr($this->file->text, $token->offset, $token->length - 1));
-                    if (preg_match('/^(\d*)\.?(\d*)[eE]([+-]?\d+)$/', $text, $m) === 1) {
-                        // 1.0e-2m is 0.010m: the digits, with the point moved.
-                        $scale = strlen($m[2]) - (int) $m[3];
-                        $all = $m[1] . $m[2] . str_repeat('0', max(0, -$scale));
-                        $all = str_pad($all, max($scale, 0) + 1, '0', STR_PAD_LEFT);
-                        $text = $scale > 0 ? substr($all, 0, -$scale) . '.' . substr($all, -$scale) : $all;
-                    }
-                    $literal->digits = $text;
-                }
-
-                return $literal;
+                return $this->realLiteral($token);
             case TokenType::String:
                 $this->advance();
 
@@ -113,30 +94,10 @@ trait ParsesPrimaryExpressions
                 return $this->parseKeywordPrimary($token);
             case TokenType::Punct:
                 if ($token->value === '(') {
-                    $this->advance();
-                    $element = $this->parseTupleElement();
-                    if ($element->name !== null || $element->value instanceof DeclarationExpr || $this->check(',')) {
-                        return $this->parseTuple($element, $token);
-                    }
-                    $expr = $element->value;
-                    $this->expect(')');
-                    $expr->parenthesized = true;
-
-                    return $expr;
+                    return $this->parseParenthesized();
                 }
                 if ($token->value === '[') {
-                    $this->advance();
-                    $elements = [];
-                    while (!$this->check(']')) {
-                        $spread = $this->accept('..');
-                        $elements[] = $spread !== null ? (new SpreadExpr($this->parseExpression()))->at($spread) : $this->parseExpression();
-                        if (!$this->accept(',')) {
-                            break;
-                        }
-                    }
-                    $this->expect(']');
-
-                    return (new CollectionExpr($elements))->at($token);
+                    return $this->parseCollectionExpression();
                 }
                 break;
             case TokenType::EndOfFile:
@@ -144,6 +105,67 @@ trait ParsesPrimaryExpressions
         }
 
         throw $this->error("Invalid expression term {$token->describe()}", $token, 'SP1003');
+    }
+
+    /** A real number literal, as float (1.5f), decimal (1.5m) or double (1.5) by its suffix. */
+    private function realLiteral(Token $token): LiteralExpr
+    {
+        $suffix = strtolower(substr($this->file->text, $token->offset + $token->length - 1, 1));
+
+        $literal = (new LiteralExpr('float', $token->value, floating: match ($suffix) {
+            'f' => 'float',
+            'm' => 'decimal',
+            default => 'double',
+        }))->at($token);
+        if ($suffix === 'm') {
+            // A decimal keeps its digits: 1.50m is not 1.5m, and 0.1m is exact.
+            $text = str_replace('_', '', substr($this->file->text, $token->offset, $token->length - 1));
+            if (preg_match('/^(\d*)\.?(\d*)[eE]([+-]?\d+)$/', $text, $m) === 1) {
+                // 1.0e-2m is 0.010m: the digits, with the point moved.
+                $scale = strlen($m[2]) - (int) $m[3];
+                $all = $m[1] . $m[2] . str_repeat('0', max(0, -$scale));
+                $all = str_pad($all, max($scale, 0) + 1, '0', STR_PAD_LEFT);
+                $text = $scale > 0 ? substr($all, 0, -$scale) . '.' . substr($all, -$scale) : $all;
+            }
+            $literal->digits = $text;
+        }
+
+        return $literal;
+    }
+
+    /**
+     * After "(": a parenthesized expression, or a tuple when a name (x: 1), a declaration (int a) or a comma follows
+     * the first element.
+     */
+    private function parseParenthesized(): Expr
+    {
+        $open = $this->advance();
+        $element = $this->parseTupleElement();
+        if ($element->name !== null || $element->value instanceof DeclarationExpr || $this->check(',')) {
+            return $this->parseTuple($element, $open);
+        }
+        $expr = $element->value;
+        $this->expect(')');
+        $expr->parenthesized = true;
+
+        return $expr;
+    }
+
+    /** [1, 2, ..rest]: a collection expression, whose elements may spread another collection (..xs). */
+    private function parseCollectionExpression(): CollectionExpr
+    {
+        $open = $this->advance();
+        $elements = [];
+        while (!$this->check(']')) {
+            $spread = $this->accept('..');
+            $elements[] = $spread !== null ? (new SpreadExpr($this->parseExpression()))->at($spread) : $this->parseExpression();
+            if (!$this->accept(',')) {
+                break;
+            }
+        }
+        $this->expect(']');
+
+        return (new CollectionExpr($elements))->at($open);
     }
 
     /**
