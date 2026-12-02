@@ -1038,8 +1038,9 @@ SharpPHP compiles C# to PHP and runs on PHP's runtime. What follows from that:
 
 ```bash
 composer install
-composer test        # PHPStan (max level) + PHPUnit: lexer, diagnostics, code generation, runtime, end-to-end fixtures
+composer test        # code style + PHPStan (max level) + PHPUnit: lexer, diagnostics, code generation, runtime, end-to-end fixtures
 composer analyse     # PHPStan only
+composer cs          # the code style (PER-CS 2.0, PHP-CS-Fixer); composer cs-fix applies it
 ```
 
 End-to-end tests live in `tests/Fixtures/<name>/`: `src/*.sphp` plus the expected output.

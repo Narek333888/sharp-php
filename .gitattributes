@@ -8,6 +8,7 @@
 /.gitattributes    export-ignore
 /.gitignore        export-ignore
 /phpunit.xml.dist  export-ignore
+/.php-cs-fixer.dist.php export-ignore
 /phpstan.neon.dist export-ignore
 
 # Not in the repository (see .gitignore); if one is ever committed by mistake, it stays out of the package.

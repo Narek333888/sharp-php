@@ -29,7 +29,9 @@ jobs:
 
       - run: composer install --no-interaction --no-progress
 
-      # composer test, in steps: PHPStan, then PHPUnit with a JUnit report.
+      # composer test, in steps: the code style (PER-CS 2.0), PHPStan, then PHPUnit with a JUnit report.
+      - run: composer cs
+
       - run: composer analyse
 
       - id: phpunit
