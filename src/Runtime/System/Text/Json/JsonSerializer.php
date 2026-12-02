@@ -81,9 +81,9 @@ final class JsonSerializer
             is_string($data) => self::quote($data),
             $data instanceof \SharpPhp\Runtime\System\Decimal => $data->invariantText(), // every digit: 12.50
             $data instanceof JsonText => '"' . $data->text . '"',
-            is_array($data) => $data === [] ? '[]' : '[' . $newline . implode(',' . $newline, array_map(static fn (mixed $item): string => self::write($item, $indented, $level + 1), $data)) . $close . ']',
+            is_array($data) => $data === [] ? '[]' : '[' . $newline . implode(',' . $newline, array_map(static fn(mixed $item): string => self::write($item, $indented, $level + 1), $data)) . $close . ']',
             $data instanceof \stdClass => ($members = get_object_vars($data)) === [] ? '{}' : '{' . $newline . implode(',' . $newline, array_map(
-                static fn (int|string $key, mixed $item): string => self::quote((string) $key) . ($indented ? ': ' : ':') . self::write($item, $indented, $level + 1),
+                static fn(int|string $key, mixed $item): string => self::quote((string) $key) . ($indented ? ': ' : ':') . self::write($item, $indented, $level + 1),
                 array_keys($members),
                 $members,
             )) . $close . '}',

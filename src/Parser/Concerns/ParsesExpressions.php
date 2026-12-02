@@ -183,7 +183,7 @@ trait ParsesExpressions
         }
 
         $this->expect('=>');
-        $body = $this->inAsyncContext($isAsync, fn (): Block|Expr => $this->check('{') ? $this->parseBlock() : $this->parseExpression());
+        $body = $this->inAsyncContext($isAsync, fn(): Block|Expr => $this->check('{') ? $this->parseBlock() : $this->parseExpression());
 
         return (new LambdaExpr($params, $body, $isStatic, $isAsync))->at($start);
     }
@@ -194,7 +194,7 @@ trait ParsesExpressions
         $this->expect('delegate');
         $anyParameters = !$this->check('(');
         $params = $anyParameters ? [] : $this->parseParameterList();
-        $body = $this->inAsyncContext($isAsync, fn (): Block => $this->parseBlock());
+        $body = $this->inAsyncContext($isAsync, fn(): Block => $this->parseBlock());
 
         return (new LambdaExpr($params, $body, false, $isAsync, $anyParameters))->at($start);
     }

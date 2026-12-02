@@ -16,6 +16,5 @@ final class FieldDecl extends Node
         /** @var list<VarDeclarator> */
         public readonly array $declarators,
         public readonly bool $isConst,
-    ) {
-    }
+    ) {}
 }

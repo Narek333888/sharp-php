@@ -81,7 +81,7 @@ class AggregateException extends Exception
      */
     public function handle(\Closure $predicate): void
     {
-        $unhandled = array_values(array_filter($this->inner, static fn (\Throwable $e): bool => !$predicate($e)));
+        $unhandled = array_values(array_filter($this->inner, static fn(\Throwable $e): bool => !$predicate($e)));
         if ($unhandled !== []) {
             // As .NET, the new exception's message starts with this one's whole message.
             throw new self($this->getMessage(), $unhandled);

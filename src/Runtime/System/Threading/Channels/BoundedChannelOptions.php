@@ -13,7 +13,5 @@ final class BoundedChannelOptions
 
     public bool $SingleWriter = false;
 
-    public function __construct(public int $Capacity)
-    {
-    }
+    public function __construct(public int $Capacity) {}
 }

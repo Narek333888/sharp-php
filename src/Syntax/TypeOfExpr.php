@@ -11,6 +11,5 @@ final class TypeOfExpr extends Expr
 {
     public function __construct(
         public readonly TypeRef $type,
-    ) {
-    }
+    ) {}
 }

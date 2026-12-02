@@ -157,12 +157,12 @@ trait EmitsFieldsAndProperties
         }
         if ($type instanceof \ReflectionUnionType) {
             return implode('|', array_map(
-                static fn (\ReflectionType $t): string => $t instanceof \ReflectionIntersectionType ? '(' . self::phpTypeOf($t, true) . ')' : self::phpTypeOf($t, true),
+                static fn(\ReflectionType $t): string => $t instanceof \ReflectionIntersectionType ? '(' . self::phpTypeOf($t, true) . ')' : self::phpTypeOf($t, true),
                 $type->getTypes(),
             ));
         }
         if ($type instanceof \ReflectionIntersectionType) {
-            return implode('&', array_map(static fn (\ReflectionType $t): string => self::phpTypeOf($t, true), $type->getTypes()));
+            return implode('&', array_map(static fn(\ReflectionType $t): string => self::phpTypeOf($t, true), $type->getTypes()));
         }
 
         return '';
@@ -185,8 +185,8 @@ trait EmitsFieldsAndProperties
         if ($init !== null) {
             // protected string[] fillable = { "name" };  a PHP array (Laravel's), which can be the default value.
             if ($type->isPhpArray() && $init instanceof ArrayCreationExpr && $init->elements !== null
-                && array_reduce($init->elements, fn (bool $c, Expr $e): bool => $c && $this->isConstantExpression($e), true)) {
-                return [$phpType, '[' . implode(', ', array_map(fn (Expr $e): string => $this->constantValue($e, $type->element()), $init->elements)) . ']'];
+                && array_reduce($init->elements, fn(bool $c, Expr $e): bool => $c && $this->isConstantExpression($e), true)) {
+                return [$phpType, '[' . implode(', ', array_map(fn(Expr $e): string => $this->constantValue($e, $type->element()), $init->elements)) . ']'];
             }
             if (!$readonly && $this->isConstantExpression($init)) {
                 $value = $this->constantValue($init, $type);
@@ -252,7 +252,7 @@ trait EmitsFieldsAndProperties
         }
         $isAuto = $property->exprBody === null && array_reduce(
             $property->accessors,
-            static fn (bool $carry, Accessor $a): bool => $carry && $a->body === null && $a->exprBody === null,
+            static fn(bool $carry, Accessor $a): bool => $carry && $a->body === null && $a->exprBody === null,
             true,
         );
         // get-only auto-properties are settable only inside the class (like C# constructor assignment).
@@ -339,14 +339,14 @@ trait EmitsFieldsAndProperties
     /** Whether an accessor uses "field", or one is automatic and another is not: the property has storage. */
     private function usesField(PropertyDecl $property): bool
     {
-        $custom = array_filter($property->accessors, static fn (Accessor $a): bool => $a->body !== null || $a->exprBody !== null);
+        $custom = array_filter($property->accessors, static fn(Accessor $a): bool => $a->body !== null || $a->exprBody !== null);
         if ($custom !== [] && count($custom) < count($property->accessors)) {
             return true;
         }
         if (isset($this->currentClass()->members['field'])) {
             return false;
         }
-        $isField = static fn (Node $n): bool => $n instanceof NameExpr && $n->name === 'field';
+        $isField = static fn(Node $n): bool => $n instanceof NameExpr && $n->name === 'field';
 
         return NodeFinder::all([$property->exprBody, ...$property->accessors], $isField) !== [];
     }
@@ -446,7 +446,7 @@ trait EmitsFieldsAndProperties
             }
         }
 
-        return array_values(array_filter($this->indexersOf($symbol), static fn (array $i): bool => count($i['member']->params) === 1));
+        return array_values(array_filter($this->indexersOf($symbol), static fn(array $i): bool => count($i['member']->params) === 1));
     }
 
     /** @param list<array{member: MemberSymbol, get: ?MemberSymbol, set: ?MemberSymbol}> $indexers */
@@ -454,25 +454,25 @@ trait EmitsFieldsAndProperties
     {
         /** @return list<string> the lines of "$before<the indexer's call>$after;" */
         $call = function (string $accessor, string $arguments, string $before, string $after) use ($indexers): array {
-            $usable = array_values(array_filter($indexers, static fn (array $i): bool => $i[$accessor] !== null));
+            $usable = array_values(array_filter($indexers, static fn(array $i): bool => $i[$accessor] !== null));
             if ($usable === []) {
                 return ['throw new ' . $this->runtime('System\\NotSupportedException') . '();'];
             }
-            $calls = array_map(static fn (array $i): string => '$this->' . $i[$accessor]?->emittedName() . "($arguments)", $usable);
+            $calls = array_map(static fn(array $i): string => '$this->' . $i[$accessor]?->emittedName() . "($arguments)", $usable);
             if (count($calls) === 1) {
                 return ["$before{$calls[0]}$after;"];
             }
-            $specs = array_map(static fn (array $i): string => '[' . PhpLiteral::string($i['member']->params[0]->type->runtimeSpec()) . ']', $usable);
+            $specs = array_map(static fn(array $i): string => '[' . PhpLiteral::string($i['member']->params[0]->type->runtimeSpec()) . ']', $usable);
 
             return [
                 $before . 'match (' . $this->runtime('Op') . '::overload([$offset], [' . implode(', ', $specs) . '])) {',
-                ...array_map(static fn (string $c, int $n): string => "    $n => $c,", $calls, array_keys($calls)),
+                ...array_map(static fn(string $c, int $n): string => "    $n => $c,", $calls, array_keys($calls)),
                 "}$after;",
             ];
         };
         $exists = $call('get', '$offset', '$value = ', '');
         foreach ([
-            ['offsetExists(mixed $offset): bool', str_starts_with($exists[0], 'throw') ? ['return false;'] : ['try {', ...array_map(static fn (string $line): string => '    ' . $line, $exists), '', '    return $value !== null;', '} catch (\\Throwable) {', '    return false;', '}']],
+            ['offsetExists(mixed $offset): bool', str_starts_with($exists[0], 'throw') ? ['return false;'] : ['try {', ...array_map(static fn(string $line): string => '    ' . $line, $exists), '', '    return $value !== null;', '} catch (\\Throwable) {', '    return false;', '}']],
             ['offsetGet(mixed $offset): mixed', $call('get', '$offset', 'return ', '')],
             ['offsetSet(mixed $offset, mixed $value): void', $call('set', '$offset, $value', '', '')],
             ['offsetUnset(mixed $offset): void', ['throw new ' . $this->runtime('System\\NotSupportedException') . '();']],

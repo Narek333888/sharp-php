@@ -243,7 +243,7 @@ trait ParsesTypes
             return null;
         }
         $this->advance();
-        $args = array_map(static fn (): TypeRef => (new TypeRef('object', [], false))->at($first), range(1, $arity));
+        $args = array_map(static fn(): TypeRef => (new TypeRef('object', [], false))->at($first), range(1, $arity));
         $type = (new TypeRef($name, $args, false))->at($first);
         $type->unbound = $arity;
 

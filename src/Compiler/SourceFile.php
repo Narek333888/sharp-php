@@ -17,8 +17,7 @@ final class SourceFile
     public function __construct(
         public readonly string $path,
         public readonly string $text,
-    ) {
-    }
+    ) {}
 
     public static function fromPath(string $path): self
     {

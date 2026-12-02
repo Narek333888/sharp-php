@@ -74,7 +74,7 @@ final class PsrTest extends TestCase
     public function testEveryClassHasItsFileAndPsrNames(): void
     {
         $files = (new Compiler())->compileString(self::SOURCE)->files;
-        $this->assertSame(['App/Shop/IPriced.php', 'App/Shop/Base.php', 'App/Shop/Order.php'], array_map(static fn (GeneratedFile $f): string => $f->path(), $files));
+        $this->assertSame(['App/Shop/IPriced.php', 'App/Shop/Base.php', 'App/Shop/Order.php'], array_map(static fn(GeneratedFile $f): string => $f->path(), $files));
 
         foreach ($files as $file) {
             $this->assertSame(1, preg_match_all('/^(?:abstract |final )?(?:class|interface|enum|trait) /m', $file->code), 'one class per file');

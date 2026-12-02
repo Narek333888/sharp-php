@@ -174,8 +174,7 @@ final class MemberSymbol
         public array $params = [],
         public array $typeParams = [],
         public string $visibility = 'public',
-    ) {
-    }
+    ) {}
 
     public function isValue(): bool
     {

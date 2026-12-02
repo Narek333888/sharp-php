@@ -44,8 +44,7 @@ final class Type
         public readonly array $args = [],
         public readonly bool $nullable = false,
         public readonly ?string $param = null,
-    ) {
-    }
+    ) {}
 
     public static function int(): self
     {
@@ -206,7 +205,7 @@ final class Type
             return array_fill(0, count($this->args), null);
         }
 
-        return array_map(static fn (string $n): ?string => $n === '' ? null : $n, explode(',', $this->param));
+        return array_map(static fn(string $n): ?string => $n === '' ? null : $n, explode(',', $this->param));
     }
 
     /** Where the element called $name (x, or Item2) of a tuple is. */
@@ -260,7 +259,7 @@ final class Type
         $base = match ($this->kind) {
             'array' => $this->element()->jsonSpec() . '[]',
             'iterable' => 'sequence<' . $this->element()->jsonSpec() . '>',
-            'class' => (string) $this->class . ($this->args !== [] && !$this->isTuple() ? '<' . implode(',', array_map(static fn (Type $t): string => $t->jsonSpec(), $this->args)) . '>' : ''),
+            'class' => (string) $this->class . ($this->args !== [] && !$this->isTuple() ? '<' . implode(',', array_map(static fn(Type $t): string => $t->jsonSpec(), $this->args)) . '>' : ''),
             'typeparam' => '!' . $this->param,
             default => $this->withNullable(false)->elementSpec() ?? 'mixed',
         };
@@ -416,7 +415,7 @@ final class Type
             return $this;
         }
 
-        return new self($this->kind, $this->class, array_map(static fn (Type $t): Type => $t->substitute($map), $this->args), $this->nullable, $this->param);
+        return new self($this->kind, $this->class, array_map(static fn(Type $t): Type => $t->substitute($map), $this->args), $this->nullable, $this->param);
     }
 
     /**
@@ -468,7 +467,7 @@ final class Type
     /** The type without the names of tuple elements, which make no difference to what it is. */
     private function withoutNames(): self
     {
-        return new self($this->kind, $this->class, array_map(static fn (Type $t): Type => $t->withoutNames(), $this->args), $this->nullable, $this->isTuple() ? null : $this->param);
+        return new self($this->kind, $this->class, array_map(static fn(Type $t): Type => $t->withoutNames(), $this->args), $this->nullable, $this->isTuple() ? null : $this->param);
     }
 
     /** Func<int, string> / Action<int> for a closure type; "delegate" when its signature is unknown. */
@@ -484,14 +483,14 @@ final class Type
         }
         $base = $return->kind === 'void' ? 'Action' : 'Func';
 
-        return $args === [] ? $base : $base . '<' . implode(', ', array_map(static fn (Type $t): string => $t->describe(), $args)) . '>';
+        return $args === [] ? $base : $base . '<' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), $args)) . '>';
     }
 
     private function describeTuple(): string
     {
         $names = $this->tupleNames();
 
-        return '(' . implode(', ', array_map(static fn (Type $t, ?string $n): string => $t->describe() . ($n !== null ? " $n" : ''), $this->args, $names)) . ')';
+        return '(' . implode(', ', array_map(static fn(Type $t, ?string $n): string => $t->describe() . ($n !== null ? " $n" : ''), $this->args, $names)) . ')';
     }
 
     /** int[][,] is an array of int[,]: the outermost brackets come first. */
@@ -521,7 +520,7 @@ final class Type
             'closure' => $this->delegateName(),
             'typeparam' => (string) $this->param,
             'class' => $this->isTuple() ? $this->describeTuple() : Names::csharpName((string) $this->class) . ($this->args !== []
-                ? '<' . implode(', ', array_map(static fn (Type $t): string => $t->describe(), $this->args)) . '>'
+                ? '<' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), $this->args)) . '>'
                 : ''),
             default => $this->kind,
         };

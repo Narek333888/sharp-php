@@ -19,8 +19,7 @@ class Group
         /** Where the capture starts in the input, in characters. */
         public readonly int $Index,
         public readonly string $Name,
-    ) {
-    }
+    ) {}
 
     /** The capture's length in characters. */
     public int $Length {

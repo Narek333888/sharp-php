@@ -18,8 +18,7 @@ final class LambdaExpr extends Expr
         public readonly bool $isAsync = false,
         /** delegate { ... }: fits a delegate with any parameters. */
         public readonly bool $anyParameters = false,
-    ) {
-    }
+    ) {}
 
     /** @var list<string> in a query: the variables that the first parameter, a tuple, holds */
     public array $queryVariables = [];

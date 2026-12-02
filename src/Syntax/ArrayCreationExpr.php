@@ -20,6 +20,5 @@ final class ArrayCreationExpr extends Expr
         public readonly ?int $rank = null,
         /** { ... } without new inside another initializer. */
         public readonly bool $isNested = false,
-    ) {
-    }
+    ) {}
 }

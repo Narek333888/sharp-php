@@ -21,9 +21,7 @@ final class Sequence implements \IteratorAggregate, \Countable, \JsonSerializabl
     use System\Collections\Generic\EnumerableMethods;
 
     /** @param \Closure(): \Generator<mixed, T> $body */
-    public function __construct(private readonly \Closure $body)
-    {
-    }
+    public function __construct(private readonly \Closure $body) {}
 
     /** @return \Generator<mixed, T> */
     public function getIterator(): \Generator

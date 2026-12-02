@@ -36,9 +36,7 @@ final class CodeActions
     /** @var array<string, list<string>>|null short name => namespaces, of the runtime library's types */
     private static ?array $runtimeTypes = null;
 
-    public function __construct(private readonly SemanticModel $model, private readonly SourceFile $file)
-    {
-    }
+    public function __construct(private readonly SemanticModel $model, private readonly SourceFile $file) {}
 
     /**
      * @param list<array<string, mixed>> $diagnostics the LSP diagnostics the editor sends with the request
@@ -140,8 +138,8 @@ final class CodeActions
 
             return ['label' => $name, 'detail' => "$type {$member->owner->shortName()}.$name", 'code' => $code];
         }
-        $params = implode(', ', array_map(static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name, $member->params));
-        $arguments = implode(', ', array_map(static fn (ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out'], true) ? $p->modifier . ' ' : '') . $p->name, $member->params));
+        $params = implode(', ', array_map(static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name, $member->params));
+        $arguments = implode(', ', array_map(static fn(ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out'], true) ? $p->modifier . ' ' : '') . $p->name, $member->params));
         $typeParams = $member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '';
         $body = match (true) {
             $member->isAbstract => 'throw new NotImplementedException();',
@@ -159,7 +157,7 @@ final class CodeActions
     /** @return array<string, Type> the type arguments $symbol gives $base's type parameters */
     private function supertypeSubst(TypeSymbol $symbol, TypeSymbol $base): array
     {
-        $arguments = $this->model->symbols?->supertypeArgs($symbol, array_map(static fn (string $p): Type => Type::typeParam($p), $symbol->typeParams), $base->fqn) ?? [];
+        $arguments = $this->model->symbols?->supertypeArgs($symbol, array_map(static fn(string $p): Type => Type::typeParam($p), $symbol->typeParams), $base->fqn) ?? [];
         $subst = [];
         foreach ($base->typeParams as $i => $param) {
             $subst[$param] = $arguments[$i] ?? Type::mixed();
@@ -191,7 +189,7 @@ final class CodeActions
             $groups[$key]['title'] ??= $title;
             $groups[$key]['items'][] = $item;
         }
-        $related = array_values(array_filter($diagnostics, static fn (array $d): bool => in_array($d['code'] ?? null, ['SP0535', 'SP0534'], true)));
+        $related = array_values(array_filter($diagnostics, static fn(array $d): bool => in_array($d['code'] ?? null, ['SP0535', 'SP0534'], true)));
         $actions = [];
         foreach ($groups as $group) {
             $actions[] = $this->action($group['title'], $decl, $symbol, $group['items'], $related, preferred: count($groups) === 1);
@@ -215,7 +213,7 @@ final class CodeActions
             return [$name, "Implement interface '$name'"];
         }
         $owner = $item['interface'] ?? $item['member']?->owner;
-        $args = $owner !== null ? array_map(static fn (string $p): Type => $item['subst'][$p] ?? Type::typeParam($p), $owner->typeParams) : [];
+        $args = $owner !== null ? array_map(static fn(string $p): Type => $item['subst'][$p] ?? Type::typeParam($p), $owner->typeParams) : [];
         $name = $owner === null ? '?' : $text->of(Type::class($owner->fqn, $args));
 
         return $item['abstract'] ? ["abstract $name", "Implement abstract class '$name'"] : [$name, "Implement interface '$name'"];
@@ -325,7 +323,7 @@ final class CodeActions
         }
         $typeParams = $member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '';
         $params = implode(', ', array_map(
-            static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name,
+            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name,
             $member->params,
         ));
 
@@ -360,7 +358,7 @@ final class CodeActions
     private function required(array $item, TypeText $text, string $indent, string $unit): ?string
     {
         $element = $item['sequence'] !== null ? $text->of($item['sequence']->element()) : $text->of($item['subst']['T'] ?? Type::mixed());
-        $method = static fn (string $signature): string => "{$indent}public $signature\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
+        $method = static fn(string $signature): string => "{$indent}public $signature\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
 
         return match ($item['required']) {
             'GetEnumerator' => $method("IEnumerator<$element> GetEnumerator()"),
@@ -402,7 +400,7 @@ final class CodeActions
         $params = $get !== null ? $member->params : array_slice($member->params, 0, -1);
         $value = end($member->params);
         $type = $get !== null ? $member->type : ($value !== false ? $value->type : Type::mixed());
-        $list = implode(', ', array_map(static fn (ParameterSymbol $p): string => $text->of($p->type->substitute($subst)) . ' ' . $p->name, $params));
+        $list = implode(', ', array_map(static fn(ParameterSymbol $p): string => $text->of($p->type->substitute($subst)) . ' ' . $p->name, $params));
         $unit = $this->indentUnit();
         $lines = ["{$indent}public {$text->of($type->substitute($subst))} this[$list]", "$indent{"];
         if ($get !== null) {
@@ -462,7 +460,7 @@ final class CodeActions
             return [];
         }
         sort($namespaces);
-        $lines = implode('', array_map(static fn (string $ns): string => "using $ns;\n", $namespaces));
+        $lines = implode('', array_map(static fn(string $ns): string => "using $ns;\n", $namespaces));
         $last = 0;
         foreach (preg_split('/\R/', $this->file->text) ?: [] as $i => $text) {
             if (preg_match('/^\s*using\s+(?!static\b)[\w.]+\s*;/', $text) === 1) {
@@ -481,7 +479,7 @@ final class CodeActions
         if ($unit === null) {
             return [];
         }
-        $usings = array_map(static fn ($u): string => $u->name, $unit->usings);
+        $usings = array_map(static fn($u): string => $u->name, $unit->usings);
         foreach ($unit->namespaces as $ns) {
             foreach ($ns->usings as $u) {
                 $usings[] = $u->name;

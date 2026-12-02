@@ -27,8 +27,7 @@ final class Pattern extends Node
         public readonly array $members = [],
         /** @var list<Node> where each member name was written (for diagnostics) */
         public readonly array $memberNodes = [],
-    ) {
-    }
+    ) {}
 
     /** The expression of a constant or relational pattern. */
     public function expression(): Expr

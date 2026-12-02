@@ -17,6 +17,5 @@ final class InitializerItem extends Node
         public readonly array $values,
         /** Name = { ... }: an initializer applied to the member's current value (Items = { "a" }, Address = { City = "X" }) */
         public readonly ?Initializer $nested = null,
-    ) {
-    }
+    ) {}
 }

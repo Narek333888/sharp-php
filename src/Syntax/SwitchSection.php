@@ -14,6 +14,5 @@ final class SwitchSection extends Node
         public readonly array $labels,
         /** @var list<Stmt> */
         public readonly array $statements,
-    ) {
-    }
+    ) {}
 }

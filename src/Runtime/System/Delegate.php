@@ -136,7 +136,7 @@ final class Delegate
             return $source;
         }
 
-        return self::of(array_values(array_filter(self::getInvocationList($source), static fn (\Closure $d): bool => $d !== $value && !self::same($d, $value))));
+        return self::of(array_values(array_filter(self::getInvocationList($source), static fn(\Closure $d): bool => $d !== $value && !self::same($d, $value))));
     }
 
     /** @param list<\Closure> $list */

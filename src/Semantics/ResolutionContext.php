@@ -32,8 +32,7 @@ final class ResolutionContext
         public readonly array $statics = [],
         /** @var array<string, \SharpPhp\Syntax\TypeRef> using Names = List<string> */
         public readonly array $typeAliases = [],
-    ) {
-    }
+    ) {}
 
     public function phpNamespace(): string
     {

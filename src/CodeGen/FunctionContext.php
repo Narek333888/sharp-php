@@ -84,8 +84,7 @@ final class FunctionContext
         public readonly ?FunctionContext $parent = null,
         /** Instance or static constructor: readonly members of the class may be assigned. */
         public readonly bool $isConstructor = false,
-    ) {
-    }
+    ) {}
 
     public function root(): self
     {

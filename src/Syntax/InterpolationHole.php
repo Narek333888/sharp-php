@@ -14,6 +14,5 @@ final class InterpolationHole extends Node
         public readonly ?string $format,
         /** {value,8} right-aligns in 8 characters, {value,-8} left-aligns. */
         public readonly ?int $alignment = null,
-    ) {
-    }
+    ) {}
 }

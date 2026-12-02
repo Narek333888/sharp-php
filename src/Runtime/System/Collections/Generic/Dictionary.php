@@ -299,7 +299,7 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      */
     public function entries(): array
     {
-        return array_map(fn (string $hash): array => [$this->keys[$hash], $this->values[$hash]], array_keys($this->keys));
+        return array_map(fn(string $hash): array => [$this->keys[$hash], $this->values[$hash]], array_keys($this->keys));
     }
 
     /**

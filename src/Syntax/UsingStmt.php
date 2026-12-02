@@ -17,8 +17,7 @@ final class UsingStmt extends Stmt
         /** Null for a using declaration until the parser gives it the rest of the block. */
         public readonly ?Stmt $body,
         public readonly bool $isDeclaration,
-    ) {
-    }
+    ) {}
 
     /** await foreach, await using */
     public bool $isAwait = false;

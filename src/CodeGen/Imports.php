@@ -78,6 +78,6 @@ final class Imports
         }
         sort($uses, SORT_STRING | SORT_FLAG_CASE);
 
-        return array_map(static fn (string $fqn): string => "use $fqn;", $uses);
+        return array_map(static fn(string $fqn): string => "use $fqn;", $uses);
     }
 }

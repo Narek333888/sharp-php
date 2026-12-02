@@ -93,7 +93,7 @@ final class LaravelTest extends TestCase
     public function testBuildCommand(): void
     {
         $app = $this->app('local');
-        $app->singleton(Project::class, fn (): Project => SharpServiceProvider::project($this->root));
+        $app->singleton(Project::class, fn(): Project => SharpServiceProvider::project($this->root));
         $command = new BuildCommand();
         $command->setLaravel($app);
         $output = new BufferedOutput();
@@ -151,9 +151,7 @@ final class LaravelTest extends TestCase
     {
         $root = $this->root;
         $app = new class ($root, $console) extends Container {
-            public function __construct(private readonly string $root, private readonly bool $console)
-            {
-            }
+            public function __construct(private readonly string $root, private readonly bool $console) {}
 
             public function basePath(string $path = ''): string
             {

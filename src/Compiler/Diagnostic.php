@@ -18,8 +18,7 @@ final class Diagnostic
         public readonly ?SourceFile $file = null,
         public readonly int $line = 0,
         public readonly int $column = 0,
-    ) {
-    }
+    ) {}
 
     /** @param ?string $baseDir files inside it are shown relative to it ("src/Program.sphp") */
     public function format(?string $baseDir = null): string

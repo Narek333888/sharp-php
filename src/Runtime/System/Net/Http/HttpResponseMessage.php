@@ -54,7 +54,5 @@ final class HttpResponseMessage implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** As .NET's: nothing to release in PHP. */
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 }

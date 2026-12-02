@@ -278,7 +278,7 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
      */
     public function toArray(): array
     {
-        return array_map(static fn (array $entry): KeyValuePair => new KeyValuePair($entry[0], $entry[1]), $this->ordered());
+        return array_map(static fn(array $entry): KeyValuePair => new KeyValuePair($entry[0], $entry[1]), $this->ordered());
     }
 
     /**
@@ -290,7 +290,7 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
     private function ordered(): array
     {
         $entries = $this->entries->entries();
-        $hashes = array_map(static fn (array $entry): int => self::hash($entry[0]) & 0xFFFFFFFF, $entries);
+        $hashes = array_map(static fn(array $entry): int => self::hash($entry[0]) & 0xFFFFFFFF, $entries);
         $size = $this->buckets;
         $locks = $this->locks;
         $budget = max(1, intdiv($size, $locks));
@@ -325,7 +325,7 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
         }
         ksort($table);
 
-        return array_map(static fn (int $i): array => $entries[$i], array_merge(...array_values($table)));
+        return array_map(static fn(int $i): array => $entries[$i], array_merge(...array_values($table)));
     }
 
     /** The hash code by which the key's bucket is found; that of a string is not a random one here. */
@@ -339,7 +339,7 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
         /** @var list<int> $units */
         $units = [...$units, 0, 0, 0, 0];
         $one = $two = (5381 << 16) + 5381;
-        $mix = static fn (int $hash, int $at): int => ((((($hash << 5) | ($hash >> 27)) & 0xFFFFFFFF) + $hash) & 0xFFFFFFFF) ^ ($units[$at] | $units[$at + 1] << 16);
+        $mix = static fn(int $hash, int $at): int => ((((($hash << 5) | ($hash >> 27)) & 0xFFFFFFFF) + $hash) & 0xFFFFFFFF) ^ ($units[$at] | $units[$at + 1] << 16);
         $at = 0;
         for (; $length > 2; $length -= 4, $at += 4) {
             $one = $mix($one, $at);

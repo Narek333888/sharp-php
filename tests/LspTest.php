@@ -395,7 +395,7 @@ final class LspTest extends TestCase
         $root = dirname($this->program, 2);
         file_put_contents("$root/src/Bag.sphp", "namespace App;\n\npublic class Bag : IReadOnlyList<string>, IComparable<Bag> { }\n");
         $path = "$root/src/Bag.sphp";
-        $all = array_values(array_filter($this->service->codeActions($path, 2, 2, []), static fn (array $a): bool => $a['title'] === 'Implement all missing members'));
+        $all = array_values(array_filter($this->service->codeActions($path, 2, 2, []), static fn(array $a): bool => $a['title'] === 'Implement all missing members'));
         $code = $this->applied((string) file_get_contents($path), $all[0]);
         $this->assertStringContainsString('public IEnumerator<string> GetEnumerator()', $code);
         $this->assertStringContainsString("public string this[int index]\n    {\n        get => throw new NotImplementedException();\n    }", $code);
@@ -431,10 +431,10 @@ final class LspTest extends TestCase
     {
         // Person.Name: declared in Models.sphp, used in both files.
         $models = dirname($this->program) . '/Models.sphp';
-        $places = array_map(static fn (array $l): string => basename((string) $l['uri']) . ':' . ($l['range']['start']['line'] + 1) . ':' . ($l['range']['start']['character'] + 1), $this->service->references($this->program, 13, 35, true));
+        $places = array_map(static fn(array $l): string => basename((string) $l['uri']) . ':' . ($l['range']['start']['line'] + 1) . ':' . ($l['range']['start']['character'] + 1), $this->service->references($this->program, 13, 35, true));
         $this->assertSame(['Models.sphp:5:19', 'Models.sphp:8:60', 'Models.sphp:9:62', 'Program.sphp:14:34'], $places);
-        $this->assertSame($places, array_map(static fn (array $l): string => basename((string) $l['uri']) . ':' . ($l['range']['start']['line'] + 1) . ':' . ($l['range']['start']['character'] + 1), $this->service->references($models, 4, 20, true)), 'from the declaration too');
-        $this->assertSame([4, 7, 8], array_map(static fn (array $h): int => $h['range']['start']['line'], $this->service->highlights($models, 4, 20)), 'the places in the file itself');
+        $this->assertSame($places, array_map(static fn(array $l): string => basename((string) $l['uri']) . ':' . ($l['range']['start']['line'] + 1) . ':' . ($l['range']['start']['character'] + 1), $this->service->references($models, 4, 20, true)), 'from the declaration too');
+        $this->assertSame([4, 7, 8], array_map(static fn(array $h): int => $h['range']['start']['line'], $this->service->highlights($models, 4, 20)), 'the places in the file itself');
 
         $edit = $this->service->rename($this->program, 13, 35, 'FullName');
         $this->assertCount(3, $edit['changes'][Workspace::pathToUri(Workspace::normalize($models))] ?? []);
@@ -497,9 +497,9 @@ final class LspTest extends TestCase
     private function applied(string $text, array $action): string
     {
         $edits = array_merge(...array_values($action['edit']['changes']));
-        usort($edits, static fn (array $a, array $b): int => [$b['range']['start']['line'], $b['range']['start']['character']] <=> [$a['range']['start']['line'], $a['range']['start']['character']]);
+        usort($edits, static fn(array $a, array $b): int => [$b['range']['start']['line'], $b['range']['start']['character']] <=> [$a['range']['start']['line'], $a['range']['start']['character']]);
         $lines = explode("\n", $text);
-        $offset = static fn (array $p): int => array_sum(array_map(static fn (string $l): int => strlen($l) + 1, array_slice($lines, 0, $p['line']))) + $p['character'];
+        $offset = static fn(array $p): int => array_sum(array_map(static fn(string $l): int => strlen($l) + 1, array_slice($lines, 0, $p['line']))) + $p['character'];
         foreach ($edits as $edit) {
             $text = substr($text, 0, $offset($edit['range']['start'])) . $edit['newText'] . substr($text, $offset($edit['range']['end']));
         }

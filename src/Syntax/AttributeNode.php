@@ -16,8 +16,7 @@ final class AttributeNode extends Node
         /** @var array<string, Expr> the properties it sets: Name = "x" */
         public readonly array $properties,
         public readonly ?string $target = null,
-    ) {
-    }
+    ) {}
 
     /** Whether it is the attribute of that (short) name. */
     public function is(string $name): bool

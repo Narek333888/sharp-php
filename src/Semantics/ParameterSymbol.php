@@ -31,8 +31,7 @@ final class ParameterSymbol
         public readonly bool $rawArray = false,
         /** The PHP name of a runtime method's parameter, where the C# overload calls it otherwise. */
         public readonly ?string $phpName = null,
-    ) {
-    }
+    ) {}
 
     /** The default value as C# writes it ("null", "1", "\" \""), for editors; null when it is not known. */
     public ?string $defaultText = null;
@@ -44,6 +43,6 @@ final class ParameterSymbol
      */
     public static function describeTypes(array $params): string
     {
-        return implode(', ', array_map(static fn (self $p): string => $p->type->describe(), $params));
+        return implode(', ', array_map(static fn(self $p): string => $p->type->describe(), $params));
     }
 }

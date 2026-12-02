@@ -14,6 +14,5 @@ final class ElementAccessExpr extends Expr
         /** @var list<Expr> */
         public readonly array $indexes,
         public readonly bool $nullConditional,
-    ) {
-    }
+    ) {}
 }

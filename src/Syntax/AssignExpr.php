@@ -13,6 +13,5 @@ final class AssignExpr extends Expr
         public readonly string $operator,
         public readonly Expr $target,
         public readonly Expr $value,
-    ) {
-    }
+    ) {}
 }

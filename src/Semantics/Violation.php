@@ -17,6 +17,5 @@ final class Violation
         public readonly string $code,
         public readonly string $message,
         public readonly ?Node $at = null,
-    ) {
-    }
+    ) {}
 }

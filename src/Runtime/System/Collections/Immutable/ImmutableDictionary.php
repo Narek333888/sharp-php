@@ -83,9 +83,7 @@ final class ImmutableDictionary implements IReadOnlyDictionary, \JsonSerializabl
      * @internal
      * @param HashItems<TKey, TValue> $items
      */
-    public function __construct(private readonly HashItems $items)
-    {
-    }
+    public function __construct(private readonly HashItems $items) {}
 
     /**
      * The dictionary without entries.

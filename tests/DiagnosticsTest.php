@@ -14,8 +14,8 @@ final class DiagnosticsTest extends TestCase
     /** @return iterable<string, array{string, string, string, int, int}> */
     public static function errors(): iterable
     {
-        $main = static fn (string $body): string => "using System;\nclass P\n{\n    static void Main()\n    {\n        $body\n    }\n}\n";
-        $collections = static fn (string $body): string => "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nclass P\n{\n    static void Main()\n    {\n        $body\n    }\n}\n";
+        $main = static fn(string $body): string => "using System;\nclass P\n{\n    static void Main()\n    {\n        $body\n    }\n}\n";
+        $collections = static fn(string $body): string => "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nclass P\n{\n    static void Main()\n    {\n        $body\n    }\n}\n";
 
         yield 'unknown name' => [$main('Console.WriteLine(x);'), 'SP0103', "The name 'x' does not exist in the current context", 6, 27];
         yield 'unknown root name' => [$main('Consol.WriteLine(1);'), 'SP0103', "The name 'Consol' does not exist in the current context", 6, 9];
@@ -199,7 +199,7 @@ class C : I { static void Main() { new C().Hi(); } }", 'SP1061', "'C' does not c
             $this->fail('Expected compile errors');
         } catch (CompilationFailed $e) {
             $this->assertCount(2, $e->diagnostics);
-            $this->assertSame(['B.sphp', 'A.sphp'], array_map(static fn ($d) => $d->file->path, $e->diagnostics));
+            $this->assertSame(['B.sphp', 'A.sphp'], array_map(static fn($d) => $d->file->path, $e->diagnostics));
         }
     }
 

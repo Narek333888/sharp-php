@@ -13,6 +13,5 @@ final class BinaryExpr extends Expr
         public readonly string $operator,
         public readonly Expr $left,
         public readonly Expr $right,
-    ) {
-    }
+    ) {}
 }

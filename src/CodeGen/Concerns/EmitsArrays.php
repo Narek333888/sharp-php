@@ -36,7 +36,7 @@ trait EmitsArrays
         $elementType = $e->elementType !== null ? $this->resolveType($e->elementType) : $expected?->element();
         $rank = $e->rank ?? $expected?->rank() ?? 1;
 
-        $sizes = array_map(fn (Expr $size): Emitted => $this->convert($size, Type::int()), $e->sizes);
+        $sizes = array_map(fn(Expr $size): Emitted => $this->convert($size, Type::int()), $e->sizes);
         foreach ($sizes as $i => $size) {
             if ($size->intValue !== null && $size->intValue < 0) {
                 throw $this->error('SP0248', 'Cannot create an array with a negative size', $e->sizes[$i]);
@@ -52,7 +52,7 @@ trait EmitsArrays
             $separate = $this->symbolForType($elementType ?? Type::mixed())?->isStruct === true && !str_contains($default->code, '::$');
             if ($rank > 1) {
                 $spec = $this->arraySpec($elementType ?? Type::mixed());
-                $code = $this->classRef(Type::ARRAY_CLASS) . '::multi([' . implode(', ', array_map(static fn (Emitted $s): string => $s->code, $sizes)) . '], '
+                $code = $this->classRef(Type::ARRAY_CLASS) . '::multi([' . implode(', ', array_map(static fn(Emitted $s): string => $s->code, $sizes)) . '], '
                     . ($separate ? 'null' : $default->code) . ', ' . ($spec ?? 'null') . ($separate ? ", fn () => {$default->code}" : '') . ')';
 
                 return Emitted::value($code, $type);
@@ -85,8 +85,8 @@ trait EmitsArrays
     {
         $elements = [];
         if ($elementType === null && count($expressions) > 1) {
-            $values = array_map(fn (Expr $element): Emitted => $this->expr($element), $expressions);
-            $best = $this->bestCommonType(array_map(static fn (Emitted $v): Type => $v->type, $values));
+            $values = array_map(fn(Expr $element): Emitted => $this->expr($element), $expressions);
+            $best = $this->bestCommonType(array_map(static fn(Emitted $v): Type => $v->type, $values));
             foreach ($values as $i => $value) {
                 $elements[] = $best === null ? $this->copied($value)->code : $this->converted($value, $best, $expressions[$i])->code;
             }

@@ -62,9 +62,7 @@ abstract class TextWriter implements IDisposable
      * writer.Flush(): passes buffered text on to the destination; StreamWriter writes it to the
      * file, a StringWriter has nothing to flush.
      */
-    public function flush(): void
-    {
-    }
+    public function flush(): void {}
 
     /** @return Task<mixed> */
     public function flushAsync(): Task

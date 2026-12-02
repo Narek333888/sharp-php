@@ -13,6 +13,5 @@ final class SwitchExpr extends Expr
         public readonly Expr $subject,
         /** @var list<SwitchArm> */
         public readonly array $arms,
-    ) {
-    }
+    ) {}
 }

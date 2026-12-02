@@ -32,9 +32,7 @@ final class DocCompletion
         'inheritdoc' => 'The documentation of the member it overrides or implements',
     ];
 
-    public function __construct(private readonly Workspace $workspace)
-    {
-    }
+    public function __construct(private readonly Workspace $workspace) {}
 
     /** @return list<array<string, mixed>>|null LSP CompletionItems; null when the cursor is not in a documentation comment */
     public function complete(string $path, int $line, int $character): ?array
@@ -145,6 +143,6 @@ final class DocCompletion
             }
         }
 
-        return array_values(array_filter($parts, static fn (string $part): bool => trim($part) !== ''));
+        return array_values(array_filter($parts, static fn(string $part): bool => trim($part) !== ''));
     }
 }

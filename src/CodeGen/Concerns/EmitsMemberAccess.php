@@ -173,10 +173,10 @@ trait EmitsMemberAccess
             return $builtIn;
         }
         if ($t->isTuple() && ($index = $t->tupleIndex($name)) !== null && !$t->nullable) {
-            return $this->nullSafe($target, $nc, fn (string $c): string => ($c === $target->code ? $this->tupleItems($target) : "{$c}->items") . "[$index]", $t->args[$index]);
+            return $this->nullSafe($target, $nc, fn(string $c): string => ($c === $target->code ? $this->tupleItems($target) : "{$c}->items") . "[$index]", $t->args[$index]);
         }
         if ($t->isTuple() && $nc && ($index = $t->tupleIndex($name)) !== null) {
-            return $this->nullSafe($target, true, static fn (string $c): string => "{$c}->items[$index]", $t->args[$index]);
+            return $this->nullSafe($target, true, static fn(string $c): string => "{$c}->items[$index]", $t->args[$index]);
         }
         if ($t->isTuple() && !in_array($name, ['HasValue', 'Value'], true) && $this->extensionPropertyAccess($target, $e) === null) {
             throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$t->describe()}' could be found", $e);
@@ -189,7 +189,7 @@ trait EmitsMemberAccess
         if (in_array($name, self::DYNAMIC_MEMBERS, true)) {
             $dyn = $this->runtime('Dyn');
 
-            return $this->nullSafe($target, $nc, static fn (string $c): string => "$dyn::get($c, '$name')", Type::mixed());
+            return $this->nullSafe($target, $nc, static fn(string $c): string => "$dyn::get($c, '$name')", Type::mixed());
         }
 
         return Emitted::value($this->wrap($target, Prec::ATOM) . ($nc ? '?->' : '->') . $name, Type::mixed());
@@ -207,7 +207,7 @@ trait EmitsMemberAccess
         $t = $target->type;
         if ($t->isString()) {
             if ($name === 'Length') {
-                return $this->nullSafe($target, $nc, static fn (string $c): string => "\\mb_strlen($c)", Type::int());
+                return $this->nullSafe($target, $nc, static fn(string $c): string => "\\mb_strlen($c)", Type::int());
             }
 
             return $this->extensionPropertyAccess($target, $e)
@@ -215,10 +215,10 @@ trait EmitsMemberAccess
         }
         if ($t->kind === 'array') {
             if ($name === 'Length' || $name === 'LongLength') {
-                return $this->nullSafe($target, $nc, fn (string $c): string => '\\count(' . ($c === $target->code ? $this->itemsOf($target) : ($t->isArray() ? "{$c}->items" : $c)) . ')', $name === 'Length' ? Type::int() : Type::integral('long'));
+                return $this->nullSafe($target, $nc, fn(string $c): string => '\\count(' . ($c === $target->code ? $this->itemsOf($target) : ($t->isArray() ? "{$c}->items" : $c)) . ')', $name === 'Length' ? Type::int() : Type::integral('long'));
             }
             if ($t->isArray() && in_array($name, ['Rank', 'IsReadOnly', 'IsFixedSize', 'IsSynchronized'], true)) {
-                return $this->nullSafe($target, $nc, fn (string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$name", $name === 'Rank' ? Type::int() : Type::bool());
+                return $this->nullSafe($target, $nc, fn(string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$name", $name === 'Rank' ? Type::int() : Type::bool());
             }
 
             return $this->extensionPropertyAccess($target, $e)
@@ -228,10 +228,10 @@ trait EmitsMemberAccess
             // ICollection<T>, IReadOnlyCollection<T> and the lists have a Count; an IEnumerable<T> has
             // only LINQ's Count().
             if ($name === 'Count' && ($t->isCollection('ICollection') || $t->isCollection('IReadOnlyCollection'))) {
-                return $this->nullSafe($target, $nc, static fn (string $c): string => "\\count($c)", Type::int());
+                return $this->nullSafe($target, $nc, static fn(string $c): string => "\\count($c)", Type::int());
             }
             if ($name === 'IsReadOnly' && $t->isCollection('ICollection')) {
-                return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('System\\Collections\\Generic\\CollectionMethods') . "::isReadOnly($c)", Type::bool());
+                return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('System\\Collections\\Generic\\CollectionMethods') . "::isReadOnly($c)", Type::bool());
             }
 
             return $this->extensionPropertyAccess($target, $e)
@@ -246,7 +246,7 @@ trait EmitsMemberAccess
                 default => Type::bool(),
             };
 
-            return $this->nullSafe($target, $nc, static fn (string $c): string => "$delegate::" . lcfirst($name) . "($c)", $type);
+            return $this->nullSafe($target, $nc, static fn(string $c): string => "$delegate::" . lcfirst($name) . "($c)", $type);
         }
         if ($t->isNumeric() || $t->isBool() || $t->isChar() || $t->kind === 'closure' || $t->isNull()) {
             return $this->extensionPropertyAccess($target, $e)

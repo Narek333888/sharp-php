@@ -21,9 +21,7 @@ use SharpPhp\Runtime\System\StringComparison;
 final class SearchValues
 {
     /** @param list<mixed> $values */
-    private function __construct(private readonly array $values, private readonly ?StringComparison $comparison = null)
-    {
-    }
+    private function __construct(private readonly array $values, private readonly ?StringComparison $comparison = null) {}
 
     /**
      * SearchValues.Create("abc"), SearchValues.Create(new[] { 1, 2 }), SearchValues.Create(["cat", "dog"],

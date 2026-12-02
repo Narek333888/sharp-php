@@ -14,9 +14,7 @@ namespace SharpPhp\Runtime\System\Threading\Tasks;
 final class TaskAwaiter
 {
     /** @param Task<T> $task */
-    public function __construct(private readonly Task $task)
-    {
-    }
+    public function __construct(private readonly Task $task) {}
 
     public bool $IsCompleted {
         get => $this->task->IsCompleted;
@@ -34,7 +32,7 @@ final class TaskAwaiter
     /** Runs $continuation when the task has finished. */
     public function onCompleted(\Closure $continuation): void
     {
-        $this->task->continueWith(static fn () => $continuation());
+        $this->task->continueWith(static fn() => $continuation());
     }
 
     public function unsafeOnCompleted(\Closure $continuation): void

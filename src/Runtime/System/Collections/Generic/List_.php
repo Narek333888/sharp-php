@@ -167,7 +167,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     private static function chars(string $text): array
     {
         /** @var list<T> $chars the compiler passes a string only for a List<char> */
-        $chars = array_map(static fn (string $c): mixed => $c, mb_str_split($text));
+        $chars = array_map(static fn(string $c): mixed => $c, mb_str_split($text));
 
         return $chars;
     }
@@ -264,7 +264,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     {
         $match ??= throw new ArgumentNullException('match');
         $before = count($this->items);
-        $this->items = array_values(array_filter($this->items, static fn (mixed $item): bool => !$match($item)));
+        $this->items = array_values(array_filter($this->items, static fn(mixed $item): bool => !$match($item)));
         $removed = $before - count($this->items);
         if ($removed > 0) {
             $this->version++;
@@ -414,7 +414,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
     {
         $match ??= throw new ArgumentNullException('match');
 
-        return new self(array_filter($this->items, static fn (mixed $item): bool => (bool) $match($item)), $this->of);
+        return new self(array_filter($this->items, static fn(mixed $item): bool => (bool) $match($item)), $this->of);
     }
 
     /**

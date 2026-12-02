@@ -7,6 +7,4 @@ namespace SharpPhp\Runtime\System\Reflection;
 /**
  * System.Reflection.TargetException
  */
-class TargetException extends \SharpPhp\Runtime\System\Exception
-{
-}
+class TargetException extends \SharpPhp\Runtime\System\Exception {}

@@ -43,7 +43,7 @@ trait EmitsUserDefinedOperators
         foreach ($candidates === [] ? [] : [false, true] as $lifted) {
             $fitting = [];
             $subst = [];
-            $values = $lifted ? array_map(static fn (Emitted $o): Emitted => new Emitted($o->code, $o->type->withNullable(false), $o->prec, intValue: $o->intValue), $operands) : $operands;
+            $values = $lifted ? array_map(static fn(Emitted $o): Emitted => new Emitted($o->code, $o->type->withNullable(false), $o->prec, intValue: $o->intValue), $operands) : $operands;
             foreach ($candidates as [$method, $map]) {
                 $fits = count($method->params) === count($operands);
                 foreach ($fits ? $method->params : [] as $i => $param) {
@@ -62,7 +62,7 @@ trait EmitsUserDefinedOperators
             }
             $method = count($fitting) === 1 ? $fitting[0] : $this->bestOverload(
                 $fitting,
-                array_map(static fn (Emitted $v): Argument => (new Argument(null, null, (new EmittedExpr($v))->at($at)))->at($at), $values),
+                array_map(static fn(Emitted $v): Argument => (new Argument(null, null, (new EmittedExpr($v))->at($at)))->at($at), $values),
                 0,
                 $subst,
                 $name,
@@ -74,7 +74,7 @@ trait EmitsUserDefinedOperators
                 // static abstract T operator +(T a, T b): of the class of the operands.
                 $symbolOf = array_search($name, self::BINARY_OPERATORS, true) ?: array_search($name, self::UNARY_OPERATORS, true);
 
-                return Emitted::value($this->runtime('Op') . "::callOperator('$symbolOf', " . implode(', ', array_map(static fn (Emitted $v): string => $v->code, $values)) . ')', $type);
+                return Emitted::value($this->runtime('Op') . "::callOperator('$symbolOf', " . implode(', ', array_map(static fn(Emitted $v): string => $v->code, $values)) . ')', $type);
             }
             $codes = [];
             foreach ($method->params as $i => $param) {
@@ -125,7 +125,7 @@ trait EmitsUserDefinedOperators
     /** a + b of a type parameter: what its constraints allow (INumber<T>), CS0019 for anything else. */
     private function typeParamOperation(string $op, Emitted $l, Emitted $r, Node $at): ?Emitted
     {
-        $isParam = static fn (Emitted $v): bool => $v->type->kind === 'typeparam';
+        $isParam = static fn(Emitted $v): bool => $v->type->kind === 'typeparam';
         if ((!$isParam($l) && !$isParam($r)) || !isset(self::BINARY_OPERATORS[$op])) {
             return null;
         }
@@ -152,7 +152,7 @@ trait EmitsUserDefinedOperators
                 }
             }
         }
-        $isReference = in_array('class', $constraints, true) || array_filter($constraints, fn (string|Type $c): bool => $c instanceof Type && $c->isClass() && $this->symbolForType($c)?->isInterface() === false) !== [];
+        $isReference = in_array('class', $constraints, true) || array_filter($constraints, fn(string|Type $c): bool => $c instanceof Type && $c->isClass() && $this->symbolForType($c)?->isInterface() === false) !== [];
         if (in_array($op, ['==', '!='], true) && $isReference) {
             return null;
         }
@@ -163,7 +163,7 @@ trait EmitsUserDefinedOperators
     {
         $symbol = $this->symbolForType($type);
 
-        return $symbol !== null && $symbol->external && array_filter($symbol->members, static fn (MemberSymbol $m): bool => $m->operator === $operator) !== [];
+        return $symbol !== null && $symbol->external && array_filter($symbol->members, static fn(MemberSymbol $m): bool => $m->operator === $operator) !== [];
     }
 
     /** x++ and --x of a type that declares the operator. */
@@ -198,7 +198,7 @@ trait EmitsUserDefinedOperators
     /** A value of a project type next to a number, string or bool: converted by its implicit operator, if it has one. */
     private function asPrimitive(Emitted $value, Type $other, Node $at): Emitted
     {
-        $primitive = static fn (Type $t): bool => in_array($t->kind, ['int', 'float', 'string', 'bool', 'char'], true);
+        $primitive = static fn(Type $t): bool => in_array($t->kind, ['int', 'float', 'string', 'bool', 'char'], true);
         $symbol = $value->type->isClass() ? $this->symbolForType($value->type) : null;
         if ($symbol === null || $symbol->external || $symbol->isEnum() || !($primitive($other) || ($other->isClass() && $other->withNullable(false)->equals($value->type->withNullable(false))))) {
             return $value;
@@ -297,7 +297,7 @@ trait EmitsUserDefinedOperators
     private function operatorCall(string $op, MemberSymbol $member, Emitted $l, Emitted $r): Emitted
     {
         // (A char next to a decimal is its code.)
-        [$lc, $rc] = array_map(fn (Emitted $operand): string => $operand->type->isChar() && $member->owner->fqn === Type::DECIMAL_CLASS ? "\\mb_ord({$operand->code})" : $operand->code, [$l, $r]);
+        [$lc, $rc] = array_map(fn(Emitted $operand): string => $operand->type->isChar() && $member->owner->fqn === Type::DECIMAL_CLASS ? "\\mb_ord({$operand->code})" : $operand->code, [$l, $r]);
         $call = $this->classRef($member->owner->fqn) . '::' . $member->emittedName() . "($lc, $rc)";
         if ($member->operator === 'equality' && $op === '!=') {
             return Emitted::value('!' . $call, Type::bool(), Prec::UNARY);

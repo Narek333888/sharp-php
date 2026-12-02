@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System;
 
-use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\TypedNumber;
 
 /**
@@ -17,9 +16,7 @@ final class FormattableString implements \Stringable, IFormattable
     }
 
     /** @param list<mixed> $arguments */
-    public function __construct(public readonly string $Format, private readonly array $arguments)
-    {
-    }
+    public function __construct(public readonly string $Format, private readonly array $arguments) {}
 
     /** The value of a hole (a number as it is, not as the compiler typed it for the format). */
     public function getArgument(int $index): mixed
@@ -37,7 +34,7 @@ final class FormattableString implements \Stringable, IFormattable
      */
     public function getArguments(): Array_
     {
-        return new Array_(array_map(static fn (mixed $a): mixed => $a instanceof TypedNumber ? $a->value : $a, $this->arguments));
+        return new Array_(array_map(static fn(mixed $a): mixed => $a instanceof TypedNumber ? $a->value : $a, $this->arguments));
     }
 
     /** The text, in the invariant culture. */
@@ -57,7 +54,7 @@ final class FormattableString implements \Stringable, IFormattable
     {
         $provider = $format instanceof IFormatProvider ? $format : ($formatProvider instanceof IFormatProvider ? $formatProvider : null);
 
-        return Globalization\CultureInfo::using($provider, fn (): string => String_::format($this->Format, ...$this->arguments));
+        return Globalization\CultureInfo::using($provider, fn(): string => String_::format($this->Format, ...$this->arguments));
     }
 
     public function __toString(): string

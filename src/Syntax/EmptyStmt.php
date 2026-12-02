@@ -7,6 +7,4 @@ namespace SharpPhp\Syntax;
 /**
  * An empty statement: ;
  */
-final class EmptyStmt extends Stmt
-{
-}
+final class EmptyStmt extends Stmt {}

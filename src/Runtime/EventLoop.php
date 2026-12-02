@@ -105,7 +105,7 @@ final class EventLoop
         }
 
         // Nothing ready: sleep until the next timer, or until the network has something.
-        $next = self::$timers === [] ? null : min(array_map(static fn (array $t): float => $t[0], self::$timers));
+        $next = self::$timers === [] ? null : min(array_map(static fn(array $t): float => $t[0], self::$timers));
         $wait = $next === null ? 0.05 : max(0.0, min(0.05, $next - microtime(true)));
         if (self::$requests !== [] && self::$multi !== null) {
             curl_multi_select(self::$multi, $wait);
@@ -125,11 +125,11 @@ final class EventLoop
     private static function runDueTimers(): bool
     {
         $now = microtime(true);
-        $due = array_filter(self::$timers, static fn (array $t): bool => $t[0] <= $now);
+        $due = array_filter(self::$timers, static fn(array $t): bool => $t[0] <= $now);
         if ($due === []) {
             return false;
         }
-        uasort($due, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        uasort($due, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
         foreach ($due as $id => [, $callback]) {
             unset(self::$timers[$id]);
             $callback();

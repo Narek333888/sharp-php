@@ -143,8 +143,8 @@ final class DateTimeFormatInfo implements IFormatProvider
     public static function ofLocale(string $locale): self
     {
         $info = new self();
-        $pattern = static fn (int $date, int $time): string => self::fromIcu((string) (new \IntlDateFormatter($locale, $date, $time, 'UTC'))->getPattern());
-        $best = static fn (string $skeleton): string => self::fromIcu((string) (new \IntlDatePatternGenerator($locale))->getBestPattern($skeleton));
+        $pattern = static fn(int $date, int $time): string => self::fromIcu((string) (new \IntlDateFormatter($locale, $date, $time, 'UTC'))->getPattern());
+        $best = static fn(string $skeleton): string => self::fromIcu((string) (new \IntlDatePatternGenerator($locale))->getBestPattern($skeleton));
         $info->ShortDatePattern = (string) preg_replace('/y+/', 'yyyy', $pattern(\IntlDateFormatter::SHORT, \IntlDateFormatter::NONE));
         $info->LongDatePattern = $pattern(\IntlDateFormatter::FULL, \IntlDateFormatter::NONE);
         $info->ShortTimePattern = $pattern(\IntlDateFormatter::NONE, \IntlDateFormatter::SHORT);
@@ -181,7 +181,7 @@ final class DateTimeFormatInfo implements IFormatProvider
     /** A pattern of ICU as .NET writes it: EEEE is dddd, y is yyyy, a is tt, LLLL is MMMM. */
     private static function fromIcu(string $pattern): string
     {
-        return (string) preg_replace_callback("/'[^']*'|E+|c+|y+|a+|L+/u", static fn (array $m): string => match (true) {
+        return (string) preg_replace_callback("/'[^']*'|E+|c+|y+|a+|L+/u", static fn(array $m): string => match (true) {
             $m[0][0] === "'" => $m[0],
             $m[0][0] === 'E', $m[0][0] === 'c' => strlen($m[0]) >= 4 ? 'dddd' : 'ddd',
             $m[0][0] === 'y' => strlen($m[0]) === 2 ? 'yy' : 'yyyy',

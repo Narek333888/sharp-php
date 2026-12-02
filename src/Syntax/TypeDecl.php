@@ -30,8 +30,7 @@ final class TypeDecl extends Node
         public readonly array $variance = [],
         /** @var list<Argument>|null record B(int X, int Y) : A(X): the arguments of the base record */
         public readonly ?array $baseArgs = null,
-    ) {
-    }
+    ) {}
 
     /** @var list<TypeDecl> the types declared in it, which TypeLowering lifts to a namespace */
     public array $nested = [];

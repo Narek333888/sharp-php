@@ -93,7 +93,7 @@ final class HttpRequest
         $this->Scheme = 'http';
         $this->Host = $this->Headers['Host'] ?? 'localhost';
         $this->body = $body;
-        $this->readBody = static fn (): string => $body;
+        $this->readBody = static fn(): string => $body;
     }
 
     /** The request PHP is answering now ($_SERVER, $_GET, $_POST, $_COOKIE, php://input). */
@@ -116,7 +116,7 @@ final class HttpRequest
         $request->Scheme = (is_string($https) && $https !== '' && strtolower($https) !== 'off') ? 'https' : 'http';
         $request->Host = $request->Headers['Host'] ?? (is_string($server['SERVER_NAME'] ?? null) ? $server['SERVER_NAME'] : 'localhost');
         $request->body = null;
-        $request->readBody = static fn (): string => (string) file_get_contents('php://input');
+        $request->readBody = static fn(): string => (string) file_get_contents('php://input');
 
         return $request;
     }

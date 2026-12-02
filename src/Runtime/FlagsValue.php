@@ -19,9 +19,7 @@ abstract class FlagsValue implements FlagsEnum, \JsonSerializable
         get => $this->toString();
     }
 
-    final private function __construct(public readonly int $value)
-    {
-    }
+    final private function __construct(public readonly int $value) {}
 
     public static function from(int $value): static
     {

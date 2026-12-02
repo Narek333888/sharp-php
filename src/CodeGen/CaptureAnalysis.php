@@ -32,7 +32,7 @@ final class CaptureAnalysis
     {
         $reassigned = [];
         $inLambdas = [];
-        foreach (NodeFinder::all($roots, static fn (Node $n): bool => $n instanceof AssignExpr || $n instanceof UnaryExpr
+        foreach (NodeFinder::all($roots, static fn(Node $n): bool => $n instanceof AssignExpr || $n instanceof UnaryExpr
             || $n instanceof Argument || $n instanceof LambdaExpr) as $node) {
             $target = match (true) {
                 $node instanceof AssignExpr => $node->target,
@@ -44,13 +44,13 @@ final class CaptureAnalysis
                 $reassigned[$target->name] = true;
             }
             if ($target instanceof TupleExpr) {
-                foreach (NodeFinder::all([$target], static fn (Node $n): bool => $n instanceof NameExpr) as $name) {
+                foreach (NodeFinder::all([$target], static fn(Node $n): bool => $n instanceof NameExpr) as $name) {
                     \assert($name instanceof NameExpr);
                     $reassigned[$name->name] = true;
                 }
             }
             if ($node instanceof LambdaExpr) {
-                foreach (NodeFinder::all([$node->body], static fn (Node $n): bool => $n instanceof NameExpr) as $name) {
+                foreach (NodeFinder::all([$node->body], static fn(Node $n): bool => $n instanceof NameExpr) as $name) {
                     \assert($name instanceof NameExpr);
                     $inLambdas[$name->name] = true;
                 }
@@ -58,7 +58,7 @@ final class CaptureAnalysis
         }
         $context->reassigned = $reassigned;
         $context->capturedByLambdas = $inLambdas;
-        foreach (NodeFinder::all($roots, static fn (Node $n): bool => $n instanceof LabelStmt) as $label) {
+        foreach (NodeFinder::all($roots, static fn(Node $n): bool => $n instanceof LabelStmt) as $label) {
             \assert($label instanceof LabelStmt);
             $context->labels[] = $label->name;
         }

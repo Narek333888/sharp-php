@@ -75,7 +75,7 @@ final class Regex
     /** Escapes \ * + ? | { [ ( ) ^ $ . # and white space, so the text matches itself. */
     public static function escape(string $str): string
     {
-        return (string) preg_replace_callback('/[\\\\*+?|{\[()^$.#\s]/u', static fn (array $m): string => match ($m[0]) {
+        return (string) preg_replace_callback('/[\\\\*+?|{\[()^$.#\s]/u', static fn(array $m): string => match ($m[0]) {
             "\n" => '\n', "\r" => '\r', "\t" => '\t', "\f" => '\f', ' ' => '\ ',
             default => '\\' . $m[0],
         }, $str);
@@ -84,7 +84,7 @@ final class Regex
     /** @sharp-instance IsMatch */
     public function instanceIsMatch(string $input): bool
     {
-        return self::run(fn (): int|false => preg_match($this->pcre, $input)) === 1;
+        return self::run(fn(): int|false => preg_match($this->pcre, $input)) === 1;
     }
 
     /** @sharp-instance Match */
@@ -110,7 +110,7 @@ final class Regex
      */
     public function instanceReplace(string $input, string|\Closure $replacement): string
     {
-        return (string) self::run(fn (): ?string => preg_replace_callback($this->pcre, function (array $matched) use ($input, $replacement): string {
+        return (string) self::run(fn(): ?string => preg_replace_callback($this->pcre, function (array $matched) use ($input, $replacement): string {
             $groups = self::withOffsets($matched);
             if ($replacement instanceof \Closure) {
                 return (string) $replacement($this->toMatch($groups, $input));
@@ -126,7 +126,7 @@ final class Regex
      */
     public function instanceSplit(string $input): array
     {
-        return self::run(fn (): array|false => preg_split($this->pcre, $input, -1, PREG_SPLIT_DELIM_CAPTURE)) ?: [$input];
+        return self::run(fn(): array|false => preg_split($this->pcre, $input, -1, PREG_SPLIT_DELIM_CAPTURE)) ?: [$input];
     }
 
     /** regex.ToString(): the pattern given to the constructor, as in .NET. */

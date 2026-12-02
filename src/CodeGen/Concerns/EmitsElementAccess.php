@@ -66,7 +66,7 @@ trait EmitsElementAccess
                 throw $this->error('SP0022', 'Wrong number of indices inside []; expected ' . $t->rank(), $e);
             }
 
-            return $this->arrayElement($e, $target, array_map(fn (Expr $i): Emitted => $this->convert($i, Type::int()), $e->indexes), $write);
+            return $this->arrayElement($e, $target, array_map(fn(Expr $i): Emitted => $this->convert($i, Type::int()), $e->indexes), $write);
         }
         if (count($e->indexes) !== 1) {
             throw $this->error('SP0022', 'Wrong number of indices inside []; expected 1', $e);
@@ -120,7 +120,7 @@ trait EmitsElementAccess
         if ($counted !== null) {
             return $this->elementAccess($counted, $write);
         }
-        $takesRange = array_filter($target->type->isClass() ? $this->indexersOf($this->symbolForType($target->type)) : [], static fn (array $i): bool => $i['member']->params[0]->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range') !== [];
+        $takesRange = array_filter($target->type->isClass() ? $this->indexersOf($this->symbolForType($target->type)) : [], static fn(array $i): bool => $i['member']->params[0]->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range') !== [];
         if ($e->indexes[0] instanceof RangeExpr && !$takesRange && !($target->type->isArray() && $target->type->rank() > 1)) {
             return $this->rangeAccess($e, $e->indexes[0], $target, $write);
         }
@@ -149,7 +149,7 @@ trait EmitsElementAccess
                 throw $this->error('SP0200', "Property or indexer 'string.this[int]' cannot be assigned to -- it is read only", $e);
             }
 
-            return $this->nullSafe($target, $e->nullConditional, fn (string $c): string => $this->runtime('System\\String_') . "::at($c, {$index->code})", Type::char());
+            return $this->nullSafe($target, $e->nullConditional, fn(string $c): string => $this->runtime('System\\String_') . "::at($c, {$index->code})", Type::char());
         }
         if ($t->isNumeric() || $t->isBool() || $t->isChar() || $t->kind === 'closure') {
             throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);
@@ -180,7 +180,7 @@ trait EmitsElementAccess
         return $this->nullSafe(
             $target,
             $e->nullConditional,
-            fn (string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . '[' . $index->code . ']',
+            fn(string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . '[' . $index->code . ']',
             $type,
         );
     }
@@ -193,7 +193,7 @@ trait EmitsElementAccess
     {
         $simple = $index instanceof NameExpr || $index instanceof MemberAccessExpr || $index instanceof InvocationExpr;
 
-        return $simple && $this->trial(fn (): Emitted => $this->expr($index))->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range';
+        return $simple && $this->trial(fn(): Emitted => $this->expr($index))->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Range';
     }
 
     /**
@@ -238,9 +238,9 @@ trait EmitsElementAccess
         $this->elementReceiver = $target->type;
         $type = $target->type->element();
         $multi = $target->type->rank() > 1;
-        $codes = implode(', ', array_map(static fn (Emitted $i): string => $i->code, $indexes));
+        $codes = implode(', ', array_map(static fn(Emitted $i): string => $i->code, $indexes));
         if ($e->nullConditional) {
-            return $this->nullSafe($target, true, fn (string $c): string => $multi ? "{$c}->items[{$c}->at($codes)]" : "{$c}->items[$codes]", $type);
+            return $this->nullSafe($target, true, fn(string $c): string => $multi ? "{$c}->items[{$c}->at($codes)]" : "{$c}->items[$codes]", $type);
         }
         if (!$multi && (!$write || isset($this->safeIndexes[$target->code . "[$codes]"]))) {
             return Emitted::value($this->itemsOf($target) . "[$codes]", $type);
@@ -272,11 +272,11 @@ trait EmitsElementAccess
         if ($symbol === null || $indexers === []) {
             return null;
         }
-        $args = array_map(static fn (Expr $index): Argument => (new Argument(null, null, $index))->at($index), $e->indexes);
+        $args = array_map(static fn(Expr $index): Argument => (new Argument(null, null, $index))->at($index), $e->indexes);
         if (count($args) === 1 && $this->findMethod($symbol, 'offsetGet') !== null) {
             // class Names : List<string> with this[int, string] of its own: names[0] is the list's.
-            $index = $this->trial(fn (): ?Emitted => $this->argumentValue($args[0]));
-            if ($index !== null && array_filter($indexers, fn (array $i): bool => isset($i['member']->params[0]) && $this->conversions->isImplicit($index->type, $i['member']->params[0]->type)) === []) {
+            $index = $this->trial(fn(): ?Emitted => $this->argumentValue($args[0]));
+            if ($index !== null && array_filter($indexers, fn(array $i): bool => isset($i['member']->params[0]) && $this->conversions->isImplicit($index->type, $i['member']->params[0]->type)) === []) {
                 return null;
             }
         }
@@ -299,7 +299,7 @@ trait EmitsElementAccess
             $get = $chosen['get'] ?? throw $this->error('SP0154', "The property or indexer '$shown' cannot be used in this context because it lacks the get accessor", $e);
             $this->requireAccessor($get, $chosen['set'], $shown, 'get', $e);
 
-            return $this->nullSafe($target, $e->nullConditional, fn (string $c): string => ($c === $target->code ? $receiver : $c) . $arrow . $get->emittedName() . "($code)", $type);
+            return $this->nullSafe($target, $e->nullConditional, fn(string $c): string => ($c === $target->code ? $receiver : $c) . $arrow . $get->emittedName() . "($code)", $type);
         }
         $set = $chosen['set'] ?? throw $this->error('SP0200', "Property or indexer '$shown' cannot be assigned to -- it is read only", $e);
         $this->requireAccessor($set, $chosen['get'], $shown, 'set', $e);
@@ -367,7 +367,7 @@ trait EmitsElementAccess
         }
         $type = $slice === null ? $t->withNullable(false) : $slice->type->substitute($symbol->substitutionFor($t));
 
-        return $this->nullSafe($target, $e->nullConditional, fn (string $c): string => $this->runtime('Op') . "::part($c, {$range->code})", $type);
+        return $this->nullSafe($target, $e->nullConditional, fn(string $c): string => $this->runtime('Op') . "::part($c, {$range->code})", $type);
     }
 
     /** The property that says how many elements objects of the class have: an index from the end is counted with it. */
@@ -393,7 +393,7 @@ trait EmitsElementAccess
         $fromEnd = $index instanceof UnaryExpr && $index->operator === '^';
         $symbol = $target->type->isClass() ? $this->symbolForType($target->type) : null;
         $length = $this->lengthMember($symbol);
-        $isIndex = static fn (Type $t): bool => $t->isClass() && $t->class === Names::RUNTIME_NAMESPACE . '\\System\\Index';
+        $isIndex = static fn(Type $t): bool => $t->isClass() && $t->class === Names::RUNTIME_NAMESPACE . '\\System\\Index';
         if ($fromEnd && ($symbol === null || $length === null || $this->isList($target->type))) {
             return null;
         }
@@ -402,7 +402,7 @@ trait EmitsElementAccess
                 return null;
             }
         }
-        if (!$fromEnd && ($index instanceof \SharpPhp\Syntax\LiteralExpr || $index instanceof \SharpPhp\CodeGen\EmittedExpr || !$isIndex($this->trial(fn (): Emitted => $this->expr($index))->type))) {
+        if (!$fromEnd && ($index instanceof \SharpPhp\Syntax\LiteralExpr || $index instanceof \SharpPhp\CodeGen\EmittedExpr || !$isIndex($this->trial(fn(): Emitted => $this->expr($index))->type))) {
             return null;
         }
         // arr.AsSpan()[^1]: the value is taken once, into a temporary, which the count reads.
@@ -435,7 +435,7 @@ trait EmitsElementAccess
         $t = $target->type;
         $direct = !$write && ($t->isString() || $t->kind === 'array');
         foreach ($direct ? [$range->start, $range->end] : [] as $bound) {
-            $isIndex = $bound !== null && !($bound instanceof UnaryExpr && $bound->operator === '^') && $this->trial(fn (): Emitted => $this->expr($bound))->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Index';
+            $isIndex = $bound !== null && !($bound instanceof UnaryExpr && $bound->operator === '^') && $this->trial(fn(): Emitted => $this->expr($bound))->type->class === Names::RUNTIME_NAMESPACE . '\\System\\Index';
             $direct = $direct && !$isIndex;
         }
         if (!$write && !$direct) {
@@ -453,12 +453,12 @@ trait EmitsElementAccess
         if ($t->isArray() && $t->rank() > 1) {
             throw $this->error('SP0022', 'Wrong number of indices inside []; expected ' . $t->rank(), $e);
         }
-        $code = fn (string $c): string => $this->runtime('Op') . '::slice(' . ($c === $target->code ? $this->itemsOf($target) : ($t->isArray() ? "{$c}->items" : $c)) . ', ' . implode(', ', $bounds) . ')';
+        $code = fn(string $c): string => $this->runtime('Op') . '::slice(' . ($c === $target->code ? $this->itemsOf($target) : ($t->isArray() ? "{$c}->items" : $c)) . ', ' . implode(', ', $bounds) . ')';
         if ($t->isArray() && !$e->nullConditional) {
             return $this->newArray($code($target->code), $t->element());
         }
         if ($t->isArray()) {
-            return $this->nullSafe($target, true, fn (string $c): string => $this->newArray($code($c), $t->element())->code, $t->withNullable(false));
+            return $this->nullSafe($target, true, fn(string $c): string => $this->newArray($code($c), $t->element())->code, $t->withNullable(false));
         }
 
         return $this->nullSafe($target, $e->nullConditional, $code, $t->withNullable(false));

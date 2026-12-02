@@ -81,9 +81,7 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
      * @param SortedItems<T, null> $items
      * @param IComparer<T>|null $comparer
      */
-    public function __construct(private readonly SortedItems $items, private readonly ?IComparer $comparer)
-    {
-    }
+    public function __construct(private readonly SortedItems $items, private readonly ?IComparer $comparer) {}
 
     /**
      * The set without items.

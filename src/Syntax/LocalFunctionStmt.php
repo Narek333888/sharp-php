@@ -13,9 +13,7 @@ final class LocalFunctionStmt extends Stmt
     /** The function, when it is a closure. (Until then it is not part of the tree.) */
     public ?MethodDecl $closure = null;
 
-    public function __construct(private readonly MethodDecl $function)
-    {
-    }
+    public function __construct(private readonly MethodDecl $function) {}
 
     public function function(): MethodDecl
     {

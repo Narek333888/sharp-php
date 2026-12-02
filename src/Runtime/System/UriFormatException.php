@@ -7,6 +7,4 @@ namespace SharpPhp\Runtime\System;
 /**
  * System.UriFormatException: text that is not an address.
  */
-class UriFormatException extends FormatException
-{
-}
+class UriFormatException extends FormatException {}

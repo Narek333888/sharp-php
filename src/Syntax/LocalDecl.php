@@ -14,8 +14,7 @@ final class LocalDecl extends Stmt
         /** @var list<VarDeclarator> */
         public readonly array $declarators,
         public readonly bool $isConst,
-    ) {
-    }
+    ) {}
 
     /** ref int x = ref a[0] */
     public bool $isRef = false;

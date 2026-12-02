@@ -15,6 +15,5 @@ final class Accessor extends Node
         public readonly array $modifiers,
         public readonly ?Block $body,
         public readonly ?Expr $exprBody,
-    ) {
-    }
+    ) {}
 }

@@ -26,8 +26,7 @@ final class KeyValuePair implements \ArrayAccess
         public readonly mixed $Key,
         /** @var TValue */
         public readonly mixed $Value,
-    ) {
-    }
+    ) {}
 
     /**
      * A pair of a key and a value.

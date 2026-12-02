@@ -73,8 +73,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
          * @var non-empty-list<int>|null
          */
         public readonly ?array $lengths = null,
-    ) {
-    }
+    ) {}
 
     /**
      * new int[2, 3]: an array of several dimensions.
@@ -92,7 +91,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
         }
         $items = array_fill(0, $count, $default);
 
-        return new self($make === null ? $items : array_map(static fn (): mixed => $make(), $items), $of, $lengths);
+        return new self($make === null ? $items : array_map(static fn(): mixed => $make(), $items), $of, $lengths);
     }
 
     /**
@@ -110,9 +109,9 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
         $items = array_values($items);
         if ($of !== null && str_ends_with($of, '[]')) {
             $inner = substr($of, 0, -2);
-            $items = array_map(static fn (mixed $item): mixed => is_array($item) ? self::of($item, $inner) : $item, $items);
+            $items = array_map(static fn(mixed $item): mixed => is_array($item) ? self::of($item, $inner) : $item, $items);
         } elseif ($of === 'string') {
-            $items = array_map(static fn (mixed $item): mixed => is_int($item) ? (string) $item : $item, $items);
+            $items = array_map(static fn(mixed $item): mixed => is_int($item) ? (string) $item : $item, $items);
         }
 
         return new self($items, $of);
@@ -139,7 +138,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      */
     public function toPhp(): array
     {
-        $items = array_map(static fn (mixed $item): mixed => $item instanceof self ? $item->toPhp() : $item, $this->items);
+        $items = array_map(static fn(mixed $item): mixed => $item instanceof self ? $item->toPhp() : $item, $this->items);
         foreach (array_reverse(array_slice($this->lengths ?? [], 1)) as $length) {
             $items = $length > 0 ? array_chunk($items, $length) : [];
         }
@@ -389,7 +388,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
             Bounds::range($index, $count, count($array->items));
             $order = Ordering::order(array_slice($array->items, $index, $count), $last ?? ($length instanceof IComparer ? $length : $default));
             foreach ([$array, $comparison] as $sorted) {
-                array_splice($sorted->items, $index, $count, array_map(static fn (int $i): mixed => $sorted->items[$index + $i], $order));
+                array_splice($sorted->items, $index, $count, array_map(static fn(int $i): mixed => $sorted->items[$index + $i], $order));
             }
         } elseif (is_int($comparison)) {
             $count = is_int($length) ? $length : 0;
@@ -508,7 +507,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     {
         $array ??= throw new ArgumentNullException('array');
 
-        return array_all($array->items, static fn (mixed $item): bool => (bool) $match($item));
+        return array_all($array->items, static fn(mixed $item): bool => (bool) $match($item));
     }
 
     /**

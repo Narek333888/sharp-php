@@ -11,6 +11,5 @@ final class DefaultExpr extends Expr
 {
     public function __construct(
         public readonly ?TypeRef $type,
-    ) {
-    }
+    ) {}
 }

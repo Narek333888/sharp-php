@@ -12,6 +12,4 @@ namespace SharpPhp\Runtime\System\Collections\Generic;
  *
  * @extends DictionaryView<T>
  */
-class ValueView extends DictionaryView
-{
-}
+class ValueView extends DictionaryView {}

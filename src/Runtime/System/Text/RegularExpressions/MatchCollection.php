@@ -11,6 +11,4 @@ use SharpPhp\Runtime\System\Collections\Generic\List_;
  *
  * @extends List_<Match_>
  */
-final class MatchCollection extends List_
-{
-}
+final class MatchCollection extends List_ {}

@@ -32,9 +32,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
      * @param iterable<T> $source
      * @param list<array{0: ?\Closure, 1: int, 2: IComparer<mixed>|null}> $keys key selectors (null: the element itself), directions (1 or -1) and comparers, the first one deciding first
      */
-    public function __construct(private readonly iterable $source, private readonly array $keys)
-    {
-    }
+    public function __construct(private readonly iterable $source, private readonly array $keys) {}
 
     /**
      * @internal what OrderBy (direction 1) and OrderByDescending (direction -1) return
@@ -109,7 +107,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
             $kind = $comparer === null ? self::kindOf($column) : 'mixed';
             if ($kind === 'string') {
                 $keys[$k] = Op::sortKeys($column);
-                $lowered[$k] = $keys[$k] !== null ? [] : array_map(static fn (mixed $s): string => mb_strtolower((string) (is_string($s) ? $s : '')), $column);
+                $lowered[$k] = $keys[$k] !== null ? [] : array_map(static fn(mixed $s): string => mb_strtolower((string) (is_string($s) ? $s : '')), $column);
             } elseif ($kind === 'mixed') {
                 $lowered[$k] = null;
             }
@@ -140,7 +138,7 @@ final class IOrderedEnumerable implements \IteratorAggregate, \Countable, \JsonS
             throw new InvalidOperationException('Failed to compare two elements in the array.', $e);
         }
 
-        return array_map(static fn (int $i): mixed => $items[$i], $order);
+        return array_map(static fn(int $i): mixed => $items[$i], $order);
     }
 
     /**

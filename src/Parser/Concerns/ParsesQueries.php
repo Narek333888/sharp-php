@@ -192,7 +192,7 @@ trait ParsesQueries
      */
     private function queryTuple(array $variables, Token $at, ?array $last = null): TupleExpr
     {
-        $elements = array_map(static fn (string $v): Argument => (new Argument($v, null, (new NameExpr($v, []))->at($at)))->at($at), $variables);
+        $elements = array_map(static fn(string $v): Argument => (new Argument($v, null, (new NameExpr($v, []))->at($at)))->at($at), $variables);
         if ($last !== null) {
             $elements[] = (new Argument($last[0], null, $last[1]))->at($at);
         }
@@ -217,7 +217,7 @@ trait ParsesQueries
     /** @param list<Expr> $arguments */
     private function queryCall(Expr $source, string $method, array $arguments, Token $at): InvocationExpr
     {
-        $call = new InvocationExpr((new MemberAccessExpr($source, $method, false, []))->at($at), array_map(static fn (Expr $a): Argument => (new Argument(null, null, $a))->at($a), $arguments));
+        $call = new InvocationExpr((new MemberAccessExpr($source, $method, false, []))->at($at), array_map(static fn(Expr $a): Argument => (new Argument(null, null, $a))->at($a), $arguments));
 
         return $call->at($at);
     }

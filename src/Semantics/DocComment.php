@@ -61,7 +61,7 @@ final class DocComment
         $parts[] = $lines !== [] ? "**Throws:**\n" . implode("\n", $lines) : '';
         $parts[] = $this->example !== '' ? "**Example:**\n\n" . $this->example : '';
 
-        return implode("\n\n", array_filter($parts, static fn (string $part): bool => $part !== ''));
+        return implode("\n\n", array_filter($parts, static fn(string $part): bool => $part !== ''));
     }
 
     private static function xml(string $text): self
@@ -123,12 +123,12 @@ final class DocComment
         };
         $xml = (string) preg_replace_callback('/<code\b[^>]*>(.*?)<\/code\s*>/si', static function (array $m) use ($keep): string {
             $lines = explode("\n", trim(self::decode($m[1]), "\r\n"));
-            $indents = array_map(static fn (string $l): int => strlen($l) - strlen(ltrim($l)), array_filter($lines, static fn (string $l): bool => trim($l) !== ''));
+            $indents = array_map(static fn(string $l): int => strlen($l) - strlen(ltrim($l)), array_filter($lines, static fn(string $l): bool => trim($l) !== ''));
             $indent = $indents === [] ? 0 : min($indents);
 
-            return "\x04" . $keep("```csharp\n" . implode("\n", array_map(static fn (string $l): string => rtrim(substr($l, $indent)), $lines)) . "\n```") . "\x04";
+            return "\x04" . $keep("```csharp\n" . implode("\n", array_map(static fn(string $l): string => rtrim(substr($l, $indent)), $lines)) . "\n```") . "\x04";
         }, $xml);
-        $xml = (string) preg_replace_callback('/<c\b[^>]*>(.*?)<\/c\s*>/si', static fn (array $m): string => $keep('`' . trim(self::decode($m[1])) . '`'), $xml);
+        $xml = (string) preg_replace_callback('/<c\b[^>]*>(.*?)<\/c\s*>/si', static fn(array $m): string => $keep('`' . trim(self::decode($m[1])) . '`'), $xml);
         $xml = (string) preg_replace_callback('/<(?:see|seealso)\b([^>]*?)(?:\/>|>(.*?)<\/(?:see|seealso)\s*>)/si', static function (array $m) use ($keep): string {
             $shown = trim(self::decode($m[2] ?? ''));
             if (preg_match('/\bhref\s*=\s*["\']([^"\']*)["\']/', $m[1], $href) === 1) {
@@ -138,7 +138,7 @@ final class DocComment
 
             return $keep('`' . ($shown !== '' ? $shown : $target) . '`');
         }, $xml);
-        $xml = (string) preg_replace_callback('/<(?:paramref|typeparamref)\b[^>]*?name\s*=\s*["\']([^"\']*)["\'][^>]*>/i', static fn (array $m): string => $keep('`' . $m[1] . '`'), $xml);
+        $xml = (string) preg_replace_callback('/<(?:paramref|typeparamref)\b[^>]*?name\s*=\s*["\']([^"\']*)["\'][^>]*>/i', static fn(array $m): string => $keep('`' . $m[1] . '`'), $xml);
         $xml = (string) preg_replace('/<item\b[^>]*>/i', "\x04- ", $xml);
         $xml = (string) preg_replace('/<\/?(?:para|br|list)\b[^>]*>/i', "\x04", $xml);
         $xml = self::decode((string) preg_replace('/<\/?[A-Za-z][^>]*>/', '', $xml));
@@ -154,7 +154,7 @@ final class DocComment
             $result .= ($i === 0 ? '' : (str_starts_with($paragraph, '- ') && str_starts_with($paragraphs[$i - 1], '- ') ? "\n" : "\n\n")) . $paragraph;
         }
 
-        return (string) preg_replace_callback('/\x02(\d+)\x03/', static fn (array $m): string => $blocks[(int) $m[1]], $result);
+        return (string) preg_replace_callback('/\x02(\d+)\x03/', static fn(array $m): string => $blocks[(int) $m[1]], $result);
     }
 
     /** "M:App.Person.Greet(System.String)" and "Greet(string)" as "Greet". */
@@ -176,7 +176,7 @@ final class DocComment
     {
         $doc = new self();
         $text = (string) preg_replace(['/^\s*\/\*\*/', '/\*\/\s*$/'], '', $text);
-        $lines = array_map(static fn (string $l): string => rtrim((string) preg_replace('/^\s*\* ?/', '', $l)), explode("\n", $text));
+        $lines = array_map(static fn(string $l): string => rtrim((string) preg_replace('/^\s*\* ?/', '', $l)), explode("\n", $text));
         $doc->inherits = preg_match('/\{?@inheritdoc\b/i', $text) === 1;
         $target = ['summary', ''];
         $collected = ['summary' => ['' => []]];

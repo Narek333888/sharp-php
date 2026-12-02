@@ -256,7 +256,7 @@ trait ParsesMembers
         $constraints = $this->parseConstraints();
         $this->enclosingTypeParams = $typeParams;
         try {
-            [$body, $exprBody] = $this->inAsyncContext(in_array('async', $modifiers, true), fn (): array => $this->parseMethodBody());
+            [$body, $exprBody] = $this->inAsyncContext(in_array('async', $modifiers, true), fn(): array => $this->parseMethodBody());
         } finally {
             $this->enclosingTypeParams = [];
         }
@@ -479,8 +479,8 @@ trait ParsesMembers
                 throw $this->errorAt('ref and out are not valid in this context', $param, 'SP0631');
             }
         }
-        $own = static fn (?TypeRef $t): bool => $t !== null && ($t->name === $typeName || str_ends_with($t->name, '.' . $typeName));
-        $mentions = $typeKind === 'interface' || array_filter($params, static fn (Parameter $p): bool => $own($p->type)) !== [];
+        $own = static fn(?TypeRef $t): bool => $t !== null && ($t->name === $typeName || str_ends_with($t->name, '.' . $typeName));
+        $mentions = $typeKind === 'interface' || array_filter($params, static fn(Parameter $p): bool => $own($p->type)) !== [];
         if (!$mentions && !($conversion !== null && $own($type))) {
             throw $conversion !== null
                 ? $this->error('User-defined conversion must convert to or from the enclosing type', $start, 'SP0556')

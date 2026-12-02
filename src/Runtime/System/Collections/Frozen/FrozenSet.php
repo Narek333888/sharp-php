@@ -58,9 +58,7 @@ final class FrozenSet implements IReadOnlySet, \JsonSerializable
     }
 
     /** @param HashSet<T> $set */
-    private function __construct(private readonly HashSet $set)
-    {
-    }
+    private function __construct(private readonly HashSet $set) {}
 
     /**
      * The set without items.
@@ -110,7 +108,7 @@ final class FrozenSet implements IReadOnlySet, \JsonSerializable
         $set = new HashSet($source ?? throw new ArgumentNullException('source'), $comparer);
         $items = $set->sequence();
         // A few numbers are in order, as in .NET.
-        if (count($items) <= 10 && array_filter($items, static fn (mixed $item): bool => !is_int($item) && !is_float($item)) === []) {
+        if (count($items) <= 10 && array_filter($items, static fn(mixed $item): bool => !is_int($item) && !is_float($item)) === []) {
             sort($items);
             $set = new HashSet($items, $comparer);
         }

@@ -12,6 +12,5 @@ final class DoStmt extends Stmt
     public function __construct(
         public readonly Stmt $body,
         public readonly Expr $condition,
-    ) {
-    }
+    ) {}
 }

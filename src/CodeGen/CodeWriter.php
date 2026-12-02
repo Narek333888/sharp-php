@@ -55,7 +55,7 @@ final class CodeWriter
     /** Inserts the lines of another writer at a mark; returns how many they were. */
     public function insert(int $mark, CodeWriter $other): int
     {
-        $lines = array_map(fn (array $l): array => [$l[0] === '' ? '' : str_repeat(self::INDENT, $this->indent) . $l[0], $l[1]], $other->lines);
+        $lines = array_map(fn(array $l): array => [$l[0] === '' ? '' : str_repeat(self::INDENT, $this->indent) . $l[0], $l[1]], $other->lines);
         array_splice($this->lines, $mark, 0, $lines);
 
         return count($lines);
@@ -84,7 +84,7 @@ final class CodeWriter
     public function embedded(): string
     {
         return implode("\n", array_map(
-            static fn (array $l): string => self::MARK . $l[1] . self::MARK . $l[0],
+            static fn(array $l): string => self::MARK . $l[1] . self::MARK . $l[0],
             $this->lines,
         ));
     }

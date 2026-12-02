@@ -11,6 +11,5 @@ final class PredefinedTypeExpr extends Expr
 {
     public function __construct(
         public readonly string $keyword,
-    ) {
-    }
+    ) {}
 }

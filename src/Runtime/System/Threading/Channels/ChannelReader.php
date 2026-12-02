@@ -35,9 +35,7 @@ final class ChannelReader
     }
 
     /** @internal */
-    public function __construct(private readonly ChannelState $state)
-    {
-    }
+    public function __construct(private readonly ChannelState $state) {}
 
     /**
      * Takes an item, if there is one.

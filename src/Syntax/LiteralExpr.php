@@ -16,8 +16,7 @@ final class LiteralExpr extends Expr
         public readonly string $integral = 'int',
         /** A real literal's C# type: double, float (1.5f) or decimal (1.5m). */
         public readonly string $floating = 'double',
-    ) {
-    }
+    ) {}
 
     /** The digits of a decimal literal as written, without the suffix: "1.50" of 1.50m. */
     public ?string $digits = null;

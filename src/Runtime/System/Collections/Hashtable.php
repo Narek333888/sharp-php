@@ -156,7 +156,7 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
                 return $entries;
             }
         }
-        $hashes = array_map(static fn (array $entry): int => Op::hashCode($entry[0]) & 0x7FFFFFFF, $entries);
+        $hashes = array_map(static fn(array $entry): int => Op::hashCode($entry[0]) & 0x7FFFFFFF, $entries);
         $size = 3;
         $table = [];
         /**
@@ -187,7 +187,7 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
 
         /** @var array<int, int> $table */
 
-        return array_values(array_map(static fn (int $i): array => $entries[$i], $table));
+        return array_values(array_map(static fn(int $i): array => $entries[$i], $table));
     }
 
     /** @return \Iterator<int, DictionaryEntry> */

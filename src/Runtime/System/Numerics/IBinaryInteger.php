@@ -9,6 +9,4 @@ namespace SharpPhp\Runtime\System\Numerics;
  *
  * @template TSelf
  */
-interface IBinaryInteger
-{
-}
+interface IBinaryInteger {}

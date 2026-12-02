@@ -285,7 +285,7 @@ final class BitConverter
             throw new ArgumentException('The array starting from the specified index is not long enough to read a value of the specified type.', 'value');
         }
 
-        return implode('-', array_map(static fn (int $b): string => sprintf('%02X', $b), array_slice($value->items, $startIndex, $length)));
+        return implode('-', array_map(static fn(int $b): string => sprintf('%02X', $b), array_slice($value->items, $startIndex, $length)));
     }
 
     // ---- bits of floating-point numbers ----------------------------------------------------------------------------

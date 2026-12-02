@@ -11,9 +11,7 @@ namespace SharpPhp\Runtime\System\Security\Cryptography;
  */
 final class HashAlgorithmName
 {
-    public function __construct(public readonly string $Name = '')
-    {
-    }
+    public function __construct(public readonly string $Name = '') {}
 
     /** @sharp-property */
     public static function getSHA256(): self

@@ -314,7 +314,7 @@ trait IntegerMembers
         }
         $style = $style instanceof NumberStyles ? $style : null;
         if ($provider instanceof IFormatProvider) {
-            return CultureInfo::using($provider, static fn (): int => self::parse($s, $style));
+            return CultureInfo::using($provider, static fn(): int => self::parse($s, $style));
         }
         if ($s === null) {
             throw new ArgumentNullException('s');
@@ -426,7 +426,7 @@ trait IntegerMembers
      */
     public static function tryFormat(int $value, Span $destination, ?int &$charsWritten, ?string $format = null, ?IFormatProvider $provider = null): bool
     {
-        $text = CultureInfo::using($provider, static fn (): string => NumberFormat::format($value, $format === null || $format === '' ? 'G' : $format, self::TYPE));
+        $text = CultureInfo::using($provider, static fn(): string => NumberFormat::format($value, $format === null || $format === '' ? 'G' : $format, self::TYPE));
         $bytes = $destination->Length > 0 && is_int($destination[0]);
         $units = $bytes ? array_map(ord(...), str_split($text)) : mb_str_split($text);
         $charsWritten = 0;

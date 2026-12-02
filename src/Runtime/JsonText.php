@@ -11,7 +11,5 @@ namespace SharpPhp\Runtime;
  */
 final readonly class JsonText
 {
-    public function __construct(public string $text)
-    {
-    }
+    public function __construct(public string $text) {}
 }

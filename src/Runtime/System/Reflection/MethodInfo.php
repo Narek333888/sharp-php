@@ -151,8 +151,8 @@ class MethodInfo extends MemberInfo
     {
         // Primitive types by their short names, the others by their full ones, as .NET writes them.
         $primitive = ['Boolean', 'Byte', 'SByte', 'Int16', 'UInt16', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Char', 'Double', 'Single', 'IntPtr', 'UIntPtr', 'Void'];
-        $name = static fn (Type $t): string => $t->Namespace === 'System' && in_array(rtrim($t->Name, '[]&'), $primitive, true) ? $t->Name : $t->FullName;
-        $parameters = array_map(static fn (ParameterInfo $p): string => $name($p->ParameterType), $this->getParameters()->items);
+        $name = static fn(Type $t): string => $t->Namespace === 'System' && in_array(rtrim($t->Name, '[]&'), $primitive, true) ? $t->Name : $t->FullName;
+        $parameters = array_map(static fn(ParameterInfo $p): string => $name($p->ParameterType), $this->getParameters()->items);
 
         return $name($this->ReturnType) . ' ' . $this->Name . '(' . implode(', ', $parameters) . ')';
     }

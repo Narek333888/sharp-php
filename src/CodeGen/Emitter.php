@@ -173,8 +173,8 @@ final class Emitter
             $this->ctx = $this->declarator->contextFor($unit, $ns);
             $phpNs = $this->ctx->phpNamespace();
             // Delegate types are function types to the compiler: no PHP class.
-            $types = array_values(array_filter($ns->types, static fn (TypeDecl $t): bool => $t->kind !== 'delegate'));
-            $declared = array_map(static fn (TypeDecl $t): string => Names::mangle($t->name), $types);
+            $types = array_values(array_filter($ns->types, static fn(TypeDecl $t): bool => $t->kind !== 'delegate'));
+            $declared = array_map(static fn(TypeDecl $t): string => Names::mangle($t->name), $types);
             if ($hasProgram && $phpNs === '') {
                 $declared[] = Declarator::TOP_LEVEL_CLASS;
             }
@@ -184,7 +184,7 @@ final class Emitter
             foreach ($types as $decl) {
                 $this->startFile();
                 $this->ctx = $this->declarator->typeContext($unit, $ns, $decl);
-                $this->tolerating(fn () => $this->emitType($decl));
+                $this->tolerating(fn() => $this->emitType($decl));
                 $files[] = $this->finishFile($unit->file, $phpNs, $this->declarator->symbolOf($decl)->fqn);
             }
             if ($hasProgram && $phpNs === '') {
@@ -211,7 +211,7 @@ final class Emitter
     private function inOrigin(\SharpPhp\Syntax\Node $member, callable $emit): void
     {
         $origin = $this->classDecl !== null ? $this->declarator->originContext($member, $this->classDecl) : null;
-        $this->tolerating($origin === null ? $emit : fn () => $this->inContext($origin, $emit));
+        $this->tolerating($origin === null ? $emit : fn() => $this->inContext($origin, $emit));
     }
 
     /** Emits code written in another file: its names, its errors and its lines are that file's. */
@@ -333,7 +333,7 @@ final class Emitter
 
     private function typeDecl(Type $type): ?string
     {
-        return $type->phpDeclaration(fn (string $fqn): string => $this->classRef($fqn));
+        return $type->phpDeclaration(fn(string $fqn): string => $this->classRef($fqn));
     }
 
     /**

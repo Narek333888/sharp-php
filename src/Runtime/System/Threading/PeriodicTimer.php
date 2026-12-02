@@ -43,7 +43,7 @@ final class PeriodicTimer implements IDisposable
         }
         $task = Task::pending();
         $this->waiting = $task;
-        $cancellationToken?->register(static fn () => $task->fail(new TaskCanceledException()));
+        $cancellationToken?->register(static fn() => $task->fail(new TaskCanceledException()));
         $delay = max(0.0, $this->next - microtime(true));
         EventLoop::delay($delay, function () use ($task): void {
             $this->next = max($this->next + $this->Period->TotalSeconds, microtime(true));

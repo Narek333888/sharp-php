@@ -19,9 +19,7 @@ use SharpPhp\Runtime\System\Threading\Tasks\Task;
 final class AsyncSequence implements IAsyncEnumerable
 {
     /** @param \Closure(): \Generator<mixed, T> $body */
-    public function __construct(private readonly \Closure $body)
-    {
-    }
+    public function __construct(private readonly \Closure $body) {}
 
     /**
      * What PHP's foreach goes through for "await foreach".

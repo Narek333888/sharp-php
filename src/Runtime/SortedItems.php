@@ -29,9 +29,7 @@ final class SortedItems
     private array $values = [];
 
     /** @param \Closure(mixed, mixed): int $compare */
-    public function __construct(private readonly \Closure $compare)
-    {
-    }
+    public function __construct(private readonly \Closure $compare) {}
 
     /**
      * Items made of unsorted keys, the first of equal ones.

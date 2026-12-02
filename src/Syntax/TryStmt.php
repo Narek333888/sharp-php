@@ -14,6 +14,5 @@ final class TryStmt extends Stmt
         /** @var list<CatchClause> */
         public readonly array $catches,
         public readonly ?Block $finally,
-    ) {
-    }
+    ) {}
 }

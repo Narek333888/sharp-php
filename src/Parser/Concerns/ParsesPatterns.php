@@ -184,7 +184,7 @@ trait ParsesPatterns
             }
         }
         $this->expect(']');
-        if (count(array_filter($patterns, static fn (Pattern $p): bool => $p->kind === 'slice')) > 1) {
+        if (count(array_filter($patterns, static fn(Pattern $p): bool => $p->kind === 'slice')) > 1) {
             throw $this->error('Slice patterns may only be used once and directly inside a list pattern.', $start, 'SP8980');
         }
 
@@ -235,7 +235,7 @@ trait ParsesPatterns
     /** var (x, (y, _)) */
     private function variablesPattern(TupleExpr $tuple): Pattern
     {
-        $patterns = array_map(fn (Argument $e): Pattern => match (true) {
+        $patterns = array_map(fn(Argument $e): Pattern => match (true) {
             $e->value instanceof TupleExpr => $this->variablesPattern($e->value),
             $e->value instanceof DeclarationExpr && $e->value->name === '_' => (new Pattern('discard', null, null, null, null, []))->at($e),
             default => (new Pattern('var', null, null, $e->value instanceof DeclarationExpr ? $e->value->name : '_', null, []))->at($e),

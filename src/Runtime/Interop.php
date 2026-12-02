@@ -138,6 +138,6 @@ final class Interop
     {
         $values = array_values($array);
 
-        return $of === 'string' ? array_map(static fn (mixed $v): mixed => is_int($v) ? (string) $v : $v, $values) : $values;
+        return $of === 'string' ? array_map(static fn(mixed $v): mixed => is_int($v) ? (string) $v : $v, $values) : $values;
     }
 }

@@ -15,6 +15,5 @@ final class MemberAccessExpr extends Expr
         public readonly bool $nullConditional,
         /** @var list<TypeRef> */
         public readonly array $typeArgs,
-    ) {
-    }
+    ) {}
 }

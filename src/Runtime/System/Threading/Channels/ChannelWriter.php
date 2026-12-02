@@ -14,9 +14,7 @@ use SharpPhp\Runtime\System\Threading\Tasks\Task;
 final class ChannelWriter
 {
     /** @internal */
-    public function __construct(private readonly ChannelState $state)
-    {
-    }
+    public function __construct(private readonly ChannelState $state) {}
 
     /** Adds the item when there is room; false when there is none, or the channel is complete. */
     public function tryWrite(mixed $item): bool

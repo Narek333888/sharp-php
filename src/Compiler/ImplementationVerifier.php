@@ -284,7 +284,7 @@ final class ImplementationVerifier
         foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
             if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
                 $own = $symbol->members[$member->name] ?? null;
-                $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn (MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
+                $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn(MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
                 if (!$found && !$symbol->isAbstract && !$this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
                     throw $this->error('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl);
                 }
@@ -447,7 +447,7 @@ final class ImplementationVerifier
         };
         $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
         $valueType = $type->isValueType() || ($symbol !== null && ($symbol->isEnum() || $symbol->isStruct));
-        $args = array_map(fn (Type $t): string => $this->identity($t), $type->args);
+        $args = array_map(fn(Type $t): string => $this->identity($t), $type->args);
 
         return $head . ($args !== [] ? '<' . implode(',', $args) . '>' : '') . ($type->nullable && $valueType ? '?' : '');
     }
@@ -464,7 +464,7 @@ final class ImplementationVerifier
             return $name;
         }
         $params = array_map(
-            static fn (ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->describe(),
+            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->describe(),
             $member->params,
         );
 
@@ -481,7 +481,7 @@ final class ImplementationVerifier
         if ($symbol->typeParams === []) {
             return $symbol->csharpName();
         }
-        $args = array_map(static fn (string $p): string => ($subst[$p] ?? Type::typeParam($p))->describe(), $symbol->typeParams);
+        $args = array_map(static fn(string $p): string => ($subst[$p] ?? Type::typeParam($p))->describe(), $symbol->typeParams);
 
         return $symbol->csharpName() . '<' . implode(', ', $args) . '>';
     }
@@ -489,7 +489,7 @@ final class ImplementationVerifier
     /** @return list<Type> a generic type's own type parameters, as its members' types name them */
     private static function ownTypeParams(TypeSymbol $symbol): array
     {
-        return array_map(static fn (string $p): Type => Type::typeParam($p), $symbol->typeParams);
+        return array_map(static fn(string $p): Type => Type::typeParam($p), $symbol->typeParams);
     }
 
     private function baseOf(TypeSymbol $symbol): ?TypeSymbol
@@ -556,7 +556,7 @@ final class ImplementationVerifier
             }
             $extra = array_slice($implementation->params, count($interfaceMember->params));
             if ($phpInterface && count($implementation->params) > count($interfaceMember->params)) {
-                return array_filter($extra, static fn (ParameterSymbol $p): bool => !$p->optional) === [];
+                return array_filter($extra, static fn(ParameterSymbol $p): bool => !$p->optional) === [];
             }
 
             return count($implementation->params) === count($interfaceMember->params);
@@ -660,7 +660,7 @@ final class ImplementationVerifier
                 $checks = match (true) {
                     $member->kind === 'method' && !$member->isLocalFunction => [
                         ...($member->name !== '__construct' ? [['SP0050', 'return type', $member->type]] : []),
-                        ...array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): array => ['SP0051', 'parameter type', $p->type], $member->params),
+                        ...array_map(static fn(\SharpPhp\Semantics\ParameterSymbol $p): array => ['SP0051', 'parameter type', $p->type], $member->params),
                     ],
                     $member->kind === 'property' && !$member->isEvent => [['SP0053', 'property type', $member->type]],
                     $member->kind === 'field' && !$member->isEvent => [['SP0052', 'field type', $member->type]],

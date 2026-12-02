@@ -95,7 +95,7 @@ final class RuntimeTest extends TestCase
 
     public function testLinqChain(): void
     {
-        $result = (new List_([5, 3, 8, 1, 4]))->Where(static fn (int $n): bool => $n > 2)->OrderBy()->Select(static fn (int $n): int => $n * 10);
+        $result = (new List_([5, 3, 8, 1, 4]))->Where(static fn(int $n): bool => $n > 2)->OrderBy()->Select(static fn(int $n): int => $n * 10);
         $this->assertSame([30, 40, 50, 80], $result->ToArray());
     }
 

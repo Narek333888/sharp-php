@@ -900,7 +900,7 @@ final class Enumerable
      */
     public static function intersect(?iterable $first, ?iterable $second, ?IEqualityComparer $comparer = null): iterable
     {
-        return self::intersectBy($first, $second, static fn (mixed $item): mixed => $item, $comparer);
+        return self::intersectBy($first, $second, static fn(mixed $item): mixed => $item, $comparer);
     }
 
     /**
@@ -940,7 +940,7 @@ final class Enumerable
      */
     public static function except(?iterable $first, ?iterable $second, ?IEqualityComparer $comparer = null): iterable
     {
-        return self::exceptBy($first, $second, static fn (mixed $item): mixed => $item, $comparer);
+        return self::exceptBy($first, $second, static fn(mixed $item): mixed => $item, $comparer);
     }
 
     /**
@@ -1282,7 +1282,7 @@ final class Enumerable
      */
     public static function groupByResult(?iterable $source, \Closure $keySelector, \Closure $resultSelector, ?IEqualityComparer $comparer = null): iterable
     {
-        return self::select(self::groupBy($source, $keySelector, $comparer), static fn (IGrouping $g): mixed => $resultSelector($g->Key, $g));
+        return self::select(self::groupBy($source, $keySelector, $comparer), static fn(IGrouping $g): mixed => $resultSelector($g->Key, $g));
     }
 
     /**
@@ -1305,7 +1305,7 @@ final class Enumerable
      */
     public static function groupByElementResult(?iterable $source, \Closure $keySelector, \Closure $elementSelector, \Closure $resultSelector, ?IEqualityComparer $comparer = null): iterable
     {
-        return self::select(self::groupByElement($source, $keySelector, $elementSelector, $comparer), static fn (IGrouping $g): mixed => $resultSelector($g->Key, $g));
+        return self::select(self::groupByElement($source, $keySelector, $elementSelector, $comparer), static fn(IGrouping $g): mixed => $resultSelector($g->Key, $g));
     }
 
     /**
@@ -1394,7 +1394,7 @@ final class Enumerable
             $outer ?? throw new ArgumentNullException('outer'),
             $innerKeySelector,
             $outerKeySelector,
-            static fn (mixed $item, mixed $other): mixed => $resultSelector($other, $item),
+            static fn(mixed $item, mixed $other): mixed => $resultSelector($other, $item),
             $comparer,
             $default,
         );
@@ -1470,7 +1470,7 @@ final class Enumerable
     public static function countBy(?iterable $source, \Closure $keySelector, ?IEqualityComparer $keyComparer = null): iterable
     {
         /** @var iterable<KeyValuePair<TKey, int>> */
-        return self::aggregateBy($source, $keySelector, 0, static fn (int $count): int => $count + 1, $keyComparer);
+        return self::aggregateBy($source, $keySelector, 0, static fn(int $count): int => $count + 1, $keyComparer);
     }
 
     /**

@@ -86,12 +86,10 @@ final class RandomNumberGenerator implements IDisposable
     /** Whether two byte arrays are equal, in a time that does not depend on where they differ. */
     public static function fixedTimeEquals(mixed $left, mixed $right): bool
     {
-        $text = static fn (mixed $bytes): string => $bytes instanceof Array_ ? HashAlgorithm::text($bytes) : '';
+        $text = static fn(mixed $bytes): string => $bytes instanceof Array_ ? HashAlgorithm::text($bytes) : '';
 
         return hash_equals($text($left), $text($right));
     }
 
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 }

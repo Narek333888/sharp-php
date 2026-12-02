@@ -7,6 +7,4 @@ namespace SharpPhp\Runtime\System\Reflection;
 /**
  * System.Reflection.TargetParameterCountException
  */
-class TargetParameterCountException extends \SharpPhp\Runtime\System\Exception
-{
-}
+class TargetParameterCountException extends \SharpPhp\Runtime\System\Exception {}

@@ -12,6 +12,5 @@ final class DeclarationExpr extends Expr
     public function __construct(
         public readonly ?TypeRef $type,
         public readonly string $name,
-    ) {
-    }
+    ) {}
 }

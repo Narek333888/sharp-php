@@ -100,7 +100,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
             $this->asyncState = $stateOrToken;
         }
         $state = $this->asyncState;
-        $this->body = (new \ReflectionFunction($action))->getNumberOfParameters() > 0 ? static fn () => $action($state) : $action;
+        $this->body = (new \ReflectionFunction($action))->getNumberOfParameters() > 0 ? static fn() => $action($state) : $action;
     }
 
     /** A number of its own, given at first use (from 1), as .NET's Task.Id. */
@@ -162,7 +162,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
         }
         $this->started = true;
         $body = $this->body;
-        EventLoop::defer(fn () => EventLoop::start(fn () => $this->runBody($body)));
+        EventLoop::defer(fn() => EventLoop::start(fn() => $this->runBody($body)));
     }
 
     /** Runs a task made with new Task(action) now, until it has finished. */
@@ -173,8 +173,8 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
         }
         $this->started = true;
         $body = $this->body;
-        EventLoop::start(fn () => $this->runBody($body));
-        self::await($this->IsCompleted ? $this : $this->continueWith(static fn () => null));
+        EventLoop::start(fn() => $this->runBody($body));
+        self::await($this->IsCompleted ? $this : $this->continueWith(static fn() => null));
     }
 
     /**
@@ -209,7 +209,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
                 return;
             }
             $takesState = (new \ReflectionFunction($continuation))->getNumberOfParameters() > 1;
-            EventLoop::defer(fn () => EventLoop::start(fn () => $next->runBody(fn () => $takesState ? $continuation($this, $state) : $continuation($this))));
+            EventLoop::defer(fn() => EventLoop::start(fn() => $next->runBody(fn() => $takesState ? $continuation($this, $state) : $continuation($this))));
         });
 
         return $next;
@@ -247,9 +247,9 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
                 $result->succeed($this->result);
             }
         });
-        $token?->register(static fn () => $result->fail(new TaskCanceledException()));
+        $token?->register(static fn() => $result->fail(new TaskCanceledException()));
         if ($timeout !== null && $timeout >= 0 && $result->state === self::PENDING) {
-            EventLoop::delay($timeout / 1000, static fn () => $result->fail(new \SharpPhp\Runtime\System\TimeoutException('The operation has timed out.')));
+            EventLoop::delay($timeout / 1000, static fn() => $result->fail(new \SharpPhp\Runtime\System\TimeoutException('The operation has timed out.')));
         }
 
         return $result;
@@ -281,7 +281,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
                 return false;
             }
         } else {
-            EventLoop::runUntil(static fn (): bool => !$whenAll->isPending());
+            EventLoop::runUntil(static fn(): bool => !$whenAll->isPending());
         }
         $errors = [];
         foreach ($all as $task) {
@@ -351,7 +351,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
             $left = $all;
             while ($left !== []) {
                 $done = self::await(self::whenAny($left));
-                $left = array_values(array_filter($left, static fn (self $t): bool => $t !== $done));
+                $left = array_values(array_filter($left, static fn(self $t): bool => $t !== $done));
                 yield $done;
             }
         });
@@ -411,7 +411,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
 
             return $task;
         }
-        EventLoop::defer(static fn () => EventLoop::start(static fn () => $task->runBody($function)));
+        EventLoop::defer(static fn() => EventLoop::start(static fn() => $task->runBody($function)));
 
         return $task;
     }
@@ -425,7 +425,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     public static function yield(): self
     {
         $task = new self();
-        EventLoop::defer(static fn () => $task->succeed(null));
+        EventLoop::defer(static fn() => $task->succeed(null));
 
         return $task;
     }
@@ -443,9 +443,9 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
         }
         $task = new self();
         // A canceled token ends the delay with TaskCanceledException; -1 (Timeout.Infinite) waits for that.
-        $cancellationToken?->register(static fn () => $task->fail(new TaskCanceledException()));
+        $cancellationToken?->register(static fn() => $task->fail(new TaskCanceledException()));
         if ($milliseconds >= 0 && $task->state === self::PENDING) {
-            EventLoop::delay($milliseconds / 1000, static fn () => $task->succeed(null));
+            EventLoop::delay($milliseconds / 1000, static fn() => $task->succeed(null));
         }
 
         return $task;
@@ -517,7 +517,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
                 } elseif ($canceled !== null) {
                     $all->fail($canceled);
                 } else {
-                    $all->succeed(new \SharpPhp\Runtime\System\Array_(array_map(static fn (self $t): mixed => $t->result, $tasks)));
+                    $all->succeed(new \SharpPhp\Runtime\System\Array_(array_map(static fn(self $t): mixed => $t->result, $tasks)));
                 }
             });
         }
@@ -589,10 +589,10 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
         if ($task->state === self::PENDING) {
             $fiber = EventLoop::currentAsyncFiber();
             if ($fiber !== null) {
-                $task->onComplete(static fn () => EventLoop::defer(static fn () => $fiber->resume()));
+                $task->onComplete(static fn() => EventLoop::defer(static fn() => $fiber->resume()));
                 \Fiber::suspend();
             } else {
-                EventLoop::runUntil(static fn (): bool => !$task->isPending());
+                EventLoop::runUntil(static fn(): bool => !$task->isPending());
             }
         }
         if ($task->error !== null) {
@@ -614,7 +614,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     public static function async(\Closure $body): self
     {
         $task = new self();
-        EventLoop::start(static fn () => $task->runBody($body));
+        EventLoop::start(static fn() => $task->runBody($body));
 
         return $task;
     }
@@ -723,9 +723,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** As .NET's: nothing to release in PHP. */
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 }
 
 Task::$CompletedTask = Task::fromResult(null);

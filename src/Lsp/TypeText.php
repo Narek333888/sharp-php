@@ -75,7 +75,7 @@ final class TypeText
     {
         $names = $type->tupleNames();
 
-        return '(' . implode(', ', array_map(fn (Type $t, ?string $n): string => $this->of($t) . ($n !== null ? " $n" : ''), $type->args, $names)) . ')';
+        return '(' . implode(', ', array_map(fn(Type $t, ?string $n): string => $this->of($t) . ($n !== null ? " $n" : ''), $type->args, $names)) . ')';
     }
 
     private function class(Type $type): string

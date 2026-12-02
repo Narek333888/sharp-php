@@ -12,6 +12,5 @@ final class AsExpr extends Expr
     public function __construct(
         public readonly Expr $expr,
         public readonly TypeRef $type,
-    ) {
-    }
+    ) {}
 }

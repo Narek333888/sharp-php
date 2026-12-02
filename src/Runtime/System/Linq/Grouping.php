@@ -30,8 +30,7 @@ final class Grouping implements IGrouping, \ArrayAccess, \JsonSerializable
     public function __construct(
         public readonly mixed $Key,
         private readonly array $items,
-    ) {
-    }
+    ) {}
 
     /**
      * @internal

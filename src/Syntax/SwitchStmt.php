@@ -13,6 +13,5 @@ final class SwitchStmt extends Stmt
         public readonly Expr $subject,
         /** @var list<SwitchSection> */
         public readonly array $sections,
-    ) {
-    }
+    ) {}
 }

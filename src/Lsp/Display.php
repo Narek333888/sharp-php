@@ -17,9 +17,7 @@ use SharpPhp\Semantics\TypeSymbol;
  */
 final class Display
 {
-    public function __construct(private readonly ?SymbolTable $symbols)
-    {
-    }
+    public function __construct(private readonly ?SymbolTable $symbols) {}
 
     public function type(Type $type): string
     {
@@ -39,7 +37,7 @@ final class Display
         return match ($member->kind) {
             'method' => in_array($name, ['get_Item', 'set_Item', 'offsetGet'], true)
                 ? "$type $owner" . '[' . $this->params(array_slice($params, 0, $name === 'set_Item' ? -1 : null), $subst) . ']'
-                : ($name === '__construct' ? "$owner(" : "$type $owner.$name" . ($member->typeParams !== [] ? '<' . implode(', ', array_map(fn (string $t): string => isset($subst[$t]) ? $this->type($subst[$t]) : $t, $member->typeParams)) . '>' : '') . '(')
+                : ($name === '__construct' ? "$owner(" : "$type $owner.$name" . ($member->typeParams !== [] ? '<' . implode(', ', array_map(fn(string $t): string => isset($subst[$t]) ? $this->type($subst[$t]) : $t, $member->typeParams)) . '>' : '') . '(')
                     . $this->params($params, $subst) . ')' . $this->overloads($member),
             'field' => ($member->isReadonly ? '(readonly field) ' : '(field) ') . "$type $owner.$name",
             'const' => "(constant) $type $owner.$name",
@@ -70,7 +68,7 @@ final class Display
         if ($receiver !== null && !$member->isStatic && $this->symbols !== null && $member->owner->typeParams !== []) {
             $subst = $this->symbols->typeArguments($member->owner, $receiver->withNullable(false));
         }
-        $owner = $subst !== [] ? $this->type(Type::class($member->owner->fqn, array_map(static fn (string $p): Type => $subst[$p] ?? Type::typeParam($p), $member->owner->typeParams))) : $this->ownerName($member->owner);
+        $owner = $subst !== [] ? $this->type(Type::class($member->owner->fqn, array_map(static fn(string $p): Type => $subst[$p] ?? Type::typeParam($p), $member->owner->typeParams))) : $this->ownerName($member->owner);
 
         return [$owner, $subst, $params];
     }

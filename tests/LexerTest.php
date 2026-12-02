@@ -15,7 +15,7 @@ final class LexerTest extends TestCase
     private function lex(string $code): array
     {
         return array_map(
-            static fn (Token $t): array => [$t->type->name, $t->value],
+            static fn(Token $t): array => [$t->type->name, $t->value],
             array_slice(Lexer::tokenize(new SourceFile('t.sphp', $code)), 0, -1),
         );
     }
@@ -74,6 +74,6 @@ final class LexerTest extends TestCase
     public function testPositions(): void
     {
         $tokens = Lexer::tokenize(new SourceFile('t.sphp', "x\n  yé z"));
-        $this->assertSame([[1, 1], [2, 3], [2, 6]], array_map(static fn (Token $t): array => [$t->line, $t->column], array_slice($tokens, 0, 3)));
+        $this->assertSame([[1, 1], [2, 3], [2, 6]], array_map(static fn(Token $t): array => [$t->line, $t->column], array_slice($tokens, 0, 3)));
     }
 }

@@ -53,9 +53,7 @@ final class TypeResolver
         'IEnumerable', 'ICollection', 'IList', 'IReadOnlyList', 'IReadOnlyCollection',
     ];
 
-    public function __construct(private readonly SymbolTable $symbols)
-    {
-    }
+    public function __construct(private readonly SymbolTable $symbols) {}
 
     /**
      * @param array<string, Type> $typeParams type parameters in scope
@@ -67,7 +65,7 @@ final class TypeResolver
             return Type::multiArray($this->resolve($ref->args[0], $ctx, $typeParams), strlen($ref->name) - 1)->withNullable($ref->nullable);
         }
 
-        $args = array_map(fn (TypeRef $a): Type => $this->resolve($a, $ctx, $typeParams), $ref->args);
+        $args = array_map(fn(TypeRef $a): Type => $this->resolve($a, $ctx, $typeParams), $ref->args);
         if (isset($ctx->typeAliases[$ref->name]) && $args === []) {
             $type = $this->resolve($ctx->typeAliases[$ref->name], $ctx, $typeParams);
 
@@ -188,7 +186,7 @@ final class TypeResolver
 
         // Node in Tree<T>: Node of the same T.
         if ($symbol->outerTypeParams > 0 && count($args) === count($symbol->typeParams) - $symbol->outerTypeParams) {
-            $outer = array_map(static fn (string $name): Type => $typeParams[$name] ?? Type::typeParam($name), array_slice($symbol->typeParams, 0, $symbol->outerTypeParams));
+            $outer = array_map(static fn(string $name): Type => $typeParams[$name] ?? Type::typeParam($name), array_slice($symbol->typeParams, 0, $symbol->outerTypeParams));
             $args = [...$outer, ...$args];
         }
         if ($symbol->isPrivate && $symbol->container !== null && !str_starts_with(strtolower(Names::phpNamespace($ctx->namespace)) . '\\', strtolower($symbol->container) . '\\')) {
@@ -323,7 +321,7 @@ final class TypeResolver
                 }
             }
             if (count($matches) > 1 && $at !== null) {
-                $names = implode("' and '", array_map(static fn (TypeSymbol $s): string => $s->csharpName(), $matches));
+                $names = implode("' and '", array_map(static fn(TypeSymbol $s): string => $s->csharpName(), $matches));
                 throw CompileError::at('SP0104', "'$dotted' is an ambiguous reference between '$names'", $ctx->file, $at->line, $at->column);
             }
             if ($matches !== []) {

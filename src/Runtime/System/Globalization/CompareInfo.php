@@ -13,9 +13,7 @@ use SharpPhp\Runtime\System\StringComparison;
 final class CompareInfo
 {
     /** @internal */
-    public function __construct(private readonly CultureInfo $culture)
-    {
-    }
+    public function __construct(private readonly CultureInfo $culture) {}
 
     public string $Name {
         get => $this->culture->Name;
@@ -24,7 +22,7 @@ final class CompareInfo
     /** Negative, zero or positive, in the order of the culture. */
     public function compare(?string $string1, ?string $string2, ?CompareOptions $options = null): int
     {
-        return CultureInfo::using($this->culture, static fn (): int => String_::compare($string1, $string2, self::comparison($options)));
+        return CultureInfo::using($this->culture, static fn(): int => String_::compare($string1, $string2, self::comparison($options)));
     }
 
     /** Whether the text starts with the prefix. */

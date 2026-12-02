@@ -128,9 +128,9 @@ trait EmitsArithmetic
         }
         if ($type === 'int') {
             // The operands as they are before their own wrap, while the whole fits PHP's integer.
-            $bitsOf = static fn (Emitted $v): int => $v->intValue !== null ? strlen(decbin(abs($v->intValue))) : 31;
+            $bitsOf = static fn(Emitted $v): int => $v->intValue !== null ? strlen(decbin(abs($v->intValue))) : 31;
             /** @return array{0: Emitted, 1: int}|null the operand before its wrap, and its bits */
-            $open = static fn (Emitted $v): ?array => $v->lazy !== null && $v->lazy[2] === null && $v->type->isInt() && !$v->type->nullable && $v->type->integralName() === 'int'
+            $open = static fn(Emitted $v): ?array => $v->lazy !== null && $v->lazy[2] === null && $v->type->isInt() && !$v->type->nullable && $v->type->integralName() === 'int'
                 ? [$v->lazy[0], $v->lazy[1]]
                 : null;
             [$lo, $ro] = [$open($l), $open($r)];

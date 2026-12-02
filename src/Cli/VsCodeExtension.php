@@ -23,7 +23,7 @@ final class VsCodeExtension
         if (!is_array($manifest)) {
             throw new \RuntimeException("Cannot read $source/package.json");
         }
-        $text = static fn (string $key): string => htmlspecialchars(is_string($manifest[$key] ?? null) ? $manifest[$key] : '', ENT_XML1);
+        $text = static fn(string $key): string => htmlspecialchars(is_string($manifest[$key] ?? null) ? $manifest[$key] : '', ENT_XML1);
         $engine = is_array($manifest['engines'] ?? null) && is_string($manifest['engines']['vscode'] ?? null) ? $manifest['engines']['vscode'] : '^1.80.0';
 
         $files = [

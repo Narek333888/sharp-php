@@ -65,11 +65,11 @@ trait InfersTypeArguments
         // Math.Abs, Max, Min and Clamp: of the arguments' type (int for ints, double when one is a double).
         if (in_array($member->name, ['Abs', 'Max', 'Min', 'Clamp'], true) && strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Math') === 0
             && $values !== [] && ($type->isUnknown() || $type->kind === 'float')) {
-            $types = array_map(static fn (Emitted $v): Type => $v->type, array_values($values));
-            if (array_filter($types, static fn (Type $t): bool => !$t->isNumeric() || $t->nullable) === []) {
-                $ints = array_filter($types, static fn (Type $t): bool => $t->isInt());
+            $types = array_map(static fn(Emitted $v): Type => $v->type, array_values($values));
+            if (array_filter($types, static fn(Type $t): bool => !$t->isNumeric() || $t->nullable) === []) {
+                $ints = array_filter($types, static fn(Type $t): bool => $t->isInt());
                 if (count($ints) === count($types)) {
-                    return array_reduce($types, fn (?Type $carry, Type $t): Type => $carry === null ? $t->withNullable(false) : $this->unify($carry, $t->withNullable(false))) ?? Type::int();
+                    return array_reduce($types, fn(?Type $carry, Type $t): Type => $carry === null ? $t->withNullable(false) : $this->unify($carry, $t->withNullable(false))) ?? Type::int();
                 }
 
                 return Type::float();

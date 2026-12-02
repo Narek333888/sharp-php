@@ -7,6 +7,4 @@ namespace SharpPhp\Runtime\System\Threading;
 /**
  * System.Threading.SemaphoreFullException
  */
-class SemaphoreFullException extends \SharpPhp\Runtime\System\SystemException
-{
-}
+class SemaphoreFullException extends \SharpPhp\Runtime\System\SystemException {}

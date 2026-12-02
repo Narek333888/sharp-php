@@ -7,6 +7,4 @@ namespace SharpPhp\Syntax;
 /**
  * Base class of statements.
  */
-abstract class Stmt extends Node
-{
-}
+abstract class Stmt extends Node {}

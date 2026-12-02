@@ -40,7 +40,7 @@ trait EmitsRuntimeCalls
         if (!$e instanceof NameExpr && !$e instanceof MemberAccessExpr && !$e instanceof InvocationExpr && !$e instanceof \SharpPhp\Syntax\NewExpr) {
             return false;
         }
-        $type = $this->trial(fn (): Emitted => $this->expr($e))->type;
+        $type = $this->trial(fn(): Emitted => $this->expr($e))->type;
 
         return $type->isClass() && (in_array($type->class, [self::GLOBALIZATION . 'CultureInfo', self::GLOBALIZATION . 'NumberFormatInfo', self::GLOBALIZATION . 'DateTimeFormatInfo'], true)
             || $type->class === Names::RUNTIME_NAMESPACE . '\\System\\IFormatProvider');
@@ -55,10 +55,10 @@ trait EmitsRuntimeCalls
         if ($e->args === [] || preg_match('/Culture|FormatInfo|FormatProvider|NumberStyles/', $this->file->text) !== 1) {
             return null;
         }
-        if (array_filter($e->args, static fn (Argument $a): bool => $a->name !== null) !== []) {
+        if (array_filter($e->args, static fn(Argument $a): bool => $a->name !== null) !== []) {
             return null;
         }
-        $receiver = $this->trial(fn (): Emitted => $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target));
+        $receiver = $this->trial(fn(): Emitted => $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target));
         $type = $receiver->type;
         $class = $receiver->kind === 'type' ? (string) $receiver->symbol?->fqn : (string) $type->class;
         $prefix = Names::RUNTIME_NAMESPACE . '\\System\\';
@@ -83,10 +83,10 @@ trait EmitsRuntimeCalls
             $isNull = $argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $argument->value->kind === 'null';
             if ($provider === null && $argument->modifier === null && (($isNull && $i > 0 && $isNumber) || $this->isFormatProvider($argument->value))) {
                 $provider = $argument->value;
-            } elseif ($i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $this->trial(fn (): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'DateTimeStyles') {
+            } elseif ($i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $this->trial(fn(): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'DateTimeStyles') {
                 continue; // DateTimeStyles: dates are read one way
             } elseif ($parses && $style === null && $i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr
-                && $this->trial(fn (): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'NumberStyles') {
+                && $this->trial(fn(): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'NumberStyles') {
                 $style = $argument;
             } else {
                 $args[] = $argument;
@@ -97,7 +97,7 @@ trait EmitsRuntimeCalls
         }
         $name = $callee->name;
         if ($receiver->kind === 'type' && $short === 'String_' && $name === 'Create' && count($args) === 1 && $provider !== null) {
-            return $this->inCulture($provider, fn (): Emitted => $this->converted($this->expr($args[0]->value), Type::string(), $args[0]), false);
+            return $this->inCulture($provider, fn(): Emitted => $this->converted($this->expr($args[0]->value), Type::string(), $args[0]), false);
         }
         $isInvariant = $provider === null || $provider instanceof \SharpPhp\Syntax\LiteralExpr
             || ($provider instanceof MemberAccessExpr && in_array($provider->name, ['InvariantCulture', 'InvariantInfo'], true));
@@ -110,11 +110,11 @@ trait EmitsRuntimeCalls
             $name .= 'Style';
             $class = $this->classRef($class);
             $member = $receiver->symbol !== null ? $this->symbols->findMember($receiver->symbol, lcfirst($name)) : null;
-            $call = fn (): Emitted => $member === null
+            $call = fn(): Emitted => $member === null
                 ? throw new \LogicException('Number types parse with styles')
                 : $this->callMember("$class::", $member, (new InvocationExpr($callee, $args))->at($e), null, [], null, $callee);
         } else {
-            $call = fn (): Emitted => $this->invocation((new InvocationExpr($callee, $args))->at($e));
+            $call = fn(): Emitted => $this->invocation((new InvocationExpr($callee, $args))->at($e));
         }
         // (CultureInfo.InvariantCulture too: the current culture may be another one. TryParse and TryFormat assign
         // their out arguments, so they are not called in a closure.)
@@ -156,7 +156,7 @@ trait EmitsRuntimeCalls
         }
         if ($class === 'object_' && count($values) === 2 && isset($values[1]) && in_array($member->name, ['ReferenceEquals', 'Equals'], true)) {
             $second = $values[1]->type;
-            $simple = static fn (Type $t): bool => ($t->isNumeric() || $t->isBool() || $t->isChar()) && !$t->nullable;
+            $simple = static fn(Type $t): bool => ($t->isNumeric() || $t->isBool() || $t->isChar()) && !$t->nullable;
             // Boxed separately, or boxes of different types: never the same object, nor equal.
             $different = $member->name === 'ReferenceEquals'
                 ? $simple($first) || $simple($second)
@@ -196,7 +196,7 @@ trait EmitsRuntimeCalls
     private function indexedLinq(Emitted $target, MemberAccessExpr $callee, array $args): ?Emitted
     {
         $value = count($args) === 1 ? $args[0]->value : null;
-        $fromEnd = static fn (?Expr $e): bool => $e instanceof UnaryExpr && $e->operator === '^';
+        $fromEnd = static fn(?Expr $e): bool => $e instanceof UnaryExpr && $e->operator === '^';
         $take = $callee->name === 'Take' && $value instanceof RangeExpr;
         if (!$take && !(in_array($callee->name, ['ElementAt', 'ElementAtOrDefault'], true) && $fromEnd($value))) {
             return null;
@@ -204,7 +204,7 @@ trait EmitsRuntimeCalls
         $element = $this->elementTypeOf($target->type);
         $enumerable = $this->runtime('System\\Linq\\Enumerable');
         $source = $target->type->isString() ? $this->runtime('System\\String_') . '::chars(' . $target->code . ')' : $target->code;
-        $index = fn (?Expr $e): string => $e === null ? '0' : $this->convert($e instanceof UnaryExpr && $fromEnd($e) ? $e->operand : $e, Type::int())->code;
+        $index = fn(?Expr $e): string => $e === null ? '0' : $this->convert($e instanceof UnaryExpr && $fromEnd($e) ? $e->operand : $e, Type::int())->code;
         if ($value instanceof RangeExpr) {
             $bounds = [$index($value->start), $fromEnd($value->start) ? 'true' : 'false', $index($value->end), $value->end === null || $fromEnd($value->end) ? 'true' : 'false'];
 
@@ -323,8 +323,8 @@ trait EmitsRuntimeCalls
         // A collection of the library has the common LINQ methods itself: $list->where(...).
         $own = $runtime && $target->type->isClass() ? $this->symbolForType($target->type)?->members[ucfirst($phpName)] ?? null : null;
         $emit = $own?->isLinq === true && $own->emittedName() === $phpName
-            ? fn (string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$phpName($code)"
-            : static fn (string $c): string => "$classRef::$phpName(" . ($c === $target->code ? $receiver : $c) . ($code !== '' ? ", $code" : '') . ')';
+            ? fn(string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$phpName($code)"
+            : static fn(string $c): string => "$classRef::$phpName(" . ($c === $target->code ? $receiver : $c) . ($code !== '' ? ", $code" : '') . ')';
         if ($member->rawArray && $type->isArray() && !$callee->nullConditional) {
             return $this->arrayResult($member, Emitted::value($emit($target->code), $type));
         }
@@ -338,7 +338,7 @@ trait EmitsRuntimeCalls
         return $this->valueTypeDefault($name, $this->nullSafe(
             $target,
             $callee->nullConditional,
-            fn (string $c): string => $this->arrayResult($member, Emitted::value($emit($c), $type))->code,
+            fn(string $c): string => $this->arrayResult($member, Emitted::value($emit($c), $type))->code,
             $type,
         ), $callee->nullConditional ? null : $elementType);
     }
@@ -365,7 +365,7 @@ trait EmitsRuntimeCalls
         }
         [$typeParam, $name] = $member->defaultOf;
         $type = $subst[$typeParam] ?? null;
-        $given = array_filter($member->params, static fn (ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === $name) !== [];
+        $given = array_filter($member->params, static fn(ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === $name) !== [];
 
         return $given || $type === null || $type->nullable || !$this->isValueType($type) ? '' : ($code !== '' ? ', ' : '') . "$name: " . $this->defaultValue($type)->code;
     }
@@ -384,7 +384,7 @@ trait EmitsRuntimeCalls
             $specs .= ", {$member->typeSpecOf[1]}: " . PhpLiteral::string($type->runtimeSpec());
         }
         $type = $subst[$member->ordinalOf[0] ?? ''] ?? null;
-        $given = array_filter($member->params, static fn (ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === ($member->ordinalOf[1] ?? '') && !$p->optional) !== [];
+        $given = array_filter($member->params, static fn(ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === ($member->ordinalOf[1] ?? '') && !$p->optional) !== [];
         if ($member->ordinalOf !== null && $type?->isChar() === true && !$given) {
             $specs .= ", {$member->ordinalOf[1]}: " . $this->runtime('System\\StringComparer') . '::getOrdinal()';
         }
@@ -399,7 +399,7 @@ trait EmitsRuntimeCalls
      */
     private function typedNumbers(Emitted $value, bool $elements, bool $formatArguments): Emitted
     {
-        $type = static fn (Type $t): ?string => $t->kind !== 'float' ? null : match ($t->floatingName()) {
+        $type = static fn(Type $t): ?string => $t->kind !== 'float' ? null : match ($t->floatingName()) {
             'float' => 'float',
             'decimal' => 'decimal',
             default => 'double',

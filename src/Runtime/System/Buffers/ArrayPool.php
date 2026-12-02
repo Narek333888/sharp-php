@@ -25,9 +25,7 @@ class ArrayPool
     /** @var array<string, list<Array_<mixed>>> "type|length" => arrays given back */
     private array $buckets = [];
 
-    final protected function __construct(private readonly int $maxArrayLength = 1048576, private readonly int $maxArraysPerBucket = 50)
-    {
-    }
+    final protected function __construct(private readonly int $maxArrayLength = 1048576, private readonly int $maxArraysPerBucket = 50) {}
 
     /**
      * The pool the whole program shares.

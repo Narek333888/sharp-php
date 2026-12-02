@@ -17,6 +17,5 @@ final class ForStmt extends Stmt
         /** @var list<Expr> */
         public readonly array $iterators,
         public readonly Stmt $body,
-    ) {
-    }
+    ) {}
 }

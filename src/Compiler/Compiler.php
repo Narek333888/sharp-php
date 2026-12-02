@@ -71,7 +71,7 @@ final class Compiler
 
         $entryPoints = $declarator->entryPoints();
         if (count($entryPoints) > 1) {
-            $names = implode(', ', array_map(static fn (array $e): string => $e['type']->csharpName() . '.Main()', $entryPoints));
+            $names = implode(', ', array_map(static fn(array $e): string => $e['type']->csharpName() . '.Main()', $entryPoints));
             foreach ($entryPoints as $entry) {
                 $diagnostics[] = new Diagnostic('SP0017', "Program has more than one entry point defined: $names", $entry['file'], $entry['node']->line, $entry['node']->column);
             }
@@ -189,6 +189,6 @@ final class Compiler
         }
         sort($paths, SORT_STRING);
 
-        return array_map(static fn (string $p): SourceFile => SourceFile::fromPath($p), $paths);
+        return array_map(static fn(string $p): SourceFile => SourceFile::fromPath($p), $paths);
     }
 }

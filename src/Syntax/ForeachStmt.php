@@ -16,8 +16,7 @@ final class ForeachStmt extends Stmt
         public readonly ?TupleExpr $deconstruction,
         public readonly Expr $collection,
         public readonly Stmt $body,
-    ) {
-    }
+    ) {}
 
     /** await foreach, await using */
     public bool $isAwait = false;

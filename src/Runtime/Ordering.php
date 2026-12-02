@@ -69,15 +69,15 @@ final class Ordering
         if ($comparer === null && $items[0] instanceof System\Decimal && ($numbers = System\Decimal::sortKeys($items)) !== null) {
             asort($numbers, SORT_NUMERIC);
 
-            return array_map(static fn (int $i): mixed => $items[$i], array_keys($numbers));
+            return array_map(static fn(int $i): mixed => $items[$i], array_keys($numbers));
         }
         // Strings in the default order: by ICU's sort keys, which PHP sorts itself, when no two are equal.
-        if ($comparer === null && is_string($items[0]) && array_filter($items, static fn (mixed $x): bool => !is_string($x)) === []) {
+        if ($comparer === null && is_string($items[0]) && array_filter($items, static fn(mixed $x): bool => !is_string($x)) === []) {
             $keys = Op::sortKeys($items);
             if ($keys !== null && count(array_unique($keys)) === count($keys)) {
                 asort($keys, SORT_STRING);
 
-                return array_map(static fn (int $i): mixed => $items[$i], array_keys($keys));
+                return array_map(static fn(int $i): mixed => $items[$i], array_keys($keys));
             }
         }
         $compare = self::by($comparer);
@@ -110,7 +110,7 @@ final class Ordering
     {
         $compare = self::by($comparer);
 
-        return self::sort(array_keys($keys), static fn (int $a, int $b): int => $compare($keys[$a], $keys[$b]));
+        return self::sort(array_keys($keys), static fn(int $a, int $b): int => $compare($keys[$a], $keys[$b]));
     }
 
     /**

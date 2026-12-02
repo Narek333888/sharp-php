@@ -50,7 +50,7 @@ final class NodeFinder
     public static function all(array $roots, callable $predicate): array
     {
         $found = [];
-        $stack = array_values(array_filter($roots, static fn (?Node $n): bool => $n !== null));
+        $stack = array_values(array_filter($roots, static fn(?Node $n): bool => $n !== null));
         while ($stack !== []) {
             $node = array_pop($stack);
             if ($predicate($node)) {

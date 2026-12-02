@@ -15,8 +15,7 @@ class HttpContent implements \SharpPhp\Runtime\System\IDisposable
         protected string $body = '',
         /** The Content-Type, e.g. "application/json; charset=utf-8", or null. */
         public ?string $ContentType = null,
-    ) {
-    }
+    ) {}
 
     /**
      * @return Task<mixed>
@@ -34,7 +33,5 @@ class HttpContent implements \SharpPhp\Runtime\System\IDisposable
     }
 
     /** As .NET's: nothing to release in PHP. */
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 }

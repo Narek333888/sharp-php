@@ -117,7 +117,7 @@ final class Convert
         if (is_string($value)) {
             return mb_strlen($value) === 1 ? $value : throw new FormatException('String must be exactly one character long.');
         }
-        $code = self::integral($value, 'ushort', 'a character', static fn (string $s): int => throw new FormatException());
+        $code = self::integral($value, 'ushort', 'a character', static fn(string $s): int => throw new FormatException());
 
         return mb_chr($code);
     }
@@ -313,7 +313,7 @@ final class Convert
             throw new FormatException('Could not find any recognizable digits.');
         }
         if ($base === 10) {
-            return self::integral($digits, $type, 'the type', static fn (string $s): int => (int) $s);
+            return self::integral($digits, $type, 'the type', static fn(string $s): int => (int) $s);
         }
         $bits = ['byte' => 8, 'short' => 16, 'int' => 32, 'long' => 64][$type] ?? 64;
         $number = (int) base_convert($digits, $base, 10);

@@ -13,6 +13,5 @@ final class ConditionalExpr extends Expr
         public readonly Expr $condition,
         public readonly Expr $then,
         public readonly Expr $else,
-    ) {
-    }
+    ) {}
 }

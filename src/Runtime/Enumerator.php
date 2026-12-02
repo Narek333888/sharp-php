@@ -35,9 +35,7 @@ final class Enumerator implements IEnumerator
     }
 
     /** @param \Iterator<mixed, T>|null $iterator */
-    public function __construct(private ?\Iterator $iterator)
-    {
-    }
+    public function __construct(private ?\Iterator $iterator) {}
 
     /**
      * collection.GetEnumerator()

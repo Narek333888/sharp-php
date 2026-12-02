@@ -177,7 +177,7 @@ trait ParsesPrimaryExpressions
         $text = strtolower(substr($this->file->text, $token->offset, $token->length));
         $suffix = substr($text, strlen(rtrim($text, 'ul')));
         $value = is_int($token->value) ? $token->value : 0;
-        $fits = static fn (string $type): bool => $value >= \SharpPhp\Semantics\Type::INTEGRAL_RANGES[$type][0] && $value <= \SharpPhp\Semantics\Type::INTEGRAL_RANGES[$type][1];
+        $fits = static fn(string $type): bool => $value >= \SharpPhp\Semantics\Type::INTEGRAL_RANGES[$type][0] && $value <= \SharpPhp\Semantics\Type::INTEGRAL_RANGES[$type][1];
 
         return match (true) {
             str_contains($suffix, 'u') && str_contains($suffix, 'l') => 'ulong',

@@ -95,7 +95,7 @@ trait SlotOrder
             return $hashes;
         }
         // Slots are appended in order and reused in place, so the array is in slot order.
-        return array_values(array_filter($this->slots, static fn (?string $h): bool => $h !== null));
+        return array_values(array_filter($this->slots, static fn(?string $h): bool => $h !== null));
     }
 
     /**

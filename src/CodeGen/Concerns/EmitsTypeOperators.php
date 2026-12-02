@@ -37,7 +37,7 @@ trait EmitsTypeOperators
             : "$typeClass::named(" . PhpLiteral::string($this->dotNetName($e->type, $type)) . ')';
         // typeof(List<int>): the generic type with its type arguments.
         if ($type->isClass() && !$type->isTuple() && $type->args !== [] && $e->type->unbound === 0 && $this->symbolForType($type)?->kind !== 'delegate') {
-            $code .= '->makeGenericType(' . implode(', ', array_map(fn (Type $arg): string => "$typeClass::named(" . PhpLiteral::string($this->netTypeName($arg)) . ')', $type->args)) . ')';
+            $code .= '->makeGenericType(' . implode(', ', array_map(fn(Type $arg): string => "$typeClass::named(" . PhpLiteral::string($this->netTypeName($arg)) . ')', $type->args)) . ')';
         }
 
         return Emitted::value($code, self::systemType());
@@ -125,7 +125,7 @@ trait EmitsTypeOperators
             return Emitted::value($this->classRef($symbol->fqn) . '::tryFrom(0)', $type);
         }
         if ($type !== null && $type->isTuple()) {
-            return $this->newTuple('[' . implode(', ', array_map(fn (Type $t): string => $this->defaultValue($t)->code, $type->args)) . ']', $type);
+            return $this->newTuple('[' . implode(', ', array_map(fn(Type $t): string => $this->defaultValue($t)->code, $type->args)) . ']', $type);
         }
         if ($type !== null && $symbol !== null && $symbol->isStruct && $symbol->external) {
             // A runtime struct's default value: Guid.Empty, TimeSpan.Zero, DateTime.MinValue.
@@ -138,8 +138,8 @@ trait EmitsTypeOperators
             }
 
             // default(KeyValuePair<string, int>): of its type arguments.
-            $args = array_filter($symbol->constructorParams ?? [], static fn (ParameterSymbol $p): bool => !$p->optional) !== []
-                ? implode(', ', array_map(fn (Type $arg): string => $this->defaultValue($arg)->code, $type->args))
+            $args = array_filter($symbol->constructorParams ?? [], static fn(ParameterSymbol $p): bool => !$p->optional) !== []
+                ? implode(', ', array_map(fn(Type $arg): string => $this->defaultValue($arg)->code, $type->args))
                 : '';
 
             return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($args)", $type);

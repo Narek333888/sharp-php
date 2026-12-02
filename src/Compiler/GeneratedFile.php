@@ -26,8 +26,7 @@ final class GeneratedFile
         public readonly array $classes,
         public readonly array $names = [],
         public readonly array $otherSources = [],
-    ) {
-    }
+    ) {}
 
     /** Where PSR-4 looks for the class: "App/Shop/Order.php". */
     public function path(): string

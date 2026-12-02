@@ -12,6 +12,5 @@ final class TupleExpr extends Expr
     public function __construct(
         /** @var list<Argument> */
         public readonly array $elements,
-    ) {
-    }
+    ) {}
 }

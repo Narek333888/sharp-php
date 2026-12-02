@@ -24,9 +24,7 @@ final class AsyncEnumerator implements IAsyncEnumerator
     }
 
     /** @param \Generator<mixed, T>|null $generator */
-    public function __construct(private ?\Generator $generator)
-    {
-    }
+    public function __construct(private ?\Generator $generator) {}
 
     public function moveNextAsync(): Task
     {

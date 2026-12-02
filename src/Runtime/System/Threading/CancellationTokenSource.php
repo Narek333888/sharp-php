@@ -103,7 +103,7 @@ class CancellationTokenSource implements IDisposable
     {
         $linked = new self();
         foreach ($tokens as $token) {
-            $token->register(static fn () => $linked->cancel());
+            $token->register(static fn() => $linked->cancel());
         }
 
         return $linked;

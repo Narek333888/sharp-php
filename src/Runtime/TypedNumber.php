@@ -20,8 +20,7 @@ final class TypedNumber
     public function __construct(
         public readonly int|float|null $value,
         public readonly string $type,
-    ) {
-    }
+    ) {}
 
     /**
      * The values of a sequence as the type writes them (string.Join(", ", prices)).

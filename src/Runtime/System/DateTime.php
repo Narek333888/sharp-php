@@ -648,11 +648,11 @@ final class DateTime implements \JsonSerializable
         $names[mb_strtolower($info->AMDesignator)] ??= 'AM';
         $names[mb_strtolower($info->PMDesignator)] ??= 'PM';
         unset($names['']);
-        uksort($names, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
+        uksort($names, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
 
         return (string) preg_replace_callback(
-            '/(?<![\p{L}])(' . implode('|', array_map(static fn (string $n): string => preg_quote($n, '/'), array_keys($names))) . ')(?![\p{L}])/iu',
-            static fn (array $m): string => $names[mb_strtolower($m[0])] ?? $m[0],
+            '/(?<![\p{L}])(' . implode('|', array_map(static fn(string $n): string => preg_quote($n, '/'), array_keys($names))) . ')(?![\p{L}])/iu',
+            static fn(array $m): string => $names[mb_strtolower($m[0])] ?? $m[0],
             $s,
         );
     }
@@ -665,7 +665,7 @@ final class DateTime implements \JsonSerializable
             return null;
         }
         $text = self::inEnglish(trim($s));
-        $plain = static fn (string $pattern): string => str_replace(["\u{a0}", "\u{202f}"], ' ', $pattern);
+        $plain = static fn(string $pattern): string => str_replace(["\u{a0}", "\u{202f}"], ' ', $pattern);
         $patterns = [
             $info->ShortDatePattern . ' ' . $info->LongTimePattern, $info->ShortDatePattern . ' ' . $info->ShortTimePattern, $info->ShortDatePattern,
             $info->FullDateTimePattern, $info->LongDatePattern . ' ' . $info->ShortTimePattern, $info->LongDatePattern,

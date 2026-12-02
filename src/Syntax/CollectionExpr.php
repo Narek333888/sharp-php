@@ -12,6 +12,5 @@ final class CollectionExpr extends Expr
     public function __construct(
         /** @var list<Expr> */
         public readonly array $elements,
-    ) {
-    }
+    ) {}
 }

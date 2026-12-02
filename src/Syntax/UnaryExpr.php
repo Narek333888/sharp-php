@@ -13,6 +13,5 @@ final class UnaryExpr extends Expr
         public readonly string $operator,
         public readonly Expr $operand,
         public readonly bool $postfix,
-    ) {
-    }
+    ) {}
 }

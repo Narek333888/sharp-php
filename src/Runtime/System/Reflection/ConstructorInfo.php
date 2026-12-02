@@ -71,6 +71,6 @@ final class ConstructorInfo extends MethodInfo
 
     public function toString(): string
     {
-        return 'Void .ctor(' . implode(', ', array_map(static fn (ParameterInfo $p): string => $p->ParameterType->FullName, $this->getParameters()->items)) . ')';
+        return 'Void .ctor(' . implode(', ', array_map(static fn(ParameterInfo $p): string => $p->ParameterType->FullName, $this->getParameters()->items)) . ')';
     }
 }

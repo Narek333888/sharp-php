@@ -26,8 +26,7 @@ final class ExtensionMethods
     public function __construct(
         private readonly SymbolTable $symbols,
         private readonly Conversions $conversions,
-    ) {
-    }
+    ) {}
 
     /**
      * The extension methods a receiver of type $receiver can call where $context applies: all of them,
@@ -40,7 +39,7 @@ final class ExtensionMethods
     {
         return array_values(array_filter(
             $this->named($context, $name, $typeArgs),
-            fn (MemberSymbol $method): bool => $this->accepts($method, $receiver, $typeArgs),
+            fn(MemberSymbol $method): bool => $this->accepts($method, $receiver, $typeArgs),
         ));
     }
 
@@ -55,7 +54,7 @@ final class ExtensionMethods
     public function best(Type $receiver, ResolutionContext $context, string $name, ?array $typeArgs = null): array
     {
         // Property getters of extension blocks (get_Name) are found through bestProperty().
-        $candidates = array_values(array_filter($this->applicable($receiver, $context, $name, $typeArgs), static fn (MemberSymbol $m): bool => $m->extensionProperty === null));
+        $candidates = array_values(array_filter($this->applicable($receiver, $context, $name, $typeArgs), static fn(MemberSymbol $m): bool => $m->extensionProperty === null));
 
         return $this->mostSpecific($candidates, $typeArgs);
     }
@@ -106,7 +105,7 @@ final class ExtensionMethods
      */
     public function bestProperty(Type $receiver, ResolutionContext $context, string $name): array
     {
-        $candidates = array_values(array_filter($this->applicable($receiver, $context, 'get_' . $name), static fn (MemberSymbol $m): bool => $m->extensionProperty === $name));
+        $candidates = array_values(array_filter($this->applicable($receiver, $context, 'get_' . $name), static fn(MemberSymbol $m): bool => $m->extensionProperty === $name));
 
         return $this->mostSpecific($candidates, null);
     }

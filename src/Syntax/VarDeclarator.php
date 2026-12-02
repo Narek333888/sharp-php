@@ -12,6 +12,5 @@ final class VarDeclarator extends Node
     public function __construct(
         public readonly string $name,
         public readonly ?Expr $init,
-    ) {
-    }
+    ) {}
 }

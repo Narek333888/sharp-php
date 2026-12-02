@@ -25,8 +25,7 @@ final class NewExpr extends Expr
         /** @var list<Argument> */
         public readonly array $args,
         public readonly ?Initializer $initializer,
-    ) {
-    }
+    ) {}
 
     /** Records where the argument list starts: the "(" token. */
     public function argumentsAt(Token $open): static

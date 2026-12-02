@@ -16,6 +16,5 @@ final class CompilationResult
     public function __construct(
         public readonly array $files,
         public readonly ?string $entryPoint,
-    ) {
-    }
+    ) {}
 }

@@ -16,9 +16,7 @@ final class Signatures
     /** @var array<int, string> names of interface methods that a class could not implement with their plain ones */
     private array $forced = [];
 
-    public function __construct(private readonly SymbolTable $symbols)
-    {
-    }
+    public function __construct(private readonly SymbolTable $symbols) {}
 
     /**
      * The parameter types of a method, comparable as text; a generic method's own type parameters by position.
@@ -31,7 +29,7 @@ final class Signatures
             $subst[$name] = Type::typeParam('!!' . $i);
         }
         $params = array_map(
-            fn (ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out', 'in'], true) ? 'ref ' : '') . $this->identity($p->type->substitute($subst)),
+            fn(ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out', 'in'], true) ? 'ref ' : '') . $this->identity($p->type->substitute($subst)),
             $method->params,
         );
 
@@ -55,7 +53,7 @@ final class Signatures
         };
         $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
         $valueType = $type->isValueType() || ($symbol !== null && ($symbol->isEnum() || $symbol->isStruct));
-        $args = array_map(fn (Type $t): string => $this->identity($t), $type->args);
+        $args = array_map(fn(Type $t): string => $this->identity($t), $type->args);
 
         return $head . ($args !== [] ? '<' . implode(',', $args) . '>' : '') . ($type->nullable && $valueType ? '?' : '');
     }
@@ -227,7 +225,7 @@ final class Signatures
             // The plain name goes to the implementation of a PHP method, else to an override (ToString() and
             // Equals(object) of System.Object), else to the method declared first.
             $count = isset($php[$lower]) ? count($php[$lower]->params) : -1;
-            usort($free, static fn (MemberSymbol $a, MemberSymbol $b): int => [count($b->params) === $count, $b->isOverride] <=> [count($a->params) === $count, $a->isOverride]);
+            usort($free, static fn(MemberSymbol $a, MemberSymbol $b): int => [count($b->params) === $count, $b->isOverride] <=> [count($a->params) === $count, $a->isOverride]);
             foreach ($free as $method) {
                 $name = $this->forced[spl_object_id($method)] ?? $method->emittedName();
                 if (isset($taken[strtolower($name)])) {
@@ -304,7 +302,7 @@ final class Signatures
     /** "IntString" for (int, string), "WithoutArguments" for (). */
     public static function suffix(MemberSymbol $method): string
     {
-        $words = array_map(static fn (ParameterSymbol $p): string => self::word($p->type), $method->params);
+        $words = array_map(static fn(ParameterSymbol $p): string => self::word($p->type), $method->params);
         if (in_array($method->name, ['op_Implicit', 'op_Explicit'], true)) {
             return implode('', $words) . 'To' . self::word($method->type);
         }

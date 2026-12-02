@@ -312,7 +312,7 @@ final class String_
     /** A PCRE group that matches any of the characters of $chars. */
     private static function anyOf(string $chars): string
     {
-        return '(?:' . implode('|', array_map(static fn (string $c): string => preg_quote($c, '/'), mb_str_split($chars))) . ')';
+        return '(?:' . implode('|', array_map(static fn(string $c): string => preg_quote($c, '/'), mb_str_split($chars))) . ')';
     }
 
     /** text.Contains(value): ordinal (case-sensitive), as in .NET; with an IgnoreCase StringComparison, ignoring case. */
@@ -414,14 +414,14 @@ final class String_
         }
         $trim = ($options->value & StringSplitOptions::TrimEntries->value) !== 0;
         $removeEmpty = ($options->value & StringSplitOptions::RemoveEmptyEntries->value) !== 0;
-        $separators = array_values(array_filter((array) ($separator ?? []), static fn (string $p): bool => $p !== ''));
+        $separators = array_values(array_filter((array) ($separator ?? []), static fn(string $p): bool => $p !== ''));
         if ($count === 0 || ($s === '' && $removeEmpty)) {
             return [];
         }
-        $pattern = $separator === null || ((array) $separator === [] )
+        $pattern = $separator === null || ((array) $separator === [])
             ? '/[\s\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]/u' // char.IsWhiteSpace
-            : ($separators === [] ? null : '/' . implode('|', array_map(static fn (string $p): string => preg_quote($p, '/'), $separators)) . '/u');
-        $finish = static fn (string $p): string => $trim ? self::trim($p) : $p;
+            : ($separators === [] ? null : '/' . implode('|', array_map(static fn(string $p): string => preg_quote($p, '/'), $separators)) . '/u');
+        $finish = static fn(string $p): string => $trim ? self::trim($p) : $p;
         if ($pattern === null || $count === 1) {
             $only = $finish($s);
 

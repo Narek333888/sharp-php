@@ -64,9 +64,7 @@ final class Builder implements IDictionary, IReadOnlyDictionary, \JsonSerializab
      * @internal
      * @param HashItems<TKey, TValue> $items
      */
-    public function __construct(private readonly HashItems $items)
-    {
-    }
+    public function __construct(private readonly HashItems $items) {}
 
     /**
      * An immutable dictionary of the entries it has now.

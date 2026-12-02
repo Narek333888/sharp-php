@@ -84,20 +84,18 @@ final class SemaphoreSlim implements IDisposable
             if ($next === null) {
                 $this->CurrentCount++;
             } else {
-                EventLoop::defer(static fn () => $next->succeed(true));
+                EventLoop::defer(static fn() => $next->succeed(true));
             }
         }
 
         return $before;
     }
 
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 
     /** @param Task<mixed> $task */
     private function forget(Task $task): void
     {
-        $this->waiting = array_values(array_filter($this->waiting, static fn (Task $t): bool => $t !== $task));
+        $this->waiting = array_values(array_filter($this->waiting, static fn(Task $t): bool => $t !== $task));
     }
 }

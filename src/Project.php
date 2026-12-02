@@ -36,8 +36,7 @@ final class Project
         public readonly string $root,
         public readonly string $sourceDir,
         public readonly string $buildDir,
-    ) {
-    }
+    ) {}
 
     /** Defaults in a Laravel app: .sphp files next to the PHP classes, the build with Laravel's own caches. */
     public const LARAVEL_SOURCE = 'app';
@@ -76,7 +75,7 @@ final class Project
     public function build(bool $force = false): array
     {
         $sources = Compiler::findSources($this->sourceDir);
-        $fingerprint = $this->fingerprint(array_map(static fn (SourceFile $f): string => $f->path, $sources));
+        $fingerprint = $this->fingerprint(array_map(static fn(SourceFile $f): string => $f->path, $sources));
         $manifestFile = $this->buildDir . '/manifest.php';
 
         if (!$force && is_file($manifestFile)) {

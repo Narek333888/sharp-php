@@ -11,6 +11,5 @@ final class ReturnStmt extends Stmt
 {
     public function __construct(
         public readonly ?Expr $value,
-    ) {
-    }
+    ) {}
 }

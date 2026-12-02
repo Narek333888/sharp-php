@@ -280,7 +280,7 @@ final class SymbolTable
         }
         foreach ([$symbol->baseClass, ...$symbol->interfaces] as $super) {
             $args = $super !== null ? $symbol->supertypeArgs[strtolower($super)] ?? [] : [];
-            $element = $super !== null && !$symbol->external ? $this->elementType(Type::class($super, array_map(static fn (Type $t): Type => $t->substitute($subst), $args))) : null;
+            $element = $super !== null && !$symbol->external ? $this->elementType(Type::class($super, array_map(static fn(Type $t): Type => $t->substitute($subst), $args))) : null;
             if ($element !== null) {
                 return $element;
             }
@@ -390,7 +390,7 @@ final class SymbolTable
             if ($symbol === null || $args === null) {
                 continue;
             }
-            $result = $this->supertypeArgs($symbol, array_map(static fn (Type $t): Type => $t->substitute($map), $args), $target, $depth + 1);
+            $result = $this->supertypeArgs($symbol, array_map(static fn(Type $t): Type => $t->substitute($map), $args), $target, $depth + 1);
             if ($result !== null) {
                 return $result;
             }
@@ -688,7 +688,7 @@ final class SymbolTable
             foreach ($base->typeParams as $i => $name) {
                 $map[$name] = $symbol->supertypeArgs[strtolower($base->fqn)][$i] ?? Type::mixed();
             }
-            $this->inheritedTypes[$symbol->fqn] = $map + array_map(static fn (Type $t): Type => $t->substitute($map), $this->inheritedTypes[$base->fqn] ?? []);
+            $this->inheritedTypes[$symbol->fqn] = $map + array_map(static fn(Type $t): Type => $t->substitute($map), $this->inheritedTypes[$base->fqn] ?? []);
         }
         if (preg_match('/@sharp-element\s+([^\r\n*]+)/', $doc, $m)) {
             $symbol->elementType = $this->docType($m[1], $symbol);
@@ -847,7 +847,7 @@ final class SymbolTable
             foreach ($rm as [, $typeParam, $paramName]) {
                 $reified[$typeParam] = $paramName;
             }
-            $params = array_values(array_filter($params, static fn (ParameterSymbol $p): bool => !in_array($p->name, $reified, true)));
+            $params = array_values(array_filter($params, static fn(ParameterSymbol $p): bool => !in_array($p->name, $reified, true)));
         }
         $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
         // "@sharp-implicit": a conversion operator, BigInteger x = 5;
@@ -890,7 +890,7 @@ final class SymbolTable
             $overload->params = $overloadParams;
             $overload->type = $overloadType ?? $member->type;
             // Only the type parameters it uses: C# infers each of an overload's.
-            $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn (string $t): bool => preg_match('/\b' . $t . '\b/', ParameterSymbol::describeTypes($overloadParams) . ' ' . $overload->type->describe()) === 1));
+            $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn(string $t): bool => preg_match('/\b' . $t . '\b/', ParameterSymbol::describeTypes($overloadParams) . ' ' . $overload->type->describe()) === 1));
             $overloads[] = $overload;
         }
         if ($overloads !== []) {
@@ -912,7 +912,7 @@ final class SymbolTable
         // classes: PHP has no static property hooks.
         foreach ($symbol->members as $member) {
             if ($member->kind === 'method' && $member->isStatic && str_starts_with($member->name, 'get_') && strlen($member->name) > 4
-                && array_filter($member->params, static fn (ParameterSymbol $p): bool => !$p->optional) === []) {
+                && array_filter($member->params, static fn(ParameterSymbol $p): bool => !$p->optional) === []) {
                 $name = substr($member->name, 4);
                 if (!isset($symbol->members[$name])) {
                     $property = new MemberSymbol('property', $name, true, $member->type, $symbol);
@@ -997,8 +997,8 @@ final class SymbolTable
         if (preg_match_all('/@sharp-overload\s+fn\((?<params>(?:[^()\r\n]|\((?&params)\))*)\)(?:\s*:\s*(?<type>[^\r\n*]+))?/', (string) $method->getDocComment(), $m, PREG_SET_ORDER) < 1) {
             return [];
         }
-        $names = array_map(static fn (\ReflectionParameter $p): string => $p->getName(), $method->getParameters());
-        $arrays = array_map(static fn (\ReflectionParameter $p): bool => !$p->isVariadic() && preg_match('/\barray\b/', (string) $p->getType()) === 1, $method->getParameters());
+        $names = array_map(static fn(\ReflectionParameter $p): string => $p->getName(), $method->getParameters());
+        $arrays = array_map(static fn(\ReflectionParameter $p): bool => !$p->isVariadic() && preg_match('/\barray\b/', (string) $p->getType()) === 1, $method->getParameters());
         $overloads = [];
         foreach ($m as $match) {
             $params = [];
@@ -1092,7 +1092,7 @@ final class SymbolTable
         if (!$type instanceof ReflectionUnionType) {
             return false;
         }
-        $names = array_map(static fn (ReflectionType $t): string => $t instanceof ReflectionNamedType ? $t->getName() : '', $type->getTypes());
+        $names = array_map(static fn(ReflectionType $t): string => $t instanceof ReflectionNamedType ? $t->getName() : '', $type->getTypes());
 
         return array_diff($names, ['int', 'float', 'null']) === [];
     }
@@ -1125,7 +1125,7 @@ final class SymbolTable
         if ($type instanceof ReflectionUnionType) {
             $parts = array_values(array_filter(
                 $type->getTypes(),
-                static fn (ReflectionType $t): bool => !($t instanceof ReflectionNamedType && $t->getName() === 'null'),
+                static fn(ReflectionType $t): bool => !($t instanceof ReflectionNamedType && $t->getName() === 'null'),
             ));
             if (count($parts) === 1 && $parts[0] instanceof ReflectionNamedType) {
                 return $this->namedType($parts[0]->getName(), $self)->withNullable();
@@ -1248,13 +1248,13 @@ final class SymbolTable
         }
 
         if (preg_match('/^\\\\?(?:closure|callable)\s*\((.*)\)\s*:\s*(.+)$/is', $s, $m)) {
-            $params = trim($m[1]) === '' ? [] : array_map(fn (string $p): Type => $this->docType($p, $self), self::splitTopLevel($m[1], ','));
+            $params = trim($m[1]) === '' ? [] : array_map(fn(string $p): Type => $this->docType($p, $self), self::splitTopLevel($m[1], ','));
 
             return Type::closure([...$params, $this->docType($m[2], $self)])->withNullable($nullable);
         }
 
         if (preg_match('/^([\\\\\w.]+)\s*<(.*)>$/s', $s, $m)) {
-            $args = array_map(fn (string $a): Type => $this->docType($a, $self), self::splitTopLevel($m[2], ','));
+            $args = array_map(fn(string $a): Type => $this->docType($a, $self), self::splitTopLevel($m[2], ','));
             $base = strtolower(ltrim($m[1], '\\'));
             $last = $args[array_key_last($args)] ?? Type::mixed();
             $type = match ($base) {

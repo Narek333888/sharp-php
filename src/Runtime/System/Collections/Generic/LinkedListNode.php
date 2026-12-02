@@ -64,6 +64,5 @@ final class LinkedListNode
          * @var T
          */
         public mixed $Value,
-    ) {
-    }
+    ) {}
 }

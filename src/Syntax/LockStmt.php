@@ -13,6 +13,5 @@ final class LockStmt extends Stmt
     public function __construct(
         public readonly Expr $target,
         public readonly Stmt $body,
-    ) {
-    }
+    ) {}
 }

@@ -12,6 +12,4 @@ namespace SharpPhp\Runtime\System\Collections\Generic;
  *
  * @extends DictionaryView<T>
  */
-class KeyView extends DictionaryView
-{
-}
+class KeyView extends DictionaryView {}

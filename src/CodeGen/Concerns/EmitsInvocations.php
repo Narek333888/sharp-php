@@ -100,14 +100,14 @@ trait EmitsInvocations
         // Math.Round(price, 2), Math.Abs(d) of a decimal: decimal's own.
         if ($e->args !== [] && in_array($callee->name, ['Abs', 'Round', 'Floor', 'Ceiling', 'Truncate', 'Max', 'Min', 'Sign', 'Clamp'], true)
             && $callee->target instanceof NameExpr && $callee->target->name === 'Math' && $this->scope->lookup('Math') === null
-            && $this->trial(fn (): Emitted => $this->expr($e->args[0]->value))->type->withNullable(false)->isDecimal()) {
+            && $this->trial(fn(): Emitted => $this->expr($e->args[0]->value))->type->withNullable(false)->isDecimal()) {
             $decimal = (new PredefinedTypeExpr('decimal'))->at($callee->target);
             $callee = (new MemberAccessExpr($decimal, $callee->name, false, []))->at($callee);
             $e = (new InvocationExpr($callee, $e->args))->at($e);
         }
         // Enum.TryParse<E>(text, ignoreCase, out e): the PHP method takes the result second.
         if ($callee->name === 'TryParse' && count($e->args) === 3 && $e->args[2]->modifier === 'out' && $e->args[1]->modifier === null
-            && $this->trial(fn (): Emitted => $this->target($callee->target))->symbol?->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Enum_') {
+            && $this->trial(fn(): Emitted => $this->target($callee->target))->symbol?->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Enum_') {
             $e = (new InvocationExpr($callee, [$e->args[0], $e->args[2], $e->args[1]]))->at($e);
         }
 
@@ -274,7 +274,7 @@ trait EmitsInvocations
         } catch (CompileError $error) {
             // Arguments being typed: the editor still shows the signatures.
             $overloads = $this->overloadsOf($member, $in);
-            $likely = array_values(array_filter($overloads, static fn (MemberSymbol $m): bool => count($m->params) >= count($args)))[0] ?? $member;
+            $likely = array_values(array_filter($overloads, static fn(MemberSymbol $m): bool => count($m->params) >= count($args)))[0] ?? $member;
             $this->recordCall($call->line, $call->column, $args, $member->owner->shortName() . '.' . $member->name, $likely->params, $likely->type, $subst, $likely, $overloads);
             throw $error;
         }
@@ -427,7 +427,7 @@ trait EmitsInvocations
 
         // text.Split(',', ';'): C#'s params char[] overload (a char second argument is neither a count nor options).
         if ($t->isString() && $name === 'Split' && count($args) > 1 && $args[1]->name === null && $args[1]->modifier === null && $this->expr($args[1]->value)->type->isChar()) {
-            $separators = (new \SharpPhp\Syntax\ArrayCreationExpr((new TypeRef('char', [], false))->at($callee), [], array_map(static fn (Argument $a): Expr => $a->value, $args)))->at($callee);
+            $separators = (new \SharpPhp\Syntax\ArrayCreationExpr((new TypeRef('char', [], false))->at($callee), [], array_map(static fn(Argument $a): Expr => $a->value, $args)))->at($callee);
             $args = [(new Argument(null, null, $separators))->at($callee)];
             $call = (new InvocationExpr($callee, $args))->at($call);
         }
@@ -481,7 +481,7 @@ trait EmitsInvocations
             return Emitted::value("$typeClass::named(" . PhpLiteral::string($this->netTypeName($t)) . ')', Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
         }
 
-        return $this->nullSafe($target, $nullConditional, static fn (string $c): string => "$typeClass::fromValue($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
+        return $this->nullSafe($target, $nullConditional, static fn(string $c): string => "$typeClass::fromValue($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
     }
 
     /**
@@ -501,7 +501,7 @@ trait EmitsInvocations
             return $indexed;
         }
         if ($name === 'GetEnumerator' && $args === [] && ($t->isString() || $t->kind === 'array' || $t->kind === 'iterable')) {
-            return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]));
+            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]));
         }
         if ($t->isString()) {
             $linq = $this->stringAsSequence($target, $callee, $call);
@@ -520,7 +520,7 @@ trait EmitsInvocations
             return $this->nullSafe(
                 $target,
                 $nc,
-                fn (string $c): string => $this->callMember(($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . '->', $arrayMethod, $call, Type::class(Type::ARRAY_CLASS, [$t->element()]), [], null, $callee)->code,
+                fn(string $c): string => $this->callMember(($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . '->', $arrayMethod, $call, Type::class(Type::ARRAY_CLASS, [$t->element()]), [], null, $callee)->code,
                 $arrayMethod->type->substitute(['T' => $t->element()]),
             );
         }
@@ -635,11 +635,11 @@ trait EmitsInvocations
         // handler.DynamicInvoke(1, "a"): the arguments as an object[], checked at run time; handler.Clone().
         if ($name === 'DynamicInvoke') {
             $delegate = $this->runtime('System\\Delegate');
-            $values = array_map(fn (Argument $a): Emitted => $this->expr($a->value), $args);
+            $values = array_map(fn(Argument $a): Emitted => $this->expr($a->value), $args);
             // params object[]: one object[] argument is the array itself, as in C#.
             $list = count($values) === 1 && $values[0]->type->kind === 'array'
                 ? $values[0]->code
-                : '[' . implode(', ', array_map(static fn (Emitted $v): string => $v->code, $values)) . ']';
+                : '[' . implode(', ', array_map(static fn(Emitted $v): string => $v->code, $values)) . ']';
 
             return Emitted::value("$delegate::dynamicInvoke({$target->code}, $list)", Type::mixed());
         }
@@ -663,7 +663,7 @@ trait EmitsInvocations
         [$code] = $this->arguments($args, []);
         $dyn = $this->runtime('Dyn');
 
-        return $this->nullSafe($target, $callee->nullConditional, static fn (string $c): string => "$dyn::call($c, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
+        return $this->nullSafe($target, $callee->nullConditional, static fn(string $c): string => "$dyn::call($c, '$name'" . ($code !== '' ? ", $code" : '') . ')', Type::mixed());
     }
 
     /**
@@ -719,7 +719,7 @@ trait EmitsInvocations
         // A collection of the program or the library: its enumerator, and LINQ.
         $element = $this->symbols->elementType($t);
         if ($name === 'GetEnumerator' && $args === [] && $element !== null) {
-            return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$element]));
+            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$element]));
         }
         $linq = $element !== null && (!$symbol->external || self::isRuntimeLibrary($symbol)) ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
         if ($linq !== null && $this->findMethod($linq, $name) !== null) {
@@ -752,13 +752,13 @@ trait EmitsInvocations
             return Emitted::value("$recv{$arrow}name", Type::string());
         }
         if ($name === 'ToString') {
-            return $this->nullSafe($target, $nc, fn (string $c): string => $this->runtime('Op') . "::enumText($c, " . $this->convert($args[0]->value, Type::string())->code . ')', Type::string());
+            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Op') . "::enumText($c, " . $this->convert($args[0]->value, Type::string())->code . ')', Type::string());
         }
         if (in_array($name, ['CompareTo', 'Equals', 'GetHashCode'], true)) {
             if ($name === 'CompareTo' && count($args) === 1) {
                 $other = $this->convert($args[0]->value, $t->withNullable(false));
 
-                return $this->nullSafe($target, $nc, fn (string $c): string => "({$c}->value <=> " . $this->wrap($other, Prec::ATOM) . '->value)', Type::int());
+                return $this->nullSafe($target, $nc, fn(string $c): string => "({$c}->value <=> " . $this->wrap($other, Prec::ATOM) . '->value)', Type::int());
             }
             $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
             if ($method !== null && !$nc) {
@@ -807,7 +807,7 @@ trait EmitsInvocations
      */
     private function explicitTypeArgs(MemberAccessExpr $callee): ?array
     {
-        return $callee->typeArgs === [] ? null : array_map(fn (TypeRef $t): Type => $this->resolveType($t), $callee->typeArgs);
+        return $callee->typeArgs === [] ? null : array_map(fn(TypeRef $t): Type => $this->resolveType($t), $callee->typeArgs);
     }
 
     /**
@@ -854,11 +854,11 @@ trait EmitsInvocations
         if ($this->model === null) {
             return;
         }
-        $known = static fn (array $params): array => array_map(
-            static fn (mixed $p): ParameterSymbol => !$p instanceof ParameterSymbol ? throw new \LogicException('A parameter is expected') : new ParameterSymbol($p->name, $p->type->substitute($subst), $p->modifier, $p->optional, $p->numeric, $p->callerInfo, $p->typedNumbers),
+        $known = static fn(array $params): array => array_map(
+            static fn(mixed $p): ParameterSymbol => !$p instanceof ParameterSymbol ? throw new \LogicException('A parameter is expected') : new ParameterSymbol($p->name, $p->type->substitute($subst), $p->modifier, $p->optional, $p->numeric, $p->callerInfo, $p->typedNumbers),
             array_values($params),
         );
-        $arguments = array_map(static fn (Argument $a): array => ['line' => $a->line, 'column' => $a->column, 'name' => $a->name], $args);
+        $arguments = array_map(static fn(Argument $a): array => ['line' => $a->line, 'column' => $a->column, 'name' => $a->name], $args);
         $active = $member !== null ? array_search($member, $overloads, true) : false;
         $this->model->call(
             $this->file,
@@ -869,7 +869,7 @@ trait EmitsInvocations
             $returns?->substitute($subst),
             $arguments,
             $member?->doc,
-            array_map(static fn (MemberSymbol $m): array => ['params' => $known($m->params), 'returns' => $returns === null ? null : $m->type->substitute($subst), 'doc' => $m->doc], count($overloads) > 1 ? $overloads : []),
+            array_map(static fn(MemberSymbol $m): array => ['params' => $known($m->params), 'returns' => $returns === null ? null : $m->type->substitute($subst), 'doc' => $m->doc], count($overloads) > 1 ? $overloads : []),
             $active === false ? 0 : (int) $active,
         );
     }

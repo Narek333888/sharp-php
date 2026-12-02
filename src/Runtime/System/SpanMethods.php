@@ -132,7 +132,7 @@ trait SpanMethods
     {
         $except = count($values) === 1 && $this->isSequence($values[0]) ? $this->itemsOf($values[0]) : $values;
         foreach ($this->items() as $i => $item) {
-            if (array_filter($except, static fn (mixed $v): bool => Op::equals($item, $v)) === []) {
+            if (array_filter($except, static fn(mixed $v): bool => Op::equals($item, $v)) === []) {
                 return $i;
             }
         }
@@ -161,7 +161,7 @@ trait SpanMethods
         $items = $this->items();
         for ($i = count($items) - 1; $i >= 0; $i--) {
             $item = $items[$i];
-            if (array_filter($except, static fn (mixed $v): bool => Op::equals($item, $v)) === []) {
+            if (array_filter($except, static fn(mixed $v): bool => Op::equals($item, $v)) === []) {
                 return $i;
             }
         }
@@ -250,7 +250,7 @@ trait SpanMethods
     {
         $any = count($values) === 1 && $this->isSequence($values[0]) ? $this->itemsOf($values[0]) : $values;
 
-        return count(array_filter($this->items(), static fn (mixed $item): bool => array_filter($any, static fn (mixed $v): bool => Op::equals($item, $v)) !== []));
+        return count(array_filter($this->items(), static fn(mixed $item): bool => array_filter($any, static fn(mixed $v): bool => Op::equals($item, $v)) !== []));
     }
 
     /**
@@ -359,7 +359,7 @@ trait SpanMethods
             ? array_map(Op::str(...), $this->itemsOf($separators))
             : mb_str_split(Op::str($separators));
 
-        return $this->splitAt($destination, array_values(array_filter($list, static fn (string $s): bool => $s !== '')), $options, true);
+        return $this->splitAt($destination, array_values(array_filter($list, static fn(string $s): bool => $s !== '')), $options, true);
     }
 
     /**

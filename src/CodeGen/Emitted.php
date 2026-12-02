@@ -49,8 +49,7 @@ final class Emitted
         public readonly ?string $setter = null,
         /** For a C# array that the code makes from a PHP array: that PHP array, for what only reads it. */
         public readonly ?string $items = null,
-    ) {
-    }
+    ) {}
 
     /**
      * Integer arithmetic before C#'s wrap, for a larger expression to wrap once: the code without the wrap, the bits

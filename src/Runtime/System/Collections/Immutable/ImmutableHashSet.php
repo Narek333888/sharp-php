@@ -61,9 +61,7 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      * @internal
      * @param HashItems<T, null> $items
      */
-    public function __construct(private readonly HashItems $items)
-    {
-    }
+    public function __construct(private readonly HashItems $items) {}
 
     /**
      * The set without items.

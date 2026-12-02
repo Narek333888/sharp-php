@@ -7,6 +7,4 @@ namespace SharpPhp\Runtime\System;
 /**
  * System.MissingMemberException: a member that does not exist.
  */
-class MissingMemberException extends SystemException
-{
-}
+class MissingMemberException extends SystemException {}

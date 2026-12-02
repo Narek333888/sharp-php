@@ -37,7 +37,7 @@ trait EmitsMemberMetadata
                 $members[] = PhpLiteral::string($member->name) . ' => [' . PhpLiteral::string($member->kind) . ', ' . PhpLiteral::string($spec) . ']';
             }
         }
-        $spec = static fn (\SharpPhp\Semantics\Type $type): string => PhpLiteral::string($type->isClass() && !$type->isTuple() ? (string) $type->class . ($type->nullable ? '?' : '') : $type->describe());
+        $spec = static fn(\SharpPhp\Semantics\Type $type): string => PhpLiteral::string($type->isClass() && !$type->isTuple() ? (string) $type->class . ($type->nullable ? '?' : '') : $type->describe());
         $methods = [];
         foreach ($symbol->members as $member) {
             foreach ($member->kind === 'method' ? [$member, ...$member->overloads] : [] as $method) {
@@ -47,7 +47,7 @@ trait EmitsMemberMetadata
                 if ($method->visibility !== 'public' || $method->isInternal || $method->isLocalFunction || $method->operator !== null || $method->name === '__construct' || str_starts_with($method->name, 'op_')) {
                     continue;
                 }
-                $params = array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): string => '[' . PhpLiteral::string($p->name) . ', ' . $spec($p->type) . ', ' . PhpLiteral::string((string) $p->modifier) . ']', $method->params);
+                $params = array_map(static fn(\SharpPhp\Semantics\ParameterSymbol $p): string => '[' . PhpLiteral::string($p->name) . ', ' . $spec($p->type) . ', ' . PhpLiteral::string((string) $p->modifier) . ']', $method->params);
                 $methods[] = PhpLiteral::string($method->emittedName()) . ' => [' . PhpLiteral::string($method->csharpName ?? $method->name) . ', ' . $spec($method->type) . ', [' . implode(', ', $params) . ']]';
             }
         }
@@ -78,7 +78,7 @@ trait EmitsMemberMetadata
                 if ($member->isStatic || $member->isEvent || !in_array($member->kind, ['property', 'field'], true)) {
                     continue;
                 }
-                $is = static fn (string $name): bool => array_filter($member->attributes, static fn ($a): bool => $a->is($name)) !== [];
+                $is = static fn(string $name): bool => array_filter($member->attributes, static fn($a): bool => $a->is($name)) !== [];
                 $included = $is('JsonInclude');
                 // Left out as .NET does: public fields and internal members (public in PHP), unless [JsonInclude].
                 if ($is('JsonIgnore') || ($member->kind === 'field' && $member->visibility === 'public' && !$included) || ($member->isInternal && !$included)) {
@@ -151,7 +151,7 @@ trait EmitsMemberMetadata
     private function isFlagsMember(Expr $e): bool
     {
         try {
-            return $this->symbolForType($this->trial(fn (): Emitted => $this->expr($e))->type)?->isFlags === true;
+            return $this->symbolForType($this->trial(fn(): Emitted => $this->expr($e))->type)?->isFlags === true;
         } catch (\SharpPhp\Compiler\CompileError) {
             return false;
         }

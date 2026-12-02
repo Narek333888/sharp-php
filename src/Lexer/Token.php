@@ -20,8 +20,7 @@ final class Token
         public readonly int $column,
         public readonly int $offset,
         public readonly int $length,
-    ) {
-    }
+    ) {}
 
     /**
      * The text of an identifier, keyword or punctuation token. (Literal tokens keep their decoded

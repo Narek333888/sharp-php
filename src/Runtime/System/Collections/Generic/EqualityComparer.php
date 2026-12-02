@@ -47,9 +47,7 @@ abstract class EqualityComparer implements IEqualityComparer
              * @param \Closure(mixed, mixed): bool $equals
              * @param \Closure(mixed): int|null $getHashCode
              */
-            public function __construct(private readonly \Closure $equals, private readonly ?\Closure $getHashCode)
-            {
-            }
+            public function __construct(private readonly \Closure $equals, private readonly ?\Closure $getHashCode) {}
 
             public function equals(mixed $x, mixed $y): bool
             {

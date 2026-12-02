@@ -27,7 +27,7 @@ trait ChecksMemberAccess
         if ($violation !== null) {
             throw $this->violation($violation, $at);
         }
-        $inObsolete = array_filter($this->fn?->root()->member->attributes ?? [], static fn ($a): bool => $a->is('Obsolete')) !== [];
+        $inObsolete = array_filter($this->fn?->root()->member->attributes ?? [], static fn($a): bool => $a->is('Obsolete')) !== [];
         if ($member->obsolete !== null && !$inObsolete) {
             $shown = $member->owner->csharpName() . '.' . ($member->kind === 'method' ? $member->name . '(' . ParameterSymbol::describeTypes($member->params) . ')' : $member->name);
             throw $this->error('SP0619', "'$shown' is obsolete" . ($member->obsolete !== '' ? ": '{$member->obsolete}'" : ''), $at);

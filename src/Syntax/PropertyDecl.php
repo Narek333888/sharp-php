@@ -18,8 +18,7 @@ final class PropertyDecl extends Node
         public readonly array $accessors,
         public readonly ?Expr $exprBody,
         public readonly ?Expr $init,
-    ) {
-    }
+    ) {}
 
     /** void IShape.Draw(): the interface whose member it implements explicitly. */
     public ?TypeRef $explicitInterface = null;

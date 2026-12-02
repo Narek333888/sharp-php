@@ -83,7 +83,7 @@ trait ParsesLocalFunctions
         try {
             $this->inStaticMember = $static;
             $this->enclosingTypeParams = $typeParams;
-            [$body, $exprBody] = $this->inAsyncContext(in_array('async', $modifiers, true), fn (): array => $this->parseMethodBody());
+            [$body, $exprBody] = $this->inAsyncContext(in_array('async', $modifiers, true), fn(): array => $this->parseMethodBody());
         } finally {
             $this->inStaticMember = $outerStatic;
             $this->enclosingTypeParams = $outerTypeParams;
@@ -124,7 +124,7 @@ trait ParsesLocalFunctions
         }
         $closures = self::closures($functions, $enclosing, $names);
 
-        return array_values(array_filter($functions, static fn (MethodDecl $f): bool => !isset($closures[spl_object_id($f)])));
+        return array_values(array_filter($functions, static fn(MethodDecl $f): bool => !isset($closures[spl_object_id($f)])));
     }
 
     /**
@@ -167,18 +167,18 @@ trait ParsesLocalFunctions
      */
     private static function closures(array $functions, array $enclosing, array $outerNames): array
     {
-        $bodyOf = static fn (MethodDecl $f): array => [$f->body, $f->exprBody, ...$f->params];
+        $bodyOf = static fn(MethodDecl $f): array => [$f->body, $f->exprBody, ...$f->params];
         $statements = [];
         $inside = [];
         foreach ($functions as $f) {
             $inside[spl_object_id($f)] = [];
-            foreach (NodeFinder::all($bodyOf($f), static fn (Node $n): bool => $n instanceof LocalFunctionStmt) as $stmt) {
+            foreach (NodeFinder::all($bodyOf($f), static fn(Node $n): bool => $n instanceof LocalFunctionStmt) as $stmt) {
                 \assert($stmt instanceof LocalFunctionStmt);
                 $inside[spl_object_id($f)][] = $stmt->function();
                 $statements[spl_object_id($stmt->function())] = $stmt;
             }
         }
-        foreach (NodeFinder::all($enclosing, static fn (Node $n): bool => $n instanceof LocalFunctionStmt) as $stmt) {
+        foreach (NodeFinder::all($enclosing, static fn(Node $n): bool => $n instanceof LocalFunctionStmt) as $stmt) {
             \assert($stmt instanceof LocalFunctionStmt);
             $statements[spl_object_id($stmt->function())] = $stmt;
         }
@@ -204,7 +204,7 @@ trait ParsesLocalFunctions
         $used = [];
         foreach ($functions as $f) {
             $id = spl_object_id($f);
-            $used[$id] = array_map(static fn (Node $n): string => $n instanceof NameExpr ? $n->name : '', NodeFinder::all($bodyOf($f), static fn (Node $n): bool => $n instanceof NameExpr));
+            $used[$id] = array_map(static fn(Node $n): string => $n instanceof NameExpr ? $n->name : '', NodeFinder::all($bodyOf($f), static fn(Node $n): bool => $n instanceof NameExpr));
             $captured[$id] = array_values(array_diff(array_intersect($visible[$id], $used[$id]), $own[$id]));
             $f->enclosingLocals = array_values(array_unique($visible[$id]));
         }
@@ -248,7 +248,7 @@ trait ParsesLocalFunctions
     private static function declaredNames(array $roots): array
     {
         $names = [];
-        foreach (NodeFinder::all($roots, static fn (Node $n): bool => true) as $node) {
+        foreach (NodeFinder::all($roots, static fn(Node $n): bool => true) as $node) {
             $name = match (true) {
                 $node instanceof VarDeclarator, $node instanceof Parameter, $node instanceof DeclarationExpr => $node->name,
                 $node instanceof ForeachStmt, $node instanceof CatchClause => $node->variable,

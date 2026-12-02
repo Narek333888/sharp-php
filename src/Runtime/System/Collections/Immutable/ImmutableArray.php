@@ -73,9 +73,7 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      * @internal
      * @param list<T>|null $items
      */
-    public function __construct(private readonly ?array $items = null)
-    {
-    }
+    public function __construct(private readonly ?array $items = null) {}
 
     /** @return list<T> */
     private function all(): array
@@ -270,7 +268,7 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      */
     public function removeAll(\Closure $match): self
     {
-        return new self(array_values(array_filter($this->all(), static fn (mixed $item): bool => !$match($item))));
+        return new self(array_values(array_filter($this->all(), static fn(mixed $item): bool => !$match($item))));
     }
 
     /**

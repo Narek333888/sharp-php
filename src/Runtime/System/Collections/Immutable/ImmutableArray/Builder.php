@@ -127,6 +127,6 @@ final class Builder extends List_
      */
     private function position(mixed $item, ?IEqualityComparer $comparer): int
     {
-        return $comparer === null ? $this->indexOf($item) : $this->findIndex(static fn (mixed $x): bool => $comparer->equals($x, $item));
+        return $comparer === null ? $this->indexOf($item) : $this->findIndex(static fn(mixed $x): bool => $comparer->equals($x, $item));
     }
 }

@@ -192,7 +192,7 @@ final class SignatureHelp
     private static function signatureHelp(array $call, int $active): array
     {
         $overloads = $call['overloads'] !== [] ? $call['overloads'] : [['params' => $call['params'], 'returns' => $call['returns'], 'doc' => $call['doc']]];
-        $signatures = array_map(static fn (array $o): array => self::signature($call['name'], $o, $active), $overloads);
+        $signatures = array_map(static fn(array $o): array => self::signature($call['name'], $o, $active), $overloads);
         $chosen = $call['overloads'] !== [] ? $call['active'] : 0;
         // More arguments than the chosen overload takes: the first that takes them.
         if ($active >= count($overloads[$chosen]['params']) && $active > 0) {

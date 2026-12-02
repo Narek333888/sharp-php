@@ -445,8 +445,8 @@ trait ParsesDeclarations
         $fields = [];
         $assignments = [];
         foreach ($params as $param) {
-            $used = array_filter($bodies, static fn (?Node $body): bool => $body !== null && NodeFinder::contains($body, static fn (Node $n): bool => $n instanceof NameExpr && $n->name === $param->name, true)
-                && !($body instanceof MethodDecl && in_array($param->name, array_map(static fn (Parameter $p): string => $p->name, $body->params), true)));
+            $used = array_filter($bodies, static fn(?Node $body): bool => $body !== null && NodeFinder::contains($body, static fn(Node $n): bool => $n instanceof NameExpr && $n->name === $param->name, true)
+                && !($body instanceof MethodDecl && in_array($param->name, array_map(static fn(Parameter $p): string => $p->name, $body->params), true)));
             if ($used === [] || in_array($param->name, $declared, true)) {
                 continue;
             }

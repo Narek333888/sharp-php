@@ -12,6 +12,5 @@ final class WhileStmt extends Stmt
     public function __construct(
         public readonly Expr $condition,
         public readonly Stmt $body,
-    ) {
-    }
+    ) {}
 }

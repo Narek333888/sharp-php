@@ -56,7 +56,7 @@ final class Version implements \JsonSerializable
     /** "1.2.3", or its first $fieldCount parts. */
     public function toString(?int $fieldCount = null): string
     {
-        $parts = array_filter([$this->Major, $this->Minor, $this->Build, $this->Revision], static fn (int $part): bool => $part >= 0);
+        $parts = array_filter([$this->Major, $this->Minor, $this->Build, $this->Revision], static fn(int $part): bool => $part >= 0);
 
         return implode('.', array_slice($parts, 0, $fieldCount));
     }

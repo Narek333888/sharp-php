@@ -11,6 +11,4 @@ namespace SharpPhp\Runtime;
  *
  * @internal
  */
-interface FlagsEnum
-{
-}
+interface FlagsEnum {}

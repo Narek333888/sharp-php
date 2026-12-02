@@ -102,7 +102,7 @@ trait EvaluatesConstants
         if ($this->evaluateConstant($expr) !== self::notConstant()) {
             return true;
         }
-        if (($expr instanceof MemberAccessExpr || $expr instanceof NameExpr) && $this->isFlagsMember($expr) && $this->trial(fn (): Emitted => $this->expr($expr))->code[0] !== '$') {
+        if (($expr instanceof MemberAccessExpr || $expr instanceof NameExpr) && $this->isFlagsMember($expr) && $this->trial(fn(): Emitted => $this->expr($expr))->code[0] !== '$') {
             return true;
         }
 
@@ -115,7 +115,7 @@ trait EvaluatesConstants
             $expr instanceof \SharpPhp\Syntax\CastExpr => $this->isCSharpConstant($expr->expr),
             $expr instanceof \SharpPhp\Syntax\InterpolatedStringExpr => array_reduce(
                 $expr->parts,
-                fn (bool $constant, string|\SharpPhp\Syntax\InterpolationHole $part): bool => $constant && (is_string($part) || ($part->format === null && $part->alignment === null && $this->isCSharpConstant($part->expr))),
+                fn(bool $constant, string|\SharpPhp\Syntax\InterpolationHole $part): bool => $constant && (is_string($part) || ($part->format === null && $part->alignment === null && $this->isCSharpConstant($part->expr))),
                 true,
             ),
             $expr instanceof NameExpr && $this->scope->lookup($expr->name) !== null => $this->scope->kindOf($expr->name) === 'const',
@@ -291,7 +291,7 @@ trait EvaluatesConstants
         }
         $this->decimalNames[spl_object_id($expr)] = true;
         try {
-            $member = $this->trial(fn (): Emitted => $this->expr($expr))->member;
+            $member = $this->trial(fn(): Emitted => $this->expr($expr))->member;
         } catch (\SharpPhp\Compiler\CompileError) {
             return null;
         } finally {

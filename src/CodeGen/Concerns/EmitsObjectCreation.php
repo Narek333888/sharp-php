@@ -77,7 +77,7 @@ trait EmitsObjectCreation
             throw $this->violation($inaccessible, $e);
         }
         $ctorParams = $this->symbols->constructorParams($symbol);
-        $parameterless = array_filter($symbol->constructors, static fn (MemberSymbol $c): bool => $c->params === []) !== [];
+        $parameterless = array_filter($symbol->constructors, static fn(MemberSymbol $c): bool => $c->params === []) !== [];
         $overload = $symbol->isStruct && $e->args === [] && !$parameterless ? null : $this->constructorOverload($symbol, $e->args, $e, $type);
         if ($overload !== null) {
             $ctorParams = $overload[0]->params;
@@ -106,14 +106,14 @@ trait EmitsObjectCreation
 
         // new List<int> { 1, 2, 3 }  =>  new List_([1, 2, 3], of: 'int')
         if ($items !== [] && $args === '' && $of !== null && self::isMadeOfElements($symbol)
-            && array_reduce($items, static fn (bool $c, InitializerItem $i): bool => $c && $i->kind === 'element', true)) {
-            $elements = array_map(fn (InitializerItem $i): string => $this->convert($i->values[0], $elementType)->code, $items);
+            && array_reduce($items, static fn(bool $c, InitializerItem $i): bool => $c && $i->kind === 'element', true)) {
+            $elements = array_map(fn(InitializerItem $i): string => $this->convert($i->values[0], $elementType)->code, $items);
 
             return Emitted::value("new $class([" . implode(', ', $elements) . "], of: $of)", $type);
         }
 
         // (A callback: array_filter() alone would drop the argument list "0", new Num(0).)
-        $argList = implode(', ', array_filter([$args, $of !== null ? "of: $of" : ''], static fn (string $part): bool => $part !== ''));
+        $argList = implode(', ', array_filter([$args, $of !== null ? "of: $of" : ''], static fn(string $part): bool => $part !== ''));
         $code = "new $class($argList)";
         if ($items === [] || $e->initializer === null) {
             return Emitted::value($code, $type);
@@ -127,12 +127,12 @@ trait EmitsObjectCreation
     {
         $string = $this->runtime('System\\String_');
         [$code, $values] = $this->arguments($e->args, [], runtime: true);
-        $shapes = array_map(static fn (Emitted $v): string => $v->type->isChar() || $v->type->isString() ? 'char' : ($v->type->kind === 'array' ? 'array' : ($v->type->isInt() ? 'int' : '?')), $values);
+        $shapes = array_map(static fn(Emitted $v): string => $v->type->isChar() || $v->type->isString() ? 'char' : ($v->type->kind === 'array' ? 'array' : ($v->type->isInt() ? 'int' : '?')), $values);
         if (!in_array(implode(',', $shapes), ['char,int', 'array', 'array,int,int'], true)) {
             throw $this->error('SP1729', "'string' does not contain a constructor that takes these arguments (use new string(char c, int count) or new string(char[] value))", $e);
         }
 
-        $code = implode(', ', array_map(fn (Emitted $v): string => $this->itemsOf($v), $values));
+        $code = implode(', ', array_map(fn(Emitted $v): string => $this->itemsOf($v), $values));
 
         return Emitted::value("$string::__new($code)", Type::string());
     }
@@ -218,7 +218,7 @@ trait EmitsObjectCreation
                 return;
             }
         }
-        $set = array_map(static fn (InitializerItem $item): ?string => $item->kind === 'member' && $item->nested === null ? $item->name : null, $e->initializer->items ?? []);
+        $set = array_map(static fn(InitializerItem $item): ?string => $item->kind === 'member' && $item->nested === null ? $item->name : null, $e->initializer->items ?? []);
         foreach ($this->symbols->requiredMembers($symbol) as $member) {
             if (!in_array($member->name, $set, true)) {
                 throw $this->error('SP9035', "Required member '{$member->owner->csharpName()}.{$member->name}' must be set in the object initializer or attribute constructor.", $e);
@@ -247,7 +247,7 @@ trait EmitsObjectCreation
         if ($items === []) {
             return Emitted::value($code, $type);
         }
-        $kinds = array_unique(array_map(static fn (InitializerItem $i): string => $i->kind, $items));
+        $kinds = array_unique(array_map(static fn(InitializerItem $i): string => $i->kind, $items));
         if (count($kinds) > 1) {
             throw $this->error('SP0747', 'Invalid initializer member declarator: object and collection initializers cannot be mixed', $initializer);
         }
@@ -308,7 +308,7 @@ trait EmitsObjectCreation
             $entries[] = match ($kind) {
                 'element' => $this->convert($item->values[0], $elementType)->code,
                 'pair' => '[' . implode(', ', array_map(
-                    fn (Expr $v, int $i): string => $this->copied($this->expr($v, $i === 0 ? $keyType : $valueType))->code,
+                    fn(Expr $v, int $i): string => $this->copied($this->expr($v, $i === 0 ? $keyType : $valueType))->code,
                     $item->values,
                     array_keys($item->values),
                 )) . ']',
@@ -337,7 +337,7 @@ trait EmitsObjectCreation
         if (!$symbol->takesTypeArguments || $type->args === []) {
             return null;
         }
-        $specs = array_map(static fn (Type $t): string => PhpLiteral::string($t->runtimeSpec()), $type->args);
+        $specs = array_map(static fn(Type $t): string => PhpLiteral::string($t->runtimeSpec()), $type->args);
 
         return count($specs) === 1 ? $specs[0] : '[' . implode(', ', $specs) . ']';
     }

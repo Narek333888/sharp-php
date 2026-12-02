@@ -18,9 +18,7 @@ final class Guid implements \JsonSerializable
     public static Guid $Empty;
 
     /** @param string $hex 32 lowercase hex digits */
-    private function __construct(private readonly string $hex)
-    {
-    }
+    private function __construct(private readonly string $hex) {}
 
     /** A random (version 4) Guid. */
     public static function newGuid(): self
@@ -117,4 +115,4 @@ final class Guid implements \JsonSerializable
     }
 }
 
-Guid::$Empty = (static fn (): Guid => Guid::parse('00000000000000000000000000000000'))();
+Guid::$Empty = (static fn(): Guid => Guid::parse('00000000000000000000000000000000'))();

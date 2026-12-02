@@ -27,7 +27,7 @@ final class HashItems
     /** @param IEqualityComparer<TKey>|null $comparer */
     public function __construct(public readonly ?IEqualityComparer $comparer = null)
     {
-        $this->buckets = new SortedItems(static fn (mixed $a, mixed $b): int => $a <=> $b);
+        $this->buckets = new SortedItems(static fn(mixed $a, mixed $b): int => $a <=> $b);
     }
 
     public function __clone()

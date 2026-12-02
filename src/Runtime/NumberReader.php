@@ -36,7 +36,7 @@ final class NumberReader
             $type === 'decimal' => NumberStyles::Number,
             default => NumberStyles::Float | NumberStyles::AllowThousands,
         };
-        $has = static fn (int $flag): bool => ($allowed & $flag) === $flag;
+        $has = static fn(int $flag): bool => ($allowed & $flag) === $flag;
         if (($has(NumberStyles::AllowLeadingWhite))) {
             $text = ltrim($text, " \t\n\r\v\f");
         }

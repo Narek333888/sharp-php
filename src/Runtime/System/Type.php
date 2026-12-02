@@ -50,9 +50,7 @@ final class Type
      */
     private ?string $class = null;
 
-    private function __construct(public readonly string $FullName)
-    {
-    }
+    private function __construct(public readonly string $FullName) {}
 
     /**
      * typeof(Person): the C# type of a PHP class.
@@ -362,7 +360,7 @@ final class Type
      */
     public function getInterfaces(): Array_
     {
-        $interfaces = $this->class !== null ? array_values(array_filter(class_implements($this->class) ?: [], static fn (string $i): bool => !str_starts_with($i, 'Stringable') && !in_array($i, ['JsonSerializable', 'ArrayAccess', 'IteratorAggregate', 'Traversable', 'Countable', \SharpPhp\Runtime\ValueType::class, \SharpPhp\Runtime\FlagsEnum::class, 'UnitEnum', 'BackedEnum'], true))) : [];
+        $interfaces = $this->class !== null ? array_values(array_filter(class_implements($this->class) ?: [], static fn(string $i): bool => !str_starts_with($i, 'Stringable') && !in_array($i, ['JsonSerializable', 'ArrayAccess', 'IteratorAggregate', 'Traversable', 'Countable', \SharpPhp\Runtime\ValueType::class, \SharpPhp\Runtime\FlagsEnum::class, 'UnitEnum', 'BackedEnum'], true))) : [];
         $types = array_map(self::ofClass(...), $interfaces);
         // The collections of the runtime library name their .NET interfaces in a docblock (@sharp-collection IList, ...):
         // IList<T>, ICollection<T>, IEnumerable<T> and the non-generic IList, ICollection, IEnumerable.
@@ -394,7 +392,7 @@ final class Type
      */
     public function getProperties(mixed $bindingAttr = null): Array_
     {
-        return new Array_(array_values(array_filter($this->members(), static fn (Reflection\MemberInfo $m): bool => $m instanceof Reflection\PropertyInfo)), Reflection\PropertyInfo::class);
+        return new Array_(array_values(array_filter($this->members(), static fn(Reflection\MemberInfo $m): bool => $m instanceof Reflection\PropertyInfo)), Reflection\PropertyInfo::class);
     }
 
     /** The public property of that name, or null. */
@@ -413,7 +411,7 @@ final class Type
      */
     public function getFields(mixed $bindingAttr = null): Array_
     {
-        return new Array_(array_values(array_filter($this->members(), static fn (Reflection\MemberInfo $m): bool => $m instanceof Reflection\FieldInfo)), Reflection\FieldInfo::class);
+        return new Array_(array_values(array_filter($this->members(), static fn(Reflection\MemberInfo $m): bool => $m instanceof Reflection\FieldInfo)), Reflection\FieldInfo::class);
     }
 
     /** The public field of that name, or null. */
@@ -483,7 +481,7 @@ final class Type
         $wanted = $types instanceof Array_ ? $types->items : (($more[0] ?? null) instanceof Array_ ? $more[0]->items : []);
         foreach ($this->getConstructors()->items as $constructor) {
             $parameters = $constructor->getParameters()->items;
-            $required = count(array_filter($parameters, static fn (Reflection\ParameterInfo $p): bool => !$p->IsOptional));
+            $required = count(array_filter($parameters, static fn(Reflection\ParameterInfo $p): bool => !$p->IsOptional));
             if (count($wanted) >= $required && count($wanted) <= count($parameters)) {
                 return $constructor;
             }
@@ -511,7 +509,7 @@ final class Type
      */
     public function getMember(string $name, mixed $typeOrBinding = null, mixed $bindingAttr = null): Array_
     {
-        return new Array_(array_values(array_filter($this->getMembers()->items, static fn (Reflection\MemberInfo $m): bool => $m->Name === $name)), Reflection\MemberInfo::class);
+        return new Array_(array_values(array_filter($this->getMembers()->items, static fn(Reflection\MemberInfo $m): bool => $m->Name === $name)), Reflection\MemberInfo::class);
     }
 
     /** The interface of that name (its short or full name) it implements, or null. */
@@ -601,7 +599,7 @@ final class Type
         }
         $arguments[] = $current;
 
-        return new Array_(array_map(static fn (string $a): self => self::named(trim($a, '[] ')), $arguments), self::class);
+        return new Array_(array_map(static fn(string $a): self => self::named(trim($a, '[] ')), $arguments), self::class);
     }
 
     /**
@@ -632,7 +630,7 @@ final class Type
     public function makeGenericType(Type ...$typeArguments): self
     {
         $definition = $this->IsGenericType ? $this->getGenericTypeDefinition()->FullName : $this->FullName;
-        $type = self::named($definition . '[' . implode(',', array_map(static fn (self $t): string => $t->FullName, $typeArguments)) . ']');
+        $type = self::named($definition . '[' . implode(',', array_map(static fn(self $t): string => $t->FullName, $typeArguments)) . ']');
         $type->class ??= $this->class;
 
         return $type;
@@ -873,7 +871,7 @@ final class Type
      */
     public function findInterfaces(\Closure $filter, mixed $filterCriteria): Array_
     {
-        return new Array_(array_values(array_filter($this->getInterfaces()->items, static fn (self $t): bool => (bool) $filter($t, $filterCriteria))), self::class);
+        return new Array_(array_values(array_filter($this->getInterfaces()->items, static fn(self $t): bool => (bool) $filter($t, $filterCriteria))), self::class);
     }
 
     /**
@@ -931,7 +929,7 @@ final class Type
     {
         $args ??= throw new ArgumentNullException('args');
 
-        return new Array_(array_map(static fn (mixed $v): self => $v === null ? throw new ArgumentNullException(null, 'The array contains a null element.') : self::fromValue($v), array_values($args->items)), self::class);
+        return new Array_(array_map(static fn(mixed $v): self => $v === null ? throw new ArgumentNullException(null, 'The array contains a null element.') : self::fromValue($v), array_values($args->items)), self::class);
     }
 
     /** The TypeCode of a type: Int32 of typeof(int), Object of a class, Empty of null; an enum's of its underlying type. */

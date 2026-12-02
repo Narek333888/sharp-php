@@ -12,6 +12,5 @@ final class WithExpr extends Expr
     public function __construct(
         public readonly Expr $target,
         public readonly Initializer $initializer,
-    ) {
-    }
+    ) {}
 }

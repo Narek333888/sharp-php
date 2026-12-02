@@ -201,7 +201,7 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
     {
         $any = $this->itemsOf($values);
         foreach ($this->items() as $i => $item) {
-            if (array_filter($any, static fn (mixed $v): bool => \SharpPhp\Runtime\Op::equals($item, $v)) !== []) {
+            if (array_filter($any, static fn(mixed $v): bool => \SharpPhp\Runtime\Op::equals($item, $v)) !== []) {
                 $this->array->items[$this->start + $i] = $newValue;
             }
         }
@@ -217,7 +217,7 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
     {
         $except = $this->itemsOf($values);
         foreach ($this->items() as $i => $item) {
-            if (array_filter($except, static fn (mixed $v): bool => \SharpPhp\Runtime\Op::equals($item, $v)) === []) {
+            if (array_filter($except, static fn(mixed $v): bool => \SharpPhp\Runtime\Op::equals($item, $v)) === []) {
                 $this->array->items[$this->start + $i] = $newValue;
             }
         }

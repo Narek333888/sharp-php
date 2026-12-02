@@ -11,7 +11,6 @@ use SharpPhp\Lexer\Token;
 use SharpPhp\Lexer\TokenType;
 use SharpPhp\Parser\Parser;
 use SharpPhp\Semantics\MemberSymbol;
-use SharpPhp\Syntax\EnumMember;
 use SharpPhp\Syntax\EventDecl;
 use SharpPhp\Syntax\FieldDecl;
 use SharpPhp\Syntax\MethodDecl;
@@ -61,9 +60,7 @@ final class Navigation
     /** @var array<string, list<Token>> */
     private array $tokens = [];
 
-    public function __construct(private readonly SemanticModel $model)
-    {
-    }
+    public function __construct(private readonly SemanticModel $model) {}
 
     // ---- outline -----------------------------------------------------------------------------------------------
 
@@ -84,7 +81,7 @@ final class Navigation
             $symbols[] = $this->symbol($file, $function, $function->name, self::FUNCTION, $this->parameters($function->params), []);
         }
         foreach ($unit->namespaces as $namespace) {
-            $types = array_map(fn (TypeDecl $t): array => $this->typeSymbol($file, $t), $namespace->types);
+            $types = array_map(fn(TypeDecl $t): array => $this->typeSymbol($file, $t), $namespace->types);
             if ($namespace->name === '' || $namespace->line === 0) {
                 array_push($symbols, ...$types);
                 continue;
@@ -145,7 +142,7 @@ final class Navigation
             $member instanceof PropertyDecl => [$this->symbol($file, $member, $member->name, self::PROPERTY, self::typeText($member->type), [])],
             $member instanceof EventDecl => [$this->symbol($file, $member, $member->name, self::EVENT, self::typeText($member->type), [])],
             $member instanceof FieldDecl => array_map(
-                fn (VarDeclarator $declarator): array => $this->symbol($file, $declarator, $declarator->name, $member->isConst ? self::CONSTANT : (in_array('event', $member->modifiers, true) ? self::EVENT : self::FIELD), self::typeText($member->type), [], $member),
+                fn(VarDeclarator $declarator): array => $this->symbol($file, $declarator, $declarator->name, $member->isConst ? self::CONSTANT : (in_array('event', $member->modifiers, true) ? self::EVENT : self::FIELD), self::typeText($member->type), [], $member),
                 $member->declarators,
             ),
             default => [],
@@ -155,7 +152,7 @@ final class Navigation
     /** @param list<Parameter> $params */
     private function parameters(array $params): string
     {
-        return '(' . implode(', ', array_map(static fn (Parameter $p): string => $p->type !== null ? self::typeText($p->type) : $p->name, $params)) . ')';
+        return '(' . implode(', ', array_map(static fn(Parameter $p): string => $p->type !== null ? self::typeText($p->type) : $p->name, $params)) . ')';
     }
 
     /**
@@ -294,7 +291,7 @@ final class Navigation
             $unique[implode('|', $place)] = $place;
         }
         $places = array_values($unique);
-        usort($places, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+        usort($places, static fn(array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
 
         return ['name' => $name, 'renamable' => $renamable, 'places' => $places];
     }

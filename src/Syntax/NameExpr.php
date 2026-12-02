@@ -13,6 +13,5 @@ final class NameExpr extends Expr
         public readonly string $name,
         /** @var list<TypeRef> */
         public readonly array $typeArgs,
-    ) {
-    }
+    ) {}
 }

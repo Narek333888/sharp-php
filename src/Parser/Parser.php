@@ -74,8 +74,7 @@ final class Parser
     public function __construct(
         private readonly SourceFile $file,
         private readonly array $tokens,
-    ) {
-    }
+    ) {}
 
     public static function parseFile(SourceFile $file): CompilationUnit
     {
@@ -138,7 +137,7 @@ final class Parser
 
             // C# allows await in top-level statements: Main becomes async.
             $this->inStaticMember = true;
-            $statement = $this->inAsyncContext(true, fn (): Stmt => $this->parseStatement());
+            $statement = $this->inAsyncContext(true, fn(): Stmt => $this->parseStatement());
             $topLevel[] = $statement;
             $topLevelFunctions = [...$topLevelFunctions, ...$this->localFunctions];
             $this->localFunctions = [];

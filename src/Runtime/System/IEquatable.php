@@ -9,6 +9,4 @@ namespace SharpPhp\Runtime\System;
  *
  * @template T
  */
-interface IEquatable
-{
-}
+interface IEquatable {}

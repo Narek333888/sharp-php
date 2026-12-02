@@ -36,9 +36,7 @@ final class SortedListView implements \ArrayAccess, \IteratorAggregate, \Countab
     }
 
     /** @param SortedList<mixed, mixed> $list */
-    public function __construct(private readonly SortedList $list, private readonly bool $keys)
-    {
-    }
+    public function __construct(private readonly SortedList $list, private readonly bool $keys) {}
 
     /** @param T $item */
     public function contains(mixed $item): bool

@@ -85,7 +85,7 @@ final class FlowState
      */
     public function merge(array $states): void
     {
-        $reachable = array_values(array_filter($states, static fn (?array $s): bool => $s !== null));
+        $reachable = array_values(array_filter($states, static fn(?array $s): bool => $s !== null));
         $this->unassigned = $reachable === [] ? null : array_merge(...$reachable);
     }
 

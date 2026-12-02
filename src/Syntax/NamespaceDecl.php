@@ -15,6 +15,5 @@ final class NamespaceDecl extends Node
         public readonly array $usings,
         /** @var list<TypeDecl> */
         public readonly array $types,
-    ) {
-    }
+    ) {}
 }

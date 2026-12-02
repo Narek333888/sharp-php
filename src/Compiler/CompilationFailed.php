@@ -18,7 +18,7 @@ final class CompilationFailed extends RuntimeException
     {
         $count = count($diagnostics);
         parent::__construct("Build failed with $count error(s):" . PHP_EOL . implode(PHP_EOL, array_map(
-            static fn (Diagnostic $d): string => $d->format(),
+            static fn(Diagnostic $d): string => $d->format(),
             $diagnostics,
         )));
     }

@@ -69,8 +69,8 @@ trait EmitsExtensionCalls
                 $subst[$param] = $typeArgs[$i];
             }
         }
-        $params = array_map(static fn (ParameterSymbol $p): string => $p->type->substitute($subst)->describe(), $method->params);
-        $generic = $typeArgs !== null ? '<' . implode(', ', array_map(static fn (Type $t): string => $t->describe(), $typeArgs)) . '>' : '';
+        $params = array_map(static fn(ParameterSymbol $p): string => $p->type->substitute($subst)->describe(), $method->params);
+        $generic = $typeArgs !== null ? '<' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), $typeArgs)) . '>' : '';
         $overload = $method->owner->csharpName() . '.' . $method->name . $generic . '(' . implode(', ', $params) . ')';
         $receiver = ExtensionMethods::thisType($method, $typeArgs)->describe();
 
@@ -99,7 +99,7 @@ trait EmitsExtensionCalls
         $type = $getter->type->substitute($subst);
         $class = $this->classRef($getter->owner->fqn);
         $this->model?->reference($this->file, $e, $e->name, 'property', $type, $getter);
-        $value = $this->nullSafe($target, $e->nullConditional, static fn (string $c): string => "$class::{$getter->emittedName()}($c)", $type);
+        $value = $this->nullSafe($target, $e->nullConditional, static fn(string $c): string => "$class::{$getter->emittedName()}($c)", $type);
 
         return new Emitted($value->code, $value->type, $value->prec, member: $getter);
     }

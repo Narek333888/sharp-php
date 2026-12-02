@@ -33,9 +33,7 @@ final class Encoding
     }
 
     /** @internal use the static encodings */
-    public function __construct(private readonly string $php, public readonly string $WebName, public readonly string $EncodingName)
-    {
-    }
+    public function __construct(private readonly string $php, public readonly string $WebName, public readonly string $EncodingName) {}
 
     /**
      * @return list<int>
@@ -59,7 +57,7 @@ final class Encoding
      */
     public static function bytesOf(string $bytes): array
     {
-        return array_values(array_map(static fn (mixed $b): int => is_int($b) ? $b : 0, unpack('C*', $bytes) ?: []));
+        return array_values(array_map(static fn(mixed $b): int => is_int($b) ? $b : 0, unpack('C*', $bytes) ?: []));
     }
 
     /** @param array<int> $bytes */

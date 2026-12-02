@@ -8,7 +8,6 @@ use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
-use SharpPhp\Semantics\Signatures;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\Argument;
 use SharpPhp\Syntax\DeclarationExpr;
@@ -50,7 +49,7 @@ trait EmitsTuples
                 $names[$i] = null;
             }
         }
-        $explicit = array_filter(array_map(static fn (Argument $a): ?string => $a->name, $e->elements));
+        $explicit = array_filter(array_map(static fn(Argument $a): ?string => $a->name, $e->elements));
         if (count($explicit) !== count(array_unique($explicit))) {
             throw $this->error('SP8127', 'Tuple element names must be unique.', $e);
         }
@@ -223,9 +222,9 @@ trait EmitsTuples
             $source = $this->tupleItems($value);
             $types = $type->args;
         } elseif ($type->isClass() && $type->class === Names::RUNTIME_NAMESPACE . '\\System\\Tuple') {
-            $items = array_map(fn (int $i): string => $this->wrap($value, Prec::ATOM) . '->Item' . ($i + 1), range(0, $count - 1));
+            $items = array_map(fn(int $i): string => $this->wrap($value, Prec::ATOM) . '->Item' . ($i + 1), range(0, $count - 1));
             $source = '[' . implode(', ', $items) . ']';
-            $types = array_map(static fn (int $i): Type => $type->args[$i] ?? Type::mixed(), range(0, $count - 1));
+            $types = array_map(static fn(int $i): Type => $type->args[$i] ?? Type::mixed(), range(0, $count - 1));
         } elseif ($this->isPair($type) && $count === 2) {
             $source = $value->code; // it answers [0] and [1]
             $types = [$type->args[0] ?? Type::mixed(), $type->args[1] ?? Type::mixed()];
@@ -234,8 +233,8 @@ trait EmitsTuples
             if ($setup !== null) {
                 $codes[] = $setup;
             }
-            $source = '[' . implode(', ', array_map(static fn (Emitted $m): string => $m->code, $members)) . ']';
-            $types = array_map(static fn (Emitted $m): Type => $m->type, $members);
+            $source = '[' . implode(', ', array_map(static fn(Emitted $m): string => $m->code, $members)) . ']';
+            $types = array_map(static fn(Emitted $m): Type => $m->type, $members);
         }
         $left = [];
         $after = [];
@@ -262,7 +261,7 @@ trait EmitsTuples
             }
             $this->finishSlot($slot, $part, $targets->elements[$i], $kind);
         }
-        if (array_filter($left, static fn (string $l): bool => $l !== '') === []) {
+        if (array_filter($left, static fn(string $l): bool => $l !== '') === []) {
             return [...$codes, $source];
         }
 
@@ -383,7 +382,7 @@ trait EmitsTuples
     {
         foreach ($methods as $method) {
             $params = array_slice($method->params, $skip);
-            if (count($params) === $count && array_filter($params, static fn ($p): bool => $p->modifier !== 'out') === [] && $method->type->kind === 'void') {
+            if (count($params) === $count && array_filter($params, static fn($p): bool => $p->modifier !== 'out') === [] && $method->type->kind === 'void') {
                 return $method;
             }
         }

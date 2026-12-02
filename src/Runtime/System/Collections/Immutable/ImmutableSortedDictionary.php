@@ -83,9 +83,7 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
      * @param SortedItems<TKey, TValue> $items
      * @param IComparer<TKey>|null $comparer
      */
-    public function __construct(private readonly SortedItems $items, private readonly ?IComparer $comparer)
-    {
-    }
+    public function __construct(private readonly SortedItems $items, private readonly ?IComparer $comparer) {}
 
     /**
      * The dictionary without entries.

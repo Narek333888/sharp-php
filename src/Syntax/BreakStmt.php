@@ -7,6 +7,4 @@ namespace SharpPhp\Syntax;
 /**
  * break;
  */
-final class BreakStmt extends Stmt
-{
-}
+final class BreakStmt extends Stmt {}

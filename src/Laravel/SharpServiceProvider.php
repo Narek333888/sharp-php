@@ -35,7 +35,7 @@ final class SharpServiceProvider extends ServiceProvider
 
     public function register(): void
     {
-        $this->app->singleton(Project::class, fn (): Project => self::project($this->basePath()));
+        $this->app->singleton(Project::class, fn(): Project => self::project($this->basePath()));
         $production = $this->app->bound('env') && $this->app->make('env') === 'production';
         try {
             $this->app->make(Project::class)->autoload(checkSources: !$production);
@@ -56,7 +56,7 @@ final class SharpServiceProvider extends ServiceProvider
         }
         // After every provider has booted, so that listeners the app registers itself are known.
         if (method_exists($this->app, 'booted')) { // @phpstan-ignore function.alreadyNarrowedType (a bare Container in tests)
-            $this->app->booted(fn () => $this->registerListeners());
+            $this->app->booted(fn() => $this->registerListeners());
         } else {
             $this->registerListeners();
         }
@@ -97,7 +97,7 @@ final class SharpServiceProvider extends ServiceProvider
                     }
                     $listener = [$reflection->getName(), $method->getName()];
                     $registered = (array) ($events->getRawListeners()[$eventType->getName()] ?? []);
-                    $known = array_filter($registered, static fn (mixed $l): bool => $l === $listener
+                    $known = array_filter($registered, static fn(mixed $l): bool => $l === $listener
                         || $l === $listener[0] . '@' . $listener[1]
                         || ($l === $listener[0] && $listener[1] === 'handle'));
                     if ($known === []) {

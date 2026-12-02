@@ -43,7 +43,7 @@ final class Conversions
                 continue;
             }
             foreach ($explicit ? ['op_Implicit', 'op_Explicit'] : ['op_Implicit'] as $name) {
-                $methods = $symbol->external ? array_filter($symbol->members, static fn (MemberSymbol $m): bool => $m->kind === 'method' && explode('#', $m->name)[0] === $name) : $this->signatures->methods($symbol, $name);
+                $methods = $symbol->external ? array_filter($symbol->members, static fn(MemberSymbol $m): bool => $m->kind === 'method' && explode('#', $m->name)[0] === $name) : $this->signatures->methods($symbol, $name);
                 foreach ($methods as $method) {
                     if (count($method->params) !== 1) {
                         continue;
@@ -54,7 +54,7 @@ final class Conversions
                     $accepts = $this->isStandardImplicit($from, $param) || ($explicit && $this->isExplicit($from, $param, userDefined: false)) || self::isDecimalStep($from, $param, $explicit);
                     $gives = $this->isStandardImplicit($result, $to) || ($explicit && $this->isExplicit($result, $to, userDefined: false)) || self::isDecimalStep($result, $to, $explicit);
                     if ($accepts && $gives) {
-                        $exact = fn (Type $a, Type $b): int => $this->signatures->identity($a->withNullable(false)) === $this->signatures->identity($b) ? 1 : 0;
+                        $exact = fn(Type $a, Type $b): int => $this->signatures->identity($a->withNullable(false)) === $this->signatures->identity($b) ? 1 : 0;
                         // The one that needs no conversion of its own first, then the exact types.
                         $standard = ($this->isStandardImplicit($from, $param) ? 8 : 0) + ($this->isStandardImplicit($result, $to) ? 4 : 0);
                         $candidates[] = [$standard + 2 * $exact($param, $from) + $exact($result, $to), $method];
@@ -62,7 +62,7 @@ final class Conversions
                 }
             }
         }
-        usort($candidates, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
+        usort($candidates, static fn(array $a, array $b): int => $b[0] <=> $a[0]);
 
         return $candidates[0][1] ?? null;
     }
@@ -340,7 +340,7 @@ final class Conversions
         if ($userDefined && $this->userConversion($from, $to, explicit: true) !== null) {
             return true;
         }
-        $numeric = static fn (Type $t): bool => in_array($t->kind, ['int', 'float', 'char'], true);
+        $numeric = static fn(Type $t): bool => in_array($t->kind, ['int', 'float', 'char'], true);
         if ($numeric($from) && $numeric($to)) {
             return true;
         }
@@ -349,7 +349,7 @@ final class Conversions
         }
         if ($from->isTuple() && $to->isTuple()) {
             return count($from->args) === count($to->args)
-                && array_filter($from->args, fn (Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]) && !$this->isExplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
+                && array_filter($from->args, fn(Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]) && !$this->isExplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
         }
         // (List<int>)query, (IList<int>)sequence, (IList<int>)set: checked when the program runs.
         if (($from->kind === 'iterable' && ($to->kind === 'iterable' || $to->kind === 'array' || $to->isClass()))
@@ -362,7 +362,7 @@ final class Conversions
             return false;
         }
         // A class that others may derive from, and an interface it does not implement: one of those may.
-        $open = static fn (TypeSymbol $s): bool => !$s->isSealed && !$s->isStruct && !$s->isEnum() && !$s->isStatic;
+        $open = static fn(TypeSymbol $s): bool => !$s->isSealed && !$s->isStruct && !$s->isEnum() && !$s->isStatic;
         if (($toSymbol->isInterface() && $open($fromSymbol)) || ($fromSymbol->isInterface() && $open($toSymbol))) {
             return true;
         }
@@ -426,7 +426,7 @@ final class Conversions
         }
         // KeyValuePair<string, int> where a KeyValuePair<K, V> of unknown K and V is expected.
         if ($from->kind === 'class' && $to->kind === 'class' && $from->class === $to->class && $to->args !== [] && count($from->args) === count($to->args)
-            && array_filter($to->args, fn (Type $arg, int $i): bool => !$this->argumentConverts($from->args[$i], $arg, null), ARRAY_FILTER_USE_BOTH) === []) {
+            && array_filter($to->args, fn(Type $arg, int $i): bool => !$this->argumentConverts($from->args[$i], $arg, null), ARRAY_FILTER_USE_BOTH) === []) {
             return true;
         }
         if ($variance === null || !$this->isReferenceType($from) || !$this->isReferenceType($to)) {
@@ -538,7 +538,7 @@ final class Conversions
     {
         if ($from->isTuple() && $to->isTuple()) {
             return count($from->args) === count($to->args)
-                && array_filter($from->args, fn (Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
+                && array_filter($from->args, fn(Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
         }
         $fromSymbol = $this->symbols->symbolForType($from);
         if ($to->isClass()) {

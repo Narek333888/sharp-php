@@ -25,8 +25,7 @@ final class ValueTuple implements ValueType, \ArrayAccess, \IteratorAggregate, \
          * @var list<mixed>
          */
         public array $items = [],
-    ) {
-    }
+    ) {}
 
     /**
      * A tuple of the arguments: ValueTuple.Create(1, "a").

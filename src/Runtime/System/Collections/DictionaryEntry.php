@@ -18,8 +18,7 @@ final class DictionaryEntry
         public mixed $Key = null,
         /** The value. */
         public mixed $Value = null,
-    ) {
-    }
+    ) {}
 
     /** "[key, value]", as in .NET. */
     public function toString(): string

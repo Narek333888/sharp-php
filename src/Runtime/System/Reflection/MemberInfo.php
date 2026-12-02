@@ -12,9 +12,7 @@ use SharpPhp\Runtime\System\Type;
  */
 abstract class MemberInfo
 {
-    public function __construct(public readonly string $Name, public readonly Type $DeclaringType)
-    {
-    }
+    public function __construct(public readonly string $Name, public readonly Type $DeclaringType) {}
 
     /** @return list<\ReflectionAttribute<object>> */
     abstract protected function phpAttributes(): array;

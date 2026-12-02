@@ -11,9 +11,7 @@ namespace SharpPhp\Semantics;
  */
 final class AccessRules
 {
-    public function __construct(private readonly SymbolTable $symbols)
-    {
-    }
+    public function __construct(private readonly SymbolTable $symbols) {}
 
     /** Whether code inside $from (null: outside any class) may use something with $visibility declared in $owner. */
     public function canAccess(?TypeSymbol $from, TypeSymbol $owner, string $visibility): bool

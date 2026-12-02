@@ -102,13 +102,13 @@ trait EmitsLambdas
                 }
                 if ($e->isAsync) {
                     // The task runs the body: function (x) use (...) { return Task::async(function () use (x, ...) { body }); }
-                    $use = $this->useClause($context, array_map(static fn ($p): string => $p->name, $e->params));
+                    $use = $this->useClause($context, array_map(static fn($p): string => $p->name, $e->params));
                     $body = '    return ' . $task . '::async(' . ($static ? 'static ' : '') . 'function ()' . $use . " {\n" . $body . "\n    });";
                 }
                 $code = 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n" . $body . "\n}";
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : ($this->bestCommonType($function->returned) ?? Type::mixed());
             } else {
-                $value = $this->inFunction($function, fn (): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
+                $value = $this->inFunction($function, fn(): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : $value->type;
                 $byReference = in_array(true, $context->captures, true);
                 $valueCode = $e->isAsync ? $task . '::async(' . ($static ? 'static ' : '') . 'fn () => ' . $value->code . ')' : $value->code;
@@ -130,7 +130,7 @@ trait EmitsLambdas
     /** @param list<string> $alsoByValue more variables to capture (an async lambda's parameters) */
     private function useClause(LambdaContext $context, array $alsoByValue = []): string
     {
-        $vars = array_map(static fn (string $name): string => '$' . $name, $alsoByValue);
+        $vars = array_map(static fn(string $name): string => '$' . $name, $alsoByValue);
         foreach ($context->captures as $name => $byRef) {
             $vars[] = ($byRef ? '&$' : '$') . $name;
         }
@@ -151,12 +151,12 @@ trait EmitsLambdas
         $member = $this->overloadForDelegate($result->member ?? throw new \LogicException('A method group has a member'), str_starts_with($result->code, '$this') || $result->code === 'self::' ? $this->class : null);
         // (The runtime's char.IsDigit() takes a one-character string.)
         $chars = strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Char') === 0;
-        $types = array_map(static fn (ParameterSymbol $p): Type => $chars && $p->type->isString() ? Type::char() : $p->type, $member->params);
+        $types = array_map(static fn(ParameterSymbol $p): Type => $chars && $p->type->isString() ? Type::char() : $p->type, $member->params);
         // names.Select(int.Parse): Parse has optional parameters, which the delegate does not pass.
         $wanted = $this->delegateHint->args ?? [];
         $passed = $wanted !== [] ? count($wanted) - 1 : count($types);
         if ($passed < count($types) && self::isRuntimeLibrary($member->owner)) {
-            $args = implode(', ', array_map(static fn (int $i): string => '$a' . $i, $passed > 0 ? range(1, $passed) : []));
+            $args = implode(', ', array_map(static fn(int $i): string => '$a' . $i, $passed > 0 ? range(1, $passed) : []));
 
             return Emitted::value("fn ($args) => {$result->code}{$member->emittedName()}($args)", Type::closure([...array_slice($types, 0, $passed), $member->type]), Prec::LOWEST);
         }
@@ -168,13 +168,13 @@ trait EmitsLambdas
                 $spec = isset($subst[$param]) ? $this->typeArgument($subst[$param]) : null;
                 $specs .= $spec !== null ? ", $variable: $spec" : '';
             }
-            $params = implode(', ', array_map(static fn (ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out'], true) ? '&$' : '$') . $p->name, $member->params));
+            $params = implode(', ', array_map(static fn(ParameterSymbol $p): string => (in_array($p->modifier, ['ref', 'out'], true) ? '&$' : '$') . $p->name, $member->params));
             $static = str_starts_with($result->code, '$this') ? '' : 'static ';
             $static = str_starts_with($member->emittedName(), '$') ? '' : $static;
 
             return Emitted::value(
                 "{$static}fn ($params) => " . $result->code . $member->emittedName() . '(' . ltrim("$params$specs", ', ') . ')',
-                Type::closure([...array_map(static fn (ParameterSymbol $p): Type => $p->type->substitute($subst), $member->params), $member->type->substitute($subst)]),
+                Type::closure([...array_map(static fn(ParameterSymbol $p): Type => $p->type->substitute($subst), $member->params), $member->type->substitute($subst)]),
             );
         }
 

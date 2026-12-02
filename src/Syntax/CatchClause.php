@@ -14,6 +14,5 @@ final class CatchClause extends Node
         public readonly ?string $variable,
         public readonly Block $body,
         public readonly ?Expr $when,
-    ) {
-    }
+    ) {}
 }

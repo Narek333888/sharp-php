@@ -32,8 +32,7 @@ final class MethodDecl extends Node
         public readonly ?string $extensionProperty = null,
         /** A local function, compiled to a private method of the class: its name as written. */
         public readonly bool $isLocalFunction = false,
-    ) {
-    }
+    ) {}
 
     /**
      * For a local function: the variables and parameters of the code around it, which it cannot use

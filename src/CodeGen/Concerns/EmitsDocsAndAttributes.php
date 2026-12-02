@@ -63,7 +63,7 @@ trait EmitsDocsAndAttributes
         if ($lines !== [] && $tags !== []) {
             $lines[] = '';
         }
-        $lines = array_map(static fn (string $line): string => str_replace(['*/', '@sharp-', '@internal'], ['* /', '@ sharp-', '@ internal'], $line), [...$lines, ...$tags]);
+        $lines = array_map(static fn(string $line): string => str_replace(['*/', '@sharp-', '@internal'], ['* /', '@ sharp-', '@ internal'], $line), [...$lines, ...$tags]);
         if (count($lines) === 1 && !str_starts_with($lines[0], '@')) {
             $this->w->line("/** {$lines[0]} */");
         } elseif ($lines !== []) {
@@ -169,7 +169,7 @@ trait EmitsDocsAndAttributes
         $params = $this->symbols->constructorParams($symbol) ?? [];
         $name = $symbol->csharpName();
         $this->checkArguments($attribute->args, $params, $name, $this->signature("$name.{$symbol->shortName()}", $params), $attribute, constructor: true, runtime: false);
-        $this->trial(fn (): array => $this->arguments($attribute->args, $params));
+        $this->trial(fn(): array => $this->arguments($attribute->args, $params));
         $codes = [];
         foreach ($attribute->args as $i => $argument) {
             $param = $params[$i] ?? null;
@@ -207,7 +207,7 @@ trait EmitsDocsAndAttributes
         };
         if ($items !== null) {
             $element = $expected->isArray() ? $expected->element() : Type::mixed();
-            $codes = '[' . implode(', ', array_map(fn (Expr $item): string => $this->attributeValue($item, $element, $phpCode), $items)) . ']';
+            $codes = '[' . implode(', ', array_map(fn(Expr $item): string => $this->attributeValue($item, $element, $phpCode), $items)) . ']';
             $spec = $this->arraySpec($element);
 
             return $phpCode || !$expected->isArray() ? $codes : 'new ' . $this->runtime('System\\Array_') . "($codes" . ($spec !== null ? ", $spec" : '') . ')';
@@ -215,7 +215,7 @@ trait EmitsDocsAndAttributes
         if (!$this->isCSharpConstant($value) || $this->symbolForType($expected)?->isFlags === true) {
             throw $this->error('SP0182', 'An attribute argument must be a constant expression, typeof expression or array creation expression of an attribute parameter type', $value);
         }
-        $this->trial(fn (): Emitted => $this->convert($value, $expected));
+        $this->trial(fn(): Emitted => $this->convert($value, $expected));
 
         return $this->constantValue($value, $expected);
     }

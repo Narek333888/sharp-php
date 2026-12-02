@@ -36,7 +36,7 @@ final class ParameterCollection implements \ArrayAccess, \IteratorAggregate, \Co
 
     /** @var List_<string> */
     public List_ $Keys {
-        get => new List_(array_values(array_map(static fn (array $item): string => $item[0], $this->items)), of: 'string');
+        get => new List_(array_values(array_map(static fn(array $item): string => $item[0], $this->items)), of: 'string');
     }
 
     /**

@@ -23,8 +23,7 @@ final class ParameterInfo
         private readonly bool $hasDefault = false,
         private readonly mixed $default = null,
         private readonly ?MemberInfo $member = null,
-    ) {
-    }
+    ) {}
 
     /** Its type; Int32& (by reference) for an out or ref parameter, as .NET's. */
     public Type $ParameterType {

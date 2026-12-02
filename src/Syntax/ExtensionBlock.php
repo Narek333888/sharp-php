@@ -15,6 +15,5 @@ final class ExtensionBlock extends Node
     public function __construct(
         /** @var list<MethodDecl|EventDecl> */
         public readonly array $members,
-    ) {
-    }
+    ) {}
 }

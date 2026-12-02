@@ -37,7 +37,7 @@ final class SemanticTokens
             }
             $tokens[$ref['line'] . ':' . $ref['column']] = [$ref['line'] - 1, $ref['column'] - 1, $ref['length'], $type, self::modifiersOf($ref, $path)];
         }
-        usort($tokens, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        usort($tokens, static fn(array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
         $data = [];
         [$line, $column] = [0, 0];
         $end = -1;

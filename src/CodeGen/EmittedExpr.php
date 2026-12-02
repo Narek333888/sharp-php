@@ -12,7 +12,5 @@ use SharpPhp\Syntax\Expr;
  */
 final class EmittedExpr extends Expr
 {
-    public function __construct(public readonly Emitted $value)
-    {
-    }
+    public function __construct(public readonly Emitted $value) {}
 }

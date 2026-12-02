@@ -125,7 +125,7 @@ final class Declarator
                 $symbol = new TypeSymbol($kind, $fqn, false);
                 $symbol->isRecord = $decl->kind === 'record' || $decl->isRecordStruct;
                 $symbol->isFlags = $decl->isFlags;
-                $this->recordParamNames[$symbol->fqn] = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => $p->name, $decl->recordParams);
+                $this->recordParamNames[$symbol->fqn] = array_map(static fn(\SharpPhp\Syntax\Parameter $p): string => $p->name, $decl->recordParams);
                 $symbol->positional = $this->recordParamNames[$symbol->fqn];
                 $symbol->isStruct = $decl->kind === 'struct';
                 $symbol->isAbstract = in_array('abstract', $decl->modifiers, true);
@@ -174,7 +174,7 @@ final class Declarator
                 $ctx = $this->typeContext($unit, $ns, $decl);
                 if ($decl->kind === 'delegate') {
                     // Check the signature's types now (TypeResolver resolves it where it is used).
-                    $this->resolver->resolve((new \SharpPhp\Syntax\TypeRef($decl->name, array_map(static fn (string $t): \SharpPhp\Syntax\TypeRef => new \SharpPhp\Syntax\TypeRef($t, [], false), $decl->typeParams), false))->at($decl), $ctx, array_fill_keys($decl->typeParams, Type::mixed()));
+                    $this->resolver->resolve((new \SharpPhp\Syntax\TypeRef($decl->name, array_map(static fn(string $t): \SharpPhp\Syntax\TypeRef => new \SharpPhp\Syntax\TypeRef($t, [], false), $decl->typeParams), false))->at($decl), $ctx, array_fill_keys($decl->typeParams, Type::mixed()));
                     continue;
                 }
                 $this->defineType($decl, $this->symbolOf($decl), $ctx);
@@ -240,13 +240,13 @@ final class Declarator
                 continue;
             }
             if ($node instanceof MethodDecl) {
-                $where = "$owner.{$member->name}(" . implode(', ', array_map(static fn (ParameterSymbol $p): string => $p->type->describe(), $member->params)) . ')';
+                $where = "$owner.{$member->name}(" . implode(', ', array_map(static fn(ParameterSymbol $p): string => $p->type->describe(), $member->params)) . ')';
                 $checks = [[$member->type, 1]];
                 foreach ($member->params as $param) {
                     $checks[] = [$param->type, in_array($param->modifier, ['ref', 'out'], true) ? 0 : -1];
                 }
             } else {
-                $kinds = array_map(static fn ($a): string => $a->kind, $node->accessors);
+                $kinds = array_map(static fn($a): string => $a->kind, $node->accessors);
                 $get = $node->accessors === [] || in_array('get', $kinds, true);
                 $set = in_array('set', $kinds, true) || in_array('init', $kinds, true);
                 $where = "$owner.{$member->name}";
@@ -583,8 +583,8 @@ final class Declarator
                 continue;
             }
             // record P(int X) { public int X { get; init; } = X; }: the property is the declared one.
-            $declared = array_filter($decl->members, static fn (Node $m): bool => ($m instanceof PropertyDecl && $m->name === $param->name && $m->explicitInterface === null)
-                || ($m instanceof FieldDecl && array_filter($m->declarators, static fn ($d): bool => $d->name === $param->name) !== []));
+            $declared = array_filter($decl->members, static fn(Node $m): bool => ($m instanceof PropertyDecl && $m->name === $param->name && $m->explicitInterface === null)
+                || ($m instanceof FieldDecl && array_filter($m->declarators, static fn($d): bool => $d->name === $param->name) !== []));
             $declared = reset($declared);
             if ($declared instanceof PropertyDecl || $declared instanceof FieldDecl) {
                 $its = $this->resolver->resolve($declared->type, $this->originContext($declared, $decl) ?? $ctx, $typeParams);
@@ -602,7 +602,7 @@ final class Declarator
             $property->isAutoProperty = true;
             $description = $recordDoc?->params[$param->name] ?? '';
             $property->doc = $description !== '' ? $description : null;
-            $property->attributes = array_values(array_filter($param->attributes, static fn ($a): bool => $a->target === 'property'));
+            $property->attributes = array_values(array_filter($param->attributes, static fn($a): bool => $a->target === 'property'));
             $this->add($symbol, $property, $file, $param);
             $symbol->hasConstructor = true;
             $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
@@ -690,7 +690,7 @@ final class Declarator
         $property->doc = $member->doc;
         $this->useAttributes($property, $member);
         $property->isRequired = in_array('required', $member->modifiers, true);
-        $setter = array_filter($member->accessors, static fn ($a): bool => $a->kind !== 'get');
+        $setter = array_filter($member->accessors, static fn($a): bool => $a->kind !== 'get');
         if ($property->isRequired && $setter === []) {
             throw $this->error('SP9034', "Required member '{$decl->name}.{$member->name}' must be settable.", $file, $member);
         }
@@ -698,7 +698,7 @@ final class Declarator
             throw $this->error('SP9032', "Required member '{$decl->name}.{$member->name}' cannot be less visible or have a setter less visible than the containing type '{$decl->name}'.", $file, $member);
         }
         $this->propertiesByDecl[spl_object_id($member)] = $property;
-        if ($decl->kind === 'interface' && ($member->exprBody !== null || array_filter($member->accessors, static fn (\SharpPhp\Syntax\Accessor $a): bool => $a->body !== null || $a->exprBody !== null) !== [])) {
+        if ($decl->kind === 'interface' && ($member->exprBody !== null || array_filter($member->accessors, static fn(\SharpPhp\Syntax\Accessor $a): bool => $a->body !== null || $a->exprBody !== null) !== [])) {
             $property->default = $member;
             $property->defaultContext = $ctx;
         }
@@ -892,7 +892,7 @@ final class Declarator
                 }
                 foreach ($bases as $base) {
                     $inherited = $member->kind === 'method'
-                        ? (array_values(array_filter(Signatures::own($base, $member->name), fn (MemberSymbol $m): bool => count($m->params) === count($member->params)))[0] ?? null)
+                        ? (array_values(array_filter(Signatures::own($base, $member->name), fn(MemberSymbol $m): bool => count($m->params) === count($member->params)))[0] ?? null)
                         : ($base->members[$member->name] ?? null);
                     if ($inherited?->doc !== null && !str_contains($inherited->doc, 'inheritdoc')) {
                         $member->doc = $inherited->doc;
@@ -918,12 +918,12 @@ final class Declarator
             $member->setter = 'public';
         }
         if ($type->kind === 'iterable') {
-            $implemented = array_filter($this->symbols->sequencesOf($symbol), static fn (Type $s): bool => $s->isCollection($type->collectionInterface())) !== [];
+            $implemented = array_filter($this->symbols->sequencesOf($symbol), static fn(Type $s): bool => $s->isCollection($type->collectionInterface())) !== [];
             if (!$implemented) {
                 throw $this->error('SP0540', "'{$symbol->csharpName()}.{$type->describe()}.{$member->name}': containing type does not implement interface '{$type->describe()}'", $ctx->file, $decl);
             }
             // The public one, or the generic one, is declared.
-            $declared = array_filter([...$this->pendingExplicit[$symbol->fqn] ?? [], ...array_values($symbol->members)], static fn (MemberSymbol $m): bool => $m->name === $member->name) !== [];
+            $declared = array_filter([...$this->pendingExplicit[$symbol->fqn] ?? [], ...array_values($symbol->members)], static fn(MemberSymbol $m): bool => $m->name === $member->name) !== [];
             $this->pendingExplicit[$symbol->fqn][] = $member;
             if ($declared || $this->declares($symbol, $member->name)) {
                 $this->leftOut[spl_object_id($decl)] = true;
@@ -980,7 +980,7 @@ final class Declarator
     {
         $names = [];
         $collect = static function (TypeDecl $type) use (&$collect, &$names): void {
-            foreach (\SharpPhp\Syntax\NodeFinder::all($type->members, static fn (\SharpPhp\Syntax\Node $n): bool => true) as $node) {
+            foreach (\SharpPhp\Syntax\NodeFinder::all($type->members, static fn(\SharpPhp\Syntax\Node $n): bool => true) as $node) {
                 $name = $node->name ?? null;
                 if (is_string($name)) {
                     $names[$name] = true;
@@ -1069,7 +1069,7 @@ final class Declarator
             $roots[] = [$statement, $type];
         }
         foreach ($roots as [$root, $type]) {
-            foreach (\SharpPhp\Syntax\NodeFinder::all([$root], static fn (Node $n): bool => $n instanceof \SharpPhp\Syntax\LocalFunctionStmt && ($n->closure->typeParams ?? []) !== []) as $statement) {
+            foreach (\SharpPhp\Syntax\NodeFinder::all([$root], static fn(Node $n): bool => $n instanceof \SharpPhp\Syntax\LocalFunctionStmt && ($n->closure->typeParams ?? []) !== []) as $statement) {
                 $function = $statement instanceof \SharpPhp\Syntax\LocalFunctionStmt ? $statement->closure : null;
                 if ($function !== null && ($function->params[array_key_last($function->params) ?? -1]->modifier ?? null) !== 'params') {
                     $this->genericClosures[spl_object_id($function)] = [$function, $type, new MemberSymbol('method', $function->name, false, Type::void(), $type, [], $function->typeParams)];
@@ -1117,7 +1117,7 @@ final class Declarator
 
     private function mentionsParam(Type $type, string $param): bool
     {
-        return ($type->kind === 'typeparam' && $type->param === $param) || array_filter($type->args, fn (Type $t): bool => $this->mentionsParam($t, $param)) !== [];
+        return ($type->kind === 'typeparam' && $type->param === $param) || array_filter($type->args, fn(Type $t): bool => $this->mentionsParam($t, $param)) !== [];
     }
 
     /** @param array<string, true> $names */
@@ -1134,11 +1134,11 @@ final class Declarator
             if ($ofMethod ? isset($method->reified[$param]) : in_array($param, $type->reified, true)) {
                 continue;
             }
-            $isParam = static fn (?\SharpPhp\Syntax\TypeRef $t): bool => $t !== null && $t->name === $param;
+            $isParam = static fn(?\SharpPhp\Syntax\TypeRef $t): bool => $t !== null && $t->name === $param;
             $mentions = static function (?\SharpPhp\Syntax\TypeRef $t) use (&$mentions, $param): bool {
-                return $t !== null && ($t->name === $param || array_filter($t->args, static fn (\SharpPhp\Syntax\TypeRef $a): bool => $mentions($a)) !== []);
+                return $t !== null && ($t->name === $param || array_filter($t->args, static fn(\SharpPhp\Syntax\TypeRef $a): bool => $mentions($a)) !== []);
             };
-            $needs = \SharpPhp\Syntax\NodeFinder::all([$node], fn (\SharpPhp\Syntax\Node $n): bool => match (true) {
+            $needs = \SharpPhp\Syntax\NodeFinder::all([$node], fn(\SharpPhp\Syntax\Node $n): bool => match (true) {
                 $n instanceof \SharpPhp\Syntax\TypeOfExpr => $mentions($n->type),
                 $n instanceof \SharpPhp\Syntax\NewExpr => $isParam($n->type) || ($n->type !== null && $mentions($n->type) && ($this->isReifiedClass($n->type->name, $type))),
                 $n instanceof \SharpPhp\Syntax\MemberAccessExpr => ($n->target instanceof \SharpPhp\Syntax\NameExpr && $n->target->name === $param)
@@ -1149,7 +1149,7 @@ final class Declarator
                 default => false,
             });
             // Calls that infer T from their arguments.
-            $calls = $needs === [] && $names !== [] ? \SharpPhp\Syntax\NodeFinder::all([$node], static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof \SharpPhp\Syntax\InvocationExpr
+            $calls = $needs === [] && $names !== [] ? \SharpPhp\Syntax\NodeFinder::all([$node], static fn(\SharpPhp\Syntax\Node $n): bool => $n instanceof \SharpPhp\Syntax\InvocationExpr
                 && (($n->callee instanceof \SharpPhp\Syntax\NameExpr && $n->callee->typeArgs === [] && isset($names[$n->callee->name]))
                     || ($n->callee instanceof \SharpPhp\Syntax\MemberAccessExpr && $n->callee->typeArgs === [] && isset($names[$n->callee->name])))) : [];
             if ($needs === [] && $calls === []) {
@@ -1308,7 +1308,7 @@ final class Declarator
 
     /**
      * A List, Dictionary or HashSet member becomes a PHP array (MemberSymbol::$phpArrayOf). A method keeps
-     * its type for SharpPHP code, which gets the collection back from the array (see EmitsMembers).
+     * its type for SharpPHP code, which gets the collection back from the array (see EmitsInvocations::callResult).
      */
     private function storeAsPhpArray(MemberSymbol $member, bool $keepType = false): void
     {
@@ -1466,7 +1466,7 @@ final class Declarator
      */
     public static function accessText(array $modifiers, string $default = 'private'): string
     {
-        $has = static fn (string $m): bool => in_array($m, $modifiers, true);
+        $has = static fn(string $m): bool => in_array($m, $modifiers, true);
 
         return match (true) {
             $has('protected') && $has('internal') => 'protected internal',

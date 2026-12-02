@@ -110,7 +110,7 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->inOrigin($constructor ?? $decl, fn () => count($symbol->constructors) > 1
+            $this->inOrigin($constructor ?? $decl, fn() => count($symbol->constructors) > 1
                 ? $this->emitConstructors($constructors, $decl, $symbol, $instanceInits)
                 : $this->emitConstructor($constructor, $decl, $symbol, $instanceInits));
         }
@@ -119,7 +119,7 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->inOrigin($method, fn () => $this->emitMethod($method, false));
+            $this->inOrigin($method, fn() => $this->emitMethod($method, false));
         }
 
         $this->emitDefaults($symbol, $sections);
@@ -128,7 +128,7 @@ trait EmitsDeclarations
             if ($sections++ > 0) {
                 $this->w->blank();
             }
-            $this->tolerating(fn () => $this->emitFinalizer($finalizer, $symbol));
+            $this->tolerating(fn() => $this->emitFinalizer($finalizer, $symbol));
         }
         $this->emitObjectMembers($decl, $symbol, $sections);
         if ($indexers !== []) {
@@ -165,7 +165,7 @@ trait EmitsDeclarations
         if ($symbol->baseClass !== null) {
             $header .= ' extends ' . $this->classRef($symbol->baseClass);
         }
-        $implements = array_map(fn (string $i): string => $this->classRef($i), $symbol->interfaces);
+        $implements = array_map(fn(string $i): string => $this->classRef($i), $symbol->interfaces);
         if ($this->recordSerializesItself($symbol)) {
             $implements[] = '\\JsonSerializable';
         }
@@ -263,7 +263,7 @@ trait EmitsDeclarations
             $this->w->line('    return ' . $this->runtime('Enumerator') . '::iterate($this->' . $getEnumerator->emittedName() . '());');
             $this->w->line('}');
         }
-        if (isset($symbol->members['Count']) && $symbol->members['Count']->isValue() && array_filter($this->symbols->sequencesOf($symbol), static fn (Type $t): bool => $t->collectionInterface() !== 'IEnumerable') !== []) {
+        if (isset($symbol->members['Count']) && $symbol->members['Count']->isValue() && array_filter($this->symbols->sequencesOf($symbol), static fn(Type $t): bool => $t->collectionInterface() !== 'IEnumerable') !== []) {
             $this->w->blank();
             $this->w->line('public function count(): int');
             $this->w->line('{');
@@ -325,11 +325,11 @@ trait EmitsDeclarations
                 $added = !isset($symbol->members[$member->name]);
                 try {
                     if ($decl instanceof MethodDecl) {
-                        $this->tolerating(fn () => $this->inContext($member->defaultContext, fn () => $this->emitMethod($decl, false)));
+                        $this->tolerating(fn() => $this->inContext($member->defaultContext, fn() => $this->emitMethod($decl, false)));
                     } else {
                         $symbol->members[$member->name] ??= $member;
                         $none = [];
-                        $this->tolerating(fn () => $this->inContext($member->defaultContext, function () use ($decl, &$none): void {
+                        $this->tolerating(fn() => $this->inContext($member->defaultContext, function () use ($decl, &$none): void {
                             $this->emitProperty($decl, $none, $none);
                         }));
                     }
@@ -346,7 +346,7 @@ trait EmitsDeclarations
     {
         $header = 'interface ' . Names::shortName($symbol->fqn);
         if ($symbol->interfaces !== []) {
-            $header .= ' extends ' . implode(', ', array_map(fn (string $i): string => $this->classRef($i), $symbol->interfaces));
+            $header .= ' extends ' . implode(', ', array_map(fn(string $i): string => $this->classRef($i), $symbol->interfaces));
         }
         $this->emitDoc($decl, $decl->typeParams);
         $this->w->line($header);
@@ -438,7 +438,7 @@ trait EmitsDeclarations
         $this->class = $symbol;
         $returnsValue = false;
         foreach ($unit->topLevelStatements as $statement) {
-            if (NodeFinder::contains($statement, static fn (Node $n): bool => $n instanceof ReturnStmt && $n->value !== null)) {
+            if (NodeFinder::contains($statement, static fn(Node $n): bool => $n instanceof ReturnStmt && $n->value !== null)) {
                 $returnsValue = true;
             }
         }
@@ -446,7 +446,7 @@ trait EmitsDeclarations
         // await in top-level statements makes Main async (Task / Task<int>).
         $async = false;
         foreach ($unit->topLevelStatements as $statement) {
-            if (NodeFinder::contains($statement, static fn (Node $n): bool => $n instanceof AwaitExpr)) {
+            if (NodeFinder::contains($statement, static fn(Node $n): bool => $n instanceof AwaitExpr)) {
                 $async = true;
             }
         }
@@ -467,11 +467,11 @@ trait EmitsDeclarations
         $this->inFunction($context, function () use ($unit, $async, $mainType): void {
             $this->inScope(function () use ($unit, $async, $mainType): void {
                 $this->scope->declare('args', Type::array(Type::string()), 'parameter');
-                if (NodeFinder::contains(new Block($unit->topLevelStatements), static fn (Node $n): bool => $n instanceof NameExpr && $n->name === 'args', true)) {
+                if (NodeFinder::contains(new Block($unit->topLevelStatements), static fn(Node $n): bool => $n instanceof NameExpr && $n->name === 'args', true)) {
                     $this->w->line('$args = \\is_array($args) ? ' . $this->newArray('$args', Type::string())->code . ' : $args;');
                 }
                 if ($async) {
-                    $this->asyncBody($mainType, true, ['args'], fn () => $this->statements($unit->topLevelStatements));
+                    $this->asyncBody($mainType, true, ['args'], fn() => $this->statements($unit->topLevelStatements));
                 } else {
                     $this->statements($unit->topLevelStatements);
                 }
@@ -481,7 +481,7 @@ trait EmitsDeclarations
         $this->w->line('}');
         foreach ($unit->localFunctions as $function) {
             $this->w->blank();
-            $this->tolerating(fn () => $this->emitMethod($function, false));
+            $this->tolerating(fn() => $this->emitMethod($function, false));
         }
         $this->w->outdent();
         $this->w->line('}');

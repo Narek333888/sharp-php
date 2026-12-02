@@ -6,6 +6,7 @@ namespace SharpPhp\Runtime\System;
 
 use SharpPhp\Runtime\FlagsValue;
 use SharpPhp\Runtime\Op;
+
 /**
  * System.Enum: the names and values of an enum type, and parsing names.
  *
@@ -65,7 +66,7 @@ final class Enum_
      */
     public static function getValuesAsUnderlyingType(?Type $enumType = null, ?string $enumClass = null): Array_
     {
-        return new Array_(array_map(static fn (\UnitEnum|FlagsValue $case): int => $case instanceof \BackedEnum || $case instanceof FlagsValue ? (int) $case->value : 0, self::cases($enumType, $enumClass)), 'int');
+        return new Array_(array_map(static fn(\UnitEnum|FlagsValue $case): int => $case instanceof \BackedEnum || $case instanceof FlagsValue ? (int) $case->value : 0, self::cases($enumType, $enumClass)), 'int');
     }
 
     /** An enum's underlying type: System.Int32. */
@@ -235,7 +236,7 @@ final class Enum_
         $cases = $class::cases();
         if (is_subclass_of($class, \SharpPhp\Runtime\FlagsEnum::class)) {
             // Not the combinations of a flags enum's flags (StringSplitOptions.RemoveEmptyEntries_TrimEntries).
-            $cases = array_values(array_filter($cases, static fn (\UnitEnum|FlagsValue $c): bool => !str_contains((string) (new \ReflectionEnumUnitCase($c::class, $c->name))->getDocComment(), '@internal')));
+            $cases = array_values(array_filter($cases, static fn(\UnitEnum|FlagsValue $c): bool => !str_contains((string) (new \ReflectionEnumUnitCase($c::class, $c->name))->getDocComment(), '@internal')));
         }
 
         return $cases;

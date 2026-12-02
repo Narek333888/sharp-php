@@ -11,6 +11,5 @@ final class ExprStmt extends Stmt
 {
     public function __construct(
         public readonly Expr $expr,
-    ) {
-    }
+    ) {}
 }

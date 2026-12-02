@@ -18,9 +18,7 @@ final class GroupCollection implements \ArrayAccess, \IteratorAggregate, \Counta
      * @internal
      * @param array<int|string, Group> $groups by number and by name
      */
-    public function __construct(private readonly array $groups)
-    {
-    }
+    public function __construct(private readonly array $groups) {}
 
     /** @var int<0, max> */
     public int $Count {

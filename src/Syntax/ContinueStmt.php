@@ -7,6 +7,4 @@ namespace SharpPhp\Syntax;
 /**
  * continue;
  */
-final class ContinueStmt extends Stmt
-{
-}
+final class ContinueStmt extends Stmt {}

@@ -11,6 +11,5 @@ final class ThrowExpr extends Expr
 {
     public function __construct(
         public readonly Expr $value,
-    ) {
-    }
+    ) {}
 }

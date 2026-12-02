@@ -85,8 +85,8 @@ final class Path
     /** The path of $path from $relativeTo: GetRelativePath("/a/b", "/a/c/d.txt") is "../c/d.txt". */
     public static function getRelativePath(string $relativeTo, string $path): string
     {
-        $from = array_values(array_filter(explode('/', str_replace('\\', '/', self::getFullPath($relativeTo))), static fn (string $p): bool => $p !== ''));
-        $to = array_values(array_filter(explode('/', str_replace('\\', '/', self::getFullPath($path))), static fn (string $p): bool => $p !== ''));
+        $from = array_values(array_filter(explode('/', str_replace('\\', '/', self::getFullPath($relativeTo))), static fn(string $p): bool => $p !== ''));
+        $to = array_values(array_filter(explode('/', str_replace('\\', '/', self::getFullPath($path))), static fn(string $p): bool => $p !== ''));
         $common = 0;
         while ($common < count($from) && $common < count($to) && $from[$common] === $to[$common]) {
             $common++;

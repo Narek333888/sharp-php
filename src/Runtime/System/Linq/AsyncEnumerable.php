@@ -170,7 +170,7 @@ final class AsyncEnumerable
     public static function toAsyncEnumerable(iterable $source): IAsyncEnumerable
     {
         return new AsyncSequence(static function () use ($source): \Generator {
-            yield from (static fn (): \Generator => yield from $source)();
+            yield from (static fn(): \Generator => yield from $source)();
         });
     }
 
@@ -184,7 +184,7 @@ final class AsyncEnumerable
      */
     public static function toListAsync(IAsyncEnumerable $source, mixed $cancellationToken = null): Task
     {
-        return Task::async(static fn (): List_ => new List_(self::all($source)));
+        return Task::async(static fn(): List_ => new List_(self::all($source)));
     }
 
     /**
@@ -197,7 +197,7 @@ final class AsyncEnumerable
      */
     public static function toArrayAsync(IAsyncEnumerable $source, mixed $cancellationToken = null): Task
     {
-        return Task::async(static fn (): Array_ => new Array_(self::all($source)));
+        return Task::async(static fn(): Array_ => new Array_(self::all($source)));
     }
 
     /**
@@ -211,7 +211,7 @@ final class AsyncEnumerable
      */
     public static function countAsync(IAsyncEnumerable $source, ?\Closure $predicate = null): Task
     {
-        return Task::async(static fn (): int => count(array_filter(self::all($source), $predicate ?? static fn (): bool => true)));
+        return Task::async(static fn(): int => count(array_filter(self::all($source), $predicate ?? static fn(): bool => true)));
     }
 
     /**
@@ -330,7 +330,7 @@ final class AsyncEnumerable
      */
     public static function sumAsync(IAsyncEnumerable $source, ?\Closure $selector = null): Task
     {
-        return Task::async(static fn (): int|float => array_sum(array_map($selector ?? static fn (mixed $x): mixed => $x, self::all($source))));
+        return Task::async(static fn(): int|float => array_sum(array_map($selector ?? static fn(mixed $x): mixed => $x, self::all($source))));
     }
 
     /**

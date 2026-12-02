@@ -21,6 +21,5 @@ final class Parameter extends Node
          * @var array{0: string, 1: ?string}|null
          */
         public readonly ?array $callerInfo = null,
-    ) {
-    }
+    ) {}
 }

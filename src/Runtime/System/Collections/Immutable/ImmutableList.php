@@ -59,9 +59,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      * @internal
      * @param SortedItems<T, null> $items
      */
-    public function __construct(private readonly SortedItems $items)
-    {
-    }
+    public function __construct(private readonly SortedItems $items) {}
 
     /**
      * The list without elements.
@@ -172,7 +170,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      */
     public function add(mixed $value): self
     {
-        return $this->with(static fn (SortedItems $items) => $items->insertAt($items->count, $value, null));
+        return $this->with(static fn(SortedItems $items) => $items->insertAt($items->count, $value, null));
     }
 
     /**
@@ -196,7 +194,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
     {
         self::requirePosition($index, $this->items->count);
 
-        return $this->with(static fn (SortedItems $items) => $items->insertAt($index, $element, null));
+        return $this->with(static fn(SortedItems $items) => $items->insertAt($index, $element, null));
     }
 
     /**
@@ -240,7 +238,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
     {
         $this->requireIndex($index);
 
-        return $this->with(static fn (SortedItems $items) => $items->removeAt($index));
+        return $this->with(static fn(SortedItems $items) => $items->removeAt($index));
     }
 
     /**
@@ -282,7 +280,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      */
     public function removeAll(\Closure $match): self
     {
-        $kept = array_values(array_filter($this->items->keys(), static fn (mixed $item): bool => !$match($item)));
+        $kept = array_values(array_filter($this->items->keys(), static fn(mixed $item): bool => !$match($item)));
 
         return count($kept) === $this->items->count ? $this : self::ofItems($kept);
     }
@@ -297,7 +295,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
     {
         $this->requireIndex($index);
 
-        return $this->with(static fn (SortedItems $items) => $items->setAt($index, $value));
+        return $this->with(static fn(SortedItems $items) => $items->setAt($index, $value));
     }
 
     /**

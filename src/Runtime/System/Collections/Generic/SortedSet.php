@@ -387,8 +387,8 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
     {
         /** @var EqualityComparer<SortedSet<T>> */
         return EqualityComparer::create(
-            static fn (mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
-            static fn (mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn (int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
+            static fn(mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
+            static fn(mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn(int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
         );
     }
 

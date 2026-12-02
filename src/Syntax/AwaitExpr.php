@@ -11,6 +11,5 @@ final class AwaitExpr extends Expr
 {
     public function __construct(
         public readonly Expr $operand,
-    ) {
-    }
+    ) {}
 }

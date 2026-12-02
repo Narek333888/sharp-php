@@ -142,7 +142,7 @@ final class Uri implements \JsonSerializable, \Stringable
     /** Escapes what may not be in an address, keeping its / ? # and so on. */
     public static function escapeUriString(string $stringToEscape): string
     {
-        return (string) preg_replace_callback('/[^A-Za-z0-9\-._~:\/?#\[\]@!$&\'()*+,;=%]/', static fn (array $m): string => rawurlencode($m[0]), $stringToEscape);
+        return (string) preg_replace_callback('/[^A-Za-z0-9\-._~:\/?#\[\]@!$&\'()*+,;=%]/', static fn(array $m): string => rawurlencode($m[0]), $stringToEscape);
     }
 
     /** Whether it is http or https. */
@@ -262,6 +262,6 @@ final class Uri implements \JsonSerializable, \Stringable
 
     private static function escapePath(string $path): string
     {
-        return (string) preg_replace_callback('/[^A-Za-z0-9\-._~:\/@!$&\'()*+,;=%]/', static fn (array $m): string => rawurlencode($m[0]), $path);
+        return (string) preg_replace_callback('/[^A-Za-z0-9\-._~:\/@!$&\'()*+,;=%]/', static fn(array $m): string => rawurlencode($m[0]), $path);
     }
 }

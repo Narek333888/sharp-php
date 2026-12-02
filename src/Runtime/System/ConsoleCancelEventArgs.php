@@ -11,7 +11,5 @@ final class ConsoleCancelEventArgs extends EventArgs
 {
     public bool $Cancel = false;
 
-    public function __construct(public readonly ConsoleSpecialKey $SpecialKey = ConsoleSpecialKey::ControlC)
-    {
-    }
+    public function __construct(public readonly ConsoleSpecialKey $SpecialKey = ConsoleSpecialKey::ControlC) {}
 }

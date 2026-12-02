@@ -36,9 +36,7 @@ abstract class DictionaryView implements \IteratorAggregate, \Countable, \JsonSe
      * @internal
      * @param IDictionary<mixed, mixed>|IReadOnlyDictionary<mixed, mixed> $dictionary
      */
-    public function __construct(protected readonly IDictionary|IReadOnlyDictionary $dictionary)
-    {
-    }
+    public function __construct(protected readonly IDictionary|IReadOnlyDictionary $dictionary) {}
 
     /** @return \Iterator<int, T> */
     public function getIterator(): \Iterator

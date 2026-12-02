@@ -13,6 +13,5 @@ final class IfStmt extends Stmt
         public readonly Expr $condition,
         public readonly Stmt $then,
         public readonly ?Stmt $else,
-    ) {
-    }
+    ) {}
 }

@@ -39,9 +39,7 @@ final class ImmutableQueue implements \IteratorAggregate, \Countable, \JsonSeria
      * @param ImmutableStack<T> $front
      * @param ImmutableStack<T> $back
      */
-    private function __construct(private readonly ImmutableStack $front, private readonly ImmutableStack $back)
-    {
-    }
+    private function __construct(private readonly ImmutableStack $front, private readonly ImmutableStack $back) {}
 
     /**
      * The queue without elements.

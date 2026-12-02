@@ -176,7 +176,7 @@ final class File
      */
     public static function readAllTextAsync(string $path, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn (): string => self::readAllText($path, $encoding));
+        return self::now(static fn(): string => self::readAllText($path, $encoding));
     }
 
     /**
@@ -185,7 +185,7 @@ final class File
      */
     public static function readAllLinesAsync(string $path, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn (): Array_ => new Array_(self::readAllLines($path, $encoding), 'string'));
+        return self::now(static fn(): Array_ => new Array_(self::readAllLines($path, $encoding), 'string'));
     }
 
     /**
@@ -194,7 +194,7 @@ final class File
      */
     public static function readAllBytesAsync(string $path): Task
     {
-        return self::now(static fn (): Array_ => new Array_(self::readAllBytes($path), 'byte'));
+        return self::now(static fn(): Array_ => new Array_(self::readAllBytes($path), 'byte'));
     }
 
     /**
@@ -203,7 +203,7 @@ final class File
      */
     public static function writeAllTextAsync(string $path, ?string $contents, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn () => self::writeAllText($path, $contents, $encoding));
+        return self::now(static fn() => self::writeAllText($path, $contents, $encoding));
     }
 
     /**
@@ -213,7 +213,7 @@ final class File
      */
     public static function writeAllLinesAsync(string $path, iterable $contents, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn () => self::writeAllLines($path, $contents, $encoding));
+        return self::now(static fn() => self::writeAllLines($path, $contents, $encoding));
     }
 
     /**
@@ -223,7 +223,7 @@ final class File
      */
     public static function writeAllBytesAsync(string $path, array $bytes): Task
     {
-        return self::now(static fn () => self::writeAllBytes($path, $bytes));
+        return self::now(static fn() => self::writeAllBytes($path, $bytes));
     }
 
     /**
@@ -232,7 +232,7 @@ final class File
      */
     public static function appendAllTextAsync(string $path, ?string $contents, ?Encoding $encoding = null): Task
     {
-        return self::now(static fn () => self::appendAllText($path, $contents, $encoding));
+        return self::now(static fn() => self::appendAllText($path, $contents, $encoding));
     }
 
     /**

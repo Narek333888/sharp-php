@@ -109,14 +109,14 @@ final class DateTimeTest extends TestCase
     public function testDateTimeRangeErrors(): void
     {
         $errors = [
-            static fn () => DateTime::$MaxValue->AddTicks(1),
-            static fn () => DateTime::$MinValue->AddDays(-1),
-            static fn () => DateTime::$MinValue->AddMonths(-1),
-            static fn () => DateTime::$MaxValue->AddYears(1),
-            static fn () => new DateTime(2024, 13, 1),
-            static fn () => new DateTime(2024, 1, 1, 24, 0, 0),
-            static fn () => new DateTime(-1),
-            static fn () => DateTime::DaysInMonth(2024, 0),
+            static fn() => DateTime::$MaxValue->AddTicks(1),
+            static fn() => DateTime::$MinValue->AddDays(-1),
+            static fn() => DateTime::$MinValue->AddMonths(-1),
+            static fn() => DateTime::$MaxValue->AddYears(1),
+            static fn() => new DateTime(2024, 13, 1),
+            static fn() => new DateTime(2024, 1, 1, 24, 0, 0),
+            static fn() => new DateTime(-1),
+            static fn() => DateTime::DaysInMonth(2024, 0),
         ];
         foreach ($errors as $i => $error) {
             try {
@@ -156,11 +156,11 @@ final class DateTimeTest extends TestCase
         $this->assertSame(1, TimeSpan::FromHours(1)->CompareTo(null));
 
         $overflows = [
-            static fn () => TimeSpan::$MaxValue->Add(TimeSpan::FromTicks(1)),
-            static fn () => TimeSpan::$MinValue->Negate(),
-            static fn () => TimeSpan::FromDays(1e20),
-            static fn () => TimeSpan::FromMinutes(1)->Divide(0),
-            static fn () => TimeSpan::$Zero->Divide(0),
+            static fn() => TimeSpan::$MaxValue->Add(TimeSpan::FromTicks(1)),
+            static fn() => TimeSpan::$MinValue->Negate(),
+            static fn() => TimeSpan::FromDays(1e20),
+            static fn() => TimeSpan::FromMinutes(1)->Divide(0),
+            static fn() => TimeSpan::$Zero->Divide(0),
         ];
         foreach ($overflows as $i => $overflow) {
             try {

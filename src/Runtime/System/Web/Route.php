@@ -115,7 +115,7 @@ final class Route
      */
     public function precedence(): array
     {
-        return array_map(static fn (array $s): int => match ($s['kind']) {
+        return array_map(static fn(array $s): int => match ($s['kind']) {
             'literal' => 5,
             'param' => $s['constraint'] !== null ? 4 : 3,
             'optional' => 2,
@@ -126,6 +126,6 @@ final class Route
     /** @return list<string> */
     private static function split(string $path): array
     {
-        return array_values(array_filter(explode('/', $path), static fn (string $s): bool => $s !== ''));
+        return array_values(array_filter(explode('/', $path), static fn(string $s): bool => $s !== ''));
     }
 }

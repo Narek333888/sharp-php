@@ -423,7 +423,7 @@ final class BigInteger implements \JsonSerializable, \Stringable
     /** "-123", or in a format: "N0", "X". */
     public function toString(?string $format = null, mixed $provider = null): string
     {
-        $text = ($this->negative ? '-' : '') . ($this->limbs === [] ? '0' : (string) $this->limbs[count($this->limbs) - 1] . implode('', array_map(static fn (int $l): string => sprintf('%09d', $l), array_reverse(array_slice($this->limbs, 0, -1)))));
+        $text = ($this->negative ? '-' : '') . ($this->limbs === [] ? '0' : (string) $this->limbs[count($this->limbs) - 1] . implode('', array_map(static fn(int $l): string => sprintf('%09d', $l), array_reverse(array_slice($this->limbs, 0, -1)))));
         if ($format === null || $format === '' || strtoupper($format) === 'D' || strtoupper($format) === 'R' || strtoupper($format) === 'G') {
             return $text;
         }

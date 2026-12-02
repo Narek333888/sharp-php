@@ -289,8 +289,8 @@ trait EmitsArguments
     private function callerInfoArguments(array $args, array $params): array
     {
         $codes = [];
-        $positional = count(array_filter($args, static fn ($a): bool => $a->name === null));
-        $named = array_values(array_filter(array_map(static fn ($a): ?string => $a->name, $args)));
+        $positional = count(array_filter($args, static fn($a): bool => $a->name === null));
+        $named = array_values(array_filter(array_map(static fn($a): ?string => $a->name, $args)));
         foreach ($params as $j => $param) {
             if ($param->callerInfo === null || $j < $positional || in_array($param->name, $named, true)) {
                 continue; // no caller info, or the call passes the parameter
@@ -305,7 +305,7 @@ trait EmitsArguments
             if ($kind === 'ArgumentExpression' && $of !== null) {
                 foreach ($params as $k => $candidate) {
                     if ($candidate->name === $of) {
-                        $given = array_values(array_filter($args, static fn ($a): bool => $a->name === $of))[0] ?? ($args[$k] ?? null);
+                        $given = array_values(array_filter($args, static fn($a): bool => $a->name === $of))[0] ?? ($args[$k] ?? null);
                         $value = $given?->text !== null ? PhpLiteral::string($given->text) : null;
                     }
                 }
@@ -329,15 +329,15 @@ trait EmitsArguments
     private function positionalForParams(array $args, array $params): array
     {
         $last = $params === [] ? null : $params[count($params) - 1];
-        if ($last?->modifier !== 'params' || array_filter($args, static fn (Argument $a): bool => $a->name === $last->name) === []) {
+        if ($last?->modifier !== 'params' || array_filter($args, static fn(Argument $a): bool => $a->name === $last->name) === []) {
             return $args;
         }
         $simple = static function (Expr $e) use (&$simple): bool {
             return match (true) {
                 $e instanceof \SharpPhp\Syntax\LiteralExpr, $e instanceof NameExpr, $e instanceof LambdaExpr => true,
                 $e instanceof MemberAccessExpr => $simple($e->target),
-                $e instanceof \SharpPhp\Syntax\ArrayCreationExpr => array_filter($e->elements ?? [], static fn (Expr $x): bool => !$simple($x)) === [],
-                $e instanceof \SharpPhp\Syntax\CollectionExpr => array_filter($e->elements, static fn (Expr $x): bool => !$simple($x)) === [],
+                $e instanceof \SharpPhp\Syntax\ArrayCreationExpr => array_filter($e->elements ?? [], static fn(Expr $x): bool => !$simple($x)) === [],
+                $e instanceof \SharpPhp\Syntax\CollectionExpr => array_filter($e->elements, static fn(Expr $x): bool => !$simple($x)) === [],
                 default => false,
             };
         };
@@ -369,7 +369,7 @@ trait EmitsArguments
         if (in_array($variable->kind, ['string', 'char'], true) && in_array($parameter->kind, ['string', 'char'], true)) {
             return $variable->kind === $parameter->kind || $parameter->kind === 'string';
         }
-        $same = static fn (Type $t): Type => $t->withNullable(false);
+        $same = static fn(Type $t): Type => $t->withNullable(false);
 
         return $this->conversions->argumentConverts($same($variable), $same($parameter), null);
     }

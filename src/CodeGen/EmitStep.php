@@ -12,7 +12,5 @@ use SharpPhp\Syntax\Stmt;
  */
 final class EmitStep extends Stmt
 {
-    public function __construct(public readonly \Closure $emit)
-    {
-    }
+    public function __construct(public readonly \Closure $emit) {}
 }

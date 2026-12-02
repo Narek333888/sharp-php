@@ -92,8 +92,7 @@ final class TypeSymbol
         public readonly string $kind,
         public readonly string $fqn,
         public readonly bool $external,
-    ) {
-    }
+    ) {}
 
     public function isInterface(): bool
     {

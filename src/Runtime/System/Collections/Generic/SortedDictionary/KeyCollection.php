@@ -15,6 +15,4 @@ use SharpPhp\Runtime\System\Collections\Generic\KeyView;
  *
  * @extends KeyView<TKey>
  */
-final class KeyCollection extends KeyView
-{
-}
+final class KeyCollection extends KeyView {}

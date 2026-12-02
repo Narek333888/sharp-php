@@ -9,7 +9,5 @@ namespace SharpPhp\Syntax;
  */
 final class StackAllocExpr extends Expr
 {
-    public function __construct(public readonly ArrayCreationExpr $array)
-    {
-    }
+    public function __construct(public readonly ArrayCreationExpr $array) {}
 }

@@ -12,7 +12,6 @@ use SharpPhp\Semantics\ExtensionMethods;
 use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
-use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\ResolutionContext;
 use SharpPhp\Semantics\SymbolTable;
 use SharpPhp\Semantics\Type;
@@ -374,7 +373,7 @@ final class Completion
                 }
             }
         }
-        usort($items, static fn (array $a, array $b): int => strcmp($a['sortText'], $b['sortText']));
+        usort($items, static fn(array $a, array $b): int => strcmp($a['sortText'], $b['sortText']));
 
         return $items;
     }
@@ -423,7 +422,7 @@ final class Completion
             }
             if ($class->fqn === Declarator::TOP_LEVEL_CLASS) {
                 // Top-level statements: their local functions (Program's methods), not Main itself.
-                $members = array_filter($members, static fn (array $item): bool => $item['label'] !== 'Main');
+                $members = array_filter($members, static fn(array $item): bool => $item['label'] !== 'Main');
             }
             foreach ($members as $item) {
                 $item['sortText'] = '1' . $item['label'];
@@ -518,7 +517,7 @@ final class Completion
     private function fallbackItems(?SymbolTable $symbols = null): array
     {
         $items = $symbols !== null ? $this->typeItems(null, $symbols) : array_map(
-            static fn (string $name): array => self::item($name, self::CLASS_, 'System.' . $name, '2'),
+            static fn(string $name): array => self::item($name, self::CLASS_, 'System.' . $name, '2'),
             self::runtimeTypes('System'),
         );
         foreach (self::KEYWORDS as $keyword) {
@@ -607,7 +606,7 @@ final class Completion
     /** @return list<Item> */
     private static function objectItems(): array
     {
-        return array_map(static fn (array $m): array => self::item($m[0], self::METHOD, $m[1], '1'), self::OBJECT_MEMBERS);
+        return array_map(static fn(array $m): array => self::item($m[0], self::METHOD, $m[1], '1'), self::OBJECT_MEMBERS);
     }
 
     /** @return Item */

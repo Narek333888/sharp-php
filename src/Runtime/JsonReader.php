@@ -31,9 +31,7 @@ use SharpPhp\Runtime\System\Version;
  */
 final class JsonReader
 {
-    public function __construct(private readonly JsonSerializerOptions $options)
-    {
-    }
+    public function __construct(private readonly JsonSerializerOptions $options) {}
 
     public function read(mixed $value, string $type, string $path): mixed
     {
@@ -156,7 +154,7 @@ final class JsonReader
         }
         $marked = preg_replace_callback(
             '/"(?:[^"\\\\]++|\\\\.)*+"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/s',
-            static fn (array $m): string => $m[0][0] === '"' || strpbrk($m[0], '.eE') === false ? $m[0] : '"\u0000#' . $m[0] . '"',
+            static fn(array $m): string => $m[0][0] === '"' || strpbrk($m[0], '.eE') === false ? $m[0] : '"\u0000#' . $m[0] . '"',
             $json,
         );
 
@@ -214,7 +212,7 @@ final class JsonReader
         $fixed = [];
         foreach ($types as $member => $spec) {
             $fixed[$member] = str_starts_with($spec, '-');
-            $types[$member] = (string) preg_replace_callback('/!(\w+)/', static fn (array $m): string => $bound[$m[1]] ?? 'mixed', ltrim($spec, '-'));
+            $types[$member] = (string) preg_replace_callback('/!(\w+)/', static fn(array $m): string => $bound[$m[1]] ?? 'mixed', ltrim($spec, '-'));
         }
         $taken = [];
         foreach ($this->parameters($class) as $parameter) {
@@ -233,7 +231,7 @@ final class JsonReader
         $required = defined("$class::SHARP_JSON_REQUIRED") ? constant("$class::SHARP_JSON_REQUIRED") : [];
         $missing = array_diff($required, array_keys($read));
         if ($missing !== []) {
-            throw new JsonException("JSON deserialization for type '" . TypeName::ofClass($class) . "' was missing required properties including: '" . implode("', '", array_map(fn (string $m): string => $names[$m] ?? JsonNamingPolicy::apply($this->options->PropertyNamingPolicy, $m), $missing)) . "'.");
+            throw new JsonException("JSON deserialization for type '" . TypeName::ofClass($class) . "' was missing required properties including: '" . implode("', '", array_map(fn(string $m): string => $names[$m] ?? JsonNamingPolicy::apply($this->options->PropertyNamingPolicy, $m), $missing)) . "'.");
         }
         $reflection = new \ReflectionClass($class);
         $arguments = [];
@@ -270,7 +268,7 @@ final class JsonReader
     {
         $parameters = class_exists($class) ? (new \ReflectionClass($class))->getConstructor()?->getParameters() ?? [] : [];
 
-        return array_values(array_filter($parameters, static fn (\ReflectionParameter $p): bool => !$p->isVariadic()));
+        return array_values(array_filter($parameters, static fn(\ReflectionParameter $p): bool => !$p->isVariadic()));
     }
 
     /**

@@ -9,6 +9,4 @@ namespace SharpPhp\Runtime\System\Numerics;
  *
  * @template TSelf
  */
-interface IFloatingPointIeee754
-{
-}
+interface IFloatingPointIeee754 {}

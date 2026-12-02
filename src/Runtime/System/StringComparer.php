@@ -21,9 +21,7 @@ final class StringComparer implements IComparer, IEqualityComparer
     /** @var array<int, self> */
     private static array $all = [];
 
-    private function __construct(private readonly StringComparison $comparison, private readonly ?Globalization\CultureInfo $culture = null)
-    {
-    }
+    private function __construct(private readonly StringComparison $comparison, private readonly ?Globalization\CultureInfo $culture = null) {}
 
     /** StringComparer.Create(culture, ignoreCase): the order of a culture. */
     public static function create(Globalization\CultureInfo $culture, bool|Globalization\CompareOptions $ignoreCase = false): self
@@ -115,7 +113,7 @@ final class StringComparer implements IComparer, IEqualityComparer
         if (($x === null || is_string($x)) && ($y === null || is_string($y))) {
             return $this->culture === null
                 ? String_::compare($x, $y, $this->comparison)
-                : Globalization\CultureInfo::using($this->culture, fn (): int => String_::compare($x, $y, $this->comparison));
+                : Globalization\CultureInfo::using($this->culture, fn(): int => String_::compare($x, $y, $this->comparison));
         }
 
         return Op::compare($x, $y);
@@ -163,8 +161,8 @@ final class StringComparer implements IComparer, IEqualityComparer
     public function order(): \Closure
     {
         return match ($this->comparison) {
-            StringComparison::Ordinal => static fn (mixed $x, mixed $y): int => is_string($x) && is_string($y) ? strcmp($x, $y) : Op::compare($x, $y),
-            StringComparison::OrdinalIgnoreCase => static fn (mixed $x, mixed $y): int => is_string($x) && is_string($y) ? strcmp(String_::upper($x), String_::upper($y)) : Op::compare($x, $y),
+            StringComparison::Ordinal => static fn(mixed $x, mixed $y): int => is_string($x) && is_string($y) ? strcmp($x, $y) : Op::compare($x, $y),
+            StringComparison::OrdinalIgnoreCase => static fn(mixed $x, mixed $y): int => is_string($x) && is_string($y) ? strcmp(String_::upper($x), String_::upper($y)) : Op::compare($x, $y),
             default => $this->compare(...),
         };
     }

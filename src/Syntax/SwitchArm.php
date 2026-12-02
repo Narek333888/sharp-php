@@ -13,6 +13,5 @@ final class SwitchArm extends Node
         public readonly Pattern $pattern,
         public readonly ?Expr $when,
         public readonly Expr $result,
-    ) {
-    }
+    ) {}
 }

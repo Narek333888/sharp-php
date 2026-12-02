@@ -717,7 +717,7 @@ final class Decimal implements \JsonSerializable, \Stringable
     public function toString(?string $format = null, mixed $provider = null): string
     {
         if ($provider instanceof IFormatProvider) {
-            return Globalization\CultureInfo::using($provider, fn (): string => $this->toString($format));
+            return Globalization\CultureInfo::using($provider, fn(): string => $this->toString($format));
         }
         if ($format === null || $format === '' || $format === 'G' || $format === 'g') {
             $text = $this->invariantText();

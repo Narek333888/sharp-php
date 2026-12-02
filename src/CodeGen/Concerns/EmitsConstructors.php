@@ -36,7 +36,7 @@ trait EmitsConstructors
         $specs = [];
         foreach ($symbol->constructors as $constructor) {
             $specs[] = '[' . implode(', ', array_map(
-                fn (ParameterSymbol $p): string => PhpLiteral::string(($p->modifier === 'params' ? '...' : ($p->optional ? '=' : '')) . $p->type->runtimeSpec()),
+                fn(ParameterSymbol $p): string => PhpLiteral::string(($p->modifier === 'params' ? '...' : ($p->optional ? '=' : '')) . $p->type->runtimeSpec()),
                 $constructor->params,
             )) . ']';
         }
@@ -341,7 +341,7 @@ trait EmitsConstructors
             $this->w->indent();
         }
         $this->inFunction(new FunctionContext(false, Type::void(), $symbol->typeParamTypes), function () use ($finalizer): void {
-            $this->inScope(fn () => $this->methodBody($finalizer, Type::void()));
+            $this->inScope(fn() => $this->methodBody($finalizer, Type::void()));
         });
         if ($callsBase) {
             $this->w->outdent();

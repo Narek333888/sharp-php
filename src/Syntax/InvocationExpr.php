@@ -13,6 +13,5 @@ final class InvocationExpr extends Expr
         public readonly Expr $callee,
         /** @var list<Argument> */
         public readonly array $args,
-    ) {
-    }
+    ) {}
 }

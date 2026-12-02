@@ -35,7 +35,7 @@ final class TaskFactory
     {
         $all = Task::whenAll($tasks);
 
-        return $all->continueWith(static fn () => $continuation($tasks));
+        return $all->continueWith(static fn() => $continuation($tasks));
     }
 
     /**
@@ -47,6 +47,6 @@ final class TaskFactory
      */
     public function continueWhenAny(mixed $tasks, \Closure $continuation, mixed $more = null): Task
     {
-        return Task::whenAny($tasks)->continueWith(static fn (Task $first) => $continuation($first->Result));
+        return Task::whenAny($tasks)->continueWith(static fn(Task $first) => $continuation($first->Result));
     }
 }

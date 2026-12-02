@@ -37,9 +37,7 @@ final class ImmutableStack implements \IteratorAggregate, \Countable, \JsonSeria
      * @param T|null $top
      * @param ImmutableStack<T>|null $below
      */
-    private function __construct(private readonly mixed $top = null, private readonly ?self $below = null)
-    {
-    }
+    private function __construct(private readonly mixed $top = null, private readonly ?self $below = null) {}
 
     /**
      * The stack without elements.

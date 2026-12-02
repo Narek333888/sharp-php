@@ -15,6 +15,5 @@ final class AnonymousObjectExpr extends Expr
         public readonly array $names,
         /** @var list<Expr> */
         public readonly array $values,
-    ) {
-    }
+    ) {}
 }

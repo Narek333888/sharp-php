@@ -9,8 +9,6 @@ use SharpPhp\Compiler\Compiler;
 use SharpPhp\Compiler\Diagnostic;
 use SharpPhp\Compiler\SemanticModel;
 use SharpPhp\Semantics\DocComment;
-use SharpPhp\Semantics\MemberSymbol;
-use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 
 /**
@@ -136,7 +134,7 @@ final class LanguageService
         $found = (new Navigation($this->model()))->occurrences(Workspace::normalize($path), $line + 1, $character + 1);
 
         return array_map(
-            static fn (array $place): array => ['uri' => Workspace::pathToUri($place[0]), 'range' => self::range($place[1], $place[2], $place[3])],
+            static fn(array $place): array => ['uri' => Workspace::pathToUri($place[0]), 'range' => self::range($place[1], $place[2], $place[3])],
             $found['places'] ?? [],
         );
     }
@@ -146,9 +144,9 @@ final class LanguageService
     {
         $path = Workspace::normalize($path);
         $found = (new Navigation($this->model()))->occurrences($path, $line + 1, $character + 1);
-        $places = array_filter($found['places'] ?? [], static fn (array $place): bool => $place[0] === $path);
+        $places = array_filter($found['places'] ?? [], static fn(array $place): bool => $place[0] === $path);
 
-        return array_values(array_map(static fn (array $place): array => ['range' => self::range($place[1], $place[2], $place[3]), 'kind' => 1], $places));
+        return array_values(array_map(static fn(array $place): array => ['range' => self::range($place[1], $place[2], $place[3]), 'kind' => 1], $places));
     }
 
     /** @return array<string, mixed>|null LSP WorkspaceEdit */
@@ -185,7 +183,7 @@ final class LanguageService
     private function model(): SemanticModel
     {
         $sources = $this->workspace->sources();
-        $key = sha1(implode("\0", array_map(static fn ($f): string => $f->path . "\0" . $f->text, $sources)));
+        $key = sha1(implode("\0", array_map(static fn($f): string => $f->path . "\0" . $f->text, $sources)));
         if ($this->analysis === null || $this->analysis['key'] !== $key) {
             $model = new SemanticModel();
             (new Compiler())->analyze($sources, $model);

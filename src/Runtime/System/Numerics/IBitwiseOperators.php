@@ -11,6 +11,4 @@ namespace SharpPhp\Runtime\System\Numerics;
  * @template TOther
  * @template TResult
  */
-interface IBitwiseOperators
-{
-}
+interface IBitwiseOperators {}

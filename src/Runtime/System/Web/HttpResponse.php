@@ -21,7 +21,7 @@ final class HttpResponse implements IResult
 
     /** Response headers (Set-Cookie excluded): Headers["Content-Type"]. */
     public ParameterCollection $Headers {
-        get => new ParameterCollection(array_map(static fn (array $h): KeyValuePair => new KeyValuePair($h[0], $h[1]), $this->headers));
+        get => new ParameterCollection(array_map(static fn(array $h): KeyValuePair => new KeyValuePair($h[0], $h[1]), $this->headers));
     }
 
     public ?string $ContentType {
@@ -53,7 +53,7 @@ final class HttpResponse implements IResult
             throw new ArgumentException("Invalid header: $name");
         }
         $copy = clone $this;
-        $copy->headers = array_values(array_filter($copy->headers, static fn (array $h): bool => strcasecmp($h[0], $name) !== 0));
+        $copy->headers = array_values(array_filter($copy->headers, static fn(array $h): bool => strcasecmp($h[0], $name) !== 0));
         $copy->headers[] = [$name, $value];
 
         return $copy;

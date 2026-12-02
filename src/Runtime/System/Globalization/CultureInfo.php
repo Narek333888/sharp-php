@@ -143,9 +143,7 @@ final class CultureInfo implements IFormatProvider
     }
 
     /** @sharp-property */
-    public static function setCurrentUICulture(self $value): void
-    {
-    }
+    public static function setCurrentUICulture(self $value): void {}
 
     /**
      * The culture of new threads: the same as CurrentCulture.

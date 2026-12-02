@@ -41,9 +41,7 @@ abstract class Comparer implements IComparer
     {
         return new class ($comparison) extends Comparer {
             /** @param \Closure(mixed, mixed): int $comparison */
-            public function __construct(private readonly \Closure $comparison)
-            {
-            }
+            public function __construct(private readonly \Closure $comparison) {}
 
             public function compare(mixed $x, mixed $y): int
             {

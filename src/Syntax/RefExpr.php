@@ -9,7 +9,5 @@ namespace SharpPhp\Syntax;
  */
 final class RefExpr extends Expr
 {
-    public function __construct(public readonly Expr $target)
-    {
-    }
+    public function __construct(public readonly Expr $target) {}
 }

@@ -15,6 +15,5 @@ final class Argument extends Node
         public readonly Expr $value,
         /** The argument as written, for [CallerArgumentExpression]. */
         public readonly ?string $text = null,
-    ) {
-    }
+    ) {}
 }

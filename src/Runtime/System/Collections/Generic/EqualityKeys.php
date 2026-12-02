@@ -101,7 +101,7 @@ trait EqualityKeys
             return;
         }
         $hash = (int) explode(':', $key, 3)[1];
-        $bucket = array_values(array_filter($this->hashBuckets[$hash] ?? [], static fn (string $k): bool => $k !== $key));
+        $bucket = array_values(array_filter($this->hashBuckets[$hash] ?? [], static fn(string $k): bool => $k !== $key));
         if ($bucket === []) {
             unset($this->hashBuckets[$hash]);
         } else {

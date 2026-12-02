@@ -112,7 +112,7 @@ final class TypeLowering
         }
         $merged = [];
         foreach ($types as $parts) {
-            $partial = array_filter($parts, static fn (array $p): bool => in_array('partial', $p[2]->modifiers, true));
+            $partial = array_filter($parts, static fn(array $p): bool => in_array('partial', $p[2]->modifiers, true));
             if (count($parts) < 2 || $partial === []) {
                 if (count($parts) === 1 && $partial !== []) {
                     $merged[spl_object_id($parts[0][2])] = $this->withoutPartialMethods($parts[0][2]);
@@ -165,7 +165,7 @@ final class TypeLowering
         foreach ($parts as $i => [$unit, $ns, $type]) {
             $modifiers = array_values(array_unique([...$modifiers, ...$type->modifiers]));
             foreach ($type->baseTypes as $base) {
-                $known = array_filter($baseTypes, static fn ($b): bool => $b->name === $base->name && count($b->args) === count($base->args));
+                $known = array_filter($baseTypes, static fn($b): bool => $b->name === $base->name && count($b->args) === count($base->args));
                 if ($known === []) {
                     $baseTypes[] = $base;
                 }
@@ -182,14 +182,14 @@ final class TypeLowering
             }
         }
         // The base class comes first, whichever part names it: the Declarator asks for that order.
-        usort($baseTypes, static fn ($a, $b): int => (preg_match('/(^|\.)I[A-Z]/', $a->name) === 1 ? 1 : 0) <=> (preg_match('/(^|\.)I[A-Z]/', $b->name) === 1 ? 1 : 0));
+        usort($baseTypes, static fn($a, $b): int => (preg_match('/(^|\.)I[A-Z]/', $a->name) === 1 ? 1 : 0) <=> (preg_match('/(^|\.)I[A-Z]/', $b->name) === 1 ? 1 : 0));
         $type = (new TypeDecl($first->kind, $first->name, $modifiers, $first->typeParams, $baseTypes, $members, $recordParams, $first->enumMembers, $constraints, $first->variance, $baseArgs))->at($first)->copyNameOf($first);
         $type->doc = $doc;
-        $type->attributes = array_merge(...array_map(static fn (array $p): array => $p[2]->attributes, $parts));
+        $type->attributes = array_merge(...array_map(static fn(array $p): array => $p[2]->attributes, $parts));
         $type->container = $first->container;
         [$type->isFlags, $type->isRecordStruct] = [$first->isFlags, $first->isRecordStruct];
         $type->outerTypeParams = $first->outerTypeParams;
-        $type->nested = array_merge(...array_map(static fn (array $p): array => $p[2]->nested, $parts));
+        $type->nested = array_merge(...array_map(static fn(array $p): array => $p[2]->nested, $parts));
 
         return $this->withoutPartialMethods($type);
     }
@@ -197,7 +197,7 @@ final class TypeLowering
     /** partial void OnChanged(); is the part that declares a method another part implements; alone, it does nothing. */
     private function withoutPartialMethods(TypeDecl $type): TypeDecl
     {
-        $isPartial = static fn (Node $m): bool => $m instanceof MethodDecl && in_array('partial', $m->modifiers, true);
+        $isPartial = static fn(Node $m): bool => $m instanceof MethodDecl && in_array('partial', $m->modifiers, true);
         if (array_filter($type->members, $isPartial) === []) {
             return $type;
         }
@@ -209,7 +209,7 @@ final class TypeLowering
             }
             \assert($member instanceof MethodDecl);
             $hasBody = $member->body !== null || $member->exprBody !== null;
-            $other = array_filter($type->members, static fn (Node $m): bool => $m !== $member && $isPartial($m) && $m instanceof MethodDecl && $m->name === $member->name
+            $other = array_filter($type->members, static fn(Node $m): bool => $m !== $member && $isPartial($m) && $m instanceof MethodDecl && $m->name === $member->name
                 && count($m->params) === count($member->params) && ($m->body !== null || $m->exprBody !== null));
             if (!$hasBody && $other !== []) {
                 continue;

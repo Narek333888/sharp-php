@@ -97,7 +97,7 @@ trait EmitsExpressions
             $e instanceof TupleExpr => $this->tuple($e, $expected),
             $e instanceof \SharpPhp\Syntax\RangeExpr => $this->rangeValue($e),
             $e instanceof \SharpPhp\Syntax\StackAllocExpr => $this->spanOf($this->expr($e->array), 'Span'),
-            $e instanceof CheckedExpr => $this->withOverflow($e->checked, fn (): Emitted => $this->expr($e->expr, $expected)),
+            $e instanceof CheckedExpr => $this->withOverflow($e->checked, fn(): Emitted => $this->expr($e->expr, $expected)),
             $e instanceof CollectionExpr => $this->collectionExpr($e, $expected),
             $e instanceof LambdaExpr => $this->lambda($e, $expected),
             $e instanceof ThisExpr => $this->thisExpr($e),
@@ -305,8 +305,8 @@ trait EmitsExpressions
      */
     private function bestCommonType(array $types): ?Type
     {
-        $known = array_values(array_filter($types, static fn (Type $t): bool => !$t->isNull()));
-        if ($known === [] || array_filter($known, static fn (Type $t): bool => $t->isUnknown() || $t->kind === 'closure') !== []) {
+        $known = array_values(array_filter($types, static fn(Type $t): bool => !$t->isNull()));
+        if ($known === [] || array_filter($known, static fn(Type $t): bool => $t->isUnknown() || $t->kind === 'closure') !== []) {
             return null;
         }
         foreach ($known as $candidate) {

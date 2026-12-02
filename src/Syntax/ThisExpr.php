@@ -7,6 +7,4 @@ namespace SharpPhp\Syntax;
 /**
  * The keyword this.
  */
-final class ThisExpr extends Expr
-{
-}
+final class ThisExpr extends Expr {}

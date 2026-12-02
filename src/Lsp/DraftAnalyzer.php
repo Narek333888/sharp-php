@@ -31,9 +31,7 @@ final class DraftAnalyzer
      */
     private const ENDINGS = ['', ';', ');', '));', ')));', ';}', ';}}', '}";', '}");', '}"));', '}" ;}', '};', '});', '}};'];
 
-    public function __construct(private readonly Workspace $workspace)
-    {
-    }
+    public function __construct(private readonly Workspace $workspace) {}
 
     /**
      * The document as it is, when it parses (a call whose closing parenthesis the editor already

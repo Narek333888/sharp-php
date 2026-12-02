@@ -12,6 +12,5 @@ final class CheckedExpr extends Expr
     public function __construct(
         public readonly bool $checked,
         public readonly Expr $expr,
-    ) {
-    }
+    ) {}
 }

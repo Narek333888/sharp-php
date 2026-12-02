@@ -70,9 +70,7 @@ final class FrozenDictionary implements IReadOnlyDictionary, \JsonSerializable
     }
 
     /** @param Dictionary<TKey, TValue> $entries */
-    private function __construct(private readonly Dictionary $entries)
-    {
-    }
+    private function __construct(private readonly Dictionary $entries) {}
 
     /**
      * The dictionary without entries.

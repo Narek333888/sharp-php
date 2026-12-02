@@ -13,6 +13,5 @@ final class GotoStmt extends Stmt
         public readonly ?string $label,
         public readonly ?Expr $case = null,
         public readonly bool $default = false,
-    ) {
-    }
+    ) {}
 }

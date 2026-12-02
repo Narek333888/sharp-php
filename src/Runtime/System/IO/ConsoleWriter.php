@@ -11,9 +11,7 @@ namespace SharpPhp\Runtime\System\IO;
  */
 final class ConsoleWriter extends TextWriter
 {
-    public function __construct(public readonly bool $toError)
-    {
-    }
+    public function __construct(public readonly bool $toError) {}
 
     protected function append(string $text): void
     {

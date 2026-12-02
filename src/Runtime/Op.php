@@ -6,7 +6,6 @@ namespace SharpPhp\Runtime;
 
 use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
 use SharpPhp\Runtime\System\DivideByZeroException;
-use SharpPhp\Runtime\System\FormatException;
 use SharpPhp\Runtime\System\InvalidCastException;
 
 /**
@@ -82,7 +81,7 @@ final class Op
                 }
                 $params = (new \ReflectionMethod($operand, $method))->getParameters();
                 if (count($params) === 2 && self::acceptsValue($params[0], $a) && self::acceptsValue($params[1], $b)) {
-                    return static fn (mixed $x, mixed $y): mixed => $operand::$method($x, $y);
+                    return static fn(mixed $x, mixed $y): mixed => $operand::$method($x, $y);
                 }
             }
         }
@@ -564,7 +563,7 @@ final class Op
      */
     public static function copyElements(array $structs): array
     {
-        return array_map(static fn (mixed $struct): mixed => is_object($struct) ? clone $struct : $struct, $structs);
+        return array_map(static fn(mixed $struct): mixed => is_object($struct) ? clone $struct : $struct, $structs);
     }
 
     /**
@@ -845,7 +844,7 @@ final class Op
 
         return preg_replace_callback(
             '/yyyy|yy|MMMM|MMM|MM|M|dddd|ddd|dd|d|HH|H|hh|h|mm|ss|fff|tt|[A-Za-z]/',
-            static fn (array $m): string => $map[$m[0]] ?? '\\' . $m[0],
+            static fn(array $m): string => $map[$m[0]] ?? '\\' . $m[0],
             $format,
         ) ?? $format;
     }
@@ -1135,7 +1134,7 @@ final class Op
         $locale = System\Globalization\CultureInfo::collationLocale();
         $collator = self::$collators[$locale] ??= self::collator($locale, false);
 
-        return array_map(static fn (mixed $s): string => (string) $collator->getSortKey(is_string($s) ? $s : ''), $strings);
+        return array_map(static fn(mixed $s): string => (string) $collator->getSortKey(is_string($s) ? $s : ''), $strings);
     }
 
     private static bool $plainSingle = false;

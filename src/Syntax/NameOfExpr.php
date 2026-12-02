@@ -11,6 +11,5 @@ final class NameOfExpr extends Expr
 {
     public function __construct(
         public readonly Expr $expr,
-    ) {
-    }
+    ) {}
 }

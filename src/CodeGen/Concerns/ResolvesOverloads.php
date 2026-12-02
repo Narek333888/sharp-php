@@ -9,7 +9,6 @@ use SharpPhp\CodeGen\Scope;
 use SharpPhp\Compiler\CompileError;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
-use SharpPhp\Semantics\Signatures;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
@@ -67,7 +66,7 @@ trait ResolvesOverloads
     {
         // The runtime library's overloads differ in shape mostly: one that fits needs no look at the arguments' types.
         if ($candidates[0]->owner->external) {
-            $fitting = array_values(array_filter($candidates, fn (MemberSymbol $m): bool => $this->shapeFits($m, $args, $skip)));
+            $fitting = array_values(array_filter($candidates, fn(MemberSymbol $m): bool => $this->shapeFits($m, $args, $skip)));
             if (count($fitting) === 1) {
                 return $fitting[0];
             }
@@ -78,7 +77,7 @@ trait ResolvesOverloads
         $failed = null;
         foreach ($args as $arg) {
             try {
-                $values[] = $this->trial(fn (): ?Emitted => $this->argumentValue($arg));
+                $values[] = $this->trial(fn(): ?Emitted => $this->argumentValue($arg));
             } catch (CompileError $error) {
                 $failed ??= $error;
                 $values[] = null;
@@ -119,7 +118,7 @@ trait ResolvesOverloads
             throw $failed ?? $this->error('SP1501', "No overload for method '$name' takes " . count($args) . ' arguments', $at);
         }
         // Methods of a derived class win over those of its bases.
-        $derived = array_filter($applicable, fn (array $a): bool => array_filter($applicable, fn (array $b): bool => $b['member']->owner !== $a['member']->owner
+        $derived = array_filter($applicable, fn(array $a): bool => array_filter($applicable, fn(array $b): bool => $b['member']->owner !== $a['member']->owner
             && !$b['member']->owner->isInterface() && $this->symbols->isSubtypeOf($b['member']->owner->fqn, $a['member']->owner->fqn)) === []);
         $applicable = array_values($derived !== [] ? $derived : $applicable);
 
@@ -444,7 +443,7 @@ trait ResolvesOverloads
         $isVoid = $returns->kind === 'void' || ($lambda->isAsync && $this->asyncResultType($returns)?->kind === 'void');
         if ($lambda->body instanceof Block) {
             $value = self::returnsValue($lambda->body);
-            $ends = $value || NodeFinder::contains($lambda->body, static fn (Node $n): bool => $n instanceof ThrowStmt);
+            $ends = $value || NodeFinder::contains($lambda->body, static fn(Node $n): bool => $n instanceof ThrowStmt);
             if ($isVoid ? $value : !$ends && !$returns->isUnknown()) {
                 return false;
             }
@@ -469,16 +468,16 @@ trait ResolvesOverloads
     /** What a lambda returns, given the parameters of $delegate; null when its body does not compile with them. */
     private function lambdaResult(LambdaExpr $lambda, Type $delegate): ?Type
     {
-        $params = array_map(static fn (Type $t): Type => $t->kind === 'typeparam' ? Type::mixed() : $t, array_slice($delegate->args, 0, -1));
+        $params = array_map(static fn(Type $t): Type => $t->kind === 'typeparam' ? Type::mixed() : $t, array_slice($delegate->args, 0, -1));
         try {
             if ($lambda->body instanceof Block) {
                 // Its return statements are checked against the delegate's result.
                 $returns = $delegate->closureReturn();
-                $this->trial(fn (): Emitted => $this->lambda($lambda, Type::closure([...$params, $returns->kind === 'typeparam' ? Type::mixed() : $returns])));
+                $this->trial(fn(): Emitted => $this->lambda($lambda, Type::closure([...$params, $returns->kind === 'typeparam' ? Type::mixed() : $returns])));
 
                 return Type::mixed();
             }
-            $result = $this->trial(fn (): Emitted => $this->lambda($lambda, Type::closure([...$params, Type::mixed()])))->type->closureReturn();
+            $result = $this->trial(fn(): Emitted => $this->lambda($lambda, Type::closure([...$params, Type::mixed()])))->type->closureReturn();
 
             return $lambda->isAsync ? ($this->asyncResultType($result) ?? $result) : $result;
         } catch (CompileError) {
@@ -488,7 +487,7 @@ trait ResolvesOverloads
 
     private static function returnsValue(Node $body): bool
     {
-        return NodeFinder::contains($body, static fn (Node $n): bool => $n instanceof ReturnStmt && $n->value !== null, true);
+        return NodeFinder::contains($body, static fn(Node $n): bool => $n instanceof ReturnStmt && $n->value !== null, true);
     }
 
     private static function isStatementExpression(Node $e): bool

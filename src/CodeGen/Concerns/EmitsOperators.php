@@ -349,7 +349,7 @@ trait EmitsOperators
         }
         // char is an integral type: 'a' + 1 === 98, c - '0' is a digit's value.
         // Two chars are still compared as strings ($c >= 'a'), which orders them the same way.
-        $numberLike = static fn (Type $t): bool => !$t->nullable && ($t->isChar() || $t->isNumeric());
+        $numberLike = static fn(Type $t): bool => !$t->nullable && ($t->isChar() || $t->isNumeric());
         $comparison = in_array($op, ['==', '!=', '<', '>', '<=', '>='], true);
         if (in_array($op, ['<', '>', '<=', '>='], true)) {
             $l = $this->enumValue($l);
@@ -494,7 +494,7 @@ trait EmitsOperators
     {
         if ($l->type->isString() || $r->type->isString()) {
             // "n = " + list.Count, where Count is a method (list.Count()): C#'s CS0019, not a delegate's name.
-            $describe = static fn (Emitted $x): string => self::isMethodGroup($x) ? 'method group' : $x->type->describe();
+            $describe = static fn(Emitted $x): string => self::isMethodGroup($x) ? 'method group' : $x->type->describe();
             if (self::isMethodGroup($l) || self::isMethodGroup($r)) {
                 throw $this->error('SP0019', "Operator '+' cannot be applied to operands of type '{$describe($l)}' and '{$describe($r)}'", $at);
             }
@@ -671,16 +671,16 @@ trait EmitsOperators
         if ($a === null || $b === null || $a === 'null' || $b === 'null') {
             return;
         }
-        $numeric = static fn (string $kind): bool => $kind === 'number' || $kind === 'char';
-        $integral = static fn (Emitted $e): bool => $e->type->isChar() || $e->type->isInt();
+        $numeric = static fn(string $kind): bool => $kind === 'number' || $kind === 'char';
+        $integral = static fn(Emitted $e): bool => $e->type->isChar() || $e->type->isInt();
         $sameEnum = $a === 'enum' && $b === 'enum' && $l->type->withNullable(false)->equals($r->type->withNullable(false));
         // The constant 0 converts to every enum type: e == 0, e & 0.
         $enumAndZero = ($a === 'enum' && $r->type->isInt() && $r->intValue === 0) || ($b === 'enum' && $l->type->isInt() && $l->intValue === 0);
-        $related = static fn (): bool => false;
+        $related = static fn(): bool => false;
         if (($a === 'class' || $a === 'struct') && $a === $b) {
             $plainL = $l->type->withNullable(false);
             $plainR = $r->type->withNullable(false);
-            $related = fn (): bool => $plainL->equals($plainR) || $this->conversions->isImplicit($plainL, $plainR) || $this->conversions->isImplicit($plainR, $plainL);
+            $related = fn(): bool => $plainL->equals($plainR) || $this->conversions->isImplicit($plainL, $plainR) || $this->conversions->isImplicit($plainR, $plainL);
         }
         $ok = match ($op) {
             '+' => $a === 'string' || $b === 'string' || ($numeric($a) && $numeric($b))
@@ -733,7 +733,7 @@ trait EmitsOperators
         }
         $leftEnum = $this->conversions->isEnum($l->type);
         $rightEnum = $this->conversions->isEnum($r->type);
-        $integral = static fn (Emitted $e): bool => $e->type->isInt() || $e->type->isChar();
+        $integral = static fn(Emitted $e): bool => $e->type->isInt() || $e->type->isChar();
         if ($leftEnum && $rightEnum && $op === '-') {
             return $this->infix('-', $this->enumValue($l), $this->enumValue($r), Prec::ADD, Type::int());
         }
@@ -755,7 +755,7 @@ trait EmitsOperators
      */
     private function liftedOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): ?Emitted
     {
-        $liftable = static fn (Type $t): bool => $t->nullable && ($t->isNumeric() || $t->isBool() || $t->isChar());
+        $liftable = static fn(Type $t): bool => $t->nullable && ($t->isNumeric() || $t->isBool() || $t->isChar());
         if (!in_array($op, ['+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '<', '>', '<=', '>='], true)
             || !($liftable($l->type) || $liftable($r->type)) || $l->type->isString() || $r->type->isString()
             || $l->type->isNull() || $r->type->isNull()) {
@@ -766,16 +766,16 @@ trait EmitsOperators
             return Emitted::value("$op_::" . ($op === '&' ? 'boolAnd' : 'boolOr') . "({$l->code}, {$r->code})", Type::bool()->withNullable());
         }
         $comparison = in_array($op, ['<', '>', '<=', '>='], true);
-        $simple = static fn (Emitted $e): bool => preg_match('/^(\$[A-Za-z_]\w*|-?\d[\d.eE+-]*)$/', $e->code) === 1;
+        $simple = static fn(Emitted $e): bool => preg_match('/^(\$[A-Za-z_]\w*|-?\d[\d.eE+-]*)$/', $e->code) === 1;
         if ($simple($l) && $simple($r)) {
             // Inline for variables: ($a === null || $b === null ? null : $a + $b).
             $inner = $this->binaryOperation($op, new Emitted($l->code, $l->type->withNullable(false), Prec::ATOM, intValue: $l->intValue), new Emitted($r->code, $r->type->withNullable(false), Prec::ATOM, intValue: $r->intValue), $at);
             $tests = array_values(array_filter([$l->type->nullable ? $l->code : null, $r->type->nullable ? $r->code : null]));
             if ($comparison) {
-                return Emitted::value('(' . implode(' && ', array_map(static fn (string $c): string => "$c !== null", $tests)) . ' && ' . $this->wrap($inner, Prec::AND) . ')', Type::bool());
+                return Emitted::value('(' . implode(' && ', array_map(static fn(string $c): string => "$c !== null", $tests)) . ' && ' . $this->wrap($inner, Prec::AND) . ')', Type::bool());
             }
 
-            return Emitted::value('(' . implode(' || ', array_map(static fn (string $c): string => "$c === null", $tests)) . ' ? null : ' . $this->wrap($inner, Prec::TERNARY + 1) . ')', $inner->type->withNullable());
+            return Emitted::value('(' . implode(' || ', array_map(static fn(string $c): string => "$c === null", $tests)) . ' ? null : ' . $this->wrap($inner, Prec::TERNARY + 1) . ')', $inner->type->withNullable());
         }
         if ($this->fn !== null) {
             // Inline, with temporaries: each operand is evaluated once, left to right, and both are

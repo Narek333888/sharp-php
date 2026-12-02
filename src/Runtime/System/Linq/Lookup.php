@@ -118,7 +118,7 @@ final class Lookup implements ILookup, \JsonSerializable
      */
     public function applyResultSelector(\Closure $resultSelector): iterable
     {
-        return Enumerable::select($this, static fn (Grouping $g): mixed => $resultSelector($g->Key, $g));
+        return Enumerable::select($this, static fn(Grouping $g): mixed => $resultSelector($g->Key, $g));
     }
 
     /** @return \Iterator<int, Grouping<TKey, TElement>> */

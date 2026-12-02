@@ -43,14 +43,10 @@ final class GC
     }
 
     /** Finalizers run when an object is freed, so there are none pending. */
-    public static function waitForPendingFinalizers(): void
-    {
-    }
+    public static function waitForPendingFinalizers(): void {}
 
     /** Keeps $obj referenced up to this call (it is, as a parameter). */
-    public static function keepAlive(mixed $obj): void
-    {
-    }
+    public static function keepAlive(mixed $obj): void {}
 
     /** The finalizer of $obj will not run: Dispose() already released what it would. */
     public static function suppressFinalize(object $obj): void

@@ -9,6 +9,4 @@ use SharpPhp\Runtime\System\ArgumentException;
 /**
  * System.Globalization.CultureNotFoundException: a culture there is no data for.
  */
-class CultureNotFoundException extends ArgumentException
-{
-}
+class CultureNotFoundException extends ArgumentException {}

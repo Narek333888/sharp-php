@@ -40,7 +40,7 @@ final class ChannelState
         $readers = $this->readers;
         $this->readers = [];
         foreach ($readers as $reader) {
-            EventLoop::defer(static fn () => $reader->succeed(null));
+            EventLoop::defer(static fn() => $reader->succeed(null));
         }
         if ($this->completed && $this->items === []) {
             $this->error !== null ? $this->completion->fail($this->error) : $this->completion->succeed(null);
@@ -52,7 +52,7 @@ final class ChannelState
         $writers = $this->writers;
         $this->writers = [];
         foreach ($writers as $writer) {
-            EventLoop::defer(static fn () => $writer->succeed(null));
+            EventLoop::defer(static fn() => $writer->succeed(null));
         }
     }
 }

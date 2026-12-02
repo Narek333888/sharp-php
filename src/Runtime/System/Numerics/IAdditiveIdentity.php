@@ -10,6 +10,4 @@ namespace SharpPhp\Runtime\System\Numerics;
  * @template TSelf
  * @template TResult
  */
-interface IAdditiveIdentity
-{
-}
+interface IAdditiveIdentity {}

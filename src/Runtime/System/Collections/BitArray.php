@@ -119,25 +119,25 @@ final class BitArray implements \ArrayAccess, \IteratorAggregate, \Countable, \J
     /** Keeps the bits that the other has too; returns this array. */
     public function and(?self $value): self
     {
-        return $this->combine($value, static fn (bool $a, bool $b): bool => $a && $b);
+        return $this->combine($value, static fn(bool $a, bool $b): bool => $a && $b);
     }
 
     /** Sets the bits that the other has; returns this array. */
     public function or(?self $value): self
     {
-        return $this->combine($value, static fn (bool $a, bool $b): bool => $a || $b);
+        return $this->combine($value, static fn(bool $a, bool $b): bool => $a || $b);
     }
 
     /** Sets the bits that only one of the two has; returns this array. */
     public function xor(?self $value): self
     {
-        return $this->combine($value, static fn (bool $a, bool $b): bool => $a !== $b);
+        return $this->combine($value, static fn(bool $a, bool $b): bool => $a !== $b);
     }
 
     /** Inverts every bit; returns this array. */
     public function not(): self
     {
-        return $this->combine($this, static fn (bool $a): bool => !$a);
+        return $this->combine($this, static fn(bool $a): bool => !$a);
     }
 
     /** Moves the bits to higher indexes, false ones following; returns this array. */

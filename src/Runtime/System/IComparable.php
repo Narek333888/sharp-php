@@ -13,6 +13,4 @@ namespace SharpPhp\Runtime\System;
  *
  * @template T
  */
-interface IComparable
-{
-}
+interface IComparable {}

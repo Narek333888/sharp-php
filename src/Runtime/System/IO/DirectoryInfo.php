@@ -60,13 +60,13 @@ class DirectoryInfo extends FileSystemInfo
     /** @return list<FileInfo> */
     public function getFiles(string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
-        return array_map(static fn (string $f): FileInfo => new FileInfo($f), Directory::getFiles($this->originalPath, $searchPattern, $searchOption));
+        return array_map(static fn(string $f): FileInfo => new FileInfo($f), Directory::getFiles($this->originalPath, $searchPattern, $searchOption));
     }
 
     /** @return list<DirectoryInfo> */
     public function getDirectories(string $searchPattern = '*', SearchOption $searchOption = SearchOption::TopDirectoryOnly): array
     {
-        return array_map(static fn (string $d): DirectoryInfo => new DirectoryInfo($d), Directory::getDirectories($this->originalPath, $searchPattern, $searchOption));
+        return array_map(static fn(string $d): DirectoryInfo => new DirectoryInfo($d), Directory::getDirectories($this->originalPath, $searchPattern, $searchOption));
     }
 
     /** @return list<FileInfo> */

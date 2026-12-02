@@ -25,9 +25,7 @@ abstract class HashAlgorithm implements IDisposable
         get => strlen(hash($this->algorithm, '', true)) * 8;
     }
 
-    public function __construct(private readonly string $algorithm, private readonly ?string $key = null)
-    {
-    }
+    public function __construct(private readonly string $algorithm, private readonly ?string $key = null) {}
 
     /**
      * The hash of the bytes, or of what a stream has left.
@@ -44,9 +42,7 @@ abstract class HashAlgorithm implements IDisposable
         return $this->Hash;
     }
 
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 
     /**
      * @internal

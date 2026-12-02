@@ -86,7 +86,7 @@ trait EmitsStatements
         $mark = $this->w->mark();
         $writer = $this->w;
         foreach ($statements as $statement) {
-            $this->tolerating(fn () => $this->statement($statement));
+            $this->tolerating(fn() => $this->statement($statement));
         }
         if ($functions !== []) {
             // Now that the variables of the block are known. The closures come first, as they may be called anywhere.
@@ -116,7 +116,7 @@ trait EmitsStatements
         $member->doc = $function->doc;
         $member->phpName = '$' . $function->name;
         $member->location = [$this->file->path, $function->line, $function->column];
-        $this->declareLocal($function->name, Type::closure([...array_map(static fn (ParameterSymbol $p): Type => $p->type, $member->params), $member->type]), $function);
+        $this->declareLocal($function->name, Type::closure([...array_map(static fn(ParameterSymbol $p): Type => $p->type, $member->params), $member->type]), $function);
         $this->scope->declarations()->declareFunction($function->name, $member);
         // A closure refers to itself and to the others through their variables.
         if ($outer->root()->reassigned !== null) {
@@ -135,10 +135,10 @@ trait EmitsStatements
             $this->flow->restore([]);
             [$code, $captured] = $this->localFunction($function, $member);
             $out->sourceLine = $function->line;
-            $own = array_intersect($captured, array_diff($this->scope->ownNames(), array_map(static fn (array $f): string => $f[0]->name, $functions)));
+            $own = array_intersect($captured, array_diff($this->scope->ownNames(), array_map(static fn(array $f): string => $f[0]->name, $functions)));
             if ($own !== [] && in_array('loop', $this->currentFunction()->breakables, true)) {
                 // Each iteration has variables of its own.
-                $out->line('unset(' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $own)) . ');');
+                $out->line('unset(' . implode(', ', array_map(static fn(string $n): string => '$' . $n, $own)) . ');');
             }
             $out->line("\${$function->name} = $code;");
         }
@@ -152,7 +152,7 @@ trait EmitsStatements
     {
         $outer = $this->currentFunction();
         $async = in_array('async', $function->modifiers, true);
-        $isGenerator = $function->body !== null && NodeFinder::contains($function->body, static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof YieldStmt);
+        $isGenerator = $function->body !== null && NodeFinder::contains($function->body, static fn(\SharpPhp\Syntax\Node $n): bool => $n instanceof YieldStmt);
         $asyncIterator = $async && $isGenerator && $member->type->isAsyncSequence();
         $bodyType = $async && !$asyncIterator ? $this->asyncResultType($member->type) ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task or Task<T>', $function) : $member->type;
         $context = new LambdaContext();
@@ -190,11 +190,11 @@ trait EmitsStatements
                 $this->phpCallable = $phpCallable;
             }
             $captured = array_keys($context->captures);
-            $use = $captured === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '&$' . $n, $captured)) . ')';
+            $use = $captured === [] ? '' : ' use (' . implode(', ', array_map(static fn(string $n): string => '&$' . $n, $captured)) . ')';
             $static = $inner->isStatic ? 'static ' : '';
-            $names = array_map(static fn (\SharpPhp\Syntax\Parameter $p): string => ($p->modifier === 'ref' || $p->modifier === 'out' ? '&$' : '$') . $p->name, $function->params);
-            $names = [...$names, ...array_map(static fn (string $n): string => '$' . $n, array_values($member->reified))];
-            $innerUse = [...$names, ...array_map(static fn (string $n): string => '&$' . $n, $captured)];
+            $names = array_map(static fn(\SharpPhp\Syntax\Parameter $p): string => ($p->modifier === 'ref' || $p->modifier === 'out' ? '&$' : '$') . $p->name, $function->params);
+            $names = [...$names, ...array_map(static fn(string $n): string => '$' . $n, array_values($member->reified))];
+            $innerUse = [...$names, ...array_map(static fn(string $n): string => '&$' . $n, $captured)];
             $innerUse = $innerUse === [] ? '' : ' use (' . implode(', ', $innerUse) . ')';
             if ($async && !$asyncIterator) {
                 $body = '    ' . ($member->type->kind === 'void' ? '' : 'return ') . $this->classRef(self::TASK_CLASS) . "::async({$static}function ()$innerUse {\n$body\n    });";
@@ -236,7 +236,7 @@ trait EmitsStatements
             $s instanceof UsingStmt => $this->usingStatement($s),
             $s instanceof LockStmt => $this->lockStatement($s),
             $s instanceof EmitStep => ($s->emit)(),
-            $s instanceof CheckedStmt => $this->withOverflow($s->checked, fn () => $this->blockStatement($s->block)),
+            $s instanceof CheckedStmt => $this->withOverflow($s->checked, fn() => $this->blockStatement($s->block)),
             $s instanceof GotoStmt => $this->gotoStatement($s),
             $s instanceof LabelStmt => $this->labelStatement($s),
             $s instanceof EmptyStmt, $s instanceof LocalFunctionStmt => null,
@@ -512,7 +512,7 @@ trait EmitsStatements
         $index = $declarator->name;
         $array = $condition->right->target->name;
         $local = $this->scope->lookup($array);
-        $changesIndex = static fn (\SharpPhp\Syntax\Node $n): bool => match (true) {
+        $changesIndex = static fn(\SharpPhp\Syntax\Node $n): bool => match (true) {
             $n instanceof AssignExpr => ($n->target instanceof NameExpr && $n->target->name === $index) || $n->target instanceof \SharpPhp\Syntax\TupleExpr,
             $n instanceof UnaryExpr => in_array($n->operator, ['++', '--'], true) && $n->operand instanceof NameExpr && $n->operand->name === $index,
             $n instanceof \SharpPhp\Syntax\Argument => $n->modifier !== null && $n->value instanceof NameExpr && $n->value->name === $index,
@@ -566,7 +566,7 @@ trait EmitsStatements
                 $this->flow->merge([$this->flow->save(), ...$jumps['continues']]);
                 $this->boundedStep = $this->boundedStepOf($s);
                 try {
-                    $iterators = array_map(fn (Expr $e): string => $this->effect($e), $s->iterators);
+                    $iterators = array_map(fn(Expr $e): string => $this->effect($e), $s->iterators);
                 } finally {
                     $this->boundedStep = null;
                 }
@@ -645,15 +645,15 @@ trait EmitsStatements
         if ($name === null) {
             return null;
         }
-        $isIt = static fn (?Expr $e): bool => $e instanceof NameExpr && $e->name === $name;
-        $writes = NodeFinder::all([$body], static fn (\SharpPhp\Syntax\Node $n): bool => ($n instanceof UnaryExpr && in_array($n->operator, ['++', '--'], true) && $isIt($n->operand))
+        $isIt = static fn(?Expr $e): bool => $e instanceof NameExpr && $e->name === $name;
+        $writes = NodeFinder::all([$body], static fn(\SharpPhp\Syntax\Node $n): bool => ($n instanceof UnaryExpr && in_array($n->operator, ['++', '--'], true) && $isIt($n->operand))
             || ($n instanceof \SharpPhp\Syntax\AssignExpr && $isIt($n->target))
             || ($n instanceof \SharpPhp\Syntax\Argument && $n->modifier !== null && $isIt($n->value))
-            || ($n instanceof \SharpPhp\Syntax\TupleExpr && array_filter($n->elements, static fn (\SharpPhp\Syntax\Argument $a): bool => $isIt($a->value)) !== []));
+            || ($n instanceof \SharpPhp\Syntax\TupleExpr && array_filter($n->elements, static fn(\SharpPhp\Syntax\Argument $a): bool => $isIt($a->value)) !== []));
         $step = $writes[0] ?? null;
 
         // (A statement of the body itself: in a loop inside the body it would run many times.)
-        $direct = array_filter($body instanceof \SharpPhp\Syntax\Block ? $body->statements : [$body], static fn (Stmt $x): bool => $x instanceof ExprStmt && $x->expr === $step) !== [];
+        $direct = array_filter($body instanceof \SharpPhp\Syntax\Block ? $body->statements : [$body], static fn(Stmt $x): bool => $x instanceof ExprStmt && $x->expr === $step) !== [];
 
         return count($writes) === 1 && $direct && $step instanceof UnaryExpr ? $this->boundedBy($condition, $step) : null;
     }
@@ -866,7 +866,7 @@ trait EmitsStatements
         $before = $this->flow->save();
         $catchAll = false;
         $this->currentFunction()->breakables[] = 'switch';
-        $hasGoto = NodeFinder::contains(new Block(array_merge(...array_map(static fn ($section): array => $section->statements, $s->sections))), static fn (\SharpPhp\Syntax\Node $n): bool => $n instanceof GotoStmt && $n->label === null);
+        $hasGoto = NodeFinder::contains(new Block(array_merge(...array_map(static fn($section): array => $section->statements, $s->sections))), static fn(\SharpPhp\Syntax\Node $n): bool => $n instanceof GotoStmt && $n->label === null);
         $switchId = $this->currentFunction()->root()->nextSwitch();
         $this->currentFunction()->switches[] = ['id' => $switchId, 'sections' => $s->sections];
         $this->flow->enterJumpTarget('switch');
@@ -952,7 +952,7 @@ trait EmitsStatements
         if ($gate->type->isNumeric() || $gate->type->isBool() || $gate->type->isChar() || ($gate->type->isClass() && $this->isValueType($gate->type))) {
             throw $this->error('SP0185', "'{$gate->type->describe()}' is not a reference type as required by the lock statement", $s->target);
         }
-        if (NodeFinder::contains($s->body, static fn (Node $n): bool => $n instanceof AwaitExpr)) {
+        if (NodeFinder::contains($s->body, static fn(Node $n): bool => $n instanceof AwaitExpr)) {
             throw $this->error('SP1996', 'Cannot await in the body of a lock statement', $s);
         }
         $this->w->line($this->runtime('Op') . '::lockTarget(' . $gate->code . ');');
@@ -1004,7 +1004,7 @@ trait EmitsStatements
         foreach ($switch['sections'] as $i => $section) {
             foreach ($section->labels as $label) {
                 $matches = $s->default ? $label->pattern === null : $label->pattern !== null && $label->isConstantCase()
-                    && $label->pattern->expr !== null && $s->case !== null && $this->trial(fn (): string => $this->expr($label->pattern->expr)->code) === $this->trial(fn (): string => $this->expr($s->case)->code);
+                    && $label->pattern->expr !== null && $s->case !== null && $this->trial(fn(): string => $this->expr($label->pattern->expr)->code) === $this->trial(fn(): string => $this->expr($s->case)->code);
                 if ($matches) {
                     $this->w->line("goto case_{$switch['id']}_$i;");
                     $this->flow->markUnreachable();
@@ -1098,7 +1098,7 @@ trait EmitsStatements
         } elseif ($s->expression !== null) {
             $resources[] = $s->expression;
         }
-        $this->inScope(fn () => $this->usingResources($resources, $body, $s->isAwait));
+        $this->inScope(fn() => $this->usingResources($resources, $body, $s->isAwait));
     }
 
     /** @param list<LocalDecl|Expr> $resources */
@@ -1137,9 +1137,9 @@ trait EmitsStatements
         ))->at($at)))->at($at);
         if ($await) {
             $task = $this->classRef(self::TASK_CLASS);
-            $dispose = (new EmitStep(fn () => $this->w->line("if (\$$name !== null) {\n    $task::await(\${$name}->disposeAsync());\n}")))->at($at);
+            $dispose = (new EmitStep(fn() => $this->w->line("if (\$$name !== null) {\n    $task::await(\${$name}->disposeAsync());\n}")))->at($at);
         }
-        $rest = (new EmitStep(fn () => $this->usingResources($resources, $body, $await)))->at($body);
+        $rest = (new EmitStep(fn() => $this->usingResources($resources, $body, $await)))->at($body);
         $this->tryStatement((new TryStmt((new Block([$rest]))->at($body), [], (new Block([$dispose]))->at($at)))->at($at));
     }
 
@@ -1172,7 +1172,7 @@ trait EmitsStatements
 
         // With an exception filter (catch (E e) when (...)), a clause whose filter is false lets the
         // next clauses try, as in C#: one PHP catch, then the clauses in order.
-        $filtered = array_filter($s->catches, static fn ($c): bool => $c->when !== null) !== [];
+        $filtered = array_filter($s->catches, static fn($c): bool => $c->when !== null) !== [];
         if ($filtered) {
             $this->filteredCatches($s, $before, $outcomes);
         }
@@ -1258,7 +1258,7 @@ trait EmitsStatements
             $variable = $catch->variable !== null ? '$' . $catch->variable : $caught;
             $this->inScope(function () use ($catch, $type, $variable, $caught, $i): void {
                 $classes = $this->catchTypes((string) $type->class);
-                $test = $classes === '\\Throwable' ? 'true' : implode(' || ', array_map(static fn (string $c): string => "$caught instanceof " . trim($c), explode('|', $classes)));
+                $test = $classes === '\\Throwable' ? 'true' : implode(' || ', array_map(static fn(string $c): string => "$caught instanceof " . trim($c), explode('|', $classes)));
                 $condition = $classes === '\\Throwable' ? '' : "($test)";
                 if ($catch->variable !== null) {
                     $this->declareLocal($catch->variable, $type, $catch);

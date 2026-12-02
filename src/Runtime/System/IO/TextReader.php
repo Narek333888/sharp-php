@@ -84,7 +84,5 @@ abstract class TextReader implements IDisposable
      * reader.Dispose() (a using block): releases what the reader holds: StreamReader closes its
      * file, a StringReader holds nothing.
      */
-    public function dispose(): void
-    {
-    }
+    public function dispose(): void {}
 }

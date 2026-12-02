@@ -41,7 +41,7 @@ trait EmitsMethods
         $static = in_array('static', $modifiers, true);
         $abstract = in_array('abstract', $modifiers, true);
         $typeParams = $this->declarator->typeParamsOf($method, $this->ctx, $this->currentClass()->typeParamTypes);
-        $isGenerator = $method->body !== null && NodeFinder::contains($method->body, static fn (Node $n): bool => $n instanceof YieldStmt);
+        $isGenerator = $method->body !== null && NodeFinder::contains($method->body, static fn(Node $n): bool => $n instanceof YieldStmt);
 
         if ($inInterface && ($method->body !== null || $method->exprBody !== null)) {
             // Its body goes to the classes that do not implement it (see emitDefaults()).
@@ -93,9 +93,9 @@ trait EmitsMethods
                 $this->w->indent();
                 $this->emitParamConversions();
                 if ($async && !$asyncIterator) {
-                    $this->asyncBody($member->type, $static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType));
+                    $this->asyncBody($member->type, $static, array_map(static fn($p): string => $p->name, $method->params), fn() => $this->methodBody($method, $bodyType));
                 } elseif ($isGenerator) {
-                    $this->iteratorBody($static, array_map(static fn ($p): string => $p->name, $method->params), fn () => $this->methodBody($method, $bodyType), match (true) {
+                    $this->iteratorBody($static, array_map(static fn($p): string => $p->name, $method->params), fn() => $this->methodBody($method, $bodyType), match (true) {
                         $member->type->isAsyncSequence() => 'AsyncSequence',
                         $member->type->isClass() => 'Enumerator',
                         default => 'Sequence',
@@ -214,7 +214,7 @@ trait EmitsMethods
     /** After a non-void body: its end must be unreachable (iterators excepted), or C# reports CS0161. */
     private function requireReturnOnAllPaths(Block $body, string $what, Node $at): void
     {
-        $isIterator = NodeFinder::contains($body, static fn (Node $n): bool => $n instanceof YieldStmt);
+        $isIterator = NodeFinder::contains($body, static fn(Node $n): bool => $n instanceof YieldStmt);
         if ($this->flow->isReachable() && !$isIterator) {
             throw $this->error('SP0161', "$what: not all code paths return a value", $at);
         }
@@ -401,7 +401,7 @@ trait EmitsMethods
     private function asyncBody(Type $declared, bool $static, array $captures, callable $emitBody): void
     {
         $task = $this->classRef(self::TASK_CLASS);
-        $use = $captures === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $captures)) . ')';
+        $use = $captures === [] ? '' : ' use (' . implode(', ', array_map(static fn(string $n): string => '$' . $n, $captures)) . ')';
         $this->w->line(($declared->kind === 'void' ? '' : 'return ') . "$task::async(" . ($static ? 'static ' : '') . "function ()$use {");
         $this->w->indent();
         $emitBody();
@@ -417,7 +417,7 @@ trait EmitsMethods
      */
     private function iteratorBody(bool $static, array $captures, callable $emitBody, string $as = 'Sequence'): void
     {
-        $use = $captures === [] ? '' : ' use (' . implode(', ', array_map(static fn (string $n): string => '$' . $n, $captures)) . ')';
+        $use = $captures === [] ? '' : ' use (' . implode(', ', array_map(static fn(string $n): string => '$' . $n, $captures)) . ')';
         $this->w->line('return ' . ($as === 'Enumerator' ? $this->runtime('Enumerator') . '::of(' : '') . 'new ' . $this->runtime($as === 'AsyncSequence' ? $as : 'Sequence') . '(' . ($static ? 'static ' : '') . "function ()$use: \\Generator {");
         $this->w->indent();
         $emitBody();

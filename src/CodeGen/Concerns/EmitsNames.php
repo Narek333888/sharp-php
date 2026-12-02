@@ -315,7 +315,7 @@ trait EmitsNames
     /** @param list<TypeRef> $typeArgs */
     private function typeResult(TypeSymbol $symbol, array $typeArgs): Emitted
     {
-        $args = array_map(fn (TypeRef $r): Type => $this->resolveType($r), $typeArgs);
+        $args = array_map(fn(TypeRef $r): Type => $this->resolveType($r), $typeArgs);
 
         return new Emitted($this->classRef($symbol->fqn), Type::class($symbol->fqn, $args), Prec::ATOM, 'type', $symbol);
     }
@@ -427,7 +427,7 @@ trait EmitsNames
             return null;
         }
         $param = $this->typeParamsInScope()[$e->target->name] ?? null;
-        $isNumber = $param?->kind === 'typeparam' && array_filter($this->constraintsOfParam($e->target->name), static fn (string|Type $c): bool => $c instanceof Type && \SharpPhp\Semantics\Conversions::numericInterface($c) !== null) !== [];
+        $isNumber = $param?->kind === 'typeparam' && array_filter($this->constraintsOfParam($e->target->name), static fn(string|Type $c): bool => $c instanceof Type && \SharpPhp\Semantics\Conversions::numericInterface($c) !== null) !== [];
         $numbers = $isNumber ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\Numbers') : null;
         $member = $numbers !== null ? $this->symbols->findMember($numbers, $e->name) : null;
         if ($numbers !== null && $member !== null) {

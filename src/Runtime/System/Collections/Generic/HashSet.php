@@ -377,8 +377,8 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
     {
         /** @var EqualityComparer<HashSet<T>> */
         return EqualityComparer::create(
-            static fn (mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
-            static fn (mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn (int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
+            static fn(mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
+            static fn(mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn(int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
         );
     }
 
@@ -499,7 +499,7 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
      */
     public function sequence(): array
     {
-        return $this->slots === null ? array_values($this->items) : array_map(fn (string $key): mixed => $this->items[$key], $this->orderedHashes($this->items));
+        return $this->slots === null ? array_values($this->items) : array_map(fn(string $key): mixed => $this->items[$key], $this->orderedHashes($this->items));
     }
 
     /**

@@ -14,6 +14,5 @@ final class EventDecl extends Node
         public readonly array $modifiers,
         public readonly TypeRef $type,
         public readonly string $name,
-    ) {
-    }
+    ) {}
 }

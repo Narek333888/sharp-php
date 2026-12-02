@@ -12,6 +12,5 @@ final class RangeExpr extends Expr
     public function __construct(
         public readonly ?Expr $start,
         public readonly ?Expr $end,
-    ) {
-    }
+    ) {}
 }

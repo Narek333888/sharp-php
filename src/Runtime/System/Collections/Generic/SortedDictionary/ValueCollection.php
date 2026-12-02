@@ -15,6 +15,4 @@ use SharpPhp\Runtime\System\Collections\Generic\ValueView;
  *
  * @extends ValueView<TValue>
  */
-final class ValueCollection extends ValueView
-{
-}
+final class ValueCollection extends ValueView {}
