@@ -33,8 +33,8 @@ trait ParsesTypes
 
     /**
      * A type at the current token: a predefined type (int, string ...) or a dotted name with optional type arguments
-     * (List<int>), then "?" (where a nullable marker can be) and "[]" suffixes in any order (int?[], string[]?). Null,
-     * with the position restored, when no type starts here; a multi-dimensional array ([,]) is SP1010.
+     * (List<int>), or a tuple type, then "?" (where a nullable marker can be) and array suffixes ([], [,]) in any order
+     * (int?[], string[]?, int[][,]). Null, with the position restored, when no type starts here.
      */
     private function tryParseType(bool $allowNullable = true): ?TypeRef
     {

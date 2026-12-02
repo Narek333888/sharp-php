@@ -190,9 +190,10 @@ trait ParsesPrimaryExpressions
     }
 
     /**
-     * A primary expression that starts with a keyword: true, false, null, this, base (only before "."), new, typeof(T)
-     * (typeof(void) too), default and default(T), or a predefined type as a receiver (int.Parse, string.Empty). An
-     * anonymous method (delegate { ... }) is SP1010, any other keyword SP1003.
+     * A primary expression that starts with a keyword: true, false, null, this, base (only before "." or "["), new,
+     * stackalloc, checked(...) and unchecked(...), sizeof(T), typeof(T) (typeof(void) and typeof(List<>) too), default
+     * and default(T), a predefined type as a receiver (int.Parse, string.Empty) or an anonymous method
+     * (delegate { ... }); any other keyword is SP1003.
      */
     private function parseKeywordPrimary(Token $token): Expr
     {

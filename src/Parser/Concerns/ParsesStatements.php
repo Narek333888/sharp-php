@@ -302,8 +302,8 @@ trait ParsesStatements
     }
 
     /**
-     * foreach (var x in items), foreach (string s in names) and the deconstructing foreach (var (key, value) in pairs);
-     * a deconstruction without var in front ("foreach ((var a, var b) in ...)") is SP1010.
+     * foreach (var x in items), foreach (string s in names) and the deconstructing foreach, with var in front
+     * (var (key, value) in pairs) or not ((int a, var b) in pairs).
      */
     private function parseForeach(): ForeachStmt
     {
@@ -513,7 +513,8 @@ trait ParsesStatements
     /**
      * A local variable declaration without its ';': "var x = 1", "int a = 1, b" or "List<string>? names = null". Null,
      * with the position restored, when the tokens do not start one: an explicit type must be followed by a name and
-     * "=", ";" or ",", and "await x" in async code is an expression. A deconstruction (var (a, b) = ...) is SP1010.
+     * "=", ";" or ",", and "await x" in async code is an expression. A deconstruction (var (a, b) = ...) is not one: it
+     * is an assignment, parsed as an expression.
      */
     private function tryParseLocalDeclaration(): ?LocalDecl
     {

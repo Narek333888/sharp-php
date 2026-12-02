@@ -39,11 +39,10 @@ trait ParsesMembers
     ];
 
     /**
-     * One member of a type or extension block: a constructor (with a base(...) or this(...) initializer), method,
-     * property (accessors and an optional initializer, or an expression body), field(s), field-like event, finalizer, a
-     * C# 14 extension block, or a delegate type, which is hoisted to the namespace (an empty ExtensionBlock stands in
-     * for it). Nested types, conversion operators, operator overloading, indexers, explicit interface implementations
-     * and event accessors are SP1010; a body in an interface method is SP8701.
+     * One member of a type or extension block (see parseMemberDeclaration()), with its attributes and doc comment. A
+     * member that stands for several (an indexer's accessors, an event with accessors, an extension block) is an
+     * ExtensionBlock of them, and so is an empty one that stands for a nested type or for a delegate type, which is
+     * hoisted to the namespace.
      */
     private function parseMember(string $typeName, string $typeKind): Node
     {

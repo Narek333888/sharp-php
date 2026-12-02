@@ -35,8 +35,8 @@ trait ParsesLocalFunctions
     /**
      * A local function ("static int Square(int x) => x * x;", "async Task SaveAsync() { ... }"):
      * compiled to a private method of the type (static in static code), so it can be generic,
-     * recursive, an iterator or async, and be called before its declaration. It cannot use the
-     * variables of the code around it. The statement itself is empty.
+     * recursive, an iterator or async, and be called before its declaration, or to a closure where
+     * it is declared when it uses variables of the code around it (see takeLocalFunctions()).
      */
     private function tryParseLocalFunction(): ?Stmt
     {
