@@ -24,6 +24,6 @@ final class Activator
         }
         $arguments = count($args) === 1 && ($args[0] ?? null) instanceof Array_ ? $args[0]->items : array_values($args);
 
-        return \SharpPhp\Runtime\Op::create($class, ...$arguments);
+        return $arguments === [] ? \SharpPhp\Runtime\Op::create($class) : new $class(...$arguments);
     }
 }
