@@ -464,72 +464,115 @@ final class Declarator
      */
     private function defineType(TypeDecl $decl, TypeSymbol $symbol, ResolutionContext $ctx): void
     {
-        $file = $ctx->file;
         $this->declarationOf[$symbol->fqn] = $decl;
         $typeParams = $this->typeParamsOf($decl, $ctx);
         $symbol->typeParamTypes = $typeParams;
         $symbol->constraints = $this->constraintsOf($decl, $ctx, $typeParams);
-
         if ($decl->kind !== 'enum') {
-            foreach ($decl->baseTypes as $ref) {
-                $type = $this->resolver->resolve($ref, $this->originContext($ref, $decl) ?? $ctx, $typeParams);
-                if ($type->kind === 'iterable') {
-                    // IEnumerable<T>: PHP's IteratorAggregate, so that foreach and PHP code can go through it.
-                    $symbol->sequences[] = $type;
-                    if ($symbol->elementType === null || $symbol->elementType->isUnknown()) {
-                        $symbol->elementType = $type->element();
-                    }
-                    foreach (['IteratorAggregate', ...($type->collectionInterface() !== 'IEnumerable' ? ['Countable'] : [])] as $php) {
-                        if (!in_array($php, $symbol->interfaces, true)) {
-                            $symbol->interfaces[] = $php;
-                        }
-                    }
-                    continue;
-                }
-                $base = $type->isClass() ? $this->symbols->find((string) $type->class) : null;
-                if ($base === null) {
-                    throw $this->error('SP0527', "Type '{$type->describe()}' in the base list is not a class or interface", $file, $ref);
-                }
-                // "class A : B" and "class B : A": reported here, and not recorded, so that nothing walks in circles.
-                if ($this->symbols->isSubtypeOf($base->fqn, $symbol->fqn)) {
-                    throw $base->isInterface()
-                        ? $this->error('SP0529', "Inherited interface '{$base->csharpName()}' causes a cycle in the interface hierarchy of '{$symbol->csharpName()}'", $file, $decl)
-                        : $this->error('SP0146', "Circular base type dependency involving '{$base->csharpName()}' and '{$symbol->csharpName()}'", $file, $decl);
-                }
-                $previous = $symbol->supertypeArgs[strtolower($base->fqn)] ?? null;
-                if ($previous !== null && $base->typeParams !== [] && array_map($this->signatures->identity(...), $previous) !== array_map($this->signatures->identity(...), $type->args)) {
-                    throw $this->error('SP1010', "'{$symbol->csharpName()}' implements '{$base->csharpName()}' with different type arguments, which PHP has no way to tell apart", $file, $ref);
-                }
-                $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args;
-                if ($base->isInterface()) {
-                    $symbol->interfaces[] = $base->fqn;
-                    continue;
-                }
-                if ($decl->kind === 'interface') {
-                    throw $this->error('SP0527', "Type '{$base->csharpName()}' in interface list is not an interface", $file, $ref);
-                }
-                if ($base->isEnum()) {
-                    throw $this->error('SP0509', "'{$decl->name}': cannot derive from enum type '{$base->csharpName()}'", $file, $ref);
-                }
-                if ($base->isStatic) {
-                    throw $this->error('SP0709', "'{$decl->name}': cannot derive from static class '{$base->csharpName()}'", $file, $ref);
-                }
-                if ($base->isSealed) {
-                    throw $this->error('SP0509', "'{$decl->name}': cannot derive from sealed type '{$base->csharpName()}'", $file, $ref);
-                }
-                if ($symbol->baseClass !== null) {
-                    throw $this->error('SP1721', "Class '{$decl->name}' cannot have multiple base classes", $file, $ref);
-                }
-                if ($ref !== $decl->baseTypes[0]) {
-                    throw $this->error('SP1722', "Base class '{$base->csharpName()}' must come before any interfaces", $file, $ref);
-                }
-                $symbol->baseClass = $base->fqn;
-            }
+            $this->defineBaseTypes($decl, $symbol, $ctx, $typeParams);
+        }
+        $this->definePositionalProperties($decl, $symbol, $ctx, $typeParams);
+        foreach ($decl->enumMembers as $member) {
+            $case = new MemberSymbol('case', $member->name, true, Type::class($symbol->fqn), $symbol);
+            $case->doc = $member->doc;
+            $this->add($symbol, $case, $ctx->file, $member);
         }
 
         $defaultVisibility = $decl->kind === 'interface' ? 'public' : 'private';
+        /** @var array<string, true|'local'> $methodNames the methods declared so far, by lower-case name */
         $methodNames = [];
+        foreach ($decl->members as $member) {
+            $memberContext = $this->originContext($member, $decl) ?? $ctx;
+            match (true) {
+                $member instanceof FieldDecl => $this->defineField($decl, $symbol, $member, $memberContext, $typeParams, $defaultVisibility),
+                $member instanceof \SharpPhp\Syntax\EventDecl => $this->defineEvent($decl, $symbol, $member, $memberContext, $typeParams, $defaultVisibility),
+                $member instanceof PropertyDecl => $this->defineProperty($decl, $symbol, $member, $memberContext, $typeParams, $defaultVisibility),
+                $member instanceof MethodDecl => $this->defineMethodMember($decl, $symbol, $member, $memberContext, $typeParams, $defaultVisibility, $methodNames),
+                default => null,
+            };
+        }
+        $this->checkOperators($decl, $symbol, $ctx->file);
+        if ($decl->nested !== []) {
+            $this->withNested[] = [$decl, $symbol];
+        }
+    }
 
+    /**
+     * The base list of a class, struct, interface or record: its base class and interfaces (IEnumerable<T> makes it a
+     * PHP IteratorAggregate), with C#'s errors for what cannot be a base (SP0527, SP0509, SP0709, SP1721, SP1722), for
+     * cycles (SP0146, SP0529), and SP1010 for one generic interface implemented twice.
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function defineBaseTypes(TypeDecl $decl, TypeSymbol $symbol, ResolutionContext $ctx, array $typeParams): void
+    {
+        $file = $ctx->file;
+        foreach ($decl->baseTypes as $ref) {
+            $type = $this->resolver->resolve($ref, $this->originContext($ref, $decl) ?? $ctx, $typeParams);
+            if ($type->kind === 'iterable') {
+                // IEnumerable<T>: PHP's IteratorAggregate, so that foreach and PHP code can go through it.
+                $symbol->sequences[] = $type;
+                if ($symbol->elementType === null || $symbol->elementType->isUnknown()) {
+                    $symbol->elementType = $type->element();
+                }
+                foreach (['IteratorAggregate', ...($type->collectionInterface() !== 'IEnumerable' ? ['Countable'] : [])] as $php) {
+                    if (!in_array($php, $symbol->interfaces, true)) {
+                        $symbol->interfaces[] = $php;
+                    }
+                }
+                continue;
+            }
+            $base = $type->isClass() ? $this->symbols->find((string) $type->class) : null;
+            if ($base === null) {
+                throw $this->error('SP0527', "Type '{$type->describe()}' in the base list is not a class or interface", $file, $ref);
+            }
+            // "class A : B" and "class B : A": reported here, and not recorded, so that nothing walks in circles.
+            if ($this->symbols->isSubtypeOf($base->fqn, $symbol->fqn)) {
+                throw $base->isInterface()
+                    ? $this->error('SP0529', "Inherited interface '{$base->csharpName()}' causes a cycle in the interface hierarchy of '{$symbol->csharpName()}'", $file, $decl)
+                    : $this->error('SP0146', "Circular base type dependency involving '{$base->csharpName()}' and '{$symbol->csharpName()}'", $file, $decl);
+            }
+            $previous = $symbol->supertypeArgs[strtolower($base->fqn)] ?? null;
+            if ($previous !== null && $base->typeParams !== [] && array_map($this->signatures->identity(...), $previous) !== array_map($this->signatures->identity(...), $type->args)) {
+                throw $this->error('SP1010', "'{$symbol->csharpName()}' implements '{$base->csharpName()}' with different type arguments, which PHP has no way to tell apart", $file, $ref);
+            }
+            $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args;
+            if ($base->isInterface()) {
+                $symbol->interfaces[] = $base->fqn;
+                continue;
+            }
+            if ($decl->kind === 'interface') {
+                throw $this->error('SP0527', "Type '{$base->csharpName()}' in interface list is not an interface", $file, $ref);
+            }
+            if ($base->isEnum()) {
+                throw $this->error('SP0509', "'{$decl->name}': cannot derive from enum type '{$base->csharpName()}'", $file, $ref);
+            }
+            if ($base->isStatic) {
+                throw $this->error('SP0709', "'{$decl->name}': cannot derive from static class '{$base->csharpName()}'", $file, $ref);
+            }
+            if ($base->isSealed) {
+                throw $this->error('SP0509', "'{$decl->name}': cannot derive from sealed type '{$base->csharpName()}'", $file, $ref);
+            }
+            if ($symbol->baseClass !== null) {
+                throw $this->error('SP1721', "Class '{$decl->name}' cannot have multiple base classes", $file, $ref);
+            }
+            if ($ref !== $decl->baseTypes[0]) {
+                throw $this->error('SP1722', "Base class '{$base->csharpName()}' must come before any interfaces", $file, $ref);
+            }
+            $symbol->baseClass = $base->fqn;
+        }
+    }
+
+    /**
+     * A record's positional parameters: each is a public property of the record (init-only; settable in a record
+     * struct that is not readonly), unless a base record has it or the record declares it itself (SP8866 when that
+     * one does not match), and a parameter of its constructor.
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function definePositionalProperties(TypeDecl $decl, TypeSymbol $symbol, ResolutionContext $ctx, array $typeParams): void
+    {
+        $file = $ctx->file;
         $recordDoc = $decl->recordParams !== [] && $decl->doc !== null ? DocComment::parse($decl->doc) : null;
         foreach ($decl->recordParams as $param) {
             $type = $this->resolver->resolve($param->type ?? throw new \LogicException('Record parameters are typed'), $ctx, $typeParams);
@@ -564,224 +607,274 @@ final class Declarator
             $symbol->hasConstructor = true;
             $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
         }
+    }
 
-        foreach ($decl->enumMembers as $member) {
-            $case = new MemberSymbol('case', $member->name, true, Type::class($symbol->fqn), $symbol);
-            $case->doc = $member->doc;
-            $this->add($symbol, $case, $file, $member);
+    /**
+     * A field declaration, which may declare several fields (int a, b;), constants, and field-like events (SP0066 for
+     * an event that is not of a delegate type).
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function defineField(TypeDecl $decl, TypeSymbol $symbol, FieldDecl $member, ResolutionContext $ctx, array $typeParams, string $defaultVisibility): void
+    {
+        $file = $ctx->file;
+        $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
+        $static = $member->isConst || in_array('static', $member->modifiers, true);
+        foreach ($member->declarators as $declarator) {
+            $field = new MemberSymbol(
+                $member->isConst ? 'const' : 'field',
+                $declarator->name,
+                $static,
+                $type,
+                $symbol,
+                visibility: self::visibility($member->modifiers, $defaultVisibility),
+            );
+            $field->doc = $member->doc;
+            $this->useAttributes($field, $member);
+            $field->isRequired = in_array('required', $member->modifiers, true);
+            $field->isInternal = self::isInternal($member->modifiers);
+            $field->access = self::accessText($member->modifiers, $defaultVisibility);
+            $field->isReadonly = in_array('readonly', $member->modifiers, true);
+            $field->isEvent = in_array('event', $member->modifiers, true);
+            if ($field->isEvent && $type->kind !== 'closure') {
+                throw $this->error('SP0066', "'{$decl->name}.{$declarator->name}': event must be of a delegate type", $file, $declarator);
+            }
+            $field->constantValue = $member->isConst ? $declarator->init : null;
+            // Laravel's Model::$casts, $hidden, ...: a field redeclaring a property of a PHP base
+            // class is read by PHP code, which takes a PHP array, not a Dictionary or List.
+            if (!$static && $this->phpBaseProperty($symbol, $declarator->name)) {
+                $this->storeAsPhpArray($field);
+            }
+            $this->add($symbol, $field, $file, $declarator);
         }
+    }
 
-        $typeContext = $ctx;
-        foreach ($decl->members as $member) {
-            $ctx = $this->originContext($member, $decl) ?? $typeContext;
-            $file = $ctx->file;
-            if ($member instanceof FieldDecl) {
-                $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
-                $static = $member->isConst || in_array('static', $member->modifiers, true);
-                foreach ($member->declarators as $declarator) {
-                    $field = new MemberSymbol(
-                        $member->isConst ? 'const' : 'field',
-                        $declarator->name,
-                        $static,
-                        $type,
-                        $symbol,
-                        visibility: self::visibility($member->modifiers, $defaultVisibility),
-                    );
-                    $field->doc = $member->doc;
-                    $this->useAttributes($field, $member);
-                    $field->isRequired = in_array('required', $member->modifiers, true);
-                    $field->isInternal = self::isInternal($member->modifiers);
-                    $field->access = self::accessText($member->modifiers, $defaultVisibility);
-                    $field->isReadonly = in_array('readonly', $member->modifiers, true);
-                    $field->isEvent = in_array('event', $member->modifiers, true);
-                    if ($field->isEvent && $type->kind !== 'closure') {
-                        throw $this->error('SP0066', "'{$decl->name}.{$declarator->name}': event must be of a delegate type", $file, $declarator);
-                    }
-                    $field->constantValue = $member->isConst ? $declarator->init : null;
-                    // Laravel's Model::$casts, $hidden, ...: a field redeclaring a property of a PHP base
-                    // class is read by PHP code, which takes a PHP array, not a Dictionary or List.
-                    if (!$static && $this->phpBaseProperty($symbol, $declarator->name)) {
-                        $this->storeAsPhpArray($field);
-                    }
-                    $this->add($symbol, $field, $file, $declarator);
-                }
-            } elseif ($member instanceof \SharpPhp\Syntax\EventDecl) {
-                $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
-                if ($type->kind !== 'closure') {
-                    throw $this->error('SP0066', "'{$decl->name}.{$member->name}': event must be of a delegate type", $file, $member);
-                }
-                $event = new MemberSymbol('field', $member->name, in_array('static', $member->modifiers, true), $type, $symbol, visibility: self::visibility($member->modifiers, $defaultVisibility));
-                $event->isEvent = true;
-                $event->hasEventAccessors = true;
-                $event->doc = $member->doc;
-                $this->useAttributes($event, $member);
-                $this->add($symbol, $event, $file, $member);
-            } elseif ($member instanceof PropertyDecl) {
-                $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
-                $property = new MemberSymbol(
-                    'property',
-                    $member->name,
-                    in_array('static', $member->modifiers, true),
-                    $type,
-                    $symbol,
-                    visibility: self::visibility($member->modifiers, $defaultVisibility),
-                );
-                $property->doc = $member->doc;
-                $this->useAttributes($property, $member);
-                $property->isRequired = in_array('required', $member->modifiers, true);
-                $setter = array_filter($member->accessors, static fn ($a): bool => $a->kind !== 'get');
-                if ($property->isRequired && $setter === []) {
-                    throw $this->error('SP9034', "Required member '{$decl->name}.{$member->name}' must be settable.", $file, $member);
-                }
-                if ($property->isRequired && (self::visibility($member->modifiers) !== 'public' || self::visibility(reset($setter)->modifiers, 'public') !== 'public')) {
-                    throw $this->error('SP9032', "Required member '{$decl->name}.{$member->name}' cannot be less visible or have a setter less visible than the containing type '{$decl->name}'.", $file, $member);
-                }
-                $this->propertiesByDecl[spl_object_id($member)] = $property;
-                if ($decl->kind === 'interface' && ($member->exprBody !== null || array_filter($member->accessors, static fn (\SharpPhp\Syntax\Accessor $a): bool => $a->body !== null || $a->exprBody !== null) !== [])) {
-                    $property->default = $member;
-                    $property->defaultContext = $ctx;
-                }
-                $property->isAbstract = in_array('abstract', $member->modifiers, true);
-                $property->isInternal = self::isInternal($member->modifiers);
-                $property->access = self::accessText($member->modifiers, $defaultVisibility);
-                $property->isOverride = in_array('override', $member->modifiers, true);
-                $property->isVirtual = $property->isAbstract || $property->isOverride || in_array('virtual', $member->modifiers, true);
-                $property->isAutoProperty = $member->exprBody === null;
-                foreach ($member->accessors as $accessor) {
-                    if ($accessor->body !== null || $accessor->exprBody !== null) {
-                        $property->isAutoProperty = false;
-                    }
-                    if ($accessor->kind !== 'get') {
-                        $property->setter = $accessor->kind === 'init' ? 'init' : self::visibility($accessor->modifiers, $property->visibility);
-                    }
-                }
-                $property->isStaticAccessor = $property->isStatic && !$property->isAutoProperty;
-                if ($member->explicitInterface !== null) {
-                    $this->addExplicit($symbol, $property, $member->explicitInterface, $ctx, $typeParams, $member);
-                    continue;
-                }
-                $this->add($symbol, $property, $file, $member);
-            } elseif ($member instanceof MethodDecl) {
-                if ($member->kind === 'static_constructor') {
-                    continue;
-                }
-                if ($member->kind === 'finalizer') {
-                    if (in_array('static', $decl->modifiers, true)) {
-                        throw $this->error('SP0711', 'Static classes cannot contain destructors', $file, $member);
-                    }
-                    if ($symbol->hasFinalizer) {
-                        throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called 'Finalize' with the same parameter types", $file, $member);
-                    }
-                    $symbol->hasFinalizer = true;
-                    continue;
-                }
-                if ($member->kind === 'constructor') {
-                    if ($decl->recordParams !== []) {
-                        if ($member->initializer !== 'this') {
-                            throw $this->error('SP8862', "A constructor declared in a type with parameter list must have 'this' constructor initializer.", $file, $member);
-                        }
-                        if ($symbol->constructors === []) {
-                            $symbol->constructors[] = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $symbol->constructorParams ?? []);
-                        }
-                    }
-                    $constructor = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $this->parameterSymbols($member, $ctx, $typeParams), [], self::visibility($member->modifiers));
-                    $constructor->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
-                    $constructor->access = self::accessText($member->modifiers, 'private');
-                    $constructor->doc = $member->doc ?? ($member->line === $decl->line && $member->column === $decl->column ? $decl->doc : null);
-                    $this->useAttributes($constructor, $member);
-                    $this->membersByDecl[spl_object_id($member)] = $constructor;
-                    foreach ($symbol->constructors as $other) {
-                        if ($this->signatures->of($other) === $this->signatures->of($constructor)) {
-                            $this->rejectByModifiers($other, $constructor, $decl->name, 'constructors', $file, $member);
-                            throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$decl->name}' with the same parameter types", $file, $member);
-                        }
-                    }
-                    $symbol->constructors[] = $constructor;
-                    if (!$symbol->hasConstructor) {
-                        $symbol->hasConstructor = true;
-                        $symbol->constructorParams = $constructor->params;
-                        $symbol->constructorVisibility = $constructor->visibility;
-                    } elseif ($constructor->visibility === 'public') {
-                        $symbol->constructorVisibility = 'public';
-                    }
-                    continue;
-                }
-                $key = strtolower($member->name);
-                if ((isset($methodNames[$key]) || ($member->isLocalFunction && isset($symbol->members[$member->name]))) && ($member->isLocalFunction || ($methodNames[$key] ?? null) === 'local')) {
-                    throw $this->error('SP0128', "A local function is compiled to a private method of '{$decl->name}', which already has a member called '{$member->name}' (PHP method names are case-insensitive): rename one of them", $file, $member);
-                }
-                $methodNames[$key] = $member->isLocalFunction ? 'local' : true;
+    /**
+     * An event with add and remove accessors (SP0066 for an event that is not of a delegate type).
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function defineEvent(TypeDecl $decl, TypeSymbol $symbol, \SharpPhp\Syntax\EventDecl $member, ResolutionContext $ctx, array $typeParams, string $defaultVisibility): void
+    {
+        $file = $ctx->file;
+        $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
+        if ($type->kind !== 'closure') {
+            throw $this->error('SP0066', "'{$decl->name}.{$member->name}': event must be of a delegate type", $file, $member);
+        }
+        $event = new MemberSymbol('field', $member->name, in_array('static', $member->modifiers, true), $type, $symbol, visibility: self::visibility($member->modifiers, $defaultVisibility));
+        $event->isEvent = true;
+        $event->hasEventAccessors = true;
+        $event->doc = $member->doc;
+        $this->useAttributes($event, $member);
+        $this->add($symbol, $event, $file, $member);
+    }
 
-                $methodTypeParams = $this->typeParamsOf($member, $ctx, $typeParams);
-                $params = $this->parameterSymbols($member, $ctx, $methodTypeParams);
-                $isStatic = in_array('static', $member->modifiers, true);
-                $method = new MemberSymbol(
-                    'method',
-                    $member->name,
-                    $isStatic,
-                    $this->resolver->resolve($member->returnType ?? throw new \LogicException('Methods have a return type'), $ctx, $methodTypeParams),
-                    $symbol,
-                    $params,
-                    $member->typeParams,
-                    self::visibility($member->modifiers, $defaultVisibility),
-                );
-                $method->doc = $member->doc;
-                $this->useAttributes($method, $member);
-                $method->returnsRef = $member->returnsRef;
-                $method->isAbstract = in_array('abstract', $member->modifiers, true);
-                $method->isInternal = self::isInternal($member->modifiers);
-                $method->access = self::accessText($member->modifiers, $defaultVisibility);
-                $method->constraints = $this->constraintsOf($member, $ctx, $methodTypeParams);
-                $method->isOverride = in_array('override', $member->modifiers, true);
-                $method->isVirtual = $method->isAbstract || $method->isOverride || in_array('virtual', $member->modifiers, true);
-                $method->isLocalFunction = $member->isLocalFunction;
-                // Laravel calls rules(), casts(), messages() ... of the classes derived from its own, and
-                // takes PHP arrays from them: such a method returns its List/Dictionary as one.
-                if (!$isStatic && $method->visibility !== 'private' && !$member->isLocalFunction && $this->hasPhpBaseClass($symbol)) {
-                    $this->storeAsPhpArray($method, keepType: true);
-                }
-                $this->declareExtension($decl, $member, $method, $file);
-                $method->extensionProperty = $member->extensionProperty;
-                if ($member->extensionOf !== null) {
-                    // A static member of an extension block (C# 14): called on the type it extends.
-                    if ($decl->kind !== 'class' || !in_array('static', $decl->modifiers, true) || $decl->typeParams !== []) {
-                        throw $this->error('SP1106', 'Extension members must be defined in a non-generic static class', $file, $member);
-                    }
-                    $method->staticExtensionOf = $this->resolver->resolve($member->extensionOf, $ctx, $methodTypeParams);
-                    $this->symbols->addStaticExtension($method);
-                }
-                $this->membersByDecl[spl_object_id($member)] = $method;
-                if ($decl->kind === 'interface' && ($member->body !== null || $member->exprBody !== null)) {
-                    $method->default = $member;
-                    $method->defaultContext = $ctx;
-                }
-                if ($member->explicitInterface !== null) {
-                    $this->addExplicit($symbol, $method, $member->explicitInterface, $ctx, $typeParams, $member);
-                    continue;
-                }
-                $first = $symbol->members[$member->name] ?? null;
-                if ($first !== null && $first->kind === 'method') {
-                    foreach ([$first, ...$first->overloads] as $other) {
-                        if ($this->signatures->of($other) === $this->signatures->of($method)) {
-                            $this->rejectByModifiers($other, $method, $decl->name, 'methods', $file, $member);
-                            throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$member->name}' with the same parameter types", $file, $member);
-                        }
-                    }
-                    $method->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
-                    $first->overloads[] = $method;
-                } else {
-                    $this->add($symbol, $method, $file, $member);
-                }
-
-                if ($member->name === 'Main' && $isStatic) {
-                    $this->entryPoints[] = ['type' => $symbol, 'file' => $file, 'node' => $member];
-                }
+    /**
+     * A property: its accessors, whether it is an auto-property, required (SP9034, SP9032), abstract, virtual or an
+     * override, an interface's default implementation, or an explicit interface implementation.
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function defineProperty(TypeDecl $decl, TypeSymbol $symbol, PropertyDecl $member, ResolutionContext $ctx, array $typeParams, string $defaultVisibility): void
+    {
+        $file = $ctx->file;
+        $type = $this->resolver->resolve($member->type, $ctx, $typeParams);
+        $property = new MemberSymbol(
+            'property',
+            $member->name,
+            in_array('static', $member->modifiers, true),
+            $type,
+            $symbol,
+            visibility: self::visibility($member->modifiers, $defaultVisibility),
+        );
+        $property->doc = $member->doc;
+        $this->useAttributes($property, $member);
+        $property->isRequired = in_array('required', $member->modifiers, true);
+        $setter = array_filter($member->accessors, static fn ($a): bool => $a->kind !== 'get');
+        if ($property->isRequired && $setter === []) {
+            throw $this->error('SP9034', "Required member '{$decl->name}.{$member->name}' must be settable.", $file, $member);
+        }
+        if ($property->isRequired && (self::visibility($member->modifiers) !== 'public' || self::visibility(reset($setter)->modifiers, 'public') !== 'public')) {
+            throw $this->error('SP9032', "Required member '{$decl->name}.{$member->name}' cannot be less visible or have a setter less visible than the containing type '{$decl->name}'.", $file, $member);
+        }
+        $this->propertiesByDecl[spl_object_id($member)] = $property;
+        if ($decl->kind === 'interface' && ($member->exprBody !== null || array_filter($member->accessors, static fn (\SharpPhp\Syntax\Accessor $a): bool => $a->body !== null || $a->exprBody !== null) !== [])) {
+            $property->default = $member;
+            $property->defaultContext = $ctx;
+        }
+        $property->isAbstract = in_array('abstract', $member->modifiers, true);
+        $property->isInternal = self::isInternal($member->modifiers);
+        $property->access = self::accessText($member->modifiers, $defaultVisibility);
+        $property->isOverride = in_array('override', $member->modifiers, true);
+        $property->isVirtual = $property->isAbstract || $property->isOverride || in_array('virtual', $member->modifiers, true);
+        $property->isAutoProperty = $member->exprBody === null;
+        foreach ($member->accessors as $accessor) {
+            if ($accessor->body !== null || $accessor->exprBody !== null) {
+                $property->isAutoProperty = false;
+            }
+            if ($accessor->kind !== 'get') {
+                $property->setter = $accessor->kind === 'init' ? 'init' : self::visibility($accessor->modifiers, $property->visibility);
             }
         }
-        $file = $typeContext->file;
-        $this->checkOperators($decl, $symbol, $file);
-        if ($decl->nested !== []) {
-            $this->withNested[] = [$decl, $symbol];
+        $property->isStaticAccessor = $property->isStatic && !$property->isAutoProperty;
+        if ($member->explicitInterface !== null) {
+            $this->addExplicit($symbol, $property, $member->explicitInterface, $ctx, $typeParams, $member);
+
+            return;
+        }
+        $this->add($symbol, $property, $file, $member);
+    }
+
+    /**
+     * A method, a constructor or a finalizer (a static constructor declares nothing).
+     *
+     * @param array<string, Type> $typeParams
+     * @param array<string, true|'local'> $methodNames the methods declared so far, by lower-case name
+     */
+    private function defineMethodMember(TypeDecl $decl, TypeSymbol $symbol, MethodDecl $member, ResolutionContext $ctx, array $typeParams, string $defaultVisibility, array &$methodNames): void
+    {
+        match ($member->kind) {
+            'static_constructor' => null,
+            'finalizer' => $this->defineFinalizer($decl, $symbol, $member, $ctx),
+            'constructor' => $this->defineConstructor($decl, $symbol, $member, $ctx, $typeParams),
+            default => $this->defineMethod($decl, $symbol, $member, $ctx, $typeParams, $defaultVisibility, $methodNames),
+        };
+    }
+
+    /** A finalizer (~Name()): one per class, none in a static class (SP0711, SP0111). */
+    private function defineFinalizer(TypeDecl $decl, TypeSymbol $symbol, MethodDecl $member, ResolutionContext $ctx): void
+    {
+        $file = $ctx->file;
+        if (in_array('static', $decl->modifiers, true)) {
+            throw $this->error('SP0711', 'Static classes cannot contain destructors', $file, $member);
+        }
+        if ($symbol->hasFinalizer) {
+            throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called 'Finalize' with the same parameter types", $file, $member);
+        }
+        $symbol->hasFinalizer = true;
+    }
+
+    /**
+     * A constructor: SP0111 for two of the same parameters, SP8862 in a record with a parameter list unless it calls
+     * this(...); the type's first constructor gives the parameters and the visibility of new T(...).
+     *
+     * @param array<string, Type> $typeParams
+     */
+    private function defineConstructor(TypeDecl $decl, TypeSymbol $symbol, MethodDecl $member, ResolutionContext $ctx, array $typeParams): void
+    {
+        $file = $ctx->file;
+        if ($decl->recordParams !== []) {
+            if ($member->initializer !== 'this') {
+                throw $this->error('SP8862', "A constructor declared in a type with parameter list must have 'this' constructor initializer.", $file, $member);
+            }
+            if ($symbol->constructors === []) {
+                $symbol->constructors[] = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $symbol->constructorParams ?? []);
+            }
+        }
+        $constructor = new MemberSymbol('constructor', $decl->name, false, Type::void(), $symbol, $this->parameterSymbols($member, $ctx, $typeParams), [], self::visibility($member->modifiers));
+        $constructor->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
+        $constructor->access = self::accessText($member->modifiers, 'private');
+        $constructor->doc = $member->doc ?? ($member->line === $decl->line && $member->column === $decl->column ? $decl->doc : null);
+        $this->useAttributes($constructor, $member);
+        $this->membersByDecl[spl_object_id($member)] = $constructor;
+        foreach ($symbol->constructors as $other) {
+            if ($this->signatures->of($other) === $this->signatures->of($constructor)) {
+                $this->rejectByModifiers($other, $constructor, $decl->name, 'constructors', $file, $member);
+                throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$decl->name}' with the same parameter types", $file, $member);
+            }
+        }
+        $symbol->constructors[] = $constructor;
+        if (!$symbol->hasConstructor) {
+            $symbol->hasConstructor = true;
+            $symbol->constructorParams = $constructor->params;
+            $symbol->constructorVisibility = $constructor->visibility;
+        } elseif ($constructor->visibility === 'public') {
+            $symbol->constructorVisibility = 'public';
+        }
+    }
+
+    /**
+     * A method or local function: its signature and modifiers, an extension method or extension block member
+     * (SP1106), an interface's default implementation, an explicit interface implementation, an overload of a method
+     * of the same name (SP0111 for the same parameters), and Main as an entry point. A local function may not share a
+     * name with a member (SP0128): it becomes a private method of the class.
+     *
+     * @param array<string, Type> $typeParams
+     * @param array<string, true|'local'> $methodNames the methods declared so far, by lower-case name
+     */
+    private function defineMethod(TypeDecl $decl, TypeSymbol $symbol, MethodDecl $member, ResolutionContext $ctx, array $typeParams, string $defaultVisibility, array &$methodNames): void
+    {
+        $file = $ctx->file;
+        $key = strtolower($member->name);
+        if ((isset($methodNames[$key]) || ($member->isLocalFunction && isset($symbol->members[$member->name]))) && ($member->isLocalFunction || ($methodNames[$key] ?? null) === 'local')) {
+            throw $this->error('SP0128', "A local function is compiled to a private method of '{$decl->name}', which already has a member called '{$member->name}' (PHP method names are case-insensitive): rename one of them", $file, $member);
+        }
+        $methodNames[$key] = $member->isLocalFunction ? 'local' : true;
+
+        $methodTypeParams = $this->typeParamsOf($member, $ctx, $typeParams);
+        $params = $this->parameterSymbols($member, $ctx, $methodTypeParams);
+        $isStatic = in_array('static', $member->modifiers, true);
+        $method = new MemberSymbol(
+            'method',
+            $member->name,
+            $isStatic,
+            $this->resolver->resolve($member->returnType ?? throw new \LogicException('Methods have a return type'), $ctx, $methodTypeParams),
+            $symbol,
+            $params,
+            $member->typeParams,
+            self::visibility($member->modifiers, $defaultVisibility),
+        );
+        $method->doc = $member->doc;
+        $this->useAttributes($method, $member);
+        $method->returnsRef = $member->returnsRef;
+        $method->isAbstract = in_array('abstract', $member->modifiers, true);
+        $method->isInternal = self::isInternal($member->modifiers);
+        $method->access = self::accessText($member->modifiers, $defaultVisibility);
+        $method->constraints = $this->constraintsOf($member, $ctx, $methodTypeParams);
+        $method->isOverride = in_array('override', $member->modifiers, true);
+        $method->isVirtual = $method->isAbstract || $method->isOverride || in_array('virtual', $member->modifiers, true);
+        $method->isLocalFunction = $member->isLocalFunction;
+        // Laravel calls rules(), casts(), messages() ... of the classes derived from its own, and
+        // takes PHP arrays from them: such a method returns its List/Dictionary as one.
+        if (!$isStatic && $method->visibility !== 'private' && !$member->isLocalFunction && $this->hasPhpBaseClass($symbol)) {
+            $this->storeAsPhpArray($method, keepType: true);
+        }
+        $this->declareExtension($decl, $member, $method, $file);
+        $method->extensionProperty = $member->extensionProperty;
+        if ($member->extensionOf !== null) {
+            // A static member of an extension block (C# 14): called on the type it extends.
+            if ($decl->kind !== 'class' || !in_array('static', $decl->modifiers, true) || $decl->typeParams !== []) {
+                throw $this->error('SP1106', 'Extension members must be defined in a non-generic static class', $file, $member);
+            }
+            $method->staticExtensionOf = $this->resolver->resolve($member->extensionOf, $ctx, $methodTypeParams);
+            $this->symbols->addStaticExtension($method);
+        }
+        $this->membersByDecl[spl_object_id($member)] = $method;
+        if ($decl->kind === 'interface' && ($member->body !== null || $member->exprBody !== null)) {
+            $method->default = $member;
+            $method->defaultContext = $ctx;
+        }
+        if ($member->explicitInterface !== null) {
+            $this->addExplicit($symbol, $method, $member->explicitInterface, $ctx, $typeParams, $member);
+
+            return;
+        }
+        $first = $symbol->members[$member->name] ?? null;
+        if ($first !== null && $first->kind === 'method') {
+            foreach ([$first, ...$first->overloads] as $other) {
+                if ($this->signatures->of($other) === $this->signatures->of($method)) {
+                    $this->rejectByModifiers($other, $method, $decl->name, 'methods', $file, $member);
+                    throw $this->error('SP0111', "Type '{$decl->name}' already defines a member called '{$member->name}' with the same parameter types", $file, $member);
+                }
+            }
+            $method->location = [$file->path, $member->nameLine ?: $member->line, $member->nameColumn ?: $member->column];
+            $first->overloads[] = $method;
+        } else {
+            $this->add($symbol, $method, $file, $member);
+        }
+
+        if ($member->name === 'Main' && $isStatic) {
+            $this->entryPoints[] = ['type' => $symbol, 'file' => $file, 'node' => $member];
         }
     }
 
