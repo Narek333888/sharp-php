@@ -40,6 +40,17 @@ final class JsonReader
         if (str_starts_with($type, '?')) {
             return $value === null ? null : $this->read($value, substr($type, 1), $path);
         }
+        // A number with decimals, kept as its text (see exactNumbers()): a decimal gets every digit of it.
+        if (is_string($value) && str_starts_with($value, self::NUMBER)) {
+            if ($type === 'decimal' || ltrim($type, '\\') === System\Decimal::class) {
+                try {
+                    return System\Decimal::ofJson(substr($value, 2));
+                } catch (System\OverflowException) {
+                    throw $this->error($type, $path);
+                }
+            }
+            $value = (float) substr($value, 2);
+        }
         if (str_ends_with($type, '[]')) {
             $of = substr($type, 0, -2);
 
@@ -50,7 +61,9 @@ final class JsonReader
         return match ($name) {
             'mixed', 'object' => $this->untyped($value),
             'int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort' => $this->integer($value, $name, $path),
-            'double', 'float', 'decimal' => is_int($value) || is_float($value) ? (float) $value : throw $this->error($type, $path),
+            'double', 'float' => is_int($value) || is_float($value) ? (float) $value : throw $this->error($type, $path),
+            // (PHP reads a JSON number as a double: its 15 digits.)
+            'decimal', \SharpPhp\Runtime\System\Decimal::class => is_int($value) || is_float($value) ? new \SharpPhp\Runtime\System\Decimal($value) : throw $this->error($type, $path),
             'bool' => is_bool($value) ? $value : throw $this->error($type, $path),
             'string' => $value === null || is_string($value) ? $value : throw $this->error($type, $path),
             'char' => is_string($value) && mb_strlen($value) === 1 ? $value : throw $this->error($type, $path),
@@ -127,6 +140,29 @@ final class JsonReader
         }
     }
 
+    /** What marks a JSON number that is kept as text. */
+    private const string NUMBER = "\0#";
+
+    /**
+     * The JSON text with its numbers that have decimals or an exponent written as marked strings, so that a decimal
+     * is read with every digit (PHP itself reads them as doubles). Not for a type that is plainly not a decimal's.
+     *
+     * @internal
+     */
+    public static function exactNumbers(string $json, string $type): string
+    {
+        if (in_array(ltrim($type, '?'), ['int', 'long', 'string', 'bool', 'double', 'float'], true) || !preg_match('/\d[.eE]/', $json)) {
+            return $json;
+        }
+        $marked = preg_replace_callback(
+            '/"(?:[^"\\\\]++|\\\\.)*+"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/s',
+            static fn (array $m): string => $m[0][0] === '"' || strpbrk($m[0], '.eE') === false ? $m[0] : '"\u0000#' . $m[0] . '"',
+            $json,
+        );
+
+        return $marked ?? $json;
+    }
+
     private function untyped(mixed $value): mixed
     {
         if (is_array($value)) {
@@ -141,7 +177,7 @@ final class JsonReader
             return $result;
         }
 
-        return $value;
+        return is_string($value) && str_starts_with($value, self::NUMBER) ? (float) substr($value, 2) : $value;
     }
 
     /** @param list<string> $typeArguments */

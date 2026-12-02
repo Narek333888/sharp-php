@@ -92,8 +92,24 @@ final class Type
      * double, float or decimal (all PHP floats), or Type::UNSIZED: a float of PHP code or the runtime
      * library, which converts to and from all three (Math.Round takes and gives any of them).
      */
+    public const string DECIMAL_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Decimal';
+
+    /** C#'s decimal: System.Decimal, an exact number that is an object of the runtime library. */
+    public static function decimal(): self
+    {
+        return self::class(self::DECIMAL_CLASS);
+    }
+
+    public function isDecimal(): bool
+    {
+        return $this->kind === 'class' && $this->class === self::DECIMAL_CLASS;
+    }
+
     public static function floating(string $name): self
     {
+        if ($name === 'decimal') {
+            return self::decimal();
+        }
         return $name === 'double' ? self::float() : (self::$cache["float:$name"] ??= new self('float', null, [], false, $name));
     }
 

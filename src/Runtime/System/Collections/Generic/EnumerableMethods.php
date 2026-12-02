@@ -155,7 +155,7 @@ trait EnumerableMethods
      * Sum() and Sum(x => ...): 0 for no elements; nulls are skipped. A sum of ints or longs is
      * checked, as in .NET: OverflowException past the type's range.
      */
-    public function sum(?\Closure $selector = null): int|float
+    public function sum(?\Closure $selector = null): int|float|\SharpPhp\Runtime\System\Decimal
     {
         return Enumerable::sum($this->sequence(), $selector);
     }
@@ -164,7 +164,7 @@ trait EnumerableMethods
      * Average() and Average(x => ...): the mean as a double, nulls skipped. No values: InvalidOperationException
      * for a non-nullable type (int, double, ...), null for int?, double?, ..., as in .NET.
      */
-    public function average(?\Closure $selector = null): ?float
+    public function average(?\Closure $selector = null): float|\SharpPhp\Runtime\System\Decimal|null
     {
         return Enumerable::average($this->sequence(), $selector);
     }

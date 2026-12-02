@@ -229,7 +229,9 @@ trait EmitsExpressions
                 ? Emitted::value(self::phpFloat($expected->floatingName() === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), $expected->floatingName() === Type::UNSIZED ? Type::float() : Type::floating($expected->floatingName()))
                 : new Emitted((string) $e->intValue(), Type::integral($e->integral), intValue: $e->intValue()),
             // 1.5 is a double, 1.5f a float (single precision), 1.5m a decimal.
-            'float' => Emitted::value(self::phpFloat($e->floating === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), Type::floating($e->floating)),
+            'float' => $e->floating === 'decimal'
+                ? Emitted::value($this->classRef(Type::DECIMAL_CLASS) . '::lit(' . self::phpString($e->digits ?? \SharpPhp\Runtime\Op::shortest($e->floatValue())) . ')', Type::decimal())
+                : Emitted::value(self::phpFloat($e->floating === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), Type::floating($e->floating)),
             'string' => Emitted::value(self::phpString($e->stringValue()), Type::string()),
             'char' => new Emitted(self::phpString($e->stringValue()), Type::char(), intValue: mb_ord($e->stringValue())),
             'bool' => Emitted::value($e->value ? 'true' : 'false', Type::bool()),
@@ -872,6 +874,9 @@ trait EmitsExpressions
 
             return $op === '+' ? $operand : Emitted::value($this->runtime('Numbers') . "::operate('" . ($op === '-' ? '-' : '^') . "', " . ($op === '-' ? '0' : '-1') . ", {$operand->code})", $operand->type);
         }
+        if ($op === '+' && $operand->type->withNullable(false)->isDecimal()) {
+            return Emitted::value($operand->code, $operand->type, $operand->prec); // +d is d
+        }
         if ($op === '-' && $operand->type->withNullable(false)->isClass() && ($negation = $this->negationMethod($operand, $e)) !== null) {
             return $negation; // -span: an operator the class defines
         }
@@ -1155,6 +1160,10 @@ trait EmitsExpressions
             && !in_array($op, ['&&', '||', '??'], true) && !($comparison && $l->type->isChar() && $r->type->isChar())) {
             $l = $this->charToInt($l);
             $r = $this->charToInt($r);
+        }
+        if (($op === '/' || $op === '%') && $at instanceof BinaryExpr && ($l->type->isDecimal() || $r->type->isDecimal())
+            && ($zero = $this->decimalConstant($at->right, false)) !== null && \SharpPhp\Runtime\System\Decimal::sign($zero) === 0 && $this->decimalConstant($at->left, false) !== null) {
+            throw $this->error('SP0020', 'Division by constant zero', $at);
         }
         $defined = $this->operatorMethod($op, $l, $r, $at);
         if ($defined !== null) {
@@ -1456,6 +1465,13 @@ trait EmitsExpressions
         throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
     }
 
+    private function hasRuntimeOperator(Type $type, string $operator): bool
+    {
+        $symbol = $this->symbolForType($type);
+
+        return $symbol !== null && $symbol->external && array_filter($symbol->members, static fn (MemberSymbol $m): bool => $m->operator === $operator) !== [];
+    }
+
     /** x++ and --x of a type that declares the operator. */
     private function userStep(string $op, Emitted $target, UnaryExpr $e): ?Emitted
     {
@@ -1464,6 +1480,11 @@ trait EmitsExpressions
         $next = $this->userOperator($op === '++' ? 'op_Increment' : 'op_Decrement', [$postfix ? Emitted::value($temp, $target->type) : new Emitted($target->code, $target->type, $target->prec)], $e);
         if ($next === null && $target->type->kind === 'typeparam' && in_array($op, $this->operatorsOfParam((string) $target->type->param), true)) {
             $next = Emitted::value($this->runtime('Numbers') . "::operate('{$op[0]}', " . ($postfix ? $temp : $target->code) . ', 1)', $target->type);
+        }
+        // d++ of a type of the runtime library with operators (decimal, BigInteger): d = d + 1.
+        if ($next === null && $target->type->isClass() && !$target->type->nullable && $this->hasRuntimeOperator($target->type, '+')) {
+            $one = new Emitted('1', Type::int(), Prec::ATOM, intValue: 1);
+            $next = $this->operatorMethod($op === '++' ? '+' : '-', $postfix ? Emitted::value($temp, $target->type) : new Emitted($target->code, $target->type, $target->prec), $one, $e);
         }
         if ($next === null) {
             return null;
@@ -1551,7 +1572,8 @@ trait EmitsExpressions
         $lt = $l->type->withNullable(false);
         $rt = $r->type->withNullable(false);
         // span * 2.5 and 2.5 * span too: a number is the other operand.
-        $scaling = (($lt->isClass() && $rt->isNumeric()) || ($lt->isNumeric() && $rt->isClass()));
+        $scaling = (($lt->isClass() && $rt->isNumeric()) || ($lt->isNumeric() && $rt->isClass()))
+            || ($lt->isDecimal() && $rt->isChar()) || ($lt->isChar() && $rt->isDecimal()); // d + 'a': the char's code
         if ($kind === null || ((!$lt->isClass() || !$rt->isClass()) && !$scaling)) {
             return null;
         }
@@ -1580,7 +1602,9 @@ trait EmitsExpressions
     /** Class::opAddition($l, $r), or Class::compare($l, $r) <op> 0 for a comparison. */
     private function operatorCall(string $op, MemberSymbol $member, Emitted $l, Emitted $r): Emitted
     {
-        $call = $this->classRef($member->owner->fqn) . '::' . $member->emittedName() . "({$l->code}, {$r->code})";
+        // (A char next to a decimal is its code.)
+        [$lc, $rc] = array_map(fn (Emitted $operand): string => $operand->type->isChar() && $member->owner->fqn === Type::DECIMAL_CLASS ? "\\mb_ord({$operand->code})" : $operand->code, [$l, $r]);
+        $call = $this->classRef($member->owner->fqn) . '::' . $member->emittedName() . "($lc, $rc)";
         if ($member->operator === 'equality' && $op === '!=') {
             return Emitted::value('!' . $call, Type::bool(), Prec::UNARY);
         }

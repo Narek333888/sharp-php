@@ -9,6 +9,7 @@ use SharpPhp\Runtime\Ordering;
 use SharpPhp\Runtime\Sequence;
 use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\ArgumentNullException;
+use SharpPhp\Runtime\System\Decimal;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
 use SharpPhp\Runtime\System\Array_;
 use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
@@ -412,11 +413,16 @@ final class Enumerable
      * @sharp-overload fn(iterable<TSource> $source)
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
-    public static function sum(?iterable $source, ?\Closure $selector = null): int|float
+    public static function sum(?iterable $source, ?\Closure $selector = null): int|float|Decimal
     {
         $sum = 0;
         foreach (self::elements($source) as $item) {
-            $sum += self::number($selector === null ? $item : $selector($item)); // a null counts 0, as .NET skips it
+            $value = $selector === null ? $item : $selector($item);
+            if ($value instanceof Decimal || $sum instanceof Decimal) {
+                $sum = Decimal::opAddition(Decimal::from($sum) ?? 0, Decimal::from($value) ?? 0); // decimals, exactly
+                continue;
+            }
+            $sum += self::number($value); // a null counts 0, as .NET skips it
         }
 
         return $sum;
@@ -430,7 +436,7 @@ final class Enumerable
      * @sharp-overload fn(iterable<TSource> $source)
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
      */
-    public static function average(?iterable $source, ?\Closure $selector = null): ?float
+    public static function average(?iterable $source, ?\Closure $selector = null): float|Decimal|null
     {
         // As .NET: nulls (of int?, double?, ...) are skipped; no value at all gives null, which the
         // compiler turns into InvalidOperationException for a sequence of a non-nullable type.
@@ -441,8 +447,13 @@ final class Enumerable
             if ($value === null) {
                 continue;
             }
-            $sum += self::number($value);
+            $sum = $value instanceof Decimal || $sum instanceof Decimal
+                ? Decimal::opAddition(Decimal::from($sum) ?? 0, Decimal::from($value) ?? 0)
+                : $sum + self::number($value);
             $count++;
+        }
+        if ($sum instanceof Decimal) {
+            return Decimal::opDivision($sum, $count);
         }
 
         return $count === 0 ? null : $sum / $count;

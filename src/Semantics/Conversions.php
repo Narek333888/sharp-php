@@ -51,11 +51,13 @@ final class Conversions
                     $subst = $symbol->substitutionFor($type);
                     $param = $method->params[0]->type->substitute($subst);
                     $result = $method->type->substitute($subst);
-                    $accepts = $this->isStandardImplicit($from, $param) || ($explicit && $this->isExplicit($from, $param, userDefined: false));
-                    $gives = $this->isStandardImplicit($result, $to) || ($explicit && $this->isExplicit($result, $to, userDefined: false));
+                    $accepts = $this->isStandardImplicit($from, $param) || ($explicit && $this->isExplicit($from, $param, userDefined: false)) || self::isDecimalStep($from, $param, $explicit);
+                    $gives = $this->isStandardImplicit($result, $to) || ($explicit && $this->isExplicit($result, $to, userDefined: false)) || self::isDecimalStep($result, $to, $explicit);
                     if ($accepts && $gives) {
                         $exact = fn (Type $a, Type $b): int => $this->signatures->identity($a->withNullable(false)) === $this->signatures->identity($b) ? 1 : 0;
-                        $candidates[] = [2 * $exact($param, $from) + $exact($result, $to), $method];
+                        // The one that needs no conversion of its own first, then the exact types.
+                        $standard = ($this->isStandardImplicit($from, $param) ? 8 : 0) + ($this->isStandardImplicit($result, $to) ? 4 : 0);
+                        $candidates[] = [$standard + 2 * $exact($param, $from) + $exact($result, $to), $method];
                     }
                 }
             }
@@ -63,6 +65,19 @@ final class Conversions
         usort($candidates, static fn (array $a, array $b): int => $b[0] <=> $a[0]);
 
         return $candidates[0][1] ?? null;
+    }
+
+    /**
+     * C#'s numeric conversions of decimal, which are standard ones though System.Decimal makes them here: an integer
+     * converts to a decimal implicitly; double and float to it, and it to every number, explicitly.
+     */
+    private static function isDecimalStep(Type $from, Type $to, bool $explicit): bool
+    {
+        if ($to->isDecimal()) {
+            return $from->isInt() || $from->isChar() || ($explicit && $from->isFloat());
+        }
+
+        return $explicit && $from->isDecimal() && ($to->isInt() || $to->isFloat() || $to->isChar());
     }
 
     /**
@@ -157,11 +172,11 @@ final class Conversions
     /** Whether int, double, decimal, ... is an INumber<int>, an IFloatingPoint<double>, ... */
     private function isNumberOf(Type $from, string $interface): bool
     {
-        if (!$from->isNumeric() && !$from->isChar()) {
+        if (!$from->isNumeric() && !$from->isChar() && !$from->isDecimal()) {
             return false;
         }
         $integer = $from->isInt() || $from->isChar();
-        $name = $integer ? $from->integralName() : $from->floatingName();
+        $name = $from->isDecimal() ? 'decimal' : ($integer ? $from->integralName() : $from->floatingName());
 
         return match ($interface) {
             'IBinaryInteger', 'IShiftOperators' => $integer,

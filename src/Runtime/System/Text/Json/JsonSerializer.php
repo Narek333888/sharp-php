@@ -56,7 +56,7 @@ final class JsonSerializer
     public static function deserialize(string $json, ?JsonSerializerOptions $options = null, ?string $type = null): mixed
     {
         try {
-            $value = json_decode($json, false, self::MAX_DEPTH, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
+            $value = json_decode(JsonReader::exactNumbers($json, $type ?? 'mixed'), false, self::MAX_DEPTH, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
         } catch (\JsonException $e) {
             throw new JsonException('The text is not valid JSON: ' . $e->getMessage() . '.', $e);
         }
@@ -79,6 +79,7 @@ final class JsonSerializer
             is_int($data) => (string) $data,
             is_float($data) => Op::shortest($data),
             is_string($data) => self::quote($data),
+            $data instanceof \SharpPhp\Runtime\System\Decimal => $data->invariantText(), // every digit: 12.50
             $data instanceof JsonText => '"' . $data->text . '"',
             is_array($data) => $data === [] ? '[]' : '[' . $newline . implode(',' . $newline, array_map(static fn (mixed $item): string => self::write($item, $indented, $level + 1), $data)) . $close . ']',
             $data instanceof \stdClass => ($members = get_object_vars($data)) === [] ? '{}' : '{' . $newline . implode(',' . $newline, array_map(
@@ -131,6 +132,8 @@ final class JsonSerializer
                     throw new ArgumentException('.NET number values such as positive and negative infinity cannot be written as valid JSON.');
                 }
 
+                return $value;
+            case $value instanceof \SharpPhp\Runtime\System\Decimal:
                 return $value;
             case $value instanceof \BackedEnum:
             case $value instanceof \SharpPhp\Runtime\FlagsValue:

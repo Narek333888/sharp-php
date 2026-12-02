@@ -110,6 +110,28 @@ final class NumberFormat
             : self::custom($value, $format, $type);
     }
 
+    /** @var array{0: string, 1: int}|null the digits of the decimal being written, and where its point is */
+    private static ?array $exact = null;
+
+    /**
+     * A System.Decimal in a format: by its own digits, not a double's.
+     *
+     * @internal
+     * @param string $digits without zeros at the end; "" for zero
+     * @param int $point how many of them are before the decimal point
+     */
+    public static function exact(string $digits, int $point, bool $negative, string $format): string
+    {
+        $outer = self::$exact;
+        self::$exact = [$digits, $point];
+        try {
+            // (The double only says the sign; a zero has none.)
+            return self::format($digits === '' ? 0.0 : ($negative ? -1.0 : 1.0), $format, 'decimal');
+        } finally {
+            self::$exact = $outer;
+        }
+    }
+
     /** A decimal's ToString(): its digits without an exponent (0.0000000001, 100000000000000000000). */
     public static function decimalText(float $value): string
     {
@@ -523,6 +545,9 @@ final class NumberFormat
      */
     private static function digits(int|float $value, int $significant = 15): array
     {
+        if (self::$exact !== null && is_float($value)) {
+            return [self::$exact[0], self::$exact[1]];
+        }
         if (is_int($value)) {
             $text = ltrim((string) $value, '-');
 

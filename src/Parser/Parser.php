@@ -2733,11 +2733,25 @@ final class Parser
                 $this->advance();
                 $suffix = strtolower(substr($this->file->text, $token->offset + $token->length - 1, 1));
 
-                return (new LiteralExpr('float', $token->value, floating: match ($suffix) {
+                $literal = (new LiteralExpr('float', $token->value, floating: match ($suffix) {
                     'f' => 'float',
                     'm' => 'decimal',
                     default => 'double',
                 }))->at($token);
+                if ($suffix === 'm') {
+                    // A decimal keeps its digits: 1.50m is not 1.5m, and 0.1m is exact.
+                    $text = str_replace('_', '', substr($this->file->text, $token->offset, $token->length - 1));
+                    if (preg_match('/^(\d*)\.?(\d*)[eE]([+-]?\d+)$/', $text, $m) === 1) {
+                        // 1.0e-2m is 0.010m: the digits, with the point moved.
+                        $scale = strlen($m[2]) - (int) $m[3];
+                        $all = $m[1] . $m[2] . str_repeat('0', max(0, -$scale));
+                        $all = str_pad($all, max($scale, 0) + 1, '0', STR_PAD_LEFT);
+                        $text = $scale > 0 ? substr($all, 0, -$scale) . '.' . substr($all, -$scale) : $all;
+                    }
+                    $literal->digits = $text;
+                }
+
+                return $literal;
             case TokenType::String:
                 $this->advance();
 

@@ -104,8 +104,10 @@ trait EmitsPatterns
 
             case 'relational':
                 $s = $subject();
+                $bound = $this->expr($p->expression(), $s->type);
 
-                return $this->infix((string) $p->operator, $s, $this->expr($p->expression(), $s->type), Prec::REL, Type::bool());
+                // (A decimal, a DateTime: by the type's own comparison.)
+                return $this->operatorMethod((string) $p->operator, $s, $bound, $p) ?? $this->infix((string) $p->operator, $s, $bound, Prec::REL, Type::bool());
 
             case 'type':
                 return $this->typeTest($this->resolveType($p->typeRef()), $subject(), $p->designation);
@@ -135,7 +137,7 @@ trait EmitsPatterns
                     return $this->infix('===', $s, $value, Prec::EQ, Type::bool());
                 }
 
-                return $this->equality(true, $s, $value);
+                return $this->operatorMethod('==', $s, $value, $p) ?? $this->equality(true, $s, $value);
         }
 
         throw $this->error('SP1010', "Unsupported pattern '{$p->kind}'", $p);

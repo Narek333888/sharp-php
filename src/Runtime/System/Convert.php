@@ -128,6 +128,7 @@ final class Convert
         $number = match (true) {
             is_int($value) => $value,
             is_float($value) => is_finite($value) && abs($value) < 9.3e18 ? (int) round($value, 0, PHP_ROUND_HALF_EVEN) : null,
+            $value instanceof Decimal => Decimal::toInt64(Decimal::round($value)),
             is_bool($value) => (int) $value,
             $value === null => 0,
             $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => (int) $value->value,
@@ -147,6 +148,9 @@ final class Convert
      */
     public static function toDouble(mixed $value): float
     {
+        if ($value instanceof Decimal) {
+            return Decimal::toDouble($value);
+        }
         return match (true) {
             is_int($value), is_float($value), is_bool($value) => (float) $value,
             $value === null => 0.0,
@@ -167,6 +171,7 @@ final class Convert
             is_int($value), is_float($value), is_bool($value), $value === null => (bool) $value,
             $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => $value->value !== 0,
             $value instanceof \SharpPhp\Runtime\TypedNumber => Op::str($value) !== '0',
+            $value instanceof Decimal => Decimal::sign($value) !== 0,
             default => self::notConvertible($value, 'Boolean'),
         };
     }
@@ -268,9 +273,16 @@ final class Convert
     }
 
     /** Convert.ToDecimal(value): a number, a bool or the text of a number; FormatException for other text. */
-    public static function toDecimal(mixed $value): float
+    public static function toDecimal(mixed $value): Decimal
     {
-        return is_string($value) ? Decimal::parse($value) : self::toDouble($value);
+        return match (true) {
+            $value instanceof Decimal => $value,
+            is_string($value) => Decimal::parse($value),
+            is_bool($value) => Decimal::lit($value ? '1' : '0'),
+            is_int($value), is_float($value) => new Decimal($value),
+            $value === null => Decimal::lit('0'),
+            default => new Decimal(self::toDouble($value)),
+        };
     }
 
     /** Convert.ToSingle(value): a number, a bool or the text of a number. */

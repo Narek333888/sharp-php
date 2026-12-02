@@ -50,6 +50,9 @@ trait EmitsDeclarations
     /** @var array<string, true> "Class::$this->field": fields that hold PHP arrays (MemberSymbol::$phpArrayOf) */
     private array $phpArrayFields = [];
 
+    /** @var array<int, true> the names of constants whose decimal value is being worked out */
+    private array $decimalNames = [];
+
     private function emitType(TypeDecl $decl): void
     {
         $this->class = $this->declarator->symbolOf($decl);
@@ -535,6 +538,13 @@ trait EmitsDeclarations
             if ($field->isConst) {
                 if ($declarator->init === null) {
                     throw $this->error('SP0145', 'A const field requires a value to be provided', $declarator);
+                }
+                if ($type->isDecimal()) {
+                    // Its digits (a PHP constant holds no object): the compiler makes the decimal where the constant is used.
+                    $decimal = $this->decimalConstant($declarator->init, false)
+                        ?? throw $this->error('SP0133', "The expression being assigned to '{$this->currentClass()->csharpName()}.{$declarator->name}' must be constant", $declarator->init);
+                    $this->w->line("$visibility const string " . $member->emittedName() . ' = ' . self::phpString($decimal->invariantText()) . ';');
+                    continue;
                 }
                 if (!$this->isCSharpConstant($declarator->init)) {
                     throw $this->error('SP0133', "The expression being assigned to '{$this->currentClass()->csharpName()}.{$declarator->name}' must be constant", $declarator->init);
@@ -2068,6 +2078,10 @@ trait EmitsDeclarations
      */
     private function constantValue(Expr $expr, Type $expected): string
     {
+        // A decimal: an object, which PHP makes in a parameter's default value.
+        if ($expected->isDecimal() && ($decimal = $this->decimalConstant($expr)) !== null) {
+            return 'new ' . $this->classRef(Type::DECIMAL_CLASS) . '(' . self::phpString($decimal->invariantText()) . ')';
+        }
         $value = $this->evaluateConstant($expr);
         if ($value !== self::notConstant()) {
             if ($expected->isFloat() && is_int($value)) {
@@ -2121,6 +2135,9 @@ trait EmitsDeclarations
      */
     private function isCSharpConstant(Expr $expr): bool
     {
+        if ($this->decimalConstant($expr) !== null) {
+            return true;
+        }
         // string.Empty is a static readonly field in .NET, not a constant.
         $target = $expr instanceof MemberAccessExpr ? $expr->target : null;
         if ($expr instanceof MemberAccessExpr && $expr->name === 'Empty'
@@ -2177,12 +2194,87 @@ trait EmitsDeclarations
     }
 
     /** Folds literal arithmetic; returns the notConstant() marker otherwise. */
+    /**
+     * The value of a constant expression of decimals (1.5m * 2, -Rate, (decimal)3), in the culture that source code is
+     * written in; null for anything else.
+     */
+    private function decimalConstant(Expr $expr, bool $whole = true): ?\SharpPhp\Runtime\System\Decimal
+    {
+        $decimal = \SharpPhp\Runtime\System\Decimal::class;
+        try {
+            return match (true) {
+                $expr instanceof LiteralExpr && $expr->kind === 'float' && $expr->floating === 'decimal' => new $decimal($expr->digits ?? \SharpPhp\Runtime\Op::shortest($expr->floatValue())),
+                // An int next to a decimal, or cast to one.
+                $expr instanceof LiteralExpr && $expr->kind === 'int' && !$whole => new $decimal($expr->intValue()),
+                $expr instanceof DefaultExpr && !$whole && $expr->type === null => new $decimal(0),
+                $expr instanceof UnaryExpr && !$expr->postfix && in_array($expr->operator, ['-', '+'], true) => ($v = $this->decimalConstant($expr->operand, $whole)) === null ? null
+                    : ($expr->operator === '-' ? $decimal::negate($v) : $v),
+                $expr instanceof BinaryExpr && in_array($expr->operator, ['+', '-', '*', '/', '%'], true) => $this->decimalOperation($expr),
+                $expr instanceof \SharpPhp\Syntax\CastExpr && $expr->type->name === 'decimal' && !$expr->type->nullable => $this->decimalConstant($expr->expr, false)
+                    ?? (is_int($v = $this->evaluateConstant($expr->expr)) || is_float($v) ? new $decimal($v) : null),
+                $expr instanceof NameExpr, $expr instanceof MemberAccessExpr => $this->decimalMember($expr),
+                default => null,
+            };
+        } catch (\SharpPhp\Runtime\System\Exception) {
+            return null; // 1m / 0m, an overflow: reported where the expression is compiled
+        }
+    }
+
+    private function decimalOperation(BinaryExpr $expr): ?\SharpPhp\Runtime\System\Decimal
+    {
+        // One side says that it is decimal arithmetic; the other may be an int.
+        $left = $this->decimalConstant($expr->left);
+        $right = $this->decimalConstant($expr->right);
+        if ($left === null && $right === null) {
+            return null;
+        }
+        $left ??= $this->decimalConstant($expr->left, false);
+        $right ??= $this->decimalConstant($expr->right, false);
+        if ($left === null || $right === null) {
+            return null;
+        }
+        $decimal = \SharpPhp\Runtime\System\Decimal::class;
+
+        return match ($expr->operator) {
+            '+' => $decimal::opAddition($left, $right),
+            '-' => $decimal::opSubtraction($left, $right),
+            '*' => $decimal::opMultiply($left, $right),
+            '/' => $decimal::opDivision($left, $right),
+            default => $decimal::opModulus($left, $right),
+        };
+    }
+
+    /** The value of a const decimal that the name is of. */
+    private function decimalMember(NameExpr|MemberAccessExpr $expr): ?\SharpPhp\Runtime\System\Decimal
+    {
+        if ($expr instanceof NameExpr && $this->scope->lookup($expr->name) !== null) {
+            return null;
+        }
+        if (isset($this->decimalNames[spl_object_id($expr)])) {
+            return null; // a constant that is defined by itself
+        }
+        $this->decimalNames[spl_object_id($expr)] = true;
+        try {
+            $member = $this->trial(fn (): Emitted => $this->expr($expr))->member;
+        } catch (\SharpPhp\Compiler\CompileError) {
+            return null;
+        } finally {
+            unset($this->decimalNames[spl_object_id($expr)]);
+        }
+        if ($member === null || $member->kind !== 'const' || !$member->type->isDecimal() || $member->constantValue === null) {
+            return null;
+        }
+
+        return $this->decimalConstant($member->constantValue, false);
+    }
+
     private function evaluateConstant(Expr $expr): mixed
     {
         $not = self::notConstant();
 
         if ($expr instanceof LiteralExpr) {
-            return $expr->value;
+            // (A decimal is an object: see decimalConstant().)
+            return $expr->kind === 'float' && $expr->floating === 'decimal' ? $not : $expr->value;
         }
         if ($this->enumValues !== null && $expr instanceof NameExpr && isset($this->enumValues[$expr->name])) {
             return $this->enumValues[$expr->name];

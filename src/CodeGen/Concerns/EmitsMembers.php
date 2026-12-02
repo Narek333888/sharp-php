@@ -229,6 +229,9 @@ trait EmitsMembers
         if (($member->kind === 'const' || $member->kind === 'case') && $this->symbolForType($member->type)?->isFlags === true) {
             return Emitted::value($this->classRef((string) $member->type->class) . '::from(self::' . $member->emittedName() . ')', $member->type);
         }
+        if ($member->kind === 'const' && $member->type->isDecimal() && !$member->owner->external) {
+            return new Emitted($this->classRef(Type::DECIMAL_CLASS) . '::lit(self::' . $member->emittedName() . ')', $member->type, member: $member);
+        }
         if ($member->kind === 'const' || $member->kind === 'case') {
             return new Emitted('self::' . $member->emittedName(), $member->type, intValue: $this->constantInt($member));
         }
@@ -808,6 +811,10 @@ trait EmitsMembers
             return Emitted::value($this->classRef((string) $memberType->class) . "::from({$type->code}::" . $member->emittedName() . ')', $memberType);
         }
 
+        if ($member->kind === 'const' && $memberType->isDecimal() && !$member->owner->external) {
+            return new Emitted($this->classRef(Type::DECIMAL_CLASS) . "::lit({$type->code}::" . $member->emittedName() . ')', $memberType, member: $member);
+        }
+
         return match ($member->kind) {
             'method' => new Emitted($type->code . '::', $memberType, Prec::ATOM, 'method', member: $member),
             'const', 'case' => new Emitted("{$type->code}::" . $member->emittedName(), $memberType, intValue: $this->constantInt($member)),
@@ -1118,6 +1125,14 @@ trait EmitsMembers
             };
         }
 
+        // Math.Round(price, 2), Math.Abs(d) of a decimal: decimal's own.
+        if ($callee instanceof MemberAccessExpr && $e->args !== [] && in_array($callee->name, ['Abs', 'Round', 'Floor', 'Ceiling', 'Truncate', 'Max', 'Min', 'Sign', 'Clamp'], true)
+            && $callee->target instanceof NameExpr && $callee->target->name === 'Math' && $this->scope->lookup('Math') === null
+            && $this->trial(fn (): Emitted => $this->expr($e->args[0]->value))->type->withNullable(false)->isDecimal()) {
+            $decimal = (new PredefinedTypeExpr('decimal'))->at($callee->target);
+            $callee = (new MemberAccessExpr($decimal, $callee->name, false, []))->at($callee);
+            $e = (new InvocationExpr($callee, $e->args))->at($e);
+        }
         // Enum.TryParse<E>(text, ignoreCase, out e): the PHP method takes the result second.
         if ($callee instanceof MemberAccessExpr && $callee->name === 'TryParse' && count($e->args) === 3 && $e->args[2]->modifier === 'out' && $e->args[1]->modifier === null
             && $this->trial(fn (): Emitted => $this->target($callee->target))->symbol?->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Enum_') {
@@ -2539,6 +2554,14 @@ trait EmitsMembers
             return $call;
         }
         $enumerable = $this->runtime('System\\Linq\\Enumerable');
+        if ($aggregated->isDecimal() && in_array($member->name, ['Sum', 'Average'], true)) {
+            // (An empty sum is the number 0 to the runtime library.)
+            $decimal = $this->classRef(Type::DECIMAL_CLASS);
+
+            return $member->name === 'Sum'
+                ? Emitted::value("$decimal::from({$call->code})", Type::decimal())
+                : ($aggregated->nullable ? Emitted::value($call->code, Type::decimal()->withNullable()) : Emitted::value("$enumerable::required({$call->code})", Type::decimal()));
+        }
         if ($member->name === 'Sum') {
             $integral = $aggregated->isInt() && in_array($aggregated->integralName(), ['int', 'long'], true) ? $aggregated->integralName() : null;
 

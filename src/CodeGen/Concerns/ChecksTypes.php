@@ -53,8 +53,8 @@ trait ChecksTypes
         }
         // float f = 1.5: a double literal does not convert to float or decimal (CS0664: 1.5f, 1.5m).
         if ($value->type->kind === 'float' && $value->type->floatingName() === 'double' && is_numeric($value->code)
-            && $target->kind === 'float' && in_array($target->floatingName(), ['float', 'decimal'], true)) {
-            $suffix = $target->floatingName() === 'float' ? 'F' : 'M';
+            && ($target->isDecimal() || ($target->kind === 'float' && $target->floatingName() === 'float'))) {
+            $suffix = $target->isDecimal() ? 'M' : 'F';
             throw $this->error('SP0664', "Literal of type double cannot be implicitly converted to type '{$target->withNullable(false)->describe()}'; use an '$suffix' suffix to create a literal of this type", $at);
         }
         if (!$this->conversions->isStandardImplicit($value->type, $target, $isZero, $runtimeParameter)) {

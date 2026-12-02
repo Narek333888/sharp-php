@@ -25,7 +25,7 @@ final class NumberReader
     ];
 
     /** The number, or null when the text is not one; OverflowException when it does not fit. */
-    public static function read(string $text, string $type, ?NumberStyles $styles = null): int|float|null
+    public static function read(string $text, string $type, ?NumberStyles $styles = null): int|float|System\Decimal|null
     {
         $integer = isset(self::BITS[$type]);
         $allowed = $styles->value ?? match (true) {
@@ -81,6 +81,15 @@ final class NumberReader
         if (preg_match('/^\d*$/', $whole) !== 1 || preg_match('/^\d*$/', $fraction) !== 1 || $whole . $fraction === '') {
             return null;
         }
+        if ($type === 'decimal') {
+            // Exactly: the digits, with the exponent's shift.
+            $shift = $exponent === '' ? 0 : (int) substr($exponent, 1);
+            $digits = ($whole === '' ? '0' : $whole) . $fraction;
+            $scale = strlen($fraction) - $shift;
+            $text = $scale <= 0 ? $digits . str_repeat('0', -$scale) : substr(str_pad($digits, $scale + 1, '0', STR_PAD_LEFT), 0, -$scale) . '.' . substr(str_pad($digits, $scale + 1, '0', STR_PAD_LEFT), -$scale);
+
+            return new System\Decimal(($negative ? '-' : '') . $text);
+        }
         if (!$integer) {
             $value = (float) (($whole === '' ? '0' : $whole) . '.' . ($fraction === '' ? '0' : $fraction) . $exponent);
 
@@ -101,7 +110,9 @@ final class NumberReader
 
     public static function parse(string $text, string $type, ?NumberStyles $styles = null): int|float
     {
-        return self::read($text, $type, $styles) ?? throw new FormatException("The input string '$text' was not in a correct format.");
+        $value = self::read($text, $type, $styles);
+
+        return is_int($value) || is_float($value) ? $value : throw new FormatException("The input string '$text' was not in a correct format.");
     }
 
     /** @param-out int|float $result */
@@ -113,7 +124,7 @@ final class NumberReader
         } catch (OverflowException) {
             $value = null;
         }
-        if ($value === null) {
+        if (!is_int($value) && !is_float($value)) {
             return false;
         }
         $result = $value;

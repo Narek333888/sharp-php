@@ -25,44 +25,46 @@ final class Numbers
     private static array $types = [];
 
     /** @sharp-var T */
-    public int|float $Zero {
+    public int|float|System\Decimal $Zero {
         get => $this->of(0);
     }
 
     /** @sharp-var T */
-    public int|float $One {
+    public int|float|System\Decimal $One {
         get => $this->of(1);
     }
 
     /** @sharp-var T */
-    public int|float $NegativeOne {
+    public int|float|System\Decimal $NegativeOne {
         get => $this->of(-1);
     }
 
     /** @sharp-var T */
-    public int|float $AdditiveIdentity {
+    public int|float|System\Decimal $AdditiveIdentity {
         get => $this->of(0);
     }
 
     /** @sharp-var T */
-    public int|float $MultiplicativeIdentity {
+    public int|float|System\Decimal $MultiplicativeIdentity {
         get => $this->of(1);
     }
 
     /** @sharp-var T */
-    public int|float $MaxValue {
+    public int|float|System\Decimal $MaxValue {
         get => match ($this->type) {
             'double' => PHP_FLOAT_MAX,
             'float' => 3.4028234663852886e38,
-            'decimal' => 7.922816251426434e28,
+            'decimal' => System\Decimal::getMaxValue(),
             default => $this->range()[1],
         };
     }
 
     /** @sharp-var T */
-    public int|float $MinValue {
+    public int|float|System\Decimal $MinValue {
         get => match ($this->type) {
-            'double', 'float', 'decimal' => -$this->MaxValue,
+            'double' => -PHP_FLOAT_MAX,
+            'float' => -3.4028234663852886e38,
+            'decimal' => System\Decimal::getMinValue(),
             default => $this->range()[0],
         };
     }
@@ -92,8 +94,11 @@ final class Numbers
         get => -INF;
     }
 
-    private function __construct(private readonly string $type)
+    private readonly string $type;
+
+    private function __construct(string $type)
     {
+        $this->type = ltrim($type, '\\') === System\Decimal::class ? 'decimal' : $type;
     }
 
     /** @return self<mixed> */
@@ -159,7 +164,7 @@ final class Numbers
      *
      * @sharp-return T
      */
-    public function parse(string $s, mixed $style = null, mixed $provider = null): int|float
+    public function parse(string $s, mixed $style = null, mixed $provider = null): int|float|System\Decimal
     {
         return match ($this->type) {
             'double' => System\Double::parse($s),
@@ -391,9 +396,9 @@ final class Numbers
         return in_array($this->type, ['double', 'float', 'decimal'], true);
     }
 
-    private function of(int $value): int|float
+    private function of(int $value): int|float|System\Decimal
     {
-        return $this->isReal() ? (float) $value : $value;
+        return $this->type === 'decimal' ? new System\Decimal($value) : ($this->isReal() ? (float) $value : $value);
     }
 
     /** @return array{0: int, 1: int} */

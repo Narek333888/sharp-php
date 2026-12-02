@@ -19,6 +19,9 @@ final class LiteralExpr extends Expr
     ) {
     }
 
+    /** The digits of a decimal literal as written, without the suffix: "1.50" of 1.50m. */
+    public ?string $digits = null;
+
     /** The value of a string or char literal. */
     public function stringValue(): string
     {

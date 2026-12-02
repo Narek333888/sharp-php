@@ -82,7 +82,7 @@ final class TypeResolver
                 return Type::integral($ref->name)->withNullable($ref->nullable);
             }
             if (in_array($ref->name, ['float', 'decimal'], true)) {
-                return Type::floating($ref->name)->withNullable($ref->nullable);
+                return Type::floating($ref->name)->withNullable($ref->nullable && $ref->name === 'float' || $ref->nullable);
             }
 
             return $this->primitive(self::KEYWORDS[$ref->name])->withNullable($ref->nullable);

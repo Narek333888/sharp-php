@@ -722,7 +722,7 @@ final class SymbolTable
                 default => $name,
             };
             if (isset($symbol->members[$name]) && in_array($name, ['op_Implicit', 'op_Explicit'], true)) {
-                $name .= '#' . count($symbol->members);
+                $name .= '#' . $method->getName();
             }
             $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates, $method->isPublic() ? 'public' : 'protected');
             $member->phpName = $method->getName();
@@ -900,6 +900,7 @@ final class SymbolTable
         // "@param T $item" refines untyped (mixed) parameters of generic runtime classes; for an out
         // parameter, "@param-out T $value" is the type of what the method stores (out var x).
         $docTypes = ['param' => [], 'param-out' => []];
+        $sharpTyped = [];
         // "@param \Closure(HttpRequest): mixed $handler" types the parameters of a lambda passed to $handler.
         // "@sharp-param T $x" / "@sharp-param-out T $x" state the C# type where PHPStan needs a PHP one.
         if (preg_match_all('/@(?<sharp>sharp-)?(param|param-out)\s+(?<spec>' . self::CLOSURE_DOC . '|' . self::TYPE_DOC . ')\s+&?(?:\.\.\.)?\$(?<name>\w+)/', (string) $method->getDocComment(), $m, PREG_SET_ORDER)) {
@@ -907,6 +908,7 @@ final class SymbolTable
                 foreach ($m as $match) {
                     if (($match['sharp'] !== '') === $sharp) {
                         $docTypes[$match[2]][$match['name']] = $match['spec'];
+                        $sharpTyped[$match['name']] = $sharp;
                     }
                 }
             }
@@ -924,7 +926,9 @@ final class SymbolTable
             $untypedArray = $type->isClass() && $type->class === Type::ARRAY_CLASS;
             // "@param IAsyncEnumerable<TSource> $source" of a parameter of a generic interface.
             $untypedGeneric = $type->isClass() && $type->args === [] && str_contains((string) $spec, '<') && (class_exists((string) $type->class) || interface_exists((string) $type->class)) && preg_match('/@template/', (string) (new \ReflectionClass((string) $type->class))->getDocComment()) === 1;
-            if ($spec !== null && ($type->isUnknown() || $untypedClosure || $untypedSequence || $untypedArray || $untypedGeneric || $parameter->isPassedByReference())) {
+            // "@sharp-param long $value": which of C#'s numbers a PHP int or float is.
+            $sized = ($sharpTyped[$name] ?? false) && ($type->isInt() || $type->isFloat() || ($type->isString() && $spec === 'char')) && !$parameter->isPassedByReference();
+            if ($spec !== null && ($sized || $type->isUnknown() || $untypedClosure || $untypedSequence || $untypedArray || $untypedGeneric || $parameter->isPassedByReference())) {
                 $type = $this->docType($spec, $symbol);
             }
             $params[] = new ParameterSymbol(
@@ -1023,10 +1027,12 @@ final class SymbolTable
             'int' => Type::integral(Type::UNSIZED),
             // C#'s integral types in docblocks of the runtime library (@sharp-return byte).
             'byte', 'sbyte', 'short', 'ushort', 'uint', 'long', 'ulong' => Type::integral(strtolower($name)),
+            'int32' => Type::int(),
             // PHP's float is double, float and decimal alike (Math.Round(x) for each), as int is every integer.
             'float' => Type::floating(Type::UNSIZED),
             'double' => Type::float(),
-            'decimal' => Type::floating('decimal'),
+            'decimal' => Type::decimal(),
+            'single' => Type::floating('float'),
             'string' => Type::string(),
             'char' => Type::char(),
             'bool', 'true', 'false' => Type::bool(),
@@ -1143,7 +1149,7 @@ final class SymbolTable
             return $this->inheritedTypes[$self->fqn][$s]->withNullable($nullable || $this->inheritedTypes[$self->fqn][$s]->nullable);
         }
         if (in_array(strtolower($s), ['int', 'float', 'string', 'char', 'bool', 'array', 'iterable', 'void', 'mixed', 'callable', 'object', 'self', 'static', 'true', 'false', 'never', 'closure', '\\closure', 'byte', 'sbyte', 'short', 'ushort', 'uint', 'long', 'ulong'], true)
-            || $s === '$this') {
+            || $s === '$this' || in_array($s, ['double', 'decimal', 'single', 'int32'], true)) {
             return $this->namedType(ltrim($s === '$this' ? 'static' : $s, '\\'), $self)->withNullable($nullable);
         }
 
