@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
@@ -180,7 +181,7 @@ trait EmitsRuntimeCalls
                 $reified = $this->reifiedParam($part);
                 $parts[] = $reified !== null ? "($reified ?? 'mixed')" : "'mixed'";
             } elseif ($part !== '') {
-                $parts[] = self::phpString($part);
+                $parts[] = PhpLiteral::string($part);
             }
         }
 
@@ -380,7 +381,7 @@ trait EmitsRuntimeCalls
         $specs = '';
         $type = $subst[$member->typeSpecOf[0] ?? ''] ?? null;
         if ($member->typeSpecOf !== null && $type !== null && $type->runtimeSpec() !== 'mixed') {
-            $specs .= ", {$member->typeSpecOf[1]}: " . self::phpString($type->runtimeSpec());
+            $specs .= ", {$member->typeSpecOf[1]}: " . PhpLiteral::string($type->runtimeSpec());
         }
         $type = $subst[$member->ordinalOf[0] ?? ''] ?? null;
         $given = array_filter($member->params, static fn (ParameterSymbol $p): bool => ($p->phpName ?? $p->name) === ($member->ordinalOf[1] ?? '') && !$p->optional) !== [];

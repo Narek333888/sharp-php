@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\ArrayCreationExpr;
 use SharpPhp\Syntax\BinaryExpr;
@@ -34,7 +35,7 @@ trait EvaluatesConstants
     {
         // A decimal: an object, which PHP makes in a parameter's default value.
         if ($expected->isDecimal() && ($decimal = $this->decimalConstant($expr)) !== null) {
-            return 'new ' . $this->classRef(Type::DECIMAL_CLASS) . '(' . self::phpString($decimal->invariantText()) . ')';
+            return 'new ' . $this->classRef(Type::DECIMAL_CLASS) . '(' . PhpLiteral::string($decimal->invariantText()) . ')';
         }
         $value = $this->evaluateConstant($expr);
         if ($value !== self::notConstant()) {
@@ -219,8 +220,8 @@ trait EvaluatesConstants
             $value === null => 'null',
             is_bool($value) => $value ? 'true' : 'false',
             is_int($value) => (string) $value,
-            is_float($value) => self::phpFloat($value),
-            is_string($value) => self::phpString($value),
+            is_float($value) => PhpLiteral::float($value),
+            is_string($value) => PhpLiteral::string($value),
             default => throw new \LogicException('Not a constant value: ' . get_debug_type($value)),
         };
     }

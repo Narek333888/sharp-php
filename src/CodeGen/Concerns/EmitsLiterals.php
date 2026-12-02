@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
@@ -25,14 +26,14 @@ trait EmitsLiterals
         return match ($e->kind) {
             'int' => $expected !== null && $expected->isFloat()
                 // An int constant where a float type is wanted: that type's value (16777217 as a float is 16777216).
-                ? Emitted::value(self::phpFloat($expected->floatingName() === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), $expected->floatingName() === Type::UNSIZED ? Type::float() : Type::floating($expected->floatingName()))
+                ? Emitted::value(PhpLiteral::float($expected->floatingName() === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), $expected->floatingName() === Type::UNSIZED ? Type::float() : Type::floating($expected->floatingName()))
                 : new Emitted((string) $e->intValue(), Type::integral($e->integral), intValue: $e->intValue()),
             // 1.5 is a double, 1.5f a float (single precision), 1.5m a decimal.
             'float' => $e->floating === 'decimal'
-                ? Emitted::value($this->classRef(Type::DECIMAL_CLASS) . '::lit(' . self::phpString($e->digits ?? \SharpPhp\Runtime\Op::shortest($e->floatValue())) . ')', Type::decimal())
-                : Emitted::value(self::phpFloat($e->floating === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), Type::floating($e->floating)),
-            'string' => Emitted::value(self::phpString($e->stringValue()), Type::string()),
-            'char' => new Emitted(self::phpString($e->stringValue()), Type::char(), intValue: mb_ord($e->stringValue())),
+                ? Emitted::value($this->classRef(Type::DECIMAL_CLASS) . '::lit(' . PhpLiteral::string($e->digits ?? \SharpPhp\Runtime\Op::shortest($e->floatValue())) . ')', Type::decimal())
+                : Emitted::value(PhpLiteral::float($e->floating === 'float' ? (float) \SharpPhp\Runtime\Op::single($e->floatValue()) : $e->floatValue()), Type::floating($e->floating)),
+            'string' => Emitted::value(PhpLiteral::string($e->stringValue()), Type::string()),
+            'char' => new Emitted(PhpLiteral::string($e->stringValue()), Type::char(), intValue: mb_ord($e->stringValue())),
             'bool' => Emitted::value($e->value ? 'true' : 'false', Type::bool()),
             default => Emitted::value('null', Type::null()),
         };
@@ -56,7 +57,7 @@ trait EmitsLiterals
             $values[] = $this->typedNumbers($this->expr($part->expr), false, true)->code;
         }
 
-        return Emitted::value('new ' . $this->classRef($class) . '(' . self::phpString($format) . ', [' . implode(', ', $values) . '])', Type::class($class));
+        return Emitted::value('new ' . $this->classRef($class) . '(' . PhpLiteral::string($format) . ', [' . implode(', ', $values) . '])', Type::class($class));
     }
 
     /**
@@ -71,7 +72,7 @@ trait EmitsLiterals
         foreach ($e->parts as $part) {
             if (is_string($part)) {
                 if ($part !== '') {
-                    $parts[] = Emitted::value(self::phpString($part), Type::string());
+                    $parts[] = Emitted::value(PhpLiteral::string($part), Type::string());
                 }
                 continue;
             }
@@ -106,7 +107,7 @@ trait EmitsLiterals
                 'decimal' => 'formatDecimal',
                 'float' => 'formatSingle',
                 default => 'format',
-            }) . '(' . $value->code . ', ' . ($integral ? "'{$value->type->integralName()}', " : '') . self::phpString($hole->format) . ')', Type::string())
+            }) . '(' . $value->code . ', ' . ($integral ? "'{$value->type->integralName()}', " : '') . PhpLiteral::string($hole->format) . ')', Type::string())
             : $this->asString($value);
         if ($hole->alignment === null) {
             return $text;
@@ -142,7 +143,7 @@ trait EmitsLiterals
         }
         // An array as text is its type's name, as in .NET ("System.Int32[]"); PHP knows no element type.
         if ($value->type->isArray()) {
-            return Emitted::value($this->runtime('Op') . "::arrayName({$value->code}, " . self::phpString($this->netTypeName($value->type)) . ')', Type::string());
+            return Emitted::value($this->runtime('Op') . "::arrayName({$value->code}, " . PhpLiteral::string($this->netTypeName($value->type)) . ')', Type::string());
         }
 
         return Emitted::value($this->runtime('Op') . '::str(' . $value->code . ')', Type::string());

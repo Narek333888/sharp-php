@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
@@ -152,7 +153,7 @@ trait EmitsArrays
     {
         $spec = $element->elementSpec();
 
-        return $spec !== null ? self::phpString($spec) : null;
+        return $spec !== null ? PhpLiteral::string($spec) : null;
     }
 
     /** A C# array around a PHP one. */

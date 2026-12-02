@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\BinaryExpr;
@@ -33,10 +34,10 @@ trait EmitsMemberMetadata
             }
             if (in_array($member->kind, ['field', 'property'], true) && $shown && !$member->isEvent && !$member->isStaticAccessor) {
                 $spec = $member->type->isClass() && !$member->type->isTuple() ? (string) $member->type->class : $member->type->describe();
-                $members[] = self::phpString($member->name) . ' => [' . self::phpString($member->kind) . ', ' . self::phpString($spec) . ']';
+                $members[] = PhpLiteral::string($member->name) . ' => [' . PhpLiteral::string($member->kind) . ', ' . PhpLiteral::string($spec) . ']';
             }
         }
-        $spec = static fn (\SharpPhp\Semantics\Type $type): string => self::phpString($type->isClass() && !$type->isTuple() ? (string) $type->class . ($type->nullable ? '?' : '') : $type->describe());
+        $spec = static fn (\SharpPhp\Semantics\Type $type): string => PhpLiteral::string($type->isClass() && !$type->isTuple() ? (string) $type->class . ($type->nullable ? '?' : '') : $type->describe());
         $methods = [];
         foreach ($symbol->members as $member) {
             foreach ($member->kind === 'method' ? [$member, ...$member->overloads] : [] as $method) {
@@ -46,8 +47,8 @@ trait EmitsMemberMetadata
                 if ($method->visibility !== 'public' || $method->isInternal || $method->isLocalFunction || $method->operator !== null || $method->name === '__construct' || str_starts_with($method->name, 'op_')) {
                     continue;
                 }
-                $params = array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): string => '[' . self::phpString($p->name) . ', ' . $spec($p->type) . ', ' . self::phpString((string) $p->modifier) . ']', $method->params);
-                $methods[] = self::phpString($method->emittedName()) . ' => [' . self::phpString($method->csharpName ?? $method->name) . ', ' . $spec($method->type) . ', [' . implode(', ', $params) . ']]';
+                $params = array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): string => '[' . PhpLiteral::string($p->name) . ', ' . $spec($p->type) . ', ' . PhpLiteral::string((string) $p->modifier) . ']', $method->params);
+                $methods[] = PhpLiteral::string($method->emittedName()) . ' => [' . PhpLiteral::string($method->csharpName ?? $method->name) . ', ' . $spec($method->type) . ', [' . implode(', ', $params) . ']]';
             }
         }
         if ($members === [] && $methods === [] && !$hidden && !$hiddenMethods) {
@@ -81,27 +82,27 @@ trait EmitsMemberMetadata
                 $included = $is('JsonInclude');
                 // Left out as .NET does: public fields and internal members (public in PHP), unless [JsonInclude].
                 if ($is('JsonIgnore') || ($member->kind === 'field' && $member->visibility === 'public' && !$included) || ($member->isInternal && !$included)) {
-                    $ignored[$member->name] ??= self::phpString($member->name);
+                    $ignored[$member->name] ??= PhpLiteral::string($member->name);
                     continue;
                 }
                 if ($member->visibility !== 'public') {
                     continue;
                 }
                 if ($member->kind === 'field') {
-                    $fields[$member->name] ??= self::phpString($member->name);
+                    $fields[$member->name] ??= PhpLiteral::string($member->name);
                 }
                 if ($member->isRequired || $is('JsonRequired')) {
-                    $required[$member->name] ??= self::phpString($member->name);
+                    $required[$member->name] ??= PhpLiteral::string($member->name);
                 }
                 foreach ($member->attributes as $attribute) {
                     if ($attribute->is('JsonPropertyName')) {
-                        $names[$member->name] ??= self::phpString($member->name) . ' => ' . self::phpString($attribute->text() ?? '');
+                        $names[$member->name] ??= PhpLiteral::string($member->name) . ' => ' . PhpLiteral::string($attribute->text() ?? '');
                     }
                 }
                 if ($member->kind === 'field' || $member->setter !== null || $member->isAutoProperty) {
                     // "-": only a constructor sets it.
                     $fixed = $member->kind === 'field' || $included || in_array($member->setter, ['public', 'init'], true) ? '' : '-';
-                    $types[$member->name] ??= self::phpString($member->name) . ' => ' . self::phpString($fixed . $member->type->substitute($map)->jsonSpec());
+                    $types[$member->name] ??= PhpLiteral::string($member->name) . ' => ' . PhpLiteral::string($fixed . $member->type->substitute($map)->jsonSpec());
                 }
             }
         }
@@ -126,7 +127,7 @@ trait EmitsMemberMetadata
         }
         if ($types !== [] && $symbol->typeParams !== []) {
             $this->w->line('/** @internal the names of the type parameters in SHARP_TYPES */');
-            $this->w->line('public const array SHARP_TYPE_PARAMS = [' . implode(', ', array_map(self::phpString(...), $symbol->typeParams)) . '];');
+            $this->w->line('public const array SHARP_TYPE_PARAMS = [' . implode(', ', array_map(PhpLiteral::string(...), $symbol->typeParams)) . '];');
         }
     }
 

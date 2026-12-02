@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SharpPhp\CodeGen\Concerns;
 
+use SharpPhp\CodeGen\CaptureAnalysis;
 use SharpPhp\CodeGen\FunctionContext;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Compiler\Declarator;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Type;
@@ -70,7 +72,7 @@ trait EmitsFieldsAndProperties
                     // Its digits (a PHP constant holds no object): the compiler makes the decimal where the constant is used.
                     $decimal = $this->decimalConstant($declarator->init, false)
                         ?? throw $this->error('SP0133', "The expression being assigned to '{$this->currentClass()->csharpName()}.{$declarator->name}' must be constant", $declarator->init);
-                    $this->w->line("$visibility const string " . $member->emittedName() . ' = ' . self::phpString($decimal->invariantText()) . ';');
+                    $this->w->line("$visibility const string " . $member->emittedName() . ' = ' . PhpLiteral::string($decimal->invariantText()) . ';');
                     continue;
                 }
                 if (!$this->isCSharpConstant($declarator->init)) {
@@ -359,7 +361,7 @@ trait EmitsFieldsAndProperties
         $context = new FunctionContext($static, $isGet ? $type : Type::void(), $this->class->typeParamTypes ?? []);
         $context->memberName = $property;
         $context->backingField = [($static ? 'self::$' : '$this->') . $property, $type];
-        self::analyzeCaptures($context, [$accessor]);
+        CaptureAnalysis::analyze($context, [$accessor]);
         $this->inFunction($context, function () use ($accessor, $isGet, $type, $property, $static): void {
             $this->inScope(function () use ($accessor, $isGet, $type, $property, $static): void {
                 if (!$isGet) {
@@ -460,7 +462,7 @@ trait EmitsFieldsAndProperties
             if (count($calls) === 1) {
                 return ["$before{$calls[0]}$after;"];
             }
-            $specs = array_map(static fn (array $i): string => '[' . self::phpString($i['member']->params[0]->type->runtimeSpec()) . ']', $usable);
+            $specs = array_map(static fn (array $i): string => '[' . PhpLiteral::string($i['member']->params[0]->type->runtimeSpec()) . ']', $usable);
 
             return [
                 $before . 'match (' . $this->runtime('Op') . '::overload([$offset], [' . implode(', ', $specs) . '])) {',

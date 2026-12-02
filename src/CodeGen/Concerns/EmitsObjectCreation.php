@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
@@ -282,10 +283,10 @@ trait EmitsObjectCreation
                     }
                     $value = $this->fn !== null ? $this->fn->temp('member') : '$__member';
                     $applied = $this->initialized($value, $memberType, $memberSymbol, $item->nested);
-                    $nested[] = self::phpString((string) $item->name) . " => fn ($value) => {$applied->code}";
+                    $nested[] = PhpLiteral::string((string) $item->name) . " => fn ($value) => {$applied->code}";
                     continue;
                 }
-                $pairs[] = self::phpString((string) $item->name) . ' => ' . $this->convert($item->values[0], $memberType)->code;
+                $pairs[] = PhpLiteral::string((string) $item->name) . ' => ' . $this->convert($item->values[0], $memberType)->code;
             }
 
             return Emitted::value("$op::init($code, [" . implode(', ', $pairs) . ']' . ($nested !== [] ? ', [' . implode(', ', $nested) . ']' : '') . ')', $type);
@@ -336,7 +337,7 @@ trait EmitsObjectCreation
         if (!$symbol->takesTypeArguments || $type->args === []) {
             return null;
         }
-        $specs = array_map(static fn (Type $t): string => self::phpString($t->runtimeSpec()), $type->args);
+        $specs = array_map(static fn (Type $t): string => PhpLiteral::string($t->runtimeSpec()), $type->args);
 
         return count($specs) === 1 ? $specs[0] : '[' . implode(', ', $specs) . ']';
     }
@@ -368,7 +369,7 @@ trait EmitsObjectCreation
                 }
                 $memberType = $member->type->substitute($member->owner->substitutionFor($target->type));
             }
-            $pairs[] = self::phpString((string) $item->name) . ' => ' . $this->convert($item->values[0], $memberType)->code;
+            $pairs[] = PhpLiteral::string((string) $item->name) . ' => ' . $this->convert($item->values[0], $memberType)->code;
         }
 
         if ($anonymous) {
@@ -395,10 +396,10 @@ trait EmitsObjectCreation
                 throw $this->error('SP0828', "Cannot assign '$what' to anonymous type property", $node);
             }
             $properties[$name] = $value->type;
-            $items[] = self::phpString($name) . ' => ' . $value->code;
+            $items[] = PhpLiteral::string($name) . ' => ' . $value->code;
             if ($value->type->kind === 'float') {
                 // ToString() writes a double, float or decimal as its type does: the runtime is told which.
-                $numbers[] = self::phpString($name) . ' => ' . self::phpString(match ($value->type->floatingName()) {
+                $numbers[] = PhpLiteral::string($name) . ' => ' . PhpLiteral::string(match ($value->type->floatingName()) {
                     'float' => 'float',
                     'decimal' => 'decimal',
                     default => 'double',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Compiler\CompileError;
 use SharpPhp\Semantics\MemberSymbol;
@@ -319,7 +320,7 @@ trait EmitsInvocations
             && $values[0]->type->isArray()) {
             $code = $values[0]->type->element()->isChar()
                 ? "\\implode('', " . $this->itemsOf($values[0]) . ' ?? [])'
-                : $this->runtime('Op') . "::arrayName({$values[0]->code}, " . self::phpString($this->netTypeName($values[0]->type)) . ')';
+                : $this->runtime('Op') . "::arrayName({$values[0]->code}, " . PhpLiteral::string($this->netTypeName($values[0]->type)) . ')';
         }
         // Console.WriteLine(x) of a double or a float: written as its type writes it (see asString()).
         if (count($values) === 1 && in_array($member->name, ['Write', 'WriteLine'], true) && isset($values[0])
@@ -477,7 +478,7 @@ trait EmitsInvocations
         // array's element type is known only here.
         $static = !$t->nullable && (($t->isInt() && $t->integralName() !== Type::UNSIZED) || $t->isChar() || $t->isBool() || $t->kind === 'float' || ($t->kind === 'array' && !$t->isPhpArray()));
         if ($static) {
-            return Emitted::value("$typeClass::named(" . self::phpString($this->netTypeName($t)) . ')', Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
+            return Emitted::value("$typeClass::named(" . PhpLiteral::string($this->netTypeName($t)) . ')', Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));
         }
 
         return $this->nullSafe($target, $nullConditional, static fn (string $c): string => "$typeClass::fromValue($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Type'));

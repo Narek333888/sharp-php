@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
@@ -70,12 +71,12 @@ trait EmitsCasts
 
         // (int[])o: checked at run time, as any downcast.
         if ($source->isUnknown() && $target->isArray()) {
-            return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . self::phpString($target->withNullable()->runtimeSpec()) . ')', $target);
+            return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . PhpLiteral::string($target->withNullable()->runtimeSpec()) . ')', $target);
         }
 
         // Unboxing (object -> int, ...) is checked at runtime like in C#.
         if ($source->isUnknown() && in_array($target->kind, ['int', 'float', 'bool', 'char'], true)) {
-            return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . self::phpString($target->runtimeSpec()) . ')', $target);
+            return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . PhpLiteral::string($target->runtimeSpec()) . ')', $target);
         }
 
         switch ($target->kind) {
@@ -205,7 +206,7 @@ trait EmitsCasts
     /** "Foo::class" for classes, a quoted spec for primitives. */
     private function typeTestOperand(Type $type): string
     {
-        return $type->isClass() ? $this->classRef((string) $type->class) . '::class' : self::phpString($type->runtimeSpec());
+        return $type->isClass() ? $this->classRef((string) $type->class) . '::class' : PhpLiteral::string($type->runtimeSpec());
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\TypeDecl;
 
@@ -160,17 +161,17 @@ trait EmitsRecordMembers
             }
         }
         if ($names === []) {
-            $code = self::phpString($decl->name . ' { }');
+            $code = PhpLiteral::string($decl->name . ' { }');
         } else {
             $code = '';
             $text = $decl->name . ' { ';
             foreach ($names as $i => $name) {
                 $text .= ($i > 0 ? ', ' : '') . $name . ' = ';
                 // Each member as its type writes itself (a double: 0.30000000000000004).
-                $code .= self::phpString($text) . ' . ' . $this->wrap($this->asString(Emitted::value("\$this->$name", $types[$name])), \SharpPhp\CodeGen\Prec::CONCAT) . ' . ';
+                $code .= PhpLiteral::string($text) . ' . ' . $this->wrap($this->asString(Emitted::value("\$this->$name", $types[$name])), \SharpPhp\CodeGen\Prec::CONCAT) . ' . ';
                 $text = '';
             }
-            $code .= self::phpString(' }');
+            $code .= PhpLiteral::string(' }');
         }
         $this->w->line('public function toString(): string');
         $this->w->line('{');

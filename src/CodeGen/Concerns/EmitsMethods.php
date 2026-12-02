@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\CodeGen\Concerns;
 
+use SharpPhp\CodeGen\CaptureAnalysis;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\Semantics\MemberSymbol;
@@ -77,7 +78,7 @@ trait EmitsMethods
         $this->recordDeclaration($method, $method->name, $member);
         $context->toPhpArray = $member->phpArrayOf !== null;
         $context->localFunction = $method->isLocalFunction ? $method : null;
-        self::analyzeCaptures($context, [$method]);
+        CaptureAnalysis::analyze($context, [$method]);
         $this->inFunction($context, function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType, $asyncIterator): void {
             $this->inScope(function () use ($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator, $async, $bodyType, $asyncIterator): void {
                 $signature = $this->methodSignature($method, $member, $modifiers, $static, $abstract, $inInterface, $isGenerator);

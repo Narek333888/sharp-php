@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace SharpPhp\CodeGen\Concerns;
 
+use SharpPhp\CodeGen\CaptureAnalysis;
 use SharpPhp\CodeGen\FunctionContext;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Compiler\Declarator;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
@@ -34,7 +36,7 @@ trait EmitsConstructors
         $specs = [];
         foreach ($symbol->constructors as $constructor) {
             $specs[] = '[' . implode(', ', array_map(
-                fn (ParameterSymbol $p): string => self::phpString(($p->modifier === 'params' ? '...' : ($p->optional ? '=' : '')) . $p->type->runtimeSpec()),
+                fn (ParameterSymbol $p): string => PhpLiteral::string(($p->modifier === 'params' ? '...' : ($p->optional ? '=' : '')) . $p->type->runtimeSpec()),
                 $constructor->params,
             )) . ']';
         }
@@ -89,7 +91,7 @@ trait EmitsConstructors
         $context = new FunctionContext(false, Type::void(), $symbol->typeParamTypes, isConstructor: true);
         $context->memberName = '.ctor';
         $context->doc = $constructor->doc ?? $decl->doc;
-        self::analyzeCaptures($context, [$constructor]);
+        CaptureAnalysis::analyze($context, [$constructor]);
 
         $this->inFunction($context, function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
             $this->inScope(function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {

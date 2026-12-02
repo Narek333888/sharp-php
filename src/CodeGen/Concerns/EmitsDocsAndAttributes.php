@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Semantics\DocComment;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
@@ -197,7 +198,7 @@ trait EmitsDocsAndAttributes
         if ($value instanceof \SharpPhp\Syntax\TypeOfExpr) {
             $type = $this->resolveType($value->type);
 
-            return $type->isClass() ? $this->classRef((string) $type->class) . '::class' : self::phpString($type->describe());
+            return $type->isClass() ? $this->classRef((string) $type->class) . '::class' : PhpLiteral::string($type->describe());
         }
         $items = match (true) {
             $value instanceof \SharpPhp\Syntax\ArrayCreationExpr => $value->elements,

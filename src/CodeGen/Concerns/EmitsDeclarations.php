@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\CodeGen\Concerns;
 
+use SharpPhp\CodeGen\CaptureAnalysis;
 use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\Compiler\Declarator;
 use SharpPhp\Semantics\MemberSymbol;
@@ -462,7 +463,7 @@ trait EmitsDeclarations
         $context = new FunctionContext(true, $returnType);
         $context->isAsync = $async;
         $context->memberName = '<Main>$';
-        self::analyzeCaptures($context, $unit->topLevelStatements);
+        CaptureAnalysis::analyze($context, $unit->topLevelStatements);
         $this->inFunction($context, function () use ($unit, $async, $mainType): void {
             $this->inScope(function () use ($unit, $async, $mainType): void {
                 $this->scope->declare('args', Type::array(Type::string()), 'parameter');

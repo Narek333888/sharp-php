@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
@@ -296,16 +297,16 @@ trait EmitsArguments
             }
             [$kind, $of] = $param->callerInfo;
             $value = match ($kind) {
-                'MemberName' => self::phpString($this->fn?->root()->memberName ?? ''),
+                'MemberName' => PhpLiteral::string($this->fn?->root()->memberName ?? ''),
                 'LineNumber' => (string) $this->callerLine,
-                'FilePath' => self::phpString($this->file->path),
+                'FilePath' => PhpLiteral::string($this->file->path),
                 default => null,
             };
             if ($kind === 'ArgumentExpression' && $of !== null) {
                 foreach ($params as $k => $candidate) {
                     if ($candidate->name === $of) {
                         $given = array_values(array_filter($args, static fn ($a): bool => $a->name === $of))[0] ?? ($args[$k] ?? null);
-                        $value = $given?->text !== null ? self::phpString($given->text) : null;
+                        $value = $given?->text !== null ? PhpLiteral::string($given->text) : null;
                     }
                 }
             }

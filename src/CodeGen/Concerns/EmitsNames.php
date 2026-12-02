@@ -6,6 +6,7 @@ namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\LambdaContext;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Compiler\CompileError;
 use SharpPhp\Compiler\SemanticModel;
@@ -416,7 +417,7 @@ trait EmitsNames
         }
         $spec = $type->kind === 'mixed' ? 'mixed' : ($type->elementSpec() ?? ($type->isArray() ? $type->runtimeSpec() : null));
 
-        return $spec !== null ? self::phpString($spec) : null;
+        return $spec !== null ? PhpLiteral::string($spec) : null;
     }
 
     /** T.Name: a static abstract member of T's constraint, of the class that T stands for. */

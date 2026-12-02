@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
@@ -33,10 +34,10 @@ trait EmitsTypeOperators
         }
         $code = $type->isClass() && !$type->isTuple()
             ? "$typeClass::ofClass(" . $this->classRef((string) $type->class) . '::class)'
-            : "$typeClass::named(" . self::phpString($this->dotNetName($e->type, $type)) . ')';
+            : "$typeClass::named(" . PhpLiteral::string($this->dotNetName($e->type, $type)) . ')';
         // typeof(List<int>): the generic type with its type arguments.
         if ($type->isClass() && !$type->isTuple() && $type->args !== [] && $e->type->unbound === 0 && $this->symbolForType($type)?->kind !== 'delegate') {
-            $code .= '->makeGenericType(' . implode(', ', array_map(fn (Type $arg): string => "$typeClass::named(" . self::phpString($this->netTypeName($arg)) . ')', $type->args)) . ')';
+            $code .= '->makeGenericType(' . implode(', ', array_map(fn (Type $arg): string => "$typeClass::named(" . PhpLiteral::string($this->netTypeName($arg)) . ')', $type->args)) . ')';
         }
 
         return Emitted::value($code, self::systemType());
@@ -106,7 +107,7 @@ trait EmitsTypeOperators
             $this->name($e->expr, 'nameof'); // validates that the name exists
         }
 
-        return Emitted::value(self::phpString($name), Type::string());
+        return Emitted::value(PhpLiteral::string($name), Type::string());
     }
 
     /**

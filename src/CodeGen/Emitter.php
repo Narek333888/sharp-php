@@ -345,6 +345,10 @@ final class Emitter
         return $this->typeDecl($this->allowsNull($type) ? $type->withNullable() : $type);
     }
 
+    /**
+     * A new temporary variable of the function being emitted ($__t1, ...). Outside a function, where the code
+     * must be a constant expression, there is none: SP0133.
+     */
     private function temp(Node|Emitted $at): string
     {
         if ($this->fn === null) {
@@ -567,50 +571,5 @@ final class Emitter
         if ($target instanceof \SharpPhp\Syntax\NameExpr) {
             $this->flow->assign($this->scope, $target->name);
         }
-    }
-
-
-    /**
-     * A PHP string literal: single-quoted, with \ and ' escaped, unless the value has control characters; then
-     * double-quoted, with \n, \r, \t, \v, \f, \e and \xNN escapes and \, " and $ escaped.
-     */
-    private static function phpString(string $value): string
-    {
-        if (preg_match('/[\x00-\x1f\x7f]/', $value) !== 1) {
-            return "'" . str_replace(['\\', "'"], ['\\\\', "\\'"], $value) . "'";
-        }
-
-        $out = '';
-        $length = strlen($value);
-        for ($i = 0; $i < $length; $i++) {
-            $c = $value[$i];
-            $out .= match ($c) {
-                "\n" => '\\n',
-                "\r" => '\\r',
-                "\t" => '\\t',
-                "\v" => '\\v',
-                "\f" => '\\f',
-                "\x1B" => '\\e',
-                '\\' => '\\\\',
-                '"' => '\\"',
-                '$' => '\\$',
-                default => ord($c) < 0x20 || ord($c) === 0x7f ? sprintf('\\x%02X', ord($c)) : $c,
-            };
-        }
-
-        return '"' . $out . '"';
-    }
-
-    private static function phpFloat(float $value): string
-    {
-        if (is_nan($value)) {
-            return '\\NAN';
-        }
-        if (is_infinite($value)) {
-            return $value > 0 ? '\\INF' : '-\\INF';
-        }
-        $text = var_export($value, true);
-
-        return str_contains($text, '.') || str_contains($text, 'E') || str_contains($text, 'e') ? $text : $text . '.0';
     }
 }
