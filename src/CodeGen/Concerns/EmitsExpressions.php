@@ -1282,6 +1282,10 @@ trait EmitsExpressions
         }
         $param = $isParam($l) ? $l->type : $r->type;
         $other = $isParam($l) ? $r->type : $l->type;
+        // A type parameter of the runtime library that the compiler could not bind is as good as object.
+        if (!isset($this->typeParamsInScope()[(string) $param->param])) {
+            return null;
+        }
         if ($other->isNull() || ($other->isUnknown() && $other->kind !== 'typeparam') || ($op === '+' && $other->isString())) {
             return null;
         }

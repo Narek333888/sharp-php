@@ -218,6 +218,25 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
+     * array[index] = value of an array of a reference type: ArrayTypeMismatchException for a value that an array of a
+     * more derived type does not hold (object[] o = new string[1]; o[0] = 5;), as in .NET.
+     *
+     * @internal
+     */
+    public function store(int $index, mixed $value): mixed
+    {
+        if ($index < 0 || $index >= count($this->items)) {
+            throw new IndexOutOfRangeException();
+        }
+        if ($value !== null && $this->of !== null && $this->of !== 'mixed' && !\SharpPhp\Runtime\TypeCheck::matches($value, $this->of)) {
+            throw new ArrayTypeMismatchException('Attempted to access an element as a type incompatible with the array.');
+        }
+        $this->items[$index] = $value;
+
+        return $value;
+    }
+
+    /**
      * A span of the array, or of a part of it.
      *
      * @return Span<T>

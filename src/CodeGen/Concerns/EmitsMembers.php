@@ -2526,6 +2526,14 @@ trait EmitsMembers
             $array = $this->runtime('Op') . "::first($again = {$target->code})";
         }
 
+        // object[] o = new string[1]; o[0] = 5: an ArrayTypeMismatchException, as an array of a reference type may be
+        // one of a more derived type.
+        $symbol = $type->isClass() ? $this->symbolForType($type) : null;
+        $covariant = !$multi && ($type->kind === 'mixed' || ($symbol !== null && !$symbol->isSealed && !$symbol->isStruct && !$symbol->isEnum() && !$type->isTuple()));
+        if ($covariant) {
+            return new Emitted("{$array}->items[" . $this->runtime('Op') . "::index({$again}->items, $codes)]", $type, setter: "{$array}->store($codes, ");
+        }
+
         return Emitted::value($multi ? "{$array}->items[{$again}->at($codes)]" : "{$array}->items[" . $this->runtime('Op') . "::index({$again}->items, $codes)]", $type);
     }
 
