@@ -2161,6 +2161,10 @@ trait EmitsExpressions
                 throw $this->error('SP0031', "Constant value '{$decimal->invariantText()}' cannot be converted to a '{$target->withNullable(false)->describe()}'", $e);
             }
         }
+        // (ReadOnlySpan<int>)span, (Span<int>)array, (ReadOnlySpan<char>)text: the implicit span conversions.
+        if (($span = $this->conversions->spanClass($source, $target)) !== null) {
+            return Emitted::value($this->spanOf($value, $span)->code, $target);
+        }
         if (!$this->conversions->isStandardImplicit($source, $target) && !$this->conversions->isExplicit($source, $target, userDefined: false)
             && ($operator = $this->conversions->userConversion($source, $target, explicit: true)) !== null) {
             return $this->castValue($this->conversionCall($operator, $value, $e), $target, $e);

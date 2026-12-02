@@ -153,14 +153,15 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
     }
 
     /** Whether both have equal elements. */
-    public function sequenceEqual(mixed $other): bool
+    /** @param Collections\Generic\IEqualityComparer<mixed>|null $comparer */
+    public function sequenceEqual(mixed $other, ?Collections\Generic\IEqualityComparer $comparer = null): bool
     {
         $other = ReadOnlySpan::of($other);
         if ($other->Length !== $this->Length) {
             return false;
         }
         foreach ($this->toArray()->items as $i => $item) {
-            if (!\SharpPhp\Runtime\Op::equals($item, $other[$i])) {
+            if (!($comparer !== null ? $comparer->equals($item, $other[$i]) : \SharpPhp\Runtime\Op::equals($item, $other[$i]))) {
                 return false;
             }
         }
@@ -190,9 +191,59 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
         Array_::reverse($this->array, $this->start, $this->Length);
     }
 
-    /** Sorts the elements in place. */
-    public function sort(mixed $comparison = null): void
+    /**
+     * Replaces every element equal to any of the values with $newValue.
+     *
+     * @sharp-param Buffers.SearchValues<T> $values
+     * @param T $newValue
+     */
+    public function replaceAny(mixed $values, mixed $newValue): void
     {
+        $any = $this->itemsOf($values);
+        foreach ($this->items() as $i => $item) {
+            if (array_filter($any, static fn (mixed $v): bool => \SharpPhp\Runtime\Op::equals($item, $v)) !== []) {
+                $this->array->items[$this->start + $i] = $newValue;
+            }
+        }
+    }
+
+    /**
+     * Replaces every element that is none of the values with $newValue.
+     *
+     * @sharp-param Buffers.SearchValues<T> $values
+     * @param T $newValue
+     */
+    public function replaceAnyExcept(mixed $values, mixed $newValue): void
+    {
+        $except = $this->itemsOf($values);
+        foreach ($this->items() as $i => $item) {
+            if (array_filter($except, static fn (mixed $v): bool => \SharpPhp\Runtime\Op::equals($item, $v)) === []) {
+                $this->array->items[$this->start + $i] = $newValue;
+            }
+        }
+    }
+
+    /**
+     * Sorts the elements in place (by a comparison or comparer); with a span of items, sorts them by these keys.
+     *
+     * @sharp-template TOther
+     * @sharp-overload fn()
+     * @sharp-overload fn(\Closure(T, T): int $comparison)
+     * @sharp-overload fn(IComparer<T>|null $comparer)
+     * @sharp-overload fn(Span<TOther> $items)
+     * @sharp-overload fn(Span<TOther> $items, IComparer<T>|null $comparer)
+     */
+    public function sort(mixed $comparison = null, mixed $comparer = null): void
+    {
+        if ($comparison instanceof self) {
+            $keys = $this->toArray();
+            $items = $comparison->toArray();
+            Array_::sort($keys, $items, $comparer instanceof \Closure ? Collections\Generic\Comparer::create($comparer) : ($comparer instanceof Collections\Generic\IComparer ? $comparer : null));
+            array_splice($this->array->items, $this->start, $this->Length, $keys->items);
+            array_splice($comparison->array->items, $comparison->start, $comparison->Length, $items->items);
+
+            return;
+        }
         $part = $this->toArray();
         Array_::sort($part, $comparison instanceof \Closure || $comparison instanceof Collections\Generic\IComparer ? $comparison : null);
         array_splice($this->array->items, $this->start, $this->Length, $part->items);

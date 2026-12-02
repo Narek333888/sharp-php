@@ -137,15 +137,33 @@ final class ReadOnlySpan implements \ArrayAccess, \IteratorAggregate, \Countable
         }
     }
 
+    /**
+     * Copies the elements to $destination, with $newValue in place of each one equal to $oldValue.
+     *
+     * @sharp-param Span<T> $destination
+     * @param T $oldValue
+     * @param T $newValue
+     */
+    public function replace(mixed $destination, mixed $oldValue, mixed $newValue): void
+    {
+        $target = Span::of($destination);
+        if ($target->Length < $this->Length) {
+            throw new ArgumentException('Destination is too short.', 'destination');
+        }
+        $this->copyTo($target);
+        $target->slice(0, $this->Length)->replace($oldValue, $newValue);
+    }
+
     /** Whether both have equal elements. */
-    public function sequenceEqual(mixed $other): bool
+    /** @param Collections\Generic\IEqualityComparer<mixed>|null $comparer */
+    public function sequenceEqual(mixed $other, ?Collections\Generic\IEqualityComparer $comparer = null): bool
     {
         $other = ReadOnlySpan::of($other);
         if ($other->Length !== $this->Length) {
             return false;
         }
         foreach ($this->toArray()->items as $i => $item) {
-            if (!\SharpPhp\Runtime\Op::equals($item, $other[$i])) {
+            if (!($comparer !== null ? $comparer->equals($item, $other[$i]) : \SharpPhp\Runtime\Op::equals($item, $other[$i]))) {
                 return false;
             }
         }
