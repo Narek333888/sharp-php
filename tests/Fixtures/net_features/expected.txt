@@ -1,0 +1,1983 @@
+== features-overload-method
+isii
+== features-overload-ctor
+8
+== features-tuple
+1x1
+5
+True
+(2, 3)
+== features-tuple-deconstruct
+3
+2
+1
+== features-tuple-foreach
+a1
+1a
+a
+== features-local-capture
+6
+6
+== features-index-end
+3
+b
+5
+== features-range
+2,3 1,2 3,4
+ellhe
+== features-primary-ctor
+a3
+4
+== features-nested-type
+4A
+== features-indexer
+xsk
+== features-indexer-one
+xy
+== features-operator
+7
+-7
+True
+8
+-8
+== features-conversion-op
+10
+== features-query
+20,30
+== features-list-pattern
+True
+1
+m
+== features-positional-pattern
+2
+one
+== features-switch-tuple
+x
+== features-spread
+0,1,2,3,9
+== features-checked
+ov
+ov2
+== features-unchecked
+-2147483648
+== features-raw-string
+{"a": 1}
+  b
+q"q
+v 3
+{3}
+== features-explicit-iface
+1
+2
+== features-default-iface
+hi c
+== features-partial
+3
+== features-goto
+3
+== features-goto-case
+1
+2
+== features-anon-method
+2
+d
+== features-record-inherit
+B { X = 1, Y = 2 }
+== features-record-struct
+P { X = 1, Y = 2 } P { X = 5, Y = 2 } True
+== features-record-deconstruct
+3
+== features-deconstruct-method
+3
+== features-with-anon
+{ A = 1, B = 5 }
+== features-lambda-default
+5
+== features-field-keyword
+a
+== features-unsigned-shift
+15
+4
+3
+== features-multidim
+14
+3
+== features-flags
+R, W
+True
+True
+3
+W
+== features-new-T
+7
+== features-typeof-T
+Int32A
+== features-ienumerable-impl
+1
+2
+2
+== features-getenumerator
+1
+2
+== features-const-local-expr
+4xy
+== features-static-local
+9
+== features-params-list
+6
+== features-async-stream
+1
+2
+== features-event-accessor
+hi
+== features-static-abstract
+a
+== features-out-var-tuple
+5
+== features-ref-local
+9
+== features-local-fn-generic
+5a
+== features-object-compare
+True
+True
+== features-interp-format
+1,234.50|    1234.5|1234.5    |y
+== features-string-methods
+3 2 a1True zbc 1-2 True
+== features-f1-index
+1,7,9
+8
+ioor
+aoor
+7 6
+== features-f1-range
+2 2 4 0
+bc|bc|ab|
+aoor
+== features-f1-spread
+4
+xy
+2
+1
+0
+== features-f1-primary
+R46t3
+hi q!
+1
+== features-f1-primary-empty
+True
+== features-f1-primary-iface
+z
+== features-f1-record-base
+Dog { Name = Rex, Age = 3, Breed = lab }
+Rex3
+True
+Dog { Name = Rex, Age = 3, Breed = lab }
+Dog { Name = Max, Age = 3, Breed = lab }
+== features-f1-record-base2
+3
+== features-f1-raw
+a "q" 3
+{"n": 3}
+<a>
+  b "x"
+
+</a>
+17
+no \n escape
+v=004
+== features-f1-raw-quotes
+has """ inside
+== features-f1-shift
+2147483647 9223372036854775807 4 2147483644
+50
+15
+-4
+== features-f1-delegate
+6
+2
+2
+4
+== features-f1-with-anon
+{ A = 1, B = x } { A = 2, B = x } True
+== ov-ov-basic
+int 3
+double 3.5
+string ab
+three 6
+decimal 3
+int 195
+== ov-ov-null
+string
+== ov-ov-generic
+generic 1
+string s
+generic 2.5
+generic 5
+list 1
+== ov-ov-defaults
+one
+two 5
+7x
+1q
+== ov-ov-inherit
+D double 1
+D string x
+B string x
+B int 9
+D double 2.5
+B int 1
+D string y
+B string y
+B int 9
+G int
+G string
+G string
+G int
+== ov-ov-derived-wins
+D double
+B int
+== ov-ov-iface
+int 1
+string a
+double 2.5
+== ov-ov-iface-two
+A1
+Bx
+A1
+Bz
+== ov-ov-abstract
+1
+q
+== ov-ov-new
+D int
+D string
+B int
+B string
+== ov-ov-group
+6
+aa
+2,4
+string x
+int 4
+string z
+== ov-ov-lambda
+action run
+func 5
+func1 8
+1
+== ov-ov-dup-ref
+ref
+val
+== ov-ov-ret
+3
+6
+== ov-ov-enum
+K A
+int 0
+B 1
+== ov-ov-class
+A
+B
+B
+object
+== ov-ov-nullable
+int?
+int
+int?
+== ov-ov-private
+int
+string
+int
+string
+== ov-ov-recursive
+b321
+a321
+== ov-ov-ext
+10
+aa
+aaa
+== ov-ov-ext-static
+10
+aa
+== ov-ov-async
+1
+s!
+== ov-ov-iter
+01ab
+== ov-ov-tostring
+P3
+P3
+F3
+P3
+== ov-ov-equals
+True
+True
+False
+False
+True
+1
+== ov-ov-cast
+long
+uint
+ulong
+int
+int
+float
+== ov-ov-const
+byte
+long
+byte
+long
+== ov-ov-coll
+list
+array
+enumerable
+enumerable
+== ov-ov-tern
+int
+string
+double
+string
+long
+== ov-ov-out
+1
+s
+2.5
+== ov-ov-named
+x
+y
+xs
+== ov-ov-delegate-var
+i1
+sq
+== ov-ov-lambda-typed
+i1
+sq
+== ov-ov-lambda-ret
+string a
+int 1
+s 1!
+== ov-ov-generic-class
+T 1
+string s
+G s
+== ov-ov-struct
+P1
+Q2
+== ov-ov-case
+Foo1
+foo2
+== ov-ov-nullcond
+int
+string
+== ov-ov-unused
+3
+== ov-ctor-basic
+0,0
+1,0
+1,2
+7,-1
+5,0
+== ov-ctor-base
+B()
+D()
+B int 1
+D int
+B string s!
+D string
+== ov-ctor-base-one
+B()
+B int 6
+== ov-ctor-init
+10 5 3
+10 2 4
+== ov-ctor-order
+field
+C()
+C(int)
+== ov-ctor-struct
+0 19 12
+== ov-ctor-private
+42
+1
+== ov-ctor-record
+P { X = 3, Y = 0 }
+P { X = 1, Y = 2 }
+True
+P { X = 9, Y = 0 }
+== ov-ctor-record2
+R { N = a }
+R { N = d }
+== ov-ctor-primary
+103
+3
+107
+== ov-ctor-generic
+5
+null
+2
+== ov-ctor-opt
+1def
+1b
+z
+4def
+== ov-ctor-exc
+boom
+True
+in
+== ov-ctor-params
+3
+-1
+0
+== ov-ctor-readonly
+2
+== opsx-ix-basic
+aaz!
+== opsx-ix-get
+4
+== opsx-ix-two
+9 1 0
+== opsx-ix-over
+! ArgumentOutOfRangeException
+== opsx-ix-once
+fgsfgsgg5 1 2
+== opsx-ix-post
+0 2 9 9
+make
+7
+== opsx-ix-null
+True
+1
+== opsx-ix-iface
+3
+== opsx-ix-virtual
+20
+== opsx-ix-abstract
+20
+== opsx-ix-generic
+6
+Int32
+== opsx-ix-private-set-in
+16
+== opsx-ix-struct
+3.5 9
+== opsx-ix-init
+3
+== opsx-ix-params
+10
+== opsx-ix-expr
+3 x
+== opsx-ix-coalesce
+def
+== opsx-ix-nest
+8
+== opsx-ix-arr
+7
+1
+== opsx-ix-prop
+5
+== opsx-ix-list-derived
+102
+== opsx-ix-lambda
+10
+10
+== opsx-op-basic
+(4, 6)
+(-2, -2)
+(-1, -2)
+(2, 4)
+(2, 4)
+True
+True
+== opsx-op-class
+12
+12
+True
+False
+13
+13 14
+13 13
+== opsx-op-mixed
+8
+255
+M5s
+sM5
+== opsx-op-null
+[op]True
+[op]False
+[op]True
+[op]False
+== opsx-op-lifted
+True
+3
+False
+False
+True
+True
+True
+== opsx-op-bits
+2 7 5 24 3 -7 False 0
+== opsx-op-true
+yes
+n
+loop
+== opsx-op-inherit
+B+B
+B+B
+== opsx-op-derived
+D+D
+B+B
+== opsx-op-generic
+2
+2
+== opsx-op-struct-copy
+2 1
+1 2
+1 5
+== opsx-op-prec
+14 20 -5 -6
+== opsx-op-linq
+6
+3
+== opsx-op-record
+P { X = 2, Y = 3 }
+True
+== opsx-cv-implicit
+5
+5
+2.5
+F7
+3
+2
+== opsx-cv-explicit
+36 36.6
+5
+== opsx-cv-string
+/a/b/a/b
+/a/b
+b
+== opsx-cv-bool
+on
+1
+False
+True
+== opsx-cv-arith
+8
+12.5
+5
+4
+== opsx-cv-nullable
+5
+True
+5
+== opsx-cv-class
+212
+100
+== opsx-cv-tern
+5
+8
+2
+== opsx-cv-generic
+5
+x
+5
+== opsx-cv-compound
+8
+10
+True
+== arr-a-pass
+5
+== arr-a-alias
+7
+== arr-a-ret
+3
+4
+== arr-a-field
+9
+== arr-a-eq
+False
+True
+False
+True
+== arr-a-jag
+5
+8
+4
+== arr-a-list
+5
+3
+1
+== arr-a-swap
+1,2,3
+== arr-a-swap2
+2,1,3
+== arr-a-lambda
+3
+100
+== arr-a-ctor
+50
+== arr-a-clone
+10
+== arr-a-dict-key
+True False
+== arr-a-nullarr
+-1
+3
+== arr-a-mdim
+6 2 2352
+77
+77,0,0,0,0,5,System.Int32[,]
+== arr-a-mdim-init
+6b2.5
+8
+== arr-a-mdim-oob
+Index was outside the bounds of the array.
+Index was outside the bounds of the array.
+== arr-a-mdim-jag
+13
+== arr-a-mdim-linq
+10
+True
+0
+True
+== arr-a-create
+3
+2
+3
+0202
+8
+== arr-a-seg
+42,3
+== arr-a-ops
+True 293131
+5295,92True1
+0
+0,5,2,9,0
+2,9,2,9,0
+9,5,2
+2,1
+9,2,2,9,0
+True 925,2
+== arr-a-covar
+mismatch
+== arr-a-type
+True
+False
+System.Int32[]
+String[] System.Int32[][]
+== arr-a-def
+True
+False True1
+3
+4
+== arr-a-neg
+overflow
+== arr-a-stack
+5
+99 3
+ello
+== arr-a-param-arr
+15
+== arr-a-bytes
+0 AP8=00-FF
+0
+== arr-a-dyn
+2 2
+7
+== arr-a-obj
+a
+True
+True
+z
+cast
+== arr-a-switch
+i1
+== arr-a-ilist
+5 True1
+9
+Collection was of a fixed size.
+6
+3
+== arr-a-record
+False
+True
+R { X = System.Int32[] }
+== arr-a-static
+3
+== arr-a-deferred
+10,2,3
+== arr-a-ref
+21
+20
+== arr-a-generic
+5
+3
+cb
+== arr-a-bubble
+1 3 5 9
+1 4 1359
+== arr-a-oob
+Index was outside the bounds of the array.
+neg
+null
+null2
+null3
+null4
+== arr-a-spread
+0,1,2,36
+1
+4
+99
+== arr-a-cond
+True
+4
+7
+5
+2
+== arr-a-struct-elem
+9
+922
+10
+== arr-a-enum-arr
+Tue
+Mon 2Tue
+== arr-a-str
+z-b-c3y
+olleh
+olleha.b3
+== arr-a-tolist
+1 100
+100,2,3,8,9
+5
+== arr-a-linqnest
+2,4,0
+8
+1,2;3
+== arr-a-async
+72
+== arr-a-json
+{"A":[1,2],"B":["x"]}
+5
+2
+== arr-a-nested-gen
+12
+77
+q
+3
+== arr-a-mdim2
+x..
+.x.
+..x
+13
+2.5
+3
+8
+False
+== arr-a-mdim3
+True
+False
+True
+0
+z
+== arr-a-mdim-size
+6
+4
+== arr-a-safe
+0,1,4
+oob
+6
+oob2
+== tup-t-basic
+1a
+5b5
+3.5
+(1, a)
+(1, 2.5) (5, b)
+== tup-t-infer
+3q4
+== tup-t-return
+1 3
+17
+== tup-t-swap
+2 1
+3,2,1
+9
+7
+== tup-t-fib
+0 1 1 2 3 5 8 13 21 34 
+== tup-t-decl
+1x23.59c
+6
+4
+6
+== tup-t-mutate
+(1, 2) (10, 3)
+6
+(7, 0) (7, 3)
+5 4
+10
+99
+== tup-t-equal
+True
+True
+True
+True
+True
+True
+-1
+== tup-t-dict
+aTrue2
+az
+2 True
+3az 3b 
+== tup-t-list
+Ann5 Bob3 Cid4 ABC534Bob12Ann,Bob,Cid
+(Bob, 3)
+2Ann
+2
+== tup-t-nullable
+True
+1a
+False 3
+3
+== tup-t-func
+20
+3
+z
+== tup-t-generic
+a5
+(x, 1)
+== tup-t-record
+3
+1
+12
+z12
+== tup-t-conv
+2.5
+(1, a)
+0.5
+== tup-t-switch
+winlosetie
+IVaxisaxis
+== tup-t-switch-stmt
+1z2
+== tup-t-pos
+y5
+ox122q4
+6
+True
+== tup-t-pos-dec
+yes
+h3
+== tup-t-listpat
+True
+True
+True
+4
+4
+False
+emptyone512many
+True
+b
+True
+False
+False
+3
+north
+== tup-t-lambda-ret
+(2, 4) (3, 9)
+6;12;
+4
+(1, False):1 (2, True):2 
+== tup-t-async
+1z
+== tup-t-tern
+(1, a)
+(1, 2)
+0 True
+6
+x
+2
+1
+== tup-t-field
+9
+3
+== tup-t-for
+05 14 23 
+1 1 2 3 5 8 13 21 34 
+== tup-t-indexer-target
+3
+2 1
+15
+== tup-t-value
+(1, 2) 1
+6
+== tup-t-kv
+x1
+x1
+x1
+x
+== tup-t-many
+17
+(1, 2, 3, 4, 5, 6, 7, 8, 9)
+== tup-t-ret-cond
+(True, fine) (False, neg)
+== tup-t-linq-zip
+1x2y0p1q
+== tup-t-in-class-generic
+(1, 2)
+ValueTuple`2
+== tup-t-param-mod
+(5, 2) (1, 2)
+== nest-n-basic
+2
+z5
+Open 5
+== nest-n-private-access
+95
+== nest-n-builder
+Ann5
+== nest-n-generic
+a,b2
+2 5 8
+== nest-n-deep
+c393
+== nest-n-inherit
+2
+4
+== nest-n-struct-iface
+6
+6
+== nest-n-record
+Item { Name = b, Price = 9 }
+True
+== nest-n-static
+h5432
+z
+== nest-n-const
+121
+== nest-n-exception
+boom
+== nest-n-delegate
+got 3
+== nest-n-in-struct
+8
+== nest-n-same-name
+AB
+== nest-n-generic-method
+10
+== nest-n-enumerator
+123
+== nest-n-singleton
+5
+== nest-n-state
+Busy
+Idle
+idle
+== nest-n-protected
+5
+== nest-p-basic
+a!a
+aa
+== nest-p-base
+6
+== nest-p-method
+on 3
+set
+== nest-p-method-none
+set
+== nest-p-static
+4
+== nest-p-struct
+2
+== nest-p-record
+3
+== nest-p-iface
+A
+B
+== nest-p-nested
+3
+== nest-p-ctor-init
+16
+== lf-l-basic
+7
+== lf-l-hoist2
+35
+== lf-l-method
+309
+== lf-l-this
+60
+== lf-l-mutual
+True 7
+== lf-l-nested
+113
+== lf-l-nested2
+6
+== lf-l-lambda
+6
+6
+== lf-l-loop
+0 10 20 
+== lf-l-loop2
+a1 a2 b1 b2 
+== lf-l-optional
+12 6 10 2
+== lf-l-ref
+211
+44
+== lf-l-generic
+8
+== lf-l-async
+8
+100
+== lf-l-iter
+0,2,4,6
+9
+== lf-l-static-ok
+4
+== lf-l-shadow
+11
+4
+== lf-l-block
+3
+10
+1
+== lf-l-local-in-lambda
+14
+== lf-l-value
+6
+8
+7
+17
+== lf-l-ctor-prop
+17
+== lf-l-switch
+3
+== lf-l-try
+x1
+11
+== lf-l-unassigned
+3
+== lf-l-struct
+3
+== ga-f-flags
+RW
+True False
+True
+3
+W
+W, X
+W
+None
+9
+RW, X
+True
+None
+RW
+R, X RW, X
+True
+== ga-f-flags2
+R, X
+None,R,W,X4
+False None
+5
+rx
+2
+True
+True
+True
+W
+R, W
+R, W
+R, W, X
+== ga-f-nonflags-has
+False
+True
+== ga-rs-basic
+P { X = 1, Y = 2 } P { X = 5, Y = 2 } TrueTrue
+P { X = 1, Y = 9 }
+10
+True True
+P { X = 0, Y = 0 }
+True
+1
+== ga-rs-readonly2
+3 10P { X = 1, Y = 2 }
+== ga-rs-body
+Money { Amount = 5, Cur = USD, Text = 5USD } 5USD
+3null
+== ga-rs-nopos
+P { X = 1 } P { X = 2 }False
+== ga-fk-basic
+[a]
+0
+made xx
+def|1
+10
+== ga-fk-mixed
+3
+set 3;
+== ga-ld-basic
+5
+d3z3q1
+== ga-pc-list
+311
+a+b
+3.5
+== ga-ck-checked
+Arithmetic operation resulted in an overflow.
+ov2
+ov3
+ov4
+ov5
+13
+ov6
+1
+== ga-gt-basic
+3
+12
+done
+== ga-gt-case
+122dd
+b
+== ga-ev-acc
+add
+hi
+remove
+s3
+y
+== qa-q-basic
+20,30
+== qa-q-let
+apple5,kiwi4
+== qa-q-from2
+1x,2x,2y
+12
+(3, 4, 5) (5, 12, 13) (6, 8, 10) (8, 15, 17) (9, 12, 15) (12, 16, 20)
+== qa-q-group
+1:a,d
+2:bb,cc
+2
+== qa-q-select-same
+212
+== qa-q-cast
+5
+== qa-q-nested
+32,22
+== qa-q-into
+5,10
+== qa-q-pattern
+a
+2.5,a
+== qa-q-join
+a5,a10
+a2,b0
+== qa-q-names
+7
+1
+== qa-as-basic
+0
+1
+2
+6
+== qa-as-break
+1
+2
+fin
+== qa-as-manual
+ab
+== qa-as-class
+i0i1
+22
+== qa-as-using
+in
+disposed
+body
+disposed
+end
+== qa-as-valuetask
+6
+g
+== qa-as-local
+10 11 
+== rf-r-new
+15
+1
+10
+5
+== rf-r-typeof
+Int32AStringList`1
+Int32StringA
+AsInt64s
+As
+== rf-r-class-new
+9
+7
+7
+== rf-r-static-abs
+ab5
+3
+== rf-r-is
+True False True True
+qTrue
+2
+== rf-r-iface
+A4
+== rf-r-virtual
+dInt32
+== rf-r-ctor-over
+nInt32xString
+== rf-r-generic-derived
+AString
+== rf-r-static-generic
+kAkInt32
+== rf-r-dict
+log3
+== rf-r-record
+Int32R { V = a }
+== rf-r-lambda
+aInt32Int32
+== rf-r-ext
+Int32String
+== rf-r-struct-new
+0
+== rf-r-default
+0 True False
+0 0
+== refs-rl-basic
+10
+10
+100 10
+== refs-rl-return
+50
+7 7
+7
+== refs-rl-expr
+4
+9
+== refs-rl-local
+40
+4
+== refs-rl-struct
+5
+== structs-s-local
+1 2
+== structs-s-arg
+1
+== structs-s-ref
+7
+== structs-s-return
+0 5
+== structs-s-field
+6 5
+5
+== structs-s-prop
+1
+5
+== structs-s-array
+2 9
+9
+== structs-s-list
+1 2
+50
+== structs-s-dict
+1
+1
+1
+== structs-s-foreach
+5
+1
+== structs-s-linq
+1 2 2
+== structs-s-method
+3
+3 4
+== structs-s-this
+1 5
+== structs-s-this-assign
+42
+== structs-s-nested
+1 2
+== structs-s-lambda
+3
+100 3
+== structs-s-box
+1 2
+1
+== structs-s-nullable
+1 5
+True
+== structs-s-ternary
+1 9
+== structs-s-params
+1 1
+1
+== structs-s-ctor-field
+1
+== structs-s-default
+1 2 0
+== structs-s-equals
+True
+False
+== structs-s-chain
+5 1
+== structs-s-switch
+1 3
+== structs-s-out
+1
+== structs-s-queue
+1
+== structs-s-record-field
+1
+== structs-s-yield
+10
+== structs-s-swap
+20 1 1
+== structs-s-prop-call
+0
+1
+0
+1
+== structs-s-static-field
+3
+4
+== structs-s-ctor
+3 s 
+== structs-s-nested-default
+4 0 8 0
+== structs-s-dt-field
+1 0 00000000-0000-0000-0000-000000000000
+== structs-s-pattern
+1
+1
+== structs-s-ext
+1
+== structs-s-generic-box
+1
+1
+== structs-s-iface
+2
+1 2
+== structs-s-readonly
+1 True
+== structs-s-with
+1 5 2
+== structs-s-toarray
+1
+== structs-s-arrclone
+1
+1
+== structs-s-lambda-mutate
+1
+2 1
+== structs-s-tostring
+P1
+P2
+== structs-s-compound
+6 5
+== structs-s-async
+1 9
+== span-sp-basic
+8
+2
+99 3
+99,3,
+0
+0
+oob
+== span-sp-ro
+ello5
+8
+2 FalseTrue
+== span-sp-seg
+42,3
+102
+== span-sp-bytes
+0 AP8=00-FF
+0
+30AFF
+-5
+fmt
+== span-sp-init
+1,2,3
+3
+0 True
+1
+== json-j-basic
+Ann5b1.5TrueTrue
+5x7
+== json-j-nested
+5YZ2024BTrue3
+== json-j-record
+R { X = 3, Name = q, Flag = True }
+R { X = 0, Name = z, Flag = True }
+4
+== json-j-round
+{"N":1,"L":[{"N":2,"L":[]}]}
+2{"N":1,"L":[{"N":2,"L":[]}]}
+== json-j-options
+x||
+y
+== json-j-errors
+json
+json
+json
+json
+json
+json
+== json-j-generic
+5
+== json2-k-ctor-type
+b2
+== json2-k-field
+2
+{"N":2}
+== json2-k-private-set
+0 9 6
+== json2-k-inherit
+9
+== json2-k-computed
+x!Q
+== json2-k-static
+9
+== json2-k-dupctor
+1empty
+== json2-k-struct
+P { X = 1, Y = 2 }
+== json2-k-null
+True
+True
+aé
+
+1000
+True
+== json2-k-iface
+4a11
+== json2-k-generic-class
+6
+7
+== json2-k-enum
+B X, Y
+== json2-k-dict-int
+a0
+True
+== json2-k-nested-type
+3
+== json2-k-trailing
+json
+json
+json
+json
+json
+json
+== json2-k-deep
+2 True5
+== json2-k-required
+json
+== json2-k-gen-method
+8
+== json2-k-gen-base
+4
+== attrs-r-reflect
+3-True
+4qFalse2
+True False
+== attrs-r-obs-warn
+0
+== attrs-r-enum
+B
+== attrs-r-places
+3
+== attrs-r-record
+R { X = 1 }
+== attrs-j-name
+{"user_id":1,"G":4}
+7null09
+== attrs-j-rec
+{"x_":1,"Name":"n"}
+R { X = 5, Name = k }
+{"x_":1,"name":"n"}
+== attrs-r-assembly
+1
+== attrs-r-multi
+2
+== req-r-ok
+x
+== req-r-ctor
+x
+== req-r-field
+3
+== req-r-attr-own
+1
+== req-r-attr-reflect
+3
+== lfr-a-top
+4
+== lfr-a-method
+4
+== lfr-a-capture
+12
+== lfr-a-name
+Int32String
+== lfr-a-is
+True False
+== lfr-a-infer
+Int32String
+== lfr-a-default
+0 True
+== lfr-a-nest
+4
+== lfr-a-rec
+4
+== lfr-a-lambda
+4
+== lfr-a-cap2
+Int323String44
+== lfr-a-static-cls
+8
+== lfr-a-async
+Int321
+== lfr-a-iter
+Double1,Double1
+== lfr-a-group2
+Boolean5Int642,Int643
+== lfr-a-group3
+True False
+== idx-i-values
+6 ^1 1..^1 2241
+3 2True3
+3
+== idx-i-list
+42,33
+9
+14
+== idx-i-str
+ohelelllo
+== idx-i-span
+8
+8
+bc
+== idx-i-own
+401:2
+== idx-i-ownidx
+^11..3
+== idx-i-param
+^231..20..^0
+== idx-i-eq
+True True0..^02..^0^30^0
+== idx-i-prec
+9
+== idx-i-oob
+aoor
+ioor
+neg
+== idx-i-null
+True
+n
+xy
+True
+False
+True
+== idx-i-sizeof
+30
+16
+== idx-i-copy
+1
+23
+== gmath-g-own
+3
+== gmath-g-own-cmp
+2
+== gmath-g-sum
+6 3.5 3.5
+== gmath-g-ops
+9,5,14,3,1,-7,True,False,7,7,1,1 9,5,14,3.5,1,-7,True,False,7,7,1,1
+== gmath-g-create
+3 2
+== gmath-g-clamp
+10 1
+== gmath-g-parse
+7.5
+== gmath-g-int
+6
+== gmath-g-inc
+10
+== gmath-g-minmax
+2147483647 255
+== gmath-g-class
+Vec { X = 4, Y = 6 }
+Vec { X = 2.5, Y = 3 }
+== gmath-g-sqrt
+5
+== gmath-e-fmt
+0C0000000A10B10X3
+== gmath-e-cmp
+-1 TrueTrueTrue10
+== gmath-r-explicit
+P { Y = 2, X = 1, Sum = 3 }
+6
+neg
+5 True
+== gmath-r-explicit2
+a|P { Name = a }
+== gmath-r-explicit3
+6
+P { N = 4 }
+== gmath-r-explicit4
+P { N = 3, Tag = q! } q!
+== gmath-r-field
+4
+== gmath-e-regex
+IgnoreCase, Multiline 3True
+2 TrueFalse
+== gmath-e-null
+n
+1B1TrueTrue
+== culture-c-tostr
+1.51,234.5725.6 %¤12.50(¤12.50)0055
+== culture-c-parse
+9.5 2551000 311500-5
+== culture-c-try
+True 1.25False0True12True1234.5False0
+== culture-c-nfi
+1 234 567,89|1,5|12,50 €|1 234,50|1234.5|-5,0
+== culture-c-fmt
+1,234.6|50 %|1.550 %2.5
+¤3.50
+== culture-c-date
+03/05/2024 14:07:09|03/05/2024|05 Mar 2024|Tuesday, 05 March 2024|03/05/2024 14:07|53February
+== culture-c-current
+en-US
+50 %01/02/2024 00:00:00¤3.50Infinity
+|
+== culture-c-err
+ovf
+The input string 'x' was not in a correct format.
+ovf2
+== culture-c-conv
+1.52.53.55
+== culture-c-param
+50 %1.550 %1.5
+== libA-l-dateonly
+2024-03-01 Wednesday 73894302/28/20243TrueTrue52024-02-28False2104
+1
+13:05 2024
+== libA-l-timeonly
+0 15True90True3023.523:30:005923:30:00.0000000
+== libA-l-lazy
+False
+init 10
+1qTrue
+== libA-l-tuple
+1a1
+(1, a)
+True
+True True
+1a
+== libA-l-hash
+True
+True
+True
+== libA-l-version
+1.2.3 True13-11.2TrueFalse-1True
+== libA-l-math
+3 11.5710.78510000000000-30-12
+== libA-l-bit
+8 3139True83
+== libA-l-random
+True
+6
+4 TrueTrue
+3
+== libA-l-env
+1TrueTrueTrueTrueTrue
+v
+== libA-l-char
+False 7TrueTrueTrueTrueTrueFalseTrueTrueTrueQxFalseFalse
+== libA-l-exc
+c
+1 1TrueTrue
+== libB-b-uri
+a.b8080/p/q?x=1https#f/p/q?x=1a.b:8080False3https://a.b:8080/p/q?x=1#f
+http://x.com/a/d?q http://x.com/z FalseTruea%20b%26ca bTrue/relative/p/a%20b
+fmt
+== libB-b-uribuilder
+https://h.com:444/a?x=1 https://h.com:444/a?x=1
+http://q.com/r?z=2
+== libB-b-big
+246913578024691357802469135781
+1267650600228229401496703205376
+5 True890 17636684144620811271604938270 -123456789012345678901234567890 0True516False11300
+265252859812191058636308480000000
+2 25-42False
+== libC-c-sha
+CA9781120CC175B9C0F1B6A831C399E2697726612jmj7l5rSw0yVb/vlWAYkK/YBwk=
+ba7816bf8f01cfea256
+B60090E305
+B60090E305
+== libC-c-rng
+16 True8True
+B7CC3B0356AF67A04DAE697CD60041A7
+== libC-c-mem
+ABCTrue
+3 13
+3 2
+34BF512
+== libC-c-file
+3 1
+2
+== libD-d-cts
+canceled
+True
+== libD-d-tcs
+4 TrueFalse
+x
+done
+cancel
+== libD-d-channel
+12
+m0m1m2False True
+closed
+== libD-d-timer
+3
+False
+== libD-d-valuetask
+7
+8
+== libD-d-dispose
+end
+ad
+== refl-r-props
+3NameInt321Int32
+n
+False
+Name=m;Age=3;Ro=r;
+False True
+== refl-r-methods
+Add582b
+== refl-r-activator
+12
+== refl-r-interfaces
+1IA
+== dyn-y-expando
+3n
+hi a
+! NotSupportedException
+== dyn-y-fmt
+3.14|     3.142|3.1       |{}|y|eight
+a{0} {1:F1} {{z}}28a8 3.1 {z} 50 %a8 3.1 {z}
+  8|
+== round-rd-all
+2.35 2.35 2.3 2.345 2
+2.68 2.68 2.7 2.675 3
+1 1 1 1.004 1
+0.12 0.13 0.1 0.125 0
+0.14 0.14 0.1 0.135 0
+1.12 1.12 1.1 1.115 1
+2.5 2.5 2.5 2.5 2
+-2.35 -2.35 -2.3 -2.345 -2
+1234.57 1234.57 1234.6 1234.567 1235
+0.28 0.28 0.3 0.285 0
+1000000000000000.4 1000000000000000.4 1000000000000000.2 1000000000000000.2 1000000000000000
+0.3 0.3 0.3 0.3 0
+100 100 100 99.995 100
+== alinq-al-basic
+20,30,
+4 4True06013TrueTrue3
+== alinq-al-from
+2 6
+== wave2-w-dateonly
+2024-03-01 Wednesday 738943
+13:05 2024
+== wave2-w-dto
+2024-01-02T03:04:05.0000000+02:00 1 1704157445
+1970
+== wave2-w-lazy
+False
+init 10
+== wave2-w-tuplecls
+1a
+(1, a)
+True
+== wave2-w-hashcode
+True
+True
+== wave2-w-uri
+a.b8080/p/q?x=1https#f
+== wave2-w-version
+1.2.3 True1
+== wave2-w-bigint
+246913578024691357802469135781
+1267650600228229401496703205376
+== wave2-w-complex
+8.35
+3 1
+== wave2-w-stringbuilder
+aBBcde|0051,213
+Z
+0
+== wave2-w-encoding
+3hé98
+== wave2-w-strmethods
+b-ccbc..x34a1True3abc-1-1True
+== wave2-w-strcreate
+a b cabXbcaXbTruexa bTrueTrue
+== wave2-w-char
+False 7b65ZTrueTrueTrue
+== wave2-w-int
+False 0-52147483647FF14True00101,234,5671010255
+== wave2-w-double
+NaN True5E-3241.7976931348623157E+3080.300000000000000041E+201000.33333333333333333.4028235E+380.13.1450 %1.23E+004
+== wave2-w-bit
+8 11-632-415102551000
+== wave2-w-random
+1True
+True
+6
+== wave2-w-env
+1TrueTrue
+== wave2-w-switchtype
+int1 s 2.5 null arr1 c date 
+== wave2-w-record-inherit
+S { Name = a, Age = 1, School = x }
+True
+S { Name = b, Age = 1, School = x }
+False
+== wave2-w-record-custom
+<1,2>
+6
+neg
+== wave2-w-iface-static
+3
+== wave2-w-inumber
+9.5
+== wave2-w-events
+got 3True
+== wave2-w-ipropchanged
+Name
+== wave2-w-async-all
+3
+True
+bad
+== wave2-w-cts
+canceled
+True
+== wave2-w-semaphore
+0
+1
+== wave2-w-channel
+12
+== wave2-w-tcs
+4 True
+== wave2-w-timer
+True
+2
+== wave2-w-parallel
+6
+16
+9
+== wave2-w-concurrent
+13
+== wave2-w-regex
+a1a22a22True
+== wave2-w-linq2
+10,26,199,10301,2,331,4,7,1010TrueTrueTrue2,3
+== wave2-w-linq3
+1ac 2b a,c2x1,y21,2,221c
+== wave2-w-countby
+a2,b10x,1y4,2
+== wave2-w-file
+2a3
+abc
+False.txta/b
+== wave2-w-memstream
+ABC3
+67
+== wave2-w-sha
+CA978112
+0CC175B9C0F1B6A831C399E269772661
+== wave2-w-exprbody
+x   303big
+none
+nn
+== wave2-w-dispose
+in
+db
+da
+end
+ad
+== wave2-w-unsafe-sizeof
+39
+== wave2-w-const-interp
+xyWriteLineraw "q"x{}c:\x6
+== wave2-w-idx
+7
+2,31,2
+6 ^11..^1
+== wave2-w-dyn
+6
+1
+3
+== wave2-w-delegates
+3
+123,2,13True
+== wave2-w-yield-try
+012fin
+== wave2-w-exc
+outeraInvalidOperationException5Truea
+1
+== wave2-w-span-parse
+191.52.5
+== wave2-w-datefmt
+05.03.2024 14:07:09Tue, Mar 503/05/2024202424.5929False0652
+== wave2-w-timespan
+01:30:00 1.501:301True30
+== wave2-w-guid
+00000000-0000-0000-0000-000000000000 36False11111111111111111111111111111111
+== wave2-w-nullable
+4 TrueFalse7FalseTrue
+-1
+1
+== wave2-w-enum
+B B1030TrueTrueCTrueA,B,C-1
+== wave2-w-interp-handler
+3.14|     3.142|3.1       |{}|y|{ A = 1 }|eight
+a{0}1
+== wave2-w-iasync-list
+23
+== wave2-w-local-const
+4,0,0
+done
+== wave2-w-ext-block
+abab102
+== wave2-w-cov
+aBx
+B
+== wave2-w-generic-math
+5b
+== wave2-w-stack-q
+7
+TrueaFalse
+hi
+2
+a
+1
+== wave2-w-props
+2Name
+n
+mTrueTruePTrue
+== wave2-w-http
+fail
+== wave2-w-config-record
+Opt { A = 1, B = 2 }
+True True
+== wave2-w-matrix
+22
+1234
+== wave2-w-comparer
+A,b,c
+1
+c,b,A
+True

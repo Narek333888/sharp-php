@@ -391,3 +391,96 @@ coll2-g-badmember	SP1061	IGrouping<int, string> g = null; var x = g.Foo;
 coll2-g-badmember2	SP1579	var q = new PriorityQueue<int, int>(); foreach (var x in q) { }	
 coll2-g-badlinq	SP1061	var q = new PriorityQueue<int, int>(); q.Where(x => x > 1);	
 coll2-q-badargs2	SP0411	var l = new List<int> { 1 }; l.GroupBy(1);	
+features-f1-spread-bad	SP0029	string[] s = [..new[] { 1 }];	
+ov-ov-inst	SP0121	var l = new Log(); l.W("a"); l.W(1); l.W(1L); l.W(true); l.W(null!); l.W('c'); l.W(2.5); l.W(new int[] { 1, 2 }); object o = 5; l.W(o); l.W("x", 1); l.W((byte)3); l.W((short)4);	class Log { public void W(string s) { Console.WriteLine("string " + s); } public void W(int i) { Console.WriteLine("int " + i); } public void W(long i) { Console.WriteLine("long " + i); } public void W(bool b) { Console.WriteLine("bool " + b); } public void W(char c) { Console.WriteLine("char " + c); } public void W(double d) { Console.WriteLine("double " + d); } public void W(int[] a) { Console.WriteLine("array " + a.Length); } public void W(object o) { Console.WriteLine("object " + o); } public void W(string s, int n) { Console.WriteLine(s + n); } }
+ov-ov-null-amb	SP0121	var l = new Log(); l.W(null);	class Log { public void W(string s) { } public void W(int[] a) { } }
+ov-ov-params	SP0121	var l = new Log(); l.W(1); l.W(1, 2); l.W(1, 2, 3); l.W(); l.W("a", "b"); l.W(new[] { 1 });	class Log { public void W(int a) { Console.WriteLine("one"); } public void W(int a, int b) { Console.WriteLine("two"); } public void W(params int[] xs) { Console.WriteLine("params " + xs.Length); } public void W(params string[] xs) { Console.WriteLine("strings " + xs.Length); } }
+ov-ov-params-empty	SP0121	var l = new Log(); l.W();	class Log { public void W(params int[] xs) { Console.WriteLine("params " + xs.Length); } public void W(params string[] xs) { Console.WriteLine("strings " + xs.Length); } }
+ov-ov-dup	SP0111	M.F(1);	static class M { public static void F(int x) { } public static int F(int y) => 1; }
+ov-ov-dup-refout	SP0663	int a = 1; M.F(ref a);	static class M { public static void F(out int x) { x = 1; } public static void F(ref int y) { Console.WriteLine("ref"); } }
+ov-ov-none	SP1503	M.F(true);	static class M { public static void F(int x) { } public static void F(string x) { } }
+ov-ov-count	SP1501	M.F(1, 2, 3);	static class M { public static void F(int x) { } public static void F(string x) { } }
+ov-ov-amb	SP0121	M.F(1, 2);	static class M { public static void F(int x, double y) { } public static void F(double x, int y) { } }
+ov-ov-static-inst	SP0120	C.S();	class C { private void F(int x) { } private static void F(string x) { Console.WriteLine("string"); } public static void S() { F("q"); F(1); } }
+ov-ctor-private-err	SP0122	var p = new P(1);	class P { public int X; private P(int x) { X = x; } public P(string s) { X = s.Length; } }
+ov-ctor-cycle	SP0768	new P();	class P { public P() : this(1) { } public P(int x) : this() { } }
+ov-ctor-self	SP0516	new P(1);	class P { public P(int x) : this(x) { } }
+ov-ctor-none	SP1503	new P(true);	class P { public P(int x) { } public P(string x) { } }
+ov-ctor-dup	SP0111	new P(1);	class P { public P(int x) { } public P(int y) { } }
+opsx-ix-get-write	SP0200	var b = new Bag(); b["q"] = 1;	class Bag { public int this[string s] => s.Length; }
+opsx-ix-set-read	SP0154	var b = new Bag(); Console.WriteLine(b["q"]);	class Bag { public int this[string s] { set { } } }
+opsx-ix-private-set	SP0272	var b = new Bag(); b[0] = 1;	class Bag { int[] a = new int[5]; public int this[int i] { get { return a[i]; } private set { a[i] = value; } } }
+opsx-ix-badtype	SP1503	var b = new Bag(); b["q"] = 1;	class Bag { public int this[int s] { get => s; set { } } }
+opsx-ix-badval	SP0029	var b = new Bag(); b[1] = "q";	class Bag { public int this[int s] { get => s; set { } } }
+opsx-ix-count	SP1501	var b = new Bag(); Console.WriteLine(b[1, 2]);	class Bag { public int this[int s] { get => s; set { } } }
+opsx-ix-static	SP0106	Console.WriteLine(1);	class Bag { public static int this[int s] { get => s; set { } } }
+opsx-ix-ref	SP0206	var b = new Bag(); F(ref b[0]); static void F(ref int x) { }	class Bag { public int this[int i] { get { return 1; } set { } } }
+opsx-op-none	SP0019	var a = new M(); var b = a + a;	class M { }
+opsx-op-wrong	SP0019	var a = new M(); var b = a + "x".Length * 2.5m;	class M { public static M operator +(M a, int b) => a; }
+opsx-op-nostatic	SP0558	Console.WriteLine(1);	class M { public M operator +(M a, int b) => a; }
+opsx-op-noself	SP0563	Console.WriteLine(1);	class M { public static int operator +(int a, int b) => a; }
+opsx-op-noself1	SP0562	Console.WriteLine(1);	class M { public static int operator -(int a) => a; }
+opsx-op-nopair	SP0216	Console.WriteLine(1);	class M { public static bool operator ==(M a, M b) => true; }
+opsx-op-nopair2	SP0216	Console.WriteLine(1);	class M { public static bool operator <(M a, M b) => true; }
+opsx-op-dup	SP0111	Console.WriteLine(1);	class M { public static M operator +(M a, M b) => a; public static M operator +(M x, M y) => y; }
+opsx-cv-explicit-needed	SP0266	var t = new Temp(36.6); int i = t;	struct Temp { public double V; public Temp(double v) { V = v; } public static explicit operator int(Temp t) => (int)t.V; }
+opsx-cv-none	SP0029	var t = new Temp(); string s = t;	struct Temp { public double V; public static explicit operator int(Temp t) => (int)t.V; }
+opsx-cv-dup	SP0557	Console.WriteLine(1);	class M { public static implicit operator int(M m) => 1; public static explicit operator int(M m) => 2; }
+opsx-cv-noself	SP0556	Console.WriteLine(1);	class M { public static implicit operator int(string m) => 1; }
+arr-a-mdim-bad	SP0022	int[,] a = new int[2, 2]; Console.WriteLine(a[0]);	
+arr-a-mdim-ragged	SP0847	int[,] a = { { 1, 2 }, { 3 } };	
+arr-a-mdim-size-err	SP0847	int[,] k = new int[2, 3] { { 1, 2 }, { 3, 4 } };	
+arr-a-mdim-flat	SP0846	int[,] k = { 1, 2 };	
+arr-a-mdim-toobig	SP0022	int[,] k = new int[1, 1]; k[0, 0, 0] = 1;	
+tup-t-list-mutate	SP1612	var l = new List<(int a, int b)> { (1, 2) }; l[0].a = 5;	
+tup-t-prop-mutate	SP1612	var h = new H(); h.T.n = 4;	class H { public (int n, string s) T { get; set; } }
+tup-t-nested	SP0019	var t = (1, (2, (3, "x"))); Console.WriteLine(t.Item2.Item2.Item2 + t); var ((a, b), c) = ((1, 2), 3); Console.WriteLine(a + b + c); (int x, (int y, int z) w) n = (1, (2, 3)); n.w.z = 9; Console.WriteLine(n.w.z + n.w.y + n);	
+tup-t-dec-type	SP0029	(int a, string b) = (1, 2);	
+tup-t-dup	SP8127	var t = (a: 1, a: 2);	
+tup-t-nofield	SP1061	var t = (a: 1, b: 2); Console.WriteLine(t.c);	
+tup-t-two-slices	SP8980	int[] a = { 1 }; Console.WriteLine(a is [.., 1, ..]);	
+tup-t-unassigned	SP0165	int a; (a, _) = (1, 2); Console.WriteLine(a); int c; if (a > 5) (c, _) = (1, 2); Console.WriteLine(c);	
+nest-n-private-type	SP0122	Outer.Hidden h = null;	class Outer { private class Hidden { } }
+nest-n-private-default	SP0122	var h = new Outer.Hidden();	class Outer { class Hidden { } }
+lf-l-static-err	SP8421	int x = 1; Console.WriteLine(F()); static int F() => x;	
+lf-l-ret-missing	SP0161	int x = 1; int F() { if (x > 0) return 1; } Console.WriteLine(F());	
+lf-l-type-err	SP0029	int x = 1; int F() { x++; return "a"; } Console.WriteLine(F());	
+lf-l-arg-err	SP1503	int x = 1; int F(int a) => a + x; Console.WriteLine(F("q"));	
+lf-l-count-err	SP7036	int x = 1; int F(int a) => a + x; Console.WriteLine(F());	
+ga-rs-readonly	SP8852	var a = new P(1, 2); a.X = 5;	readonly record struct P(int X, int Y);
+ga-pc-bad	SP0225	F(1); static void F(params int x) { }	
+ga-gt-nolabel	SP0159	goto nowhere;	
+ga-ev-one	SP0065	Console.WriteLine(1);	class E { Action a; public event Action X { add { a += value; } } }
+qa-q-noselect	SP0742	var q = from x in new[] { 1 } where x > 0;	
+qa-q-assign	SP1947	var q = from x in new[] { 1 } from y in new[] { 2 } select x = 5;	
+qa-as-wrong	SP8414	foreach (var x in G()) { } static async IAsyncEnumerable<int> G() { yield return 1; await Task.Delay(1); }	
+qa-as-using-bad	SP8410	await using (var r = new R()) { }	class R { }
+refs-rl-bad	SP8172	int x = 1; ref int y = x;	
+refs-rl-bad2	SP8173	int x = 1; ref long y = ref x;	
+refs-rl-bad3	SP1510	ref int y = ref F(); static int F() => 1;	
+span-sp-ro-write	SP8331	ReadOnlySpan<int> q = new[] { 1, 2 }; q[0] = 5;	
+attrs-r-vis	SP9032	Console.WriteLine();	class P { public required int X { get; private set; } }
+attrs-r-get	SP9034	Console.WriteLine();	class P { public required int X { get; } }
+attrs-r-unknown	SP0246	Console.WriteLine();	[Foo] class C { }
+attrs-r-notattr	SP0616	Console.WriteLine();	class Foo { } [Foo] class C { }
+attrs-r-abstract	SP0653	Console.WriteLine();	abstract class FooAttribute : Attribute { } [Foo] class C { }
+attrs-r-const	SP0182	Console.WriteLine();	class MyAttribute : Attribute { public MyAttribute(int n) { } } [My(DateTime.Now.Year)] class C { }
+attrs-r-count	SP7036	Console.WriteLine();	class MyAttribute : Attribute { public MyAttribute(int n) { } } [My] class C { }
+attrs-r-type	SP1503	Console.WriteLine();	class MyAttribute : Attribute { public MyAttribute(int n) { } } [My("x")] class C { }
+attrs-r-obs	SP0619	C.Old();	class C { [Obsolete("no", true)] public static void Old() { } }
+attrs-r-obs-prop	SP0619	Console.WriteLine(new C().P);	class C { [Obsolete("x", true)] public int P { get; set; } }
+attrs-r-notconst-obj	SP0579	Console.WriteLine();	class MyAttribute : Attribute { public MyAttribute(object o) { } } [My(1)] [My("x")] [My(typeof(int))] class C { }
+attrs-r-dup	SP0579	Console.WriteLine();	class MyAttribute : Attribute { } [My] [My] class C { }
+req-r-missing	SP9035	var p = new P { A = 1 };	class P { public required string Name { get; set; } public int A; }
+req-r-none	SP9035	var p = new P();	class P { public required string Name { get; set; } }
+req-r-ctor2	SP9035	var p = new P("x");	class P { public required string Name { get; set; } public P(string n) { Name = n; } }
+req-r-attr-obsolete	SP0619	C.Old();	class C { [Obsolete("no", true)] public static void Old() { } }
+idx-i-prec-bad	SP0019	var a = new[] { 1, 2, 3 }; int n = 1; var b = a[n + 1..];	
+idx-i-null-bad	SP0037	int x = (int)null;	
+idx-i-sizeof-bad	SP0233	Console.WriteLine(sizeof(string));	
+idx-i-write-range	SP0131	var a = new[] { 1, 2 }; a[0..1] = a;	
+gmath-g-own-missing	SP0535	Console.WriteLine();	interface IAdd<T> where T : IAdd<T> { static abstract T operator +(T a, T b); } struct M : IAdd<M> { }
+gmath-g-bad	SP0311	Console.WriteLine(Sum("a", "b")); static T Sum<T>(T a, T b) where T : System.Numerics.INumber<T> => a + b;	
+gmath-g-bad2	SP0019	Console.WriteLine(Sum(1, 2)); static T Sum<T>(T a, T b) => a + b;	
+gmath-r-explicit-bad	SP8866	Console.WriteLine();	record P(int N) { public string N { get; } = ""; }
+wave2-w-checked	SP0221	int m = int.MaxValue; try { checked { m++; } } catch (OverflowException) { Console.WriteLine("ovf"); } Console.WriteLine(unchecked(m + 1)); byte b = 250; b += 10; Console.WriteLine(b); Console.WriteLine((byte)300u + (sbyte)200 + (short)70000);	
