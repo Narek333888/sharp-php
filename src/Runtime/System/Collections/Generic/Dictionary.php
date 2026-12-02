@@ -61,7 +61,10 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @var KeyCollection<TKey, TValue>
      */
     public iterable $Keys {
-        get => new KeyCollection($this);
+        get {
+            /** @var KeyCollection<TKey, TValue> */
+            return new KeyCollection($this);
+        }
     }
 
     /**
@@ -70,7 +73,10 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @var ValueCollection<TKey, TValue>
      */
     public iterable $Values {
-        get => new ValueCollection($this);
+        get {
+            /** @var ValueCollection<TKey, TValue> */
+            return new ValueCollection($this);
+        }
     }
 
     /**
@@ -102,11 +108,11 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      */
     public function __construct(iterable|IEqualityComparer|int|null $collection = [], IEqualityComparer|array|null $comparer = null, ?array $of = null)
     {
-        $of = is_array($comparer) ? $comparer : $of;
+        $of = is_array($comparer) ? $comparer : $of; // (PHP code may pass the types second)
         $this->keyType = $of[0] ?? null;
         $this->valueType = $of[1] ?? null;
         if ($collection instanceof IEqualityComparer || $comparer instanceof IEqualityComparer) {
-            $this->compareWith($collection instanceof IEqualityComparer ? $collection : (is_array($comparer) ? null : $comparer));
+            $this->compareWith($collection instanceof IEqualityComparer ? $collection : $comparer);
         }
         if (is_int($collection)) {
             $this->reserved = $collection < 0 ? throw new ArgumentOutOfRangeException('capacity') : $collection;

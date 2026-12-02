@@ -611,7 +611,7 @@ final class SymbolTable
         if (preg_match('/@sharp-element\s+([^\r\n*]+)/', $doc, $m)) {
             $symbol->elementType = $this->docType($m[1], $symbol);
         } elseif ($base !== null) {
-            $symbol->elementType = $base->elementType?->substitute($this->inheritedTypes[$symbol->fqn] ?? []);
+            $symbol->elementType = $base->elementType?->substitute($this->inheritedTypes[$symbol->fqn]);
         }
         // After the class's @template tags: "@param iterable<T> $collection" means the class's T.
         if ($class->getConstructor()?->isPublic()) {

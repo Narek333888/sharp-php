@@ -74,7 +74,7 @@ final class CollectionMethods
             return $collection->tryGetValue($item->Key, $value) && Op::equals($value, $item->Value);
         }
         if (self::has($collection, 'contains')) {
-            return (bool) $collection->contains($item);
+            return (bool) $collection->contains($item); // @phpstan-ignore method.notFound (has() looked)
         }
         foreach ($collection as $element) {
             if (Op::equals($element, $item)) {
@@ -94,7 +94,7 @@ final class CollectionMethods
     public static function copyTo(iterable $collection, ?Array_ $array, int $arrayIndex): void
     {
         if (self::has($collection, 'copyTo')) {
-            $collection->copyTo($array, $arrayIndex);
+            $collection->copyTo($array, $arrayIndex); // @phpstan-ignore method.notFound (has() looked)
 
             return;
         }
@@ -160,7 +160,7 @@ final class CollectionMethods
     public static function indexOf(iterable $list, mixed $item): int
     {
         if (self::has($list, 'indexOf')) {
-            $index = $list->indexOf($item);
+            $index = $list->indexOf($item); // @phpstan-ignore method.notFound (has() looked)
 
             return is_int($index) ? $index : -1;
         }

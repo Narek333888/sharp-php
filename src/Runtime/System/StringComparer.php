@@ -96,18 +96,24 @@ final class StringComparer implements IComparer, IEqualityComparer
     /**
      * Negative when $x sorts before $y, positive when after it, 0 when they are equal in this order.
      *
+     * @param mixed $x a string or null (PHP code may pass other values)
+     * @param mixed $y
      * @sharp-overload fn(string|null $x, string|null $y)
      */
     public function compare(mixed $x, mixed $y): int
     {
-        return $x === null || $y === null || (is_string($x) && is_string($y))
-            ? String_::compare($x, $y, $this->comparison)
-            : Op::compare($x, $y);
+        if (($x === null || is_string($x)) && ($y === null || is_string($y))) {
+            return String_::compare($x, $y, $this->comparison);
+        }
+
+        return Op::compare($x, $y);
     }
 
     /**
      * Whether the two strings are equal.
      *
+     * @param mixed $x
+     * @param mixed $y
      * @sharp-overload fn(string|null $x, string|null $y)
      */
     public function equals(mixed $x, mixed $y): bool
@@ -118,6 +124,7 @@ final class StringComparer implements IComparer, IEqualityComparer
     /**
      * A hash code: the same one for equal strings.
      *
+     * @param mixed $obj
      * @sharp-overload fn(string $obj)
      */
     public function getHashCode(mixed $obj): int
@@ -139,7 +146,7 @@ final class StringComparer implements IComparer, IEqualityComparer
      * The order as a function; the ordinal ones compare bytes, which is the order of the characters.
      *
      * @internal
-     * @return \Closure(mixed, mixed): int
+     * @return \Closure(string, string): int
      */
     public function order(): \Closure
     {

@@ -95,7 +95,7 @@ final class SortedListView implements \ArrayAccess, \IteratorAggregate, \Countab
 
     public function offsetExists(mixed $offset): bool
     {
-        return is_int($offset) && $offset >= 0 && $offset < $this->list->Count;
+        return $offset >= 0 && $offset < $this->list->Count;
     }
 
     /** @return T */

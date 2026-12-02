@@ -130,16 +130,21 @@ final class ImmutableDictionary implements IReadOnlyDictionary, \JsonSerializabl
         /** @var ImmutableDictionary<TNewKey, TNewValue> $empty */
         $empty = self::create($items instanceof IEqualityComparer ? $items : null);
 
-        return $empty->addRange(is_iterable($items) ? $items : $other);
+        /** @var iterable<KeyValuePair<TNewKey, TNewValue>>|null $pairs */
+        $pairs = $items instanceof IEqualityComparer ? $other : $items;
+
+        return $empty->addRange($pairs);
     }
 
     /**
      * A dictionary of the elements by key, or of what the second selector makes of them; without selectors, of pairs.
      *
-     * @template TSource
+     * @sharp-template TSource
      * @template TNewKey
-     * @template TNewValue
+     * @sharp-template TNewValue
      * @param iterable<mixed>|null $source
+     * @param \Closure|IEqualityComparer<mixed>|null $keySelector
+     * @param \Closure|IEqualityComparer<mixed>|null $elementSelector
      * @param IEqualityComparer<TNewKey>|null $keyComparer
      * @sharp-extension
      * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source): ImmutableDictionary<TNewKey, TNewValue>
@@ -302,6 +307,7 @@ final class ImmutableDictionary implements IReadOnlyDictionary, \JsonSerializabl
      */
     public function clear(): self
     {
+        /** @var ImmutableDictionary<TKey, TValue> */
         return self::create($this->items->comparer);
     }
 

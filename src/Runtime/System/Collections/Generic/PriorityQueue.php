@@ -207,7 +207,7 @@ class PriorityQueue implements \Countable
             if ($equalityComparer === null ? Op::equals($element, $node[0]) : $equalityComparer->equals($element, $node[0])) {
                 [$removedElement, $priority] = $node;
                 $last = array_pop($this->nodes);
-                if ($index < count($this->nodes) && $last !== null) {
+                if ($index < count($this->nodes)) {
                     if (($this->compare)($last[1], $priority) < 0) {
                         $this->moveUp($last, $index);
                     } else {
@@ -269,10 +269,10 @@ class PriorityQueue implements \Countable
             if (($this->compare)($node[1], $this->nodes[$parent][1]) >= 0) {
                 break;
             }
-            $this->nodes[$index] = $this->nodes[$parent]; // @phpstan-ignore assign.propertyType
+            $this->nodes[$index] = $this->nodes[$parent];
             $index = $parent;
         }
-        $this->nodes[$index] = $node; // @phpstan-ignore assign.propertyType
+        $this->nodes[$index] = $node;
     }
 
     /** @param array{TElement, TPriority} $node */
@@ -289,10 +289,10 @@ class PriorityQueue implements \Countable
             if (($this->compare)($node[1], $this->nodes[$least][1]) <= 0) {
                 break;
             }
-            $this->nodes[$index] = $this->nodes[$least]; // @phpstan-ignore assign.propertyType
+            $this->nodes[$index] = $this->nodes[$least];
             $index = $least;
         }
-        $this->nodes[$index] = $node; // @phpstan-ignore assign.propertyType
+        $this->nodes[$index] = $node;
     }
 
     public function count(): int

@@ -257,6 +257,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     public function offsetSet(mixed $offset, mixed $value): void
     {
         Bounds::index($offset, count($this->items));
+        /** @var int $offset (an index) */
         $this->items[$offset] = $value;
     }
 
@@ -280,7 +281,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * them. Array.Sort(array, index, length) sorts a part.
      *
      * @template TItem
-     * @template TOther
+     * @sharp-template TOther
      * @param self<TItem>|null $array
      * @param self<mixed>|\Closure|IComparer<TItem>|int|null $comparison
      * @param IComparer<TItem>|int|null $length

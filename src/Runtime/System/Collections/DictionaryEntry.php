@@ -13,10 +13,6 @@ use SharpPhp\Runtime\Op;
  */
 final class DictionaryEntry
 {
-    /**
-     * @param mixed $key
-     * @param mixed $value
-     */
     public function __construct(
         /** The key. */
         public mixed $Key = null,

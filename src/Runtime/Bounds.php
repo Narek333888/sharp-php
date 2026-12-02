@@ -69,7 +69,7 @@ final class Bounds
     /**
      * Copies the values into an array, as Array.Copy() does.
      *
-     * @param array<int, mixed> $items
+     * @param array<mixed> $items
      * @param Array_<mixed>|null $target
      */
     public static function copy(array $items, ?Array_ $target, int $index): void
@@ -91,7 +91,7 @@ final class Bounds
     /**
      * Copies the values into an array, as most collections check it.
      *
-     * @param array<int, mixed> $items
+     * @param array<mixed> $items
      * @param Array_<mixed>|null $target
      */
     public static function copyTo(array $items, ?Array_ $target, int $index, string $indexName = 'arrayIndex', string $message = 'Destination array is not long enough to copy all the items in the collection. Check array index and length.'): void

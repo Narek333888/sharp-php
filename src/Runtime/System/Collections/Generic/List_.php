@@ -334,8 +334,10 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
             return -1;
         }
         if ($index !== null) {
-            if ($count === null || $index < 0) {
-                $index < 0 ? Bounds::notNegative($index, 'index') : Bounds::index($index, $size);
+            if ($index < 0) {
+                Bounds::notNegative($index, 'index');
+            } elseif ($count === null) {
+                Bounds::index($index, $size);
             }
             Bounds::notNegative($count ?? 0, 'count');
             if ($index >= $size || ($count ?? 0) > $index + 1) {

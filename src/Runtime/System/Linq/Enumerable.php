@@ -106,7 +106,7 @@ final class Enumerable
      * selector, what that makes of the element and each of them.
      *
      * @template TSource
-     * @template TCollection
+     * @sharp-template TCollection
      * @template TResult
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource, int): mixed $selector
@@ -182,8 +182,11 @@ final class Enumerable
     public static function count(?iterable $source, ?\Closure $predicate = null): int
     {
         $source ??= throw new ArgumentNullException('source');
-        if ($predicate === null && (is_array($source) || $source instanceof \Countable)) {
+        if ($predicate === null && is_array($source)) {
             return count($source);
+        }
+        if ($predicate === null && $source instanceof \Countable) {
+            return max(0, $source->count());
         }
         $count = 0;
         foreach (self::elements($source) as $item) {
@@ -220,7 +223,7 @@ final class Enumerable
     {
         $source ??= throw new ArgumentNullException('source');
         $known = is_array($source) || ($source instanceof \Countable && !$source instanceof Sequence && !$source instanceof IOrderedEnumerable);
-        $count = $known ? count($source) : 0;
+        $count = is_array($source) ? count($source) : ($known && $source instanceof \Countable ? $source->count() : 0);
 
         return $known;
     }
@@ -479,6 +482,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
+     * @param \Closure|IComparer<TSource>|null $selector
+     * @param IComparer<mixed>|null $comparer
      * @sharp-overload fn(iterable<TSource> $source)
      * @sharp-overload fn(iterable<TSource> $source, IComparer<TSource>|null $selector)
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
@@ -493,6 +498,8 @@ final class Enumerable
      *
      * @template TSource
      * @param iterable<TSource>|null $source
+     * @param \Closure|IComparer<TSource>|null $selector
+     * @param IComparer<mixed>|null $comparer
      * @sharp-overload fn(iterable<TSource> $source)
      * @sharp-overload fn(iterable<TSource> $source, IComparer<TSource>|null $selector)
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): mixed $selector)
@@ -1141,10 +1148,13 @@ final class Enumerable
     /**
      * A dictionary of the elements by key, or of what the second selector makes of them; without selectors, of pairs.
      *
-     * @template TSource
-     * @template TKey
-     * @template TElement
+     * @sharp-template TSource
+     * @sharp-template TKey
+     * @sharp-template TElement
      * @param iterable<mixed>|null $source
+     * @param \Closure|IEqualityComparer<mixed>|null $keySelector
+     * @param \Closure|IEqualityComparer<mixed>|null $elementSelector
+     * @param IEqualityComparer<mixed>|null $comparer
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector): Dictionary<TKey, TSource>
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer): Dictionary<TKey, TSource>
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector): Dictionary<TKey, TElement>
@@ -1174,11 +1184,13 @@ final class Enumerable
     /**
      * The elements (or what the second selector makes of them) by key, several for a key.
      *
-     * @template TSource
+     * @sharp-template TSource
      * @template TKey
-     * @template TElement
+     * @sharp-template TElement
      * @param iterable<mixed>|null $source
      * @param \Closure(mixed): TKey $keySelector
+     * @param \Closure|IEqualityComparer<TKey>|null $elementSelector
+     * @param IEqualityComparer<TKey>|null $comparer
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector): ILookup<TKey, TSource>
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, IEqualityComparer<TKey>|null $comparer): ILookup<TKey, TSource>
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource): TKey $keySelector, \Closure(TSource): TElement $elementSelector): ILookup<TKey, TElement>
@@ -1209,7 +1221,8 @@ final class Enumerable
      */
     public static function groupBy(?iterable $source, \Closure $keySelector, ?IEqualityComparer $comparer = null): iterable
     {
-        return self::groupByElement($source, $keySelector, null, $comparer);
+        /** @var iterable<IGrouping<TKey, TSource>> */
+        return self::groupByElement($source, $keySelector, null, $comparer); // @phpstan-ignore argument.templateType
     }
 
     /**
@@ -1404,9 +1417,9 @@ final class Enumerable
      * Aggregate((acc, x) => ...) folds from the first element (InvalidOperationException for no elements);
      * Aggregate(seed, (acc, x) => ...) from the seed, which an empty sequence returns as it is.
      *
-     * @template TSource
-     * @template TAccumulate
-     * @template TResult
+     * @sharp-template TSource
+     * @sharp-template TAccumulate
+     * @sharp-template TResult
      * @param iterable<mixed>|null $source
      * @sharp-overload fn(iterable<TSource> $source, \Closure(TSource, TSource): TSource $func): TSource
      * @sharp-overload fn(iterable<TSource> $source, TAccumulate $seed, \Closure(TAccumulate, TSource): TAccumulate $func): TAccumulate
@@ -1441,6 +1454,7 @@ final class Enumerable
      */
     public static function countBy(?iterable $source, \Closure $keySelector, ?IEqualityComparer $keyComparer = null): iterable
     {
+        /** @var iterable<KeyValuePair<TKey, int>> */
         return self::aggregateBy($source, $keySelector, 0, static fn (int $count): int => $count + 1, $keyComparer);
     }
 
@@ -1450,7 +1464,7 @@ final class Enumerable
      *
      * @template TSource
      * @template TKey
-     * @template TAccumulate
+     * @sharp-template TAccumulate
      * @param iterable<TSource>|null $source
      * @param \Closure(TSource): TKey $keySelector
      * @param IEqualityComparer<TKey>|null $keyComparer

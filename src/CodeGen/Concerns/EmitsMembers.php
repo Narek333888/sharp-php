@@ -295,7 +295,8 @@ trait EmitsMembers
         $chars = strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Char') === 0;
         $types = array_map(static fn (ParameterSymbol $p): Type => $chars && $p->type->isString() ? Type::char() : $p->type, $member->params);
         // names.Select(int.Parse): Parse has optional parameters, which the delegate does not pass.
-        $passed = ($this->delegateHint->args ?? []) !== [] ? count($this->delegateHint->args) - 1 : count($types);
+        $wanted = $this->delegateHint->args ?? [];
+        $passed = $wanted !== [] ? count($wanted) - 1 : count($types);
         if ($passed < count($types) && self::isRuntimeLibrary($member->owner)) {
             $args = implode(', ', array_map(static fn (int $i): string => '$a' . $i, $passed > 0 ? range(1, $passed) : []));
 
@@ -1727,7 +1728,7 @@ trait EmitsMembers
             return;
         }
         $known = static fn (array $params): array => array_map(
-            static fn (ParameterSymbol $p): ParameterSymbol => new ParameterSymbol($p->name, $p->type->substitute($subst), $p->modifier, $p->optional, $p->numeric, $p->callerInfo, $p->typedNumbers),
+            static fn (mixed $p): ParameterSymbol => !$p instanceof ParameterSymbol ? throw new \LogicException('A parameter is expected') : new ParameterSymbol($p->name, $p->type->substitute($subst), $p->modifier, $p->optional, $p->numeric, $p->callerInfo, $p->typedNumbers),
             array_values($params),
         );
         $arguments = array_map(static fn (Argument $a): array => ['line' => $a->line, 'column' => $a->column, 'name' => $a->name], $args);
@@ -1828,7 +1829,8 @@ trait EmitsMembers
                     throw $this->error('SP1615', 'Argument ' . ($i + 1) . " may not be passed with the '{$arg->modifier}' keyword", $arg->value);
                 }
             }
-            $expected = $param?->type->substitute($param->type->kind === 'closure' ? $inferred : $subst);
+            $expected = $param === null ? null : $param->type->substitute($param->type->kind === 'closure' ? $inferred : $subst);
+            $declared = $param === null ? null : ($param->modifier === 'params' ? $param->type->element() : $param->type);
             if ($param?->modifier === 'params' && $expected?->kind === 'array') {
                 $expected = $expected->element();
             }
@@ -1892,8 +1894,7 @@ trait EmitsMembers
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
                     $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
                 } elseif ($expected !== null) {
-                    $declared = $param->modifier === 'params' ? $param->type->element() : $param->type;
-                    if ($infer !== [] && $declared->args !== [] && $declared->kind !== 'closure') {
+                    if ($infer !== [] && $declared !== null && $declared->args !== [] && $declared->kind !== 'closure') {
                         // IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says.
                         $known = $subst;
                         $this->inferTypeArguments($declared, $value->type, $infer, $known);

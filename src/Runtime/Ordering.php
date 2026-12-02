@@ -27,6 +27,7 @@ final class Ordering
             return $comparer;
         }
         if ($comparer instanceof StringComparer) {
+            /** @var \Closure(mixed, mixed): int */
             return $comparer->order();
         }
         if ($comparer instanceof IComparer) {
@@ -36,7 +37,11 @@ final class Ordering
         return Op::compare(...);
     }
 
-    /** The comparer of a type when it is not the default one: chars are compared by their codes. */
+    /**
+     * The comparer of a type when it is not the default one: chars are compared by their codes.
+     *
+     * @return IComparer<mixed>|null
+     */
     public static function of(?string $type): ?IComparer
     {
         return $type === 'char' ? StringComparer::getOrdinal() : null;
@@ -56,7 +61,7 @@ final class Ordering
             return $items;
         }
         if ($comparer === null && self::areNumbers($items)) {
-            sort($items, SORT_NUMERIC);
+            sort($items, SORT_NUMERIC); // @phpstan-ignore argument.type (numbers, see areNumbers())
 
             return $items;
         }

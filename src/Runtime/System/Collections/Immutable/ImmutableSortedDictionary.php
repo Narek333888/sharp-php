@@ -98,7 +98,7 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
         /** @var ImmutableSortedDictionary<TKey, TValue>|null $empty */
         static $empty = null;
 
-        return $empty ??= self::create();
+        return $empty ??= self::create(); // @phpstan-ignore return.type
     }
 
     /**
@@ -132,16 +132,20 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
         /** @var ImmutableSortedDictionary<TNewKey, TNewValue> $empty */
         $empty = self::create($items instanceof IComparer ? $items : null);
 
-        return $empty->addRange(is_iterable($items) ? $items : $other);
+        /** @var iterable<KeyValuePair<TNewKey, TNewValue>>|null $pairs */
+        $pairs = $items instanceof IComparer ? $other : $items;
+
+        return $empty->addRange($pairs);
     }
 
     /**
      * A dictionary of the elements by key, or of what the second selector makes of them; without selectors, of pairs.
      *
-     * @template TSource
+     * @sharp-template TSource
      * @template TNewKey
-     * @template TNewValue
+     * @sharp-template TNewValue
      * @param iterable<mixed>|null $source
+     * @param \Closure|IComparer<mixed>|null $keySelector
      * @param IComparer<TNewKey>|null $keyComparer
      * @sharp-extension
      * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source): ImmutableSortedDictionary<TNewKey, TNewValue>
@@ -187,6 +191,7 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
      */
     public function toBuilder(): Builder
     {
+        /** @var Builder<TKey, TValue> */
         return new Builder($this, $this->comparer);
     }
 
@@ -306,6 +311,7 @@ final class ImmutableSortedDictionary implements IReadOnlyDictionary, \JsonSeria
      */
     public function clear(): self
     {
+        /** @var ImmutableSortedDictionary<TKey, TValue> */
         return self::create($this->comparer);
     }
 

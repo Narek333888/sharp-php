@@ -52,7 +52,7 @@ final class ImmutableStack implements \IteratorAggregate, \Countable, \JsonSeria
         /** @var ImmutableStack<T>|null $empty */
         static $empty = null;
 
-        return $empty ??= new self();
+        return $empty ??= new self(); // @phpstan-ignore return.type
     }
 
     /**

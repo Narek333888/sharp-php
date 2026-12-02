@@ -89,6 +89,7 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
     {
         $this->entries = new Dictionary($d instanceof IEqualityComparer ? $d : $equalityComparer);
         foreach ($d instanceof \Traversable ? $d : [] as $entry) {
+            /** @var DictionaryEntry|\SharpPhp\Runtime\System\Collections\Generic\KeyValuePair<mixed, mixed> $entry */
             $this->entries->add($entry->Key, $entry->Value);
         }
     }
@@ -158,6 +159,10 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
         $hashes = array_map(static fn (array $entry): int => Op::hashCode($entry[0]) & 0x7FFFFFFF, $entries);
         $size = 3;
         $table = [];
+        /**
+         * @param array<int, int> $table
+         * @return array<int, int>
+         */
         $place = static function (array $table, int $i, int $size) use ($hashes): array {
             $step = 1 + ($hashes[$i] * 101) % ($size - 1);
             for ($bucket = $hashes[$i] % $size; isset($table[$bucket]); $bucket = ($bucket + $step) % $size);
@@ -172,12 +177,15 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
                 $old = array_reverse($table);
                 $table = [];
                 foreach ($old as $j) {
+                    /** @var int $j */
                     $table = $place($table, $j, $size);
                 }
             }
             $table = $place($table, $i, $size);
         }
         krsort($table);
+
+        /** @var array<int, int> $table */
 
         return array_values(array_map(static fn (int $i): array => $entries[$i], $table));
     }
@@ -197,10 +205,13 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
     /**
      * LINQ's Count() and Count(x => ...), and Countable's count() (PHP method names ignore case,
      * so the two must be one method).
+     *
+     * @sharp-return int
+     * @return int<0, max>
      */
     public function count(?\Closure $predicate = null): int
     {
-        return $predicate === null ? $this->entries->Count : Enumerable::count($this, $predicate);
+        return $predicate === null ? max(0, $this->entries->Count) : Enumerable::count($this, $predicate);
     }
 
     public function offsetExists(mixed $offset): bool

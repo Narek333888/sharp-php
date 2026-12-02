@@ -79,7 +79,7 @@ final class FrozenSet implements IReadOnlySet, \JsonSerializable
     /**
      * A set of the items, which a comparer may compare.
      *
-     * @template TItem
+     * @sharp-template TItem
      * @param mixed ...$items
      * @sharp-overload fn(TItem ...$items): FrozenSet<TItem>
      * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): FrozenSet<TItem>

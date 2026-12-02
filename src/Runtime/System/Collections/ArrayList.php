@@ -195,7 +195,11 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
         return new self($this->list->getRange($index, $count));
     }
 
-    /** Copies the elements of a collection over those from an index on. */
+    /**
+     * Copies the elements of a collection over those from an index on.
+     *
+     * @param iterable<mixed> $c
+     */
     public function setRange(int $index, iterable $c): void
     {
         foreach ($c as $item) {

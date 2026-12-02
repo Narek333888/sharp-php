@@ -1072,7 +1072,7 @@ trait EmitsExpressions
             $type = $operand->type->withNullable(false);
             $symbol = $type->isClass() || $type->kind === 'typeparam' ? $this->symbolForType($type) : null;
             foreach ($symbol === null || $symbol->external ? [] : $this->signatures->methods($symbol, $name) as $method) {
-                $candidates[spl_object_id($method)] = [$method, $symbol->substitutionFor($type)];
+                $candidates[spl_object_id($method)] = [$method, $symbol?->substitutionFor($type) ?? []];
             }
         }
         foreach ($candidates === [] ? [] : [false, true] as $lifted) {

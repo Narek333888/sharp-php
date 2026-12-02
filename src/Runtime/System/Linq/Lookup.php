@@ -21,13 +21,13 @@ use SharpPhp\Runtime\System\NotSupportedException;
  */
 final class Lookup implements ILookup, \JsonSerializable
 {
-    /** @use EnumerableMethods<IGrouping<TKey, TElement>> */
+    /** @use EnumerableMethods<Grouping<TKey, TElement>> */
     use EnumerableMethods;
 
     /** @var list<Grouping<TKey, TElement>> */
     private array $groups = [];
 
-    /** @var Dictionary<mixed, int> the number of each key's group; null has no place in a dictionary */
+    /** @var Dictionary<TKey, int> the number of each key's group; null has no place in a dictionary */
     private Dictionary $index;
 
     private ?int $ofNull = null;
@@ -45,7 +45,9 @@ final class Lookup implements ILookup, \JsonSerializable
      */
     public function __construct(iterable $source, \Closure $keySelector, ?\Closure $elementSelector = null, ?IEqualityComparer $comparer = null, bool $withoutNullKeys = false)
     {
-        $this->index = new Dictionary($comparer);
+        /** @var Dictionary<TKey, int> $index */
+        $index = new Dictionary($comparer);
+        $this->index = $index;
         $keys = [];
         $groups = [];
         foreach ($source as $item) {

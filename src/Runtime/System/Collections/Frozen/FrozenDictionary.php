@@ -91,10 +91,12 @@ final class FrozenDictionary implements IReadOnlyDictionary, \JsonSerializable
     /**
      * A dictionary of the elements by key, or of what the second selector makes of them; without selectors, of pairs.
      *
-     * @template TSource
+     * @sharp-template TSource
      * @template TNewKey
-     * @template TNewValue
+     * @sharp-template TNewValue
      * @param iterable<mixed>|null $source
+     * @param \Closure|IEqualityComparer<mixed>|null $keySelector
+     * @param \Closure|IEqualityComparer<mixed>|null $elementSelector
      * @param IEqualityComparer<TNewKey>|null $comparer
      * @sharp-extension
      * @sharp-overload fn(iterable<KeyValuePair<TNewKey, TNewValue>> $source): FrozenDictionary<TNewKey, TNewValue>

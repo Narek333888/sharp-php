@@ -62,7 +62,10 @@ class SortedList implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @sharp-var IList<TKey>
      */
     public iterable $Keys {
-        get => new SortedListView($this, true);
+        get {
+            /** @var SortedListView<TKey> */
+            return new SortedListView($this, true);
+        }
     }
 
     /**
@@ -72,7 +75,10 @@ class SortedList implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @sharp-var IList<TValue>
      */
     public iterable $Values {
-        get => new SortedListView($this, false);
+        get {
+            /** @var SortedListView<TValue> */
+            return new SortedListView($this, false);
+        }
     }
 
     /**

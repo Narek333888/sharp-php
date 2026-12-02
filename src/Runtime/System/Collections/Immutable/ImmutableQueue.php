@@ -54,7 +54,7 @@ final class ImmutableQueue implements \IteratorAggregate, \Countable, \JsonSeria
         /** @var ImmutableQueue<T>|null $empty */
         static $empty = null;
 
-        return $empty ??= new self(ImmutableStack::getEmpty(), ImmutableStack::getEmpty());
+        return $empty ??= new self(ImmutableStack::getEmpty(), ImmutableStack::getEmpty()); // @phpstan-ignore return.type
     }
 
     /**

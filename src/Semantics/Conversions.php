@@ -431,7 +431,7 @@ final class Conversions
         if ($to->kind === 'iterable') {
             // Collections, including project classes derived from them (class Bag : List<int>).
             $known = $fromSymbol !== null && (!$fromSymbol->external || str_starts_with($fromSymbol->fqn, Names::RUNTIME_NAMESPACE . '\\'));
-            if ($known && !$this->symbols->isSubtypeOf((string) $fromSymbol?->fqn, 'Traversable')) {
+            if ($known && !$this->symbols->isSubtypeOf((string) $fromSymbol->fqn, 'Traversable')) {
                 return false;
             }
             $interface = $to->collectionInterface();

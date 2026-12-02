@@ -72,7 +72,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
     public static function getEmpty(): self
     {
         /** @var ImmutableList<T> */
-        return self::$empty ??= new self(new SortedItems(Op::compare(...)));
+        return self::$empty ??= new self(new SortedItems(Op::compare(...))); // @phpstan-ignore argument.type
     }
 
     /**
@@ -113,6 +113,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      */
     public static function toImmutableList(?iterable $source): self
     {
+        /** @var ImmutableList<TSource> */
         return self::createRange($source instanceof Builder ? $source->toImmutable() : ($source ?? throw new ArgumentNullException('source')));
     }
 
@@ -587,7 +588,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
 
     public function offsetExists(mixed $offset): bool
     {
-        return is_int($offset) && $offset >= 0 && $offset < $this->items->count;
+        return $offset >= 0 && $offset < $this->items->count;
     }
 
     /**

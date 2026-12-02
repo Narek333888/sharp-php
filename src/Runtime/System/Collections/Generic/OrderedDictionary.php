@@ -62,7 +62,10 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
      * @var KeyView<TKey>
      */
     public iterable $Keys {
-        get => new KeyView($this);
+        get {
+            /** @var KeyView<TKey> */
+            return new KeyView($this);
+        }
     }
 
     /**
@@ -71,7 +74,10 @@ class OrderedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerial
      * @var ValueView<TValue>
      */
     public iterable $Values {
-        get => new ValueView($this);
+        get {
+            /** @var ValueView<TValue> */
+            return new ValueView($this);
+        }
     }
 
     /**

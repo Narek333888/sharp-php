@@ -97,13 +97,20 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
     {
         $this->comparer = $collection instanceof IComparer ? $collection : $comparer;
         $compare = Ordering::by($this->comparer ?? Ordering::of($of));
-        $this->items = is_iterable($collection) ? SortedItems::of($collection, $compare) : new SortedItems($compare);
+        /** @var SortedItems<T, null> $items */
+        $items = is_iterable($collection) ? SortedItems::of($collection, $compare) : new SortedItems($compare);
+        $this->items = $items;
     }
 
     /** @return array{int, int} the index of the first item, and the one after the last */
     private function span(): array
     {
-        return $this->bounds === null ? [0, $this->items->count] : [$this->items->rank($this->bounds[0]), $this->items->rank($this->bounds[1], true)];
+        if ($this->bounds === null) {
+            return [0, $this->items->count];
+        }
+        [$lower, $upper] = $this->bounds;
+
+        return [$this->items->rank($lower), $this->items->rank($upper, true)];
     }
 
     private function inBounds(mixed $item): bool
@@ -112,8 +119,9 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
             return true;
         }
         $compare = Ordering::by($this->comparer ?? Ordering::of($this->of));
+        [$lower, $upper] = $this->bounds;
 
-        return $compare($item, $this->bounds[0]) >= 0 && $compare($item, $this->bounds[1]) <= 0;
+        return $compare($item, $lower) >= 0 && $compare($item, $upper) <= 0;
     }
 
     /**
@@ -377,7 +385,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
      */
     public static function createSetComparer(): IEqualityComparer
     {
-        /** @var IEqualityComparer<SortedSet<T>> */
+        /** @var EqualityComparer<SortedSet<T>> */
         return EqualityComparer::create(
             static fn (mixed $x, mixed $y): bool => $x instanceof self && $y instanceof self ? $x->setEquals($y) : $x === $y,
             static fn (mixed $set): int => array_reduce($set instanceof self ? $set->sequence() : [], static fn (int $hash, mixed $item): int => $hash ^ Op::hashCode($item), 0),
@@ -394,6 +402,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
     {
         $other ??= throw new ArgumentNullException('other');
 
+        /** @var SortedSet<T> */
         return $other instanceof self && $other !== $this && $other->comparer === $this->comparer ? $other : new self($other, $this->comparer);
     }
 

@@ -114,7 +114,9 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
         }
         $this->locks = is_int($collection) && $collection > 0 ? $collection : 8;
         $this->buckets = Primes::from(max(is_int($capacity) ? $capacity : self::DEFAULT_CAPACITY, is_int($collection) ? $collection : 0));
-        $this->entries = new Dictionary([], $comparer);
+        /** @var Dictionary<TKey, TValue> $entries */
+        $entries = new Dictionary([], $comparer);
+        $this->entries = $entries;
         $source = is_iterable($collection) ? $collection : (is_iterable($capacity) ? $capacity : []);
         foreach ($collection === null && $comparer === null ? throw new ArgumentNullException('collection') : $source as $key => $value) {
             if (!($value instanceof KeyValuePair ? $this->tryAdd($value->Key, $value->Value) : $this->tryAdd($key, $value))) {
@@ -154,7 +156,11 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
      */
     public function tryGetValue(mixed $key, mixed &$value): bool
     {
-        return $this->entries->tryGetValue($key, $value);
+        $found = $this->entries->tryGetValue($key, $found_);
+        /** @var TValue|null $found_ */
+        $value = $found_;
+
+        return $found;
     }
 
     /**
@@ -167,10 +173,13 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
     public function tryRemove(mixed $key, mixed &$value = null): bool
     {
         if ($key instanceof KeyValuePair && func_num_args() === 1) {
-            return $this->entries->tryGetValue($key->Key, $value) && Op::equals($value, $key->Value) && $this->entries->remove($key->Key);
+            return $this->tryGetValue($key->Key, $value) && Op::equals($value, $key->Value) && $this->entries->remove($key->Key);
         }
+        $removed = $this->entries->remove($key, $old);
+        /** @var TValue|null $old */
+        $value = $old;
 
-        return $this->entries->remove($key, $value);
+        return $removed;
     }
 
     /**
@@ -327,6 +336,7 @@ class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSer
         }
         $units = array_values(unpack('v*', mb_convert_encoding($key, 'UTF-16LE', 'UTF-8')) ?: []);
         $length = count($units);
+        /** @var list<int> $units */
         $units = [...$units, 0, 0, 0, 0];
         $one = $two = (5381 << 16) + 5381;
         $mix = static fn (int $hash, int $at): int => ((((($hash << 5) | ($hash >> 27)) & 0xFFFFFFFF) + $hash) & 0xFFFFFFFF) ^ ($units[$at] | $units[$at + 1] << 16);

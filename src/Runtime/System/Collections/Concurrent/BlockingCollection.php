@@ -120,12 +120,13 @@ class BlockingCollection implements \IteratorAggregate, \Countable, \JsonSeriali
     public function take(?CancellationToken $cancellationToken = null): mixed
     {
         $cancellationToken?->throwIfCancellationRequested();
-        if (!$this->tryTake($item)) {
+        if (!$this->tryTake($item, 0, $cancellationToken)) {
             throw new InvalidOperationException($this->complete
                 ? 'The collection argument is empty and has been marked as complete with regards to additions.'
                 : 'The collection is empty, and no other thread could add an element.');
         }
 
+        /** @var T $item */
         return $item;
     }
 

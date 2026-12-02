@@ -1001,12 +1001,12 @@ trait EmitsDeclarations
         }
     }
 
-    /** @return list<\SharpPhp\Semantics\ParameterSymbol>|null */
     private function baseType(TypeSymbol $symbol): Type
     {
         return Type::class((string) $symbol->baseClass, $symbol->supertypeArgs[strtolower((string) $symbol->baseClass)] ?? []);
     }
 
+    /** @return list<\SharpPhp\Semantics\ParameterSymbol>|null */
     private function baseConstructorParams(TypeSymbol $symbol): ?array
     {
         $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;

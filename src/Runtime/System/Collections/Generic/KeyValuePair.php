@@ -18,8 +18,8 @@ use SharpPhp\Runtime\Op;
 final class KeyValuePair implements \ArrayAccess
 {
     /**
-     * @param TKey $key
-     * @param TValue $value
+     * @param TKey $Key
+     * @param TValue $Value
      */
     public function __construct(
         /** @var TKey */

@@ -74,13 +74,13 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
     public static function getEmpty(): self
     {
         /** @var ImmutableHashSet<T> */
-        return self::$empty ??= new self(new HashItems());
+        return self::$empty ??= new self(new HashItems()); // @phpstan-ignore argument.type
     }
 
     /**
      * A set of the items, which a comparer may compare.
      *
-     * @template TItem
+     * @sharp-template TItem
      * @param mixed ...$items
      * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer): ImmutableHashSet<TItem>
      * @sharp-overload fn(TItem ...$items): ImmutableHashSet<TItem>
@@ -106,7 +106,11 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      */
     public static function createRange(iterable|IEqualityComparer|null $items, ?iterable $other = null): self
     {
-        return self::of((is_iterable($items) ? $items : $other) ?? throw new ArgumentNullException('items'), $items instanceof IEqualityComparer ? $items : null);
+        /** @var iterable<TItem>|null $source */
+        $source = is_iterable($items) ? $items : $other;
+
+        /** @var ImmutableHashSet<TItem> */
+        return self::of($source ?? throw new ArgumentNullException('items'), $items instanceof IEqualityComparer ? $items : null);
     }
 
     /**
@@ -134,7 +138,7 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
         /** @var HashItems<TItem, null> $items */
         $items = new HashItems($comparer);
         foreach ($source as $item) {
-            $items->add($item, null);
+            $items->set($item, null);
         }
 
         return new self($items);
@@ -151,7 +155,7 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      */
     public static function createBuilder(?IEqualityComparer $equalityComparer = null): Builder
     {
-        return new Builder(new HashItems($equalityComparer));
+        return new Builder(new HashItems($equalityComparer)); // @phpstan-ignore argument.type
     }
 
     /**
@@ -193,7 +197,7 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      */
     public function clear(): self
     {
-        return $this->items->comparer === null ? self::getEmpty() : new self(new HashItems($this->items->comparer));
+        return $this->items->comparer === null ? self::getEmpty() : new self(new HashItems($this->items->comparer)); // @phpstan-ignore argument.type
     }
 
     /**
@@ -220,12 +224,12 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      */
     public function intersect(?iterable $other): self
     {
-        /** @var HashItems<T, null> $items */
+        /** @var HashItems<T, null> $items (no values: a set) */
         $items = new HashItems($this->items->comparer);
         foreach ($other ?? throw new ArgumentNullException('other') as $item) {
             $own = $this->items->get($item);
             if ($own !== null) {
-                $items->add($own[0], null);
+                $items->set($own[0], null);
             }
         }
 

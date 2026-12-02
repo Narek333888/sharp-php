@@ -56,7 +56,7 @@ final class LinkedListNode
      */
     public ?self $previous = null;
 
-    /** @param T $value */
+    /** @param T $Value */
     public function __construct(
         /**
          * The element.

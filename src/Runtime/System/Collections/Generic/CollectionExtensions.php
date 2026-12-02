@@ -31,6 +31,7 @@ final class CollectionExtensions
     {
         $dictionary ??= throw new ArgumentNullException('dictionary');
 
+        /** @var TValue */
         return $dictionary->tryGetValue($key, $value) ? $value : $defaultValue;
     }
 

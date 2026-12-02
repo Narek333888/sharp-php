@@ -28,7 +28,7 @@ final class Builder extends List_
      */
     public function toImmutable(): ImmutableArray
     {
-        return new ImmutableArray($this->toArray());
+        return new ImmutableArray(array_values($this->toArray()));
     }
 
     /**

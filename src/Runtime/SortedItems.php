@@ -125,7 +125,7 @@ final class SortedItems
     {
         [$chunk, $position, $found] = $this->locate($key);
         if ($found) {
-            $this->values[$chunk][$position] = $value;
+            $this->values[$chunk][$position] = $value; // @phpstan-ignore assign.propertyType (a list stays one)
             $this->version++;
         } else {
             $this->insert($chunk, $position, $key, $value);
@@ -167,7 +167,7 @@ final class SortedItems
     public function setAt(int $index, mixed $key): void
     {
         [$chunk, $position] = $this->position($index);
-        $this->keys[$chunk][$position] = $key;
+        $this->keys[$chunk][$position] = $key; // @phpstan-ignore assign.propertyType (a list stays one)
         $this->version++;
     }
 
@@ -330,8 +330,9 @@ final class SortedItems
         if (count($this->keys[$chunk]) > self::CHUNK) {
             // Split, unless the keys come in order: then the full chunk stays and a new one begins.
             $at = $chunk === count($this->keys) - 1 && $position === self::CHUNK ? self::CHUNK : self::CHUNK >> 1;
-            array_splice($this->keys, $chunk, 1, [array_slice($this->keys[$chunk], 0, $at), array_slice($this->keys[$chunk], $at)]);
-            array_splice($this->values, $chunk, 1, [array_slice($this->values[$chunk], 0, $at), array_slice($this->values[$chunk], $at)]);
+            // (Both halves have keys: the chunk has more than CHUNK.)
+            array_splice($this->keys, $chunk, 1, [array_slice($this->keys[$chunk], 0, $at), array_slice($this->keys[$chunk], $at)]); // @phpstan-ignore assign.propertyType
+            array_splice($this->values, $chunk, 1, [array_slice($this->values[$chunk], 0, $at), array_slice($this->values[$chunk], $at)]); // @phpstan-ignore assign.propertyType
         }
     }
 
@@ -345,7 +346,8 @@ final class SortedItems
 
             return;
         }
-        array_splice($this->keys[$chunk], $position, 1);
-        array_splice($this->values[$chunk], $position, 1);
+        // A chunk of one is removed above.
+        array_splice($this->keys[$chunk], $position, 1); // @phpstan-ignore assign.propertyType
+        array_splice($this->values[$chunk], $position, 1); // @phpstan-ignore assign.propertyType
     }
 }

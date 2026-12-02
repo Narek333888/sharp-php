@@ -201,12 +201,14 @@ class Collection implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     /** @return \Iterator<int, T> */
     public function getIterator(): \Iterator
     {
-        yield from Enumerable::read($this->list);
+        foreach (Enumerable::read($this->list) as $item) {
+            yield $item;
+        }
     }
 
     public function offsetExists(mixed $offset): bool
     {
-        return is_int($offset) && $offset >= 0 && $offset < $this->Count;
+        return $offset >= 0 && $offset < $this->Count;
     }
 
     /**

@@ -47,7 +47,10 @@ class ReadOnlyDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeria
      * @var KeyView<TKey>
      */
     public iterable $Keys {
-        get => new KeyView($this);
+        get {
+            /** @var KeyView<TKey> */
+            return new KeyView($this);
+        }
     }
 
     /**
@@ -56,7 +59,10 @@ class ReadOnlyDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeria
      * @var ValueView<TValue>
      */
     public iterable $Values {
-        get => new ValueView($this);
+        get {
+            /** @var ValueView<TValue> */
+            return new ValueView($this);
+        }
     }
 
     /**

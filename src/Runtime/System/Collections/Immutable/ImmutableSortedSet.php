@@ -102,7 +102,7 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
     /**
      * A set of the items, which a comparer may order.
      *
-     * @template TItem
+     * @sharp-template TItem
      * @param mixed ...$items
      * @sharp-overload fn(IComparer<TItem>|null $comparer): ImmutableSortedSet<TItem>
      * @sharp-overload fn(TItem ...$items): ImmutableSortedSet<TItem>
@@ -128,7 +128,11 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
      */
     public static function createRange(iterable|IComparer|null $items, ?iterable $other = null): self
     {
-        return self::of((is_iterable($items) ? $items : $other) ?? throw new ArgumentNullException('items'), $items instanceof IComparer ? $items : null);
+        /** @var iterable<TItem>|null $source */
+        $source = is_iterable($items) ? $items : $other;
+
+        /** @var ImmutableSortedSet<TItem> */
+        return self::of($source ?? throw new ArgumentNullException('items'), $items instanceof IComparer ? $items : null);
     }
 
     /**
@@ -410,7 +414,7 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
 
     public function offsetExists(mixed $offset): bool
     {
-        return is_int($offset) && $offset >= 0 && $offset < $this->items->count;
+        return $offset >= 0 && $offset < $this->items->count;
     }
 
     /**

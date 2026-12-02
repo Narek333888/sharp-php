@@ -49,7 +49,10 @@ class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeriali
      * @var KeyCollection<TKey, TValue>
      */
     public iterable $Keys {
-        get => new KeyCollection($this);
+        get {
+            /** @var KeyCollection<TKey, TValue> */
+            return new KeyCollection($this);
+        }
     }
 
     /**
@@ -58,7 +61,10 @@ class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeriali
      * @var ValueCollection<TKey, TValue>
      */
     public iterable $Values {
-        get => new ValueCollection($this);
+        get {
+            /** @var ValueCollection<TKey, TValue> */
+            return new ValueCollection($this);
+        }
     }
 
     /**

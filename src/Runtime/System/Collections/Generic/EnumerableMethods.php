@@ -105,7 +105,7 @@ trait EnumerableMethods
     /**
      * source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements.
      *
-     * @param \Closure(T): mixed $predicate
+     * @param \Closure(T): bool $predicate
      */
     public function all(\Closure $predicate): bool
     {

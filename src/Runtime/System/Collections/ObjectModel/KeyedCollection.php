@@ -50,7 +50,9 @@ abstract class KeyedCollection extends Collection
     public function __construct(?IEqualityComparer $comparer = null)
     {
         parent::__construct();
-        $this->byKey = new Dictionary($comparer ?? EqualityComparer::getDefault());
+        /** @var Dictionary<TKey, TItem> $byKey */
+        $byKey = new Dictionary($comparer ?? EqualityComparer::getDefault());
+        $this->byKey = $byKey;
     }
 
     /**
@@ -70,7 +72,10 @@ abstract class KeyedCollection extends Collection
      */
     public function contains(mixed $key): bool
     {
-        return ($key !== null && $this->byKey->containsKey($key)) || parent::contains($key);
+        /** @var TItem $item (a key that is no key may be an element) */
+        $item = $key;
+
+        return ($key !== null && $this->byKey->containsKey($key)) || parent::contains($item);
     }
 
     /**
@@ -82,7 +87,10 @@ abstract class KeyedCollection extends Collection
      */
     public function remove(mixed $key): bool
     {
-        return parent::remove($this->byKey->tryGetValue($key ?? throw new ArgumentNullException('key'), $item) ? $item : $key);
+        /** @var TItem $element the element of the key, or (KeyedCollection.Remove(item)) the element */
+        $element = $this->byKey->tryGetValue($key ?? throw new ArgumentNullException('key'), $item) ? $item : $key;
+
+        return parent::remove($element);
     }
 
     /**
@@ -93,7 +101,11 @@ abstract class KeyedCollection extends Collection
      */
     public function tryGetValue(mixed $key, mixed &$item): bool
     {
-        return $this->byKey->tryGetValue($key, $item);
+        $found = $this->byKey->tryGetValue($key, $value);
+        /** @var TItem|null $value */
+        $item = $value;
+
+        return $found;
     }
 
     /**
@@ -151,6 +163,7 @@ abstract class KeyedCollection extends Collection
     public function offsetGet(mixed $offset): mixed
     {
         if ($this->byKey->tryGetValue($offset, $item)) {
+            /** @var TItem $item */
             return $item;
         }
 
