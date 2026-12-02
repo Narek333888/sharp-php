@@ -228,6 +228,38 @@ final class Parser
         return (new CompilationUnit($this->file, $usings, $namespaces, $statements, $topLevelFunctions))->at($start);
     }
 
+    /** @var array<int, LocalFunctionStmt> the statement of each local function, by the function's object id */
+    private array $localStatements = [];
+
+    /**
+     * Local functions that would become methods of the same name as another (two methods with a local function F):
+     * closures where they are declared instead.
+     *
+     * @param list<Node> $members
+     * @return list<Node>
+     */
+    private function closuresOfClashes(array $members): array
+    {
+        $count = [];
+        foreach ($members as $member) {
+            $name = $member instanceof MethodDecl || $member instanceof PropertyDecl ? strtolower($member->name) : null;
+            if ($name !== null) {
+                $count[$name] = ($count[$name] ?? 0) + 1;
+            }
+        }
+        $kept = [];
+        foreach ($members as $member) {
+            $statement = $member instanceof MethodDecl ? $this->localStatements[spl_object_id($member)] ?? null : null;
+            if ($statement !== null && $member->isLocalFunction && ($count[strtolower($member->name)] ?? 0) > 1) {
+                $statement->closure = $member;
+                continue;
+            }
+            $kept[] = $member;
+        }
+
+        return $kept;
+    }
+
     /**
      * The local functions parsed since the last call, which become methods of the type. $enclosing
      * is the code around them: they cannot use its variables.
@@ -692,6 +724,7 @@ final class Parser
                 }
                 array_push($members, ...$this->takeLocalFunctions([$member]));
             }
+            $members = $this->closuresOfClashes($members);
             $this->expect('}');
             $this->accept(';');
             $nested = $this->nestedTypes;
@@ -2213,7 +2246,10 @@ final class Parser
         $function->isDeclaredStatic = in_array('static', $modifiers, true);
         $function->returnsRef = $returnsRef;
 
-        return (new LocalFunctionStmt($function))->at($token);
+        $statement = (new LocalFunctionStmt($function))->at($token);
+        $this->localStatements[spl_object_id($function)] = $statement;
+
+        return $statement;
     }
 
     /** @return list<VarDeclarator> */

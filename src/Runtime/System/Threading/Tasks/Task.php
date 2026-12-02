@@ -398,6 +398,16 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
         return $tasks;
     }
 
+    /**
+     * task.ConfigureAwait(false): the task itself, as there is one thread and no context to come back to.
+     *
+     * @return Task<T>
+     */
+    public function configureAwait(mixed $continueOnCapturedContext): self
+    {
+        return $this;
+    }
+
     /** As .NET's: nothing to release in PHP. */
     public function dispose(): void
     {

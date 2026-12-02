@@ -2180,6 +2180,48 @@ trait EmitsMembers
     }
 
     /**
+     * string.Join(separator: ",", values: words): a named argument of a params parameter, which PHP cannot pass by name,
+     * puts the arguments in the order of the parameters (when that changes nothing: they have no side effects).
+     *
+     * @param list<Argument> $args
+     * @param list<ParameterSymbol> $params
+     * @return list<Argument>
+     */
+    private function positionalForParams(array $args, array $params): array
+    {
+        $last = $params === [] ? null : $params[count($params) - 1];
+        if ($last?->modifier !== 'params' || array_filter($args, static fn (Argument $a): bool => $a->name === $last->name) === []) {
+            return $args;
+        }
+        $simple = static function (Expr $e) use (&$simple): bool {
+            return match (true) {
+                $e instanceof \SharpPhp\Syntax\LiteralExpr, $e instanceof NameExpr, $e instanceof LambdaExpr => true,
+                $e instanceof MemberAccessExpr => $simple($e->target),
+                $e instanceof \SharpPhp\Syntax\ArrayCreationExpr => array_filter($e->elements ?? [], static fn (Expr $x): bool => !$simple($x)) === [],
+                $e instanceof \SharpPhp\Syntax\CollectionExpr => array_filter($e->elements, static fn (Expr $x): bool => !$simple($x)) === [],
+                default => false,
+            };
+        };
+        $byPosition = [];
+        foreach ($args as $i => $arg) {
+            $position = $i;
+            if ($arg->name !== null) {
+                $position = null;
+                foreach ($params as $p => $param) {
+                    $position = $param->name === $arg->name ? $p : $position;
+                }
+            }
+            if ($position === null || isset($byPosition[$position]) || !$simple($arg->value)) {
+                return $args;
+            }
+            $byPosition[$position] = (new Argument(null, $arg->modifier, $arg->value, $arg->text))->at($arg);
+        }
+        ksort($byPosition);
+
+        return array_keys($byPosition) === range(0, count($byPosition) - 1) ? array_values($byPosition) : $args;
+    }
+
+    /**
      * @param list<Argument> $args
      * @param list<ParameterSymbol> $params
      * @param array<string, Type> $subst
@@ -2190,6 +2232,7 @@ trait EmitsMembers
      */
     private function arguments(array $args, array $params, array $subst = [], ?Type $elementHint = null, bool $runtime = false, bool $phpCode = false, array $infer = []): array
     {
+        $args = $this->positionalForParams($args, $params);
         $codes = [];
         $values = [];
         $outDefaults = [];
