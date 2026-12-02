@@ -96,7 +96,7 @@ final class Declarator
     {
         foreach ($units as $unit) {
             $this->usesDeserialize = $this->usesDeserialize || str_contains($unit->file->text, 'Deserialize');
-            $this->usesReflection = $this->usesReflection || preg_match('/GetPropert|GetField/', $unit->file->text) === 1;
+            $this->usesReflection = $this->usesReflection || preg_match('/GetPropert|GetField|GetMethod|GetMember|GetConstructor|GetParameters|ReturnType/', $unit->file->text) === 1;
             $this->usesJson = $this->usesJson || preg_match('/Json|Results|WebApp/', $unit->file->text) === 1;
         }
         foreach ($units as $unit) {

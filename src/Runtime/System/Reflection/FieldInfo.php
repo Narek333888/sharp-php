@@ -24,6 +24,54 @@ final class FieldInfo extends MemberInfo
         get => true;
     }
 
+    public bool $IsPrivate {
+        get => false;
+    }
+
+    public bool $IsFamily {
+        get => false;
+    }
+
+    public bool $IsAssembly {
+        get => false;
+    }
+
+    public bool $IsFamilyAndAssembly {
+        get => false;
+    }
+
+    public bool $IsFamilyOrAssembly {
+        get => false;
+    }
+
+    /** Whether it is a const (reflection here sees fields, not constants). */
+    public bool $IsLiteral {
+        get => false;
+    }
+
+    public bool $IsNotSerialized {
+        get => false;
+    }
+
+    public bool $IsSpecialName {
+        get => false;
+    }
+
+    public bool $IsPinvokeImpl {
+        get => false;
+    }
+
+    public function memberType(): MemberTypes
+    {
+        return MemberTypes::from(MemberTypes::Field);
+    }
+
+    /** A const's value; InvalidOperationException for a field that is not one. */
+    public function getRawConstantValue(): mixed
+    {
+        throw new \SharpPhp\Runtime\System\InvalidOperationException('Operation is not valid due to the current state of the object.');
+    }
+
     /** The value of the field of the object (null for a static one). */
     public function getValue(?object $obj): mixed
     {

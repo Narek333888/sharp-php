@@ -58,6 +58,32 @@ abstract class MemberInfo
         return $this->getCustomAttributes($attributeType)->items !== [];
     }
 
+    /** What it is: a method, property, field, constructor. */
+    abstract public function memberType(): MemberTypes;
+
+    public MemberTypes $MemberType {
+        get => $this->memberType();
+    }
+
+    /** The type it was obtained from: its declaring type here. */
+    public Type $ReflectedType {
+        get => $this->DeclaringType;
+    }
+
+    public bool $IsCollectible {
+        get => false;
+    }
+
+    public int $MetadataToken {
+        get => crc32($this->DeclaringType->FullName . '.' . $this->Name) & 0x00FFFFFF;
+    }
+
+    /** Whether the other is the same member. */
+    public function hasSameMetadataDefinitionAs(MemberInfo $other): bool
+    {
+        return $other::class === static::class && $other->Name === $this->Name && $other->DeclaringType === $this->DeclaringType;
+    }
+
     public function toString(): string
     {
         return $this->Name;

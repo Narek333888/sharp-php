@@ -2291,6 +2291,10 @@ trait EmitsExpressions
         $code = $type->isClass() && !$type->isTuple()
             ? "$typeClass::ofClass(" . $this->classRef((string) $type->class) . '::class)'
             : "$typeClass::named(" . self::phpString($this->dotNetName($e->type, $type)) . ')';
+        // typeof(List<int>): the generic type with its type arguments.
+        if ($type->isClass() && !$type->isTuple() && $type->args !== [] && $e->type->unbound === 0 && $this->symbolForType($type)?->kind !== 'delegate') {
+            $code .= '->makeGenericType(' . implode(', ', array_map(fn (Type $arg): string => "$typeClass::named(" . self::phpString($this->netTypeName($arg)) . ')', $type->args)) . ')';
+        }
 
         return Emitted::value($code, self::systemType());
     }

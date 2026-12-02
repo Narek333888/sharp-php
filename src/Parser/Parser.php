@@ -2881,7 +2881,7 @@ final class Parser
                     $voidToken = $this->advance();
                     $type = (new TypeRef('void', [], false))->at($voidToken);
                 } else {
-                    $type = $this->parseType();
+                    $type = $this->unboundGeneric() ?? $this->parseType();
                 }
                 $this->expect(')');
 
@@ -3735,4 +3735,43 @@ final class Parser
     {
         return CompileError::at($code, $message, $this->file, $node->line, $node->column);
     }
+
+    /** typeof(List<>), typeof(Dictionary<,>): a generic type without type arguments, or null (nothing read). */
+    private function unboundGeneric(): ?TypeRef
+    {
+        $start = $this->pos;
+        $first = $this->current();
+        $name = '';
+        while ($this->current()->type === TokenType::Identifier) {
+            $name .= $this->advance()->text();
+            if (!$this->check('.')) {
+                break;
+            }
+            $this->advance();
+            $name .= '.';
+        }
+        if ($name === '' || !$this->check('<')) {
+            $this->pos = $start;
+
+            return null;
+        }
+        $this->advance();
+        $arity = 1;
+        while ($this->check(',')) {
+            $this->advance();
+            $arity++;
+        }
+        if (!$this->check('>')) {
+            $this->pos = $start;
+
+            return null;
+        }
+        $this->advance();
+        $args = array_map(static fn (): TypeRef => (new TypeRef('object', [], false))->at($first), range(1, $arity));
+        $type = (new TypeRef($name, $args, false))->at($first);
+        $type->unbound = $arity;
+
+        return $type;
+    }
+
 }

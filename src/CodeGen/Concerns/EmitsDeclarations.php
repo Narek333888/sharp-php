@@ -1046,14 +1046,31 @@ trait EmitsDeclarations
                 $members[] = self::phpString($member->name) . ' => [' . self::phpString($member->kind) . ', ' . self::phpString($spec) . ']';
             }
         }
-        if ($members === []) {
+        $spec = static fn (\SharpPhp\Semantics\Type $type): string => self::phpString($type->isClass() && !$type->isTuple() ? (string) $type->class . ($type->nullable ? '?' : '') : $type->describe());
+        $methods = [];
+        foreach ($symbol->members as $member) {
+            foreach ($member->kind === 'method' ? [$member, ...$member->overloads] : [] as $method) {
+                if ($method->visibility !== 'public' || $method->isLocalFunction || $method->operator !== null || $method->name === '__construct' || str_starts_with($method->name, 'op_')) {
+                    continue;
+                }
+                $params = array_map(static fn (\SharpPhp\Semantics\ParameterSymbol $p): string => '[' . self::phpString($p->name) . ', ' . $spec($p->type) . ', ' . self::phpString((string) $p->modifier) . ']', $method->params);
+                $methods[] = self::phpString($method->emittedName()) . ' => [' . self::phpString($method->csharpName ?? $method->name) . ', ' . $spec($method->type) . ', [' . implode(', ', $params) . ']]';
+            }
+        }
+        if ($members === [] && $methods === []) {
             return;
         }
         if ($sections++ > 0) {
             $this->w->blank();
         }
-        $this->w->line('/** @internal the kinds and types of the members, for reflection */');
-        $this->w->line('public const array SHARP_MEMBERS = [' . implode(', ', $members) . '];');
+        if ($members !== []) {
+            $this->w->line('/** @internal the kinds and types of the members, for reflection */');
+            $this->w->line('public const array SHARP_MEMBERS = [' . implode(', ', $members) . '];');
+        }
+        if ($methods !== []) {
+            $this->w->line('/** @internal the C# signatures of the methods, for reflection: name, return type, parameters */');
+            $this->w->line('public const array SHARP_METHODS = [' . implode(', ', $methods) . '];');
+        }
     }
 
     /** What JsonSerializer knows about the members: their types (PHP's reflection does not know List<Line>), names, which are left out. */

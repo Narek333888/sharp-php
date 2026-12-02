@@ -20,7 +20,22 @@ final class Type
 
     /** "App.Models.Person" */
     public string $Name {
-        get => substr((string) strrchr('+' . substr((string) strrchr('.' . preg_replace('/(`\d+)\[.*$/', '$1', $this->FullName), '.'), 1), '+'), 1);
+        get => substr((string) strrchr('+' . substr((string) strrchr('.' . self::withoutArguments($this->FullName), '.'), 1), '+'), 1);
+    }
+
+    /** The name without the type arguments of a generic type (List`1 of List`1[System.Int32]); an array's brackets stay. */
+    private static function withoutArguments(string $name): string
+    {
+        $open = strpos($name, '[');
+        while ($open !== false) {
+            // Type arguments name types (letters); an array's brackets hold commas at most.
+            if (preg_match('/^\[[A-Za-z]/', substr($name, $open)) === 1) {
+                return substr($name, 0, $open);
+            }
+            $open = strpos($name, '[', $open + 1);
+        }
+
+        return $name;
     }
 
     /** "App.Models", or null for the global namespace */
@@ -359,11 +374,312 @@ final class Type
         $methods = [];
         foreach ($this->class !== null ? (new \ReflectionClass($this->class))->getMethods(\ReflectionMethod::IS_PUBLIC) : [] as $method) {
             if (!$method->isConstructor() && !str_starts_with($method->getName(), '__') && !str_contains((string) $method->getDocComment(), '@internal')) {
-                $methods[] = new Reflection\MethodInfo(ucfirst($method->getName()), self::ofClass($method->getDeclaringClass()->getName()), $method->getName(), $method->isStatic());
+                $declaring = $method->getDeclaringClass()->getName();
+                /** @var array<string, array{0: string, 1: string, 2: list<array{0: string, 1: string, 2: string}>}> $signatures */
+                $signatures = defined($declaring . '::SHARP_METHODS') ? constant($declaring . '::SHARP_METHODS') : [];
+                $signature = $signatures[$method->getName()] ?? null;
+                $methods[] = new Reflection\MethodInfo($signature[0] ?? ucfirst($method->getName()), self::ofClass($declaring), $method->getName(), $method->isStatic(), $signature);
+            }
+        }
+        // The accessors of the properties: get_Name, set_Name, as .NET lists them.
+        foreach ($this->getProperties()->items as $property) {
+            foreach ([$property->GetMethod, $property->SetMethod] as $accessor) {
+                if ($accessor !== null) {
+                    $methods[] = $accessor;
+                }
             }
         }
 
         return new Array_($methods, Reflection\MethodInfo::class);
+    }
+
+    /**
+     * The public constructors.
+     *
+     * @return Array_<Reflection\ConstructorInfo>
+     * @sharp-return Reflection.ConstructorInfo[]
+     */
+    public function getConstructors(mixed $bindingAttr = null): Array_
+    {
+        $instantiable = $this->class !== null && class_exists($this->class) && !(new \ReflectionClass($this->class))->isAbstract()
+            && (new \ReflectionClass($this->class))->getConstructor()?->isPublic() !== false;
+
+        return new Array_($instantiable ? [new Reflection\ConstructorInfo($this)] : [], Reflection\ConstructorInfo::class);
+    }
+
+    /**
+     * The public constructor that takes arguments of these types, or null.
+     *
+     * @param Array_<Type>|mixed $types
+     * @sharp-overload fn(Type[] $types)
+     */
+    public function getConstructor(mixed $types = null, mixed ...$more): ?Reflection\ConstructorInfo
+    {
+        $wanted = $types instanceof Array_ ? $types->items : (($more[0] ?? null) instanceof Array_ ? $more[0]->items : []);
+        foreach ($this->getConstructors()->items as $constructor) {
+            $parameters = $constructor->getParameters()->items;
+            $required = count(array_filter($parameters, static fn (Reflection\ParameterInfo $p): bool => !$p->IsOptional));
+            if (count($wanted) >= $required && count($wanted) <= count($parameters)) {
+                return $constructor;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Its public members: properties, fields, methods and constructors.
+     *
+     * @return Array_<Reflection\MemberInfo>
+     * @sharp-return Reflection.MemberInfo[]
+     */
+    public function getMembers(mixed $bindingAttr = null): Array_
+    {
+        return new Array_([...$this->getMethods()->items, ...$this->getConstructors()->items, ...array_values($this->members())], Reflection\MemberInfo::class);
+    }
+
+    /**
+     * The public members of that name.
+     *
+     * @return Array_<Reflection\MemberInfo>
+     * @sharp-return Reflection.MemberInfo[]
+     */
+    public function getMember(string $name, mixed $typeOrBinding = null, mixed $bindingAttr = null): Array_
+    {
+        return new Array_(array_values(array_filter($this->getMembers()->items, static fn (Reflection\MemberInfo $m): bool => $m->Name === $name)), Reflection\MemberInfo::class);
+    }
+
+    /** The interface of that name (its short or full name) it implements, or null. */
+    public function getInterface(string $name, bool $ignoreCase = false): ?self
+    {
+        foreach ($this->getInterfaces()->items as $interface) {
+            if (strcmp($interface->Name, $name) === 0 || strcmp($interface->FullName, $name) === 0
+                || ($ignoreCase && (strcasecmp($interface->Name, $name) === 0 || strcasecmp($interface->FullName, $name) === 0))) {
+                return $interface;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * An enum type's names, in the order of their values.
+     *
+     * @return Array_<string>
+     * @sharp-return string[]
+     */
+    public function getEnumNames(): Array_
+    {
+        return new Array_(Enum_::getNames($this->enumOnly()), 'string');
+    }
+
+    /**
+     * An enum type's values.
+     *
+     * @return Array_<mixed>
+     * @sharp-return Array_
+     */
+    public function getEnumValues(): Array_
+    {
+        /** @var Array_<mixed> $values */
+        $values = new Array_(Enum_::getValues($this->enumOnly()), $this->phpClass());
+
+        return $values;
+    }
+
+    /** The name of an enum type's member of that value, or null. */
+    public function getEnumName(mixed $value): ?string
+    {
+        return Enum_::getName($this->enumOnly(), $value);
+    }
+
+    /** An enum's underlying type: System.Int32. */
+    public function getEnumUnderlyingType(): self
+    {
+        $this->enumOnly();
+
+        return self::named('System.Int32');
+    }
+
+    /** Whether an enum type has a member of that value (or name). */
+    public function isEnumDefined(mixed $value): bool
+    {
+        return Enum_::isDefined($this->enumOnly(), $value);
+    }
+
+    /**
+     * The type arguments of a generic type: Int32 of List<int>.
+     *
+     * @return Array_<Type>
+     * @sharp-return Type[]
+     */
+    public function getGenericArguments(): Array_
+    {
+        if (preg_match('/`\d+\[(.*)\]$/', $this->FullName, $m) !== 1) {
+            return new Array_([], self::class);
+        }
+        $arguments = [];
+        $depth = 0;
+        $current = '';
+        foreach (str_split($m[1]) as $char) {
+            if ($char === '[') {
+                $depth++;
+            } elseif ($char === ']') {
+                $depth--;
+            }
+            if ($char === ',' && $depth === 0) {
+                $arguments[] = $current;
+                $current = '';
+                continue;
+            }
+            $current .= $char;
+        }
+        $arguments[] = $current;
+
+        return new Array_(array_map(static fn (string $a): self => self::named(trim($a, '[] ')), $arguments), self::class);
+    }
+
+    /**
+     * Its type arguments as a property.
+     *
+     * @return Array_<Type>
+     * @sharp-return Type[]
+     */
+    public function getGenericTypeArguments(): Array_
+    {
+        return $this->getGenericArguments();
+    }
+
+    /** The generic type it is made of: List`1 of List<int>. */
+    public function getGenericTypeDefinition(): self
+    {
+        if (!$this->IsGenericType) {
+            throw new InvalidOperationException('This operation is only valid on generic types.');
+        }
+        $definition = (string) preg_replace('/(`\d+)\[.*\]$/', '$1', $this->FullName);
+        $type = self::named($definition);
+        $type->class ??= $this->class;
+
+        return $type;
+    }
+
+    /** The generic type made of this definition and these type arguments: typeof(List<>).MakeGenericType(typeof(int)). */
+    public function makeGenericType(Type ...$typeArguments): self
+    {
+        $definition = $this->IsGenericType ? $this->getGenericTypeDefinition()->FullName : $this->FullName;
+        $type = self::named($definition . '[' . implode(',', array_map(static fn (self $t): string => $t->FullName, $typeArguments)) . ']');
+        $type->class ??= $this->class;
+
+        return $type;
+    }
+
+    /** Whether it is a generic type without type arguments (typeof(List<>)). */
+    public bool $IsGenericTypeDefinition {
+        get => $this->IsGenericType && !str_contains($this->FullName, '[');
+    }
+
+    public bool $IsConstructedGenericType {
+        get => $this->IsGenericType && str_contains($this->FullName, '[');
+    }
+
+    public bool $ContainsGenericParameters {
+        get => $this->IsGenericTypeDefinition;
+    }
+
+    /** "System.Int32, System.Private.CoreLib"-like: here its full name. */
+    public ?string $AssemblyQualifiedName {
+        get => $this->FullName;
+    }
+
+    /**
+     * An empty array of types.
+     *
+     * @sharp-property
+     * @return Array_<Type>
+     * @sharp-return Type[]
+     */
+    public static function getEmptyTypes(): Array_
+    {
+        return new Array_([], self::class);
+    }
+
+    /**
+     * Type.GetType("System.Int32"), Type.GetType("App.Person"): the type of that full name, or null.
+     *
+     * @sharp-overload fn(string $typeName)
+     * @sharp-overload fn(string $typeName, bool $throwOnError)
+     */
+    public static function getType(string $typeName, bool $throwOnError = false): ?self
+    {
+        $php = str_replace('.', '\\', $typeName);
+        foreach ([$php, 'SharpPhp\\Runtime\\' . $php, 'SharpPhp\\Runtime\\' . $php . '_'] as $class) {
+            if (class_exists($class) || interface_exists($class) || enum_exists($class)) {
+                return self::ofClass($class);
+            }
+        }
+        $primitive = ['System.Int32', 'System.Int64', 'System.Int16', 'System.Byte', 'System.SByte', 'System.UInt16', 'System.UInt32', 'System.UInt64', 'System.Double', 'System.Single', 'System.Boolean', 'System.Char', 'System.String', 'System.Object', 'System.Void'];
+        if (in_array($typeName, $primitive, true)) {
+            return self::named($typeName);
+        }
+        if ($throwOnError) {
+            throw new TypeLoadException("Could not load type '$typeName'.");
+        }
+
+        return null;
+    }
+
+    /**
+     * The type of a C# type spec the compiler records ("int", "long", "string?", a PHP class name, "byte[]").
+     *
+     * @internal
+     */
+    public static function fromSpec(string $spec): self
+    {
+        $nullable = str_ends_with($spec, '?');
+        $base = $nullable ? substr($spec, 0, -1) : $spec;
+        $type = match (true) {
+            $base === 'float' => self::named('System.Single'),
+            $base === 'void' => self::named('System.Void'),
+            class_exists($base) || interface_exists($base) || enum_exists($base) => self::ofClass($base),
+            default => self::named(str_contains($base, '<') || str_contains($base, '(') ? $base : TypeName::ofSpec($base)),
+        };
+        $valueType = in_array($base, ['int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ulong', 'ushort', 'double', 'float', 'decimal', 'bool', 'char'], true)
+            || (class_exists($base) && (is_subclass_of($base, \SharpPhp\Runtime\ValueType::class) || enum_exists($base)));
+
+        return $nullable && $valueType ? self::named('System.Nullable`1[' . $type->FullName . ']') : $type;
+    }
+
+    /**
+     * The type of a PHP declared type, for members without the compiler's record.
+     *
+     * @internal
+     */
+    public static function fromPhpType(?\ReflectionType $type): self
+    {
+        if (!$type instanceof \ReflectionNamedType) {
+            return self::named('System.Object');
+        }
+
+        return match ($type->getName()) {
+            'void', 'never' => self::named('System.Void'),
+            'int' => self::named('System.Int32'),
+            'float' => self::named('System.Double'),
+            'bool' => self::named('System.Boolean'),
+            'string' => self::named('System.String'),
+            'mixed', 'object' => self::named('System.Object'),
+            'array', 'iterable' => self::named('System.Object[]'),
+            default => class_exists($type->getName()) || interface_exists($type->getName()) || enum_exists($type->getName()) ? self::ofClass($type->getName()) : self::named('System.Object'),
+        };
+    }
+
+    /** InvalidOperationException-free check that it is an enum type: ArgumentException otherwise, as .NET. */
+    private function enumOnly(): self
+    {
+        if (!$this->IsEnum) {
+            throw new ArgumentException('Type provided must be an Enum.', 'enumType');
+        }
+
+        return $this;
     }
 
     /** The public method of that name, or null. */

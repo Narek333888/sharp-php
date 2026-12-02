@@ -18,4 +18,7 @@ final class TypeRef extends Node
         public readonly array $names = [],
     ) {
     }
+
+    /** typeof(List<>), typeof(Dictionary<,>): the number of type parameters of an unbound generic type, else 0. */
+    public int $unbound = 0;
 }
