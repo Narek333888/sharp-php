@@ -65,7 +65,94 @@ trait EmitsDeclarations
         }
     }
 
+    /**
+     * A class, struct or record as a PHP class: its header, then its members by kind (constants and fields,
+     * properties, what reflection and JsonSerializer need, constructors, methods, the default implementations of
+     * interface members, the finalizer), the members that PHP needs to treat its objects as C# does (getIterator(),
+     * count(), Equals, ToString, ArrayAccess, __toString()), and its static initialization.
+     */
     private function emitClass(TypeDecl $decl, TypeSymbol $symbol): void
+    {
+        [$header, $indexers] = $this->classHeader($decl, $symbol);
+        $this->emitDoc($decl, $decl->typeParams);
+        $this->w->line($header);
+        $this->w->line('{');
+        $this->w->indent();
+
+        [
+            'consts' => $consts, 'fields' => $fields, 'properties' => $properties, 'methods' => $methods,
+            'constructors' => $constructors, 'staticConstructor' => $staticConstructor, 'finalizer' => $finalizer,
+        ] = $this->membersByKind($decl);
+        $constructor = $constructors !== [] ? $constructors[count($constructors) - 1] : null;
+
+        /** @var list<array{0: string, 1: Expr, 2: Type, 3: int}> $instanceInits */
+        $instanceInits = [];
+        /** @var list<array{0: string, 1: Expr, 2: Type, 3: int}> $staticInits */
+        $staticInits = [];
+        $sections = 0;
+        $this->emitFieldsAndProperties([$consts, $fields], $properties, $instanceInits, $staticInits, $sections);
+
+        if ($this->declarator->usesJson && !$symbol->isStatic) {
+            $this->emitMemberTypes($symbol, $sections);
+        }
+        if ($this->declarator->usesReflection) {
+            $this->emitMemberKinds($symbol, $sections);
+        }
+        foreach ($this->ownReified($symbol) as $param) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->w->line("/** @internal what $param stands for */");
+            $this->w->line("protected ?string \$type$param = null;");
+        }
+        if ($constructor !== null || $instanceInits !== [] || $decl->recordParams !== [] || $symbol->reified !== [] || $this->passesTypes($symbol)) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->inOrigin($constructor ?? $decl, fn () => count($symbol->constructors) > 1
+                ? $this->emitConstructors($constructors, $decl, $symbol, $instanceInits)
+                : $this->emitConstructor($constructor, $decl, $symbol, $instanceInits));
+        }
+
+        foreach ($methods as $method) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->inOrigin($method, fn () => $this->emitMethod($method, false));
+        }
+
+        $this->emitDefaults($symbol, $sections);
+        $this->emitPhpIteration($symbol);
+        if ($finalizer !== null) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->tolerating(fn () => $this->emitFinalizer($finalizer, $symbol));
+        }
+        $this->emitObjectMembers($decl, $symbol, $sections);
+        if ($indexers !== []) {
+            $this->emitArrayAccess($indexers);
+        }
+        $this->emitPhpToString($symbol);
+
+        if ($staticInits !== [] || $staticConstructor !== null) {
+            $this->w->blank();
+            $this->emitStaticInitializer($staticInits, $staticConstructor);
+            $this->staticInitCalls[] = Names::shortName($symbol->fqn) . '::sharpStaticConstructor();';
+        }
+
+        $this->w->outdent();
+        $this->w->line('}');
+    }
+
+    /**
+     * The header of a class: abstract, or final for a sealed or static class and a struct; its base class; its
+     * interfaces, \JsonSerializable for a record that serializes itself, ValueType for a struct, and \ArrayAccess for
+     * the indexers that PHP code can use. Also returns those indexers.
+     *
+     * @return array{0: string, 1: list<array{member: MemberSymbol, get: ?MemberSymbol, set: ?MemberSymbol}>}
+     */
+    private function classHeader(TypeDecl $decl, TypeSymbol $symbol): array
     {
         $modifiers = $decl->modifiers;
         $prefix = match (true) {
@@ -92,14 +179,17 @@ trait EmitsDeclarations
             $header .= ' implements ' . implode(', ', $implements);
         }
 
-        $this->emitDoc($decl, $decl->typeParams);
-        $this->w->line($header);
-        $this->w->line('{');
-        $this->w->indent();
+        return [$header, $indexers];
+    }
 
-        $consts = $fields = $properties = $methods = [];
-        $constructor = null;
-        $constructors = [];
+    /**
+     * The members of a class declaration by kind, without those that the declarator leaves out.
+     *
+     * @return array{consts: list<FieldDecl>, fields: list<FieldDecl>, properties: list<PropertyDecl>, methods: list<MethodDecl>, constructors: list<MethodDecl>, staticConstructor: ?MethodDecl, finalizer: ?MethodDecl}
+     */
+    private function membersByKind(TypeDecl $decl): array
+    {
+        $consts = $fields = $properties = $methods = $constructors = [];
         $staticConstructor = null;
         $finalizer = null;
         foreach ($decl->members as $member) {
@@ -109,7 +199,7 @@ trait EmitsDeclarations
             match (true) {
                 $member instanceof FieldDecl => $member->isConst ? $consts[] = $member : $fields[] = $member,
                 $member instanceof PropertyDecl => $properties[] = $member,
-                $member instanceof MethodDecl && $member->kind === 'constructor' => $constructors[] = $constructor = $member,
+                $member instanceof MethodDecl && $member->kind === 'constructor' => $constructors[] = $member,
                 $member instanceof MethodDecl && $member->kind === 'static_constructor' => $staticConstructor = $member,
                 $member instanceof MethodDecl && $member->kind === 'finalizer' => $finalizer = $member,
                 $member instanceof MethodDecl => $methods[] = $member,
@@ -117,13 +207,24 @@ trait EmitsDeclarations
             };
         }
 
-        /** @var list<array{0: string, 1: Expr, 2: Type, 3: int}> $instanceInits */
-        $instanceInits = [];
-        /** @var list<array{0: string, 1: Expr, 2: Type, 3: int}> $staticInits */
-        $staticInits = [];
+        return [
+            'consts' => $consts, 'fields' => $fields, 'properties' => $properties, 'methods' => $methods,
+            'constructors' => $constructors, 'staticConstructor' => $staticConstructor, 'finalizer' => $finalizer,
+        ];
+    }
 
-        $sections = 0;
-        foreach ([$consts, $fields] as $group) {
+    /**
+     * The constants and fields, then the properties of a class, a blank line between sections; the initializers
+     * that are not PHP default values are left in $instanceInits and $staticInits for the constructors.
+     *
+     * @param list<list<FieldDecl>> $fieldGroups the constants, and the fields
+     * @param list<PropertyDecl> $properties
+     * @param list<array{0: string, 1: Expr, 2: Type, 3: int}> $instanceInits
+     * @param list<array{0: string, 1: Expr, 2: Type, 3: int}> $staticInits
+     */
+    private function emitFieldsAndProperties(array $fieldGroups, array $properties, array &$instanceInits, array &$staticInits, int &$sections): void
+    {
+        foreach ($fieldGroups as $group) {
             if ($group === []) {
                 continue;
             }
@@ -145,38 +246,14 @@ trait EmitsDeclarations
                 $this->emitProperty($property, $instanceInits, $staticInits);
             });
         }
+    }
 
-        if ($this->declarator->usesJson && !$symbol->isStatic) {
-            $this->emitMemberTypes($symbol, $sections);
-        }
-        if ($this->declarator->usesReflection) {
-            $this->emitMemberKinds($symbol, $sections);
-        }
-        $ownReified = $this->ownReified($symbol);
-        foreach ($ownReified as $param) {
-            if ($sections++ > 0) {
-                $this->w->blank();
-            }
-            $this->w->line("/** @internal what $param stands for */");
-            $this->w->line("protected ?string \$type$param = null;");
-        }
-        if ($constructor !== null || $instanceInits !== [] || $decl->recordParams !== [] || $symbol->reified !== [] || $this->passesTypes($symbol)) {
-            if ($sections++ > 0) {
-                $this->w->blank();
-            }
-            $this->inOrigin($constructor ?? $decl, fn () => count($symbol->constructors) > 1
-                ? $this->emitConstructors($constructors, $decl, $symbol, $instanceInits)
-                : $this->emitConstructor($constructor, $decl, $symbol, $instanceInits));
-        }
-
-        foreach ($methods as $method) {
-            if ($sections++ > 0) {
-                $this->w->blank();
-            }
-            $this->inOrigin($method, fn () => $this->emitMethod($method, false));
-        }
-
-        $this->emitDefaults($symbol, $sections);
+    /**
+     * PHP's foreach and \count() of an object of a class that is a sequence in C#: getIterator() of the
+     * GetEnumerator() that the class declares, and count() of its Count when it is a collection.
+     */
+    private function emitPhpIteration(TypeSymbol $symbol): void
+    {
         $getEnumerator = $this->ownGetEnumerator($symbol);
         if ($getEnumerator !== null) {
             $this->w->blank();
@@ -192,74 +269,25 @@ trait EmitsDeclarations
             $this->w->line('    return $this->Count;');
             $this->w->line('}');
         }
-        if ($finalizer !== null) {
-            if ($sections++ > 0) {
-                $this->w->blank();
-            }
-            $this->tolerating(fn () => $this->emitFinalizer($finalizer, $symbol));
-        }
+    }
 
-        if ($symbol->isRecord && !isset($symbol->members['ToString'])) {
-            if ($sections++ > 0) {
-                $this->w->blank();
-            }
-            $this->emitRecordToString($decl);
+    /** PHP's string conversion of an object of a class that declares ToString() (or of a record): __toString(). */
+    private function emitPhpToString(TypeSymbol $symbol): void
+    {
+        if (!isset($symbol->members['ToString']) && !$symbol->isRecord) {
+            return;
         }
-        // Records and structs are equal when their fields are (C#'s record equality and ValueType.Equals),
-        // with a hash code to match, so that they work as Dictionary keys and HashSet items.
-        if ($symbol->isStruct) {
-            $this->emitStructClone($symbol);
+        $toString = null;
+        foreach (\SharpPhp\Semantics\Signatures::own($symbol, 'ToString') as $candidate) {
+            $toString = $toString === null || $candidate->params === [] ? $candidate : $toString;
         }
-        if (($symbol->isRecord || $symbol->isStruct) && !isset($symbol->members['Equals'])) {
+        if ($toString === null || ($toString->kind === 'method' && !$toString->isStatic && $toString->params === [])) {
             $this->w->blank();
-            $this->emitObjectMember('Equals', 'return $other instanceof self && $other::class === static::class && ' . $this->runtime('Op') . '::fieldsEqual($this, $other);');
-        }
-        if (($symbol->isRecord || $symbol->isStruct) && !isset($symbol->members['GetHashCode'])) {
-            $this->w->blank();
-            $this->emitObjectMember('GetHashCode', 'return ' . $this->runtime('Op') . '::fieldsHash($this);');
-        }
-        if ($this->recordSerializesItself($symbol)) {
-            // Records are data: as JSON (json_encode, a Laravel controller's result) they are their properties.
-            $this->w->blank();
-            $this->w->line('public function jsonSerialize(): \\stdClass');
+            $this->w->line('public function __toString(): string');
             $this->w->line('{');
-            $this->w->line('    return ' . $this->runtime('Json') . '::properties($this);');
+            $this->w->line('    return $this->toString();');
             $this->w->line('}');
         }
-        foreach ($this->objectMembersRequiredByInterfaces($symbol) as $name) {
-            $this->w->blank();
-            $this->emitObjectMember($name, match ($name) {
-                'ToString' => 'return ' . $this->runtime('TypeName') . '::ofClass(static::class);',
-                'Equals' => 'return $this === $other;',
-                default => 'return \\spl_object_id($this);',
-            });
-        }
-
-        if ($indexers !== []) {
-            $this->emitArrayAccess($indexers);
-        }
-        if (isset($symbol->members['ToString']) || $symbol->isRecord) {
-            $toString = null;
-            foreach (\SharpPhp\Semantics\Signatures::own($symbol, 'ToString') as $candidate) {
-                $toString = $toString === null || $candidate->params === [] ? $candidate : $toString;
-            }
-            if ($toString === null || ($toString->kind === 'method' && !$toString->isStatic && $toString->params === [])) {
-                $this->w->blank();
-                $this->w->line('public function __toString(): string');
-                $this->w->line('{');
-                $this->w->line('    return $this->toString();');
-                $this->w->line('}');
-            }
-        }
-
-        if ($staticInits !== [] || $staticConstructor !== null) {
-            $this->w->blank();
-            $this->emitStaticInitializer($staticInits, $staticConstructor);
-            $this->staticInitCalls[] = Names::shortName($symbol->fqn) . '::sharpStaticConstructor();';
-        }
-
-        $this->w->outdent();
-        $this->w->line('}');
     }
 
     /** The GetEnumerator() that a class implementing IEnumerable<T> declares. */

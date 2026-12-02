@@ -10,12 +10,56 @@ use SharpPhp\Syntax\TypeDecl;
 
 /**
  * The members that C# gives records and structs: ToString(), Equals() and GetHashCode() of records, their JSON
- * serialization, and the copy of a struct.
+ * serialization, and the copy of a struct; and the System.Object members that interfaces require of a class.
  *
  * @internal part of {@see \SharpPhp\CodeGen\Emitter}
  */
 trait EmitsRecordMembers
 {
+    /**
+     * The System.Object members that C# gives records and structs when they declare none: a record's ToString(),
+     * Equals() and GetHashCode() by their fields, with a struct's copy; a record's JSON serialization; and the
+     * System.Object members that the class's interfaces require.
+     */
+    private function emitObjectMembers(TypeDecl $decl, TypeSymbol $symbol, int &$sections): void
+    {
+        if ($symbol->isRecord && !isset($symbol->members['ToString'])) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->emitRecordToString($decl);
+        }
+        // Records and structs are equal when their fields are (C#'s record equality and ValueType.Equals),
+        // with a hash code to match, so that they work as Dictionary keys and HashSet items.
+        if ($symbol->isStruct) {
+            $this->emitStructClone($symbol);
+        }
+        if (($symbol->isRecord || $symbol->isStruct) && !isset($symbol->members['Equals'])) {
+            $this->w->blank();
+            $this->emitObjectMember('Equals', 'return $other instanceof self && $other::class === static::class && ' . $this->runtime('Op') . '::fieldsEqual($this, $other);');
+        }
+        if (($symbol->isRecord || $symbol->isStruct) && !isset($symbol->members['GetHashCode'])) {
+            $this->w->blank();
+            $this->emitObjectMember('GetHashCode', 'return ' . $this->runtime('Op') . '::fieldsHash($this);');
+        }
+        if ($this->recordSerializesItself($symbol)) {
+            // Records are data: as JSON (json_encode, a Laravel controller's result) they are their properties.
+            $this->w->blank();
+            $this->w->line('public function jsonSerialize(): \\stdClass');
+            $this->w->line('{');
+            $this->w->line('    return ' . $this->runtime('Json') . '::properties($this);');
+            $this->w->line('}');
+        }
+        foreach ($this->objectMembersRequiredByInterfaces($symbol) as $name) {
+            $this->w->blank();
+            $this->emitObjectMember($name, match ($name) {
+                'ToString' => 'return ' . $this->runtime('TypeName') . '::ofClass(static::class);',
+                'Equals' => 'return $this === $other;',
+                default => 'return \\spl_object_id($this);',
+            });
+        }
+    }
+
     /** A copy of a struct copies the structs in its fields too. */
     private function emitStructClone(TypeSymbol $symbol): void
     {

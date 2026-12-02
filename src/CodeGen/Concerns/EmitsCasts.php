@@ -8,6 +8,7 @@ use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
+use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\AsExpr;
 use SharpPhp\Syntax\CastExpr;
 use SharpPhp\Syntax\Node;
@@ -48,12 +49,7 @@ trait EmitsCasts
         $sourceSymbol = $this->symbolForType($source);
         // (int)decimal.MaxValue: a constant that the type does not hold, C#'s CS0031.
         if ($source->isDecimal() && $target->kind === 'int' && $e instanceof \SharpPhp\Syntax\CastExpr && ($decimal = $this->decimalConstant($e->expr, false)) !== null) {
-            $name = $target->integralName() === Type::UNSIZED ? 'int' : $target->integralName();
-            [$min, $max] = Type::INTEGRAL_RANGES[$name] ?? [PHP_INT_MIN, PHP_INT_MAX];
-            $whole = \SharpPhp\Runtime\System\Decimal::truncate($decimal);
-            if (\SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $min)) < 0 || \SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $max)) > 0) {
-                throw $this->error('SP0031', "Constant value '{$decimal->invariantText()}' cannot be converted to a '{$target->withNullable(false)->describe()}'", $e);
-            }
+            $this->requireDecimalFits($decimal, $target, $e);
         }
         // (ReadOnlySpan<int>)span, (Span<int>)array, (ReadOnlySpan<char>)text: the implicit span conversions.
         if (($span = $this->conversions->spanClass($source, $target)) !== null) {
@@ -84,53 +80,7 @@ trait EmitsCasts
 
         switch ($target->kind) {
             case 'int':
-                $plain = $target->withNullable(false);
-                if ($source->isInt() || $source->isChar()) {
-                    $number = $this->charToInt($value);
-                    // (byte)300 as a constant: C#'s CS0221; (byte)x wraps at run time (unchecked).
-                    if ($number->intValue !== null) {
-                        [$min, $max] = Type::INTEGRAL_RANGES[$plain->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
-                        if ($number->intValue < $min || $number->intValue > $max) {
-                            throw $this->error('SP0221', "Constant value '{$number->intValue}' cannot be converted to a '{$plain->describe()}' (use 'unchecked' syntax to override)", $e);
-                        }
-
-                        return new Emitted($number->code, $target, $number->prec, intValue: $number->intValue);
-                    }
-                    if ($this->conversions->isImplicit($number->type->withNullable(false), $plain)) {
-                        return new Emitted($number->code, $target, $number->prec);
-                    }
-
-                    return $this->narrowed($number, $plain);
-                }
-                if ($sourceSymbol !== null && $sourceSymbol->isEnum()) {
-                    return $this->narrowed(Emitted::value($this->wrap($value, Prec::ATOM) . '->value', Type::int()), $plain);
-                }
-
-                // A constant: (int)3.9 is the constant 3; out of the type's range it is C#'s CS0221
-                // (also (int)double.NaN, (long)double.MaxValue, (int)float.PositiveInfinity).
-                $constant = $source->kind === 'float' ? $this->floatingConstant($value) : null;
-                if ($constant !== null) {
-                    [$min, $max] = Type::INTEGRAL_RANGES[$plain->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
-                    $whole = $constant < 0 ? ceil($constant) : floor($constant);
-                    if ($whole < $min || $whole > $max || !is_finite($constant)) {
-                        throw $this->error('SP0221', "Constant value '" . \SharpPhp\Runtime\Op::shortest($constant) . "' cannot be converted to a '{$plain->describe()}' (use 'unchecked' syntax to override)", $e);
-                    }
-                    $folded = (int) $whole;
-
-                    return new Emitted((string) $folded, $target, $folded < 0 ? Prec::UNARY : Prec::ATOM, intValue: $folded);
-                }
-                // (int)3.9 is 3; out of range a double saturates (.NET 9): (int)3e10 is int.MaxValue,
-                // (uint)-1.0 is 0. byte, short, ... go through int: (byte)300.7 is 44.
-                $name = $plain->integralName();
-                if ($this->overflow === true && $source->kind === 'float') {
-                    // checked((int)1e20): OverflowException, as C#'s checked conversion.
-                    return Emitted::value($this->runtime('Op') . '::checkedTruncate(' . $value->code . ", '" . ($name === Type::UNSIZED ? 'int' : $name) . "')", $target);
-                }
-                $via = in_array($name, ['long', 'ulong', 'uint'], true) ? $name : 'int';
-                $truncated = Emitted::value($this->runtime('Op') . '::truncate(' . $value->code . ", '$via')", $target);
-
-                return in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint'
-                    ? $this->narrowed($truncated, $plain) : $truncated;
+                return $this->castToIntegral($value, $target, $sourceSymbol, $e);
             case 'float':
                 // (float)x is rounded to single precision; (double)f and (decimal)d keep the value.
                 $plainTarget = $target->withNullable(false);
@@ -169,6 +119,74 @@ trait EmitsCasts
             default:
                 return Emitted::value($value->code, $target, $value->prec);
         }
+    }
+
+    /** (int)decimal.MaxValue: a constant decimal cast to an integral type must fit it, C#'s CS0031. */
+    private function requireDecimalFits(\SharpPhp\Runtime\System\Decimal $decimal, Type $target, Node $e): void
+    {
+        $name = $target->integralName() === Type::UNSIZED ? 'int' : $target->integralName();
+        [$min, $max] = Type::INTEGRAL_RANGES[$name] ?? [PHP_INT_MIN, PHP_INT_MAX];
+        $whole = \SharpPhp\Runtime\System\Decimal::truncate($decimal);
+        if (\SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $min)) < 0 || \SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $max)) > 0) {
+            throw $this->error('SP0031', "Constant value '{$decimal->invariantText()}' cannot be converted to a '{$target->withNullable(false)->describe()}'", $e);
+        }
+    }
+
+    /**
+     * A cast to an integral type: of an integer or a char, a constant checked against the type's range (CS0221) or
+     * a value narrowed by wrapping (Op::narrow()); of an enum, its value; of a double, a constant folded (CS0221 out
+     * of range), or a value truncated and saturated (Op::truncate(); in checked code Op::checkedTruncate()).
+     */
+    private function castToIntegral(Emitted $value, Type $target, ?TypeSymbol $sourceSymbol, Node $e): Emitted
+    {
+        $source = $value->type;
+        $plain = $target->withNullable(false);
+        if ($source->isInt() || $source->isChar()) {
+            $number = $this->charToInt($value);
+            // (byte)300 as a constant: C#'s CS0221; (byte)x wraps at run time (unchecked).
+            if ($number->intValue !== null) {
+                [$min, $max] = Type::INTEGRAL_RANGES[$plain->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
+                if ($number->intValue < $min || $number->intValue > $max) {
+                    throw $this->error('SP0221', "Constant value '{$number->intValue}' cannot be converted to a '{$plain->describe()}' (use 'unchecked' syntax to override)", $e);
+                }
+
+                return new Emitted($number->code, $target, $number->prec, intValue: $number->intValue);
+            }
+            if ($this->conversions->isImplicit($number->type->withNullable(false), $plain)) {
+                return new Emitted($number->code, $target, $number->prec);
+            }
+
+            return $this->narrowed($number, $plain);
+        }
+        if ($sourceSymbol !== null && $sourceSymbol->isEnum()) {
+            return $this->narrowed(Emitted::value($this->wrap($value, Prec::ATOM) . '->value', Type::int()), $plain);
+        }
+
+        // A constant: (int)3.9 is the constant 3; out of the type's range it is C#'s CS0221
+        // (also (int)double.NaN, (long)double.MaxValue, (int)float.PositiveInfinity).
+        $constant = $source->kind === 'float' ? $this->floatingConstant($value) : null;
+        if ($constant !== null) {
+            [$min, $max] = Type::INTEGRAL_RANGES[$plain->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
+            $whole = $constant < 0 ? ceil($constant) : floor($constant);
+            if ($whole < $min || $whole > $max || !is_finite($constant)) {
+                throw $this->error('SP0221', "Constant value '" . \SharpPhp\Runtime\Op::shortest($constant) . "' cannot be converted to a '{$plain->describe()}' (use 'unchecked' syntax to override)", $e);
+            }
+            $folded = (int) $whole;
+
+            return new Emitted((string) $folded, $target, $folded < 0 ? Prec::UNARY : Prec::ATOM, intValue: $folded);
+        }
+        // (int)3.9 is 3; out of range a double saturates (.NET 9): (int)3e10 is int.MaxValue,
+        // (uint)-1.0 is 0. byte, short, ... go through int: (byte)300.7 is 44.
+        $name = $plain->integralName();
+        if ($this->overflow === true && $source->kind === 'float') {
+            // checked((int)1e20): OverflowException, as C#'s checked conversion.
+            return Emitted::value($this->runtime('Op') . '::checkedTruncate(' . $value->code . ", '" . ($name === Type::UNSIZED ? 'int' : $name) . "')", $target);
+        }
+        $via = in_array($name, ['long', 'ulong', 'uint'], true) ? $name : 'int';
+        $truncated = Emitted::value($this->runtime('Op') . '::truncate(' . $value->code . ", '$via')", $target);
+
+        return in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint'
+            ? $this->narrowed($truncated, $plain) : $truncated;
     }
 
     private function asExpr(AsExpr $e): Emitted

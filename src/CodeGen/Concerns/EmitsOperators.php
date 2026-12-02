@@ -322,6 +322,12 @@ trait EmitsOperators
             : Emitted::value("$runtime::narrow({$result->code}, '$type')", $result->type);
     }
 
+    /**
+     * A binary operator without the overflow rules of binaryOperation(): an operator that a class or a type
+     * parameter's constraint defines, an implicit conversion to a number (meters + 3), chars as numbers, constant
+     * decimals folded, an operator method of the runtime library, delegates combined and removed, enum arithmetic
+     * and lifted operators; else the operator of the language's own types (predefinedOperation()).
+     */
     private function uncheckedOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
     {
         $operands = [$l, $r]; // as written, for checkBinaryOperands()
@@ -388,6 +394,17 @@ trait EmitsOperators
             return $lifted;
         }
 
+        return $this->predefinedOperation($op, $l, $r, $at);
+    }
+
+    /**
+     * A binary operator of the language's own types (numbers, strings, bools, enums), as C# defines it: numeric
+     * promotion (byte + byte is an int, int + long a long, uint + int a long), + with a string concatenates
+     * (asString()), / is \intdiv() for integers and \fdiv() otherwise, a float result is rounded to single precision,
+     * shifts by the bits of the type, & | ^ of bools and of [Flags] enums, ==, comparisons, && || and ??.
+     */
+    private function predefinedOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
+    {
         $lt = $l->type;
         $rt = $r->type;
         // C#'s numeric promotion: byte + byte is an int, int + long a long, uint + int a long.
@@ -407,20 +424,7 @@ trait EmitsOperators
 
         switch ($op) {
             case '+':
-                if ($lt->isString() || $rt->isString()) {
-                    // "n = " + list.Count, where Count is a method (list.Count()): C#'s CS0019, not a delegate's name.
-                    $describe = static fn (Emitted $x): string => self::isMethodGroup($x) ? 'method group' : $x->type->describe();
-                    if (self::isMethodGroup($l) || self::isMethodGroup($r)) {
-                        throw $this->error('SP0019', "Operator '+' cannot be applied to operands of type '{$describe($l)}' and '{$describe($r)}'", $at);
-                    }
-
-                    return $this->infix('.', $this->asString($l), $this->asString($r), Prec::CONCAT, Type::string());
-                }
-                if ($bothNumeric) {
-                    return $this->singleRounded($this->infix('+', $l, $r, Prec::ADD, $numericType));
-                }
-
-                return Emitted::value("$op_::add({$l->code}, {$r->code})", Type::mixed());
+                return $this->addition($l, $r, $numericType, $at);
             case '-':
             case '*':
                 return $bothNumeric
@@ -451,49 +455,11 @@ trait EmitsOperators
                 return Emitted::value("$op_::unsignedShift({$l->code}, {$r->code}, '" . $promoted->withNullable(false)->integralName() . "')", $promoted);
             case '<<':
             case '>>':
-                // The type of a shift is the left operand's, promoted: byte << 1 is an int, long << 1 a long.
-                $shifted = self::promotedIntegral($lt, $lt);
-                $bits = match ($shifted->nullable ? '' : $shifted->integralName()) {
-                    'int', 'uint' => 32,
-                    'long', 'ulong' => 64,
-                    default => null,
-                };
-                if ($bits === null || !$rt->isInt() || $rt->nullable) {
-                    return $this->infix($op, $l, $r, Prec::SHIFT, $shifted);
-                }
-                // The count is taken modulo the bits of the type, and what leaves an int is cut off: 1 << 40 is 256.
-                $count = $r->intValue !== null
-                    ? new Emitted((string) ($r->intValue & ($bits - 1)), Type::int(), Prec::ATOM, intValue: $r->intValue & ($bits - 1))
-                    : Emitted::value($this->wrap($r, Prec::BAND + 1) . ' & ' . ($bits - 1), Type::int(), Prec::BAND);
-                $value = $this->infix($op, $l, $count, Prec::SHIFT, $shifted);
-                if ($op === '>>' || $bits === 64) {
-                    return $value;
-                }
-                $code = $this->wrap($value, Prec::ADD + 1);
-
-                return $shifted->integralName() === 'int'
-                    ? Emitted::value($this->wrap($value, Prec::SHIFT + 1) . ' << 32 >> 32', $shifted, Prec::SHIFT)
-                    : Emitted::value("$code & 4294967295", $shifted, Prec::BAND);
+                return $this->shift($op, $l, $r);
             case '&':
             case '|':
             case '^':
-                $prec = ['&' => Prec::BAND, '|' => Prec::BOR, '^' => Prec::BXOR][$op];
-                if ($this->conversions->isEnum($lt) && $lt->withNullable(false)->equals($rt->withNullable(false)) && !$lt->nullable
-                    && ($this->symbolForType($lt)?->isFlags === true || $this->symbols->isSubtypeOf((string) $lt->class, Names::RUNTIME_NAMESPACE . '\\FlagsEnum'))) {
-                    // A [Flags] enum of the runtime library: it has a case for each combination.
-                    $enum = $this->classRef((string) $lt->class);
-
-                    return Emitted::value("$enum::from(" . $this->wrap($l, Prec::ATOM) . "->value $op " . $this->wrap($r, Prec::ATOM) . '->value)', $lt);
-                }
-                if ($this->conversions->isEnum($lt) || $this->conversions->isEnum($rt)) {
-                    // PHP failed at run time ("Unsupported operand types"): an enum value is an object.
-                    throw $this->error('SP1010', "Combining values of an enum without [Flags] with '$op' is not supported: SharpPHP compiles it to a PHP enum, which has no combined values; add [Flags] to the enum", $at);
-                }
-                if ($lt->isBool() && $rt->isBool()) {
-                    return Emitted::value('(bool) (' . $this->infix($op, $l, $r, $prec, Type::int())->code . ')', Type::bool(), Prec::UNARY);
-                }
-
-                return $this->infix($op, $l, $r, $prec, $bothInt ? $numericType : Type::int());
+                return $this->bitwise($op, $l, $r, $bothInt ? $numericType : Type::int(), $at);
             case '==':
             case '!=':
                 return $this->equality($op === '==', $l, $r);
@@ -517,6 +483,86 @@ trait EmitsOperators
         }
 
         throw $this->error('SP1010', "Unsupported operator '$op'", $at);
+    }
+
+    /**
+     * a + b: a string concatenation when either is a string (SP0019 for a method group: "n = " + list.Count where
+     * Count is a method), the sum of numbers rounded as their type, or Op::add() for values of unknown type.
+     */
+    private function addition(Emitted $l, Emitted $r, Type $numericType, \SharpPhp\Syntax\Node $at): Emitted
+    {
+        if ($l->type->isString() || $r->type->isString()) {
+            // "n = " + list.Count, where Count is a method (list.Count()): C#'s CS0019, not a delegate's name.
+            $describe = static fn (Emitted $x): string => self::isMethodGroup($x) ? 'method group' : $x->type->describe();
+            if (self::isMethodGroup($l) || self::isMethodGroup($r)) {
+                throw $this->error('SP0019', "Operator '+' cannot be applied to operands of type '{$describe($l)}' and '{$describe($r)}'", $at);
+            }
+
+            return $this->infix('.', $this->asString($l), $this->asString($r), Prec::CONCAT, Type::string());
+        }
+        if ($l->type->isNumeric() && $r->type->isNumeric()) {
+            return $this->singleRounded($this->infix('+', $l, $r, Prec::ADD, $numericType));
+        }
+
+        return Emitted::value($this->runtime('Op') . "::add({$l->code}, {$r->code})", Type::mixed());
+    }
+
+    /**
+     * a << n and a >> n: the type of a shift is the left operand's, promoted (byte << 1 is an int, long << 1 a long);
+     * the count is taken modulo the bits of the type, and what leaves an int or a uint is cut off (1 << 40 is 256).
+     */
+    private function shift(string $op, Emitted $l, Emitted $r): Emitted
+    {
+        $shifted = self::promotedIntegral($l->type, $l->type);
+        $bits = match ($shifted->nullable ? '' : $shifted->integralName()) {
+            'int', 'uint' => 32,
+            'long', 'ulong' => 64,
+            default => null,
+        };
+        if ($bits === null || !$r->type->isInt() || $r->type->nullable) {
+            return $this->infix($op, $l, $r, Prec::SHIFT, $shifted);
+        }
+        // The count is taken modulo the bits of the type, and what leaves an int is cut off: 1 << 40 is 256.
+        $count = $r->intValue !== null
+            ? new Emitted((string) ($r->intValue & ($bits - 1)), Type::int(), Prec::ATOM, intValue: $r->intValue & ($bits - 1))
+            : Emitted::value($this->wrap($r, Prec::BAND + 1) . ' & ' . ($bits - 1), Type::int(), Prec::BAND);
+        $value = $this->infix($op, $l, $count, Prec::SHIFT, $shifted);
+        if ($op === '>>' || $bits === 64) {
+            return $value;
+        }
+        $code = $this->wrap($value, Prec::ADD + 1);
+
+        return $shifted->integralName() === 'int'
+            ? Emitted::value($this->wrap($value, Prec::SHIFT + 1) . ' << 32 >> 32', $shifted, Prec::SHIFT)
+            : Emitted::value("$code & 4294967295", $shifted, Prec::BAND);
+    }
+
+    /**
+     * a & b, a | b and a ^ b: of integers (of type $intType), of bools (a bool again), and of a [Flags] enum of the
+     * runtime library, which has a case for each combination; SP1010 for an enum without [Flags], which PHP's enums
+     * cannot combine.
+     */
+    private function bitwise(string $op, Emitted $l, Emitted $r, Type $intType, \SharpPhp\Syntax\Node $at): Emitted
+    {
+        $lt = $l->type;
+        $rt = $r->type;
+        $prec = ['&' => Prec::BAND, '|' => Prec::BOR, '^' => Prec::BXOR][$op];
+        if ($this->conversions->isEnum($lt) && $lt->withNullable(false)->equals($rt->withNullable(false)) && !$lt->nullable
+            && ($this->symbolForType($lt)?->isFlags === true || $this->symbols->isSubtypeOf((string) $lt->class, Names::RUNTIME_NAMESPACE . '\\FlagsEnum'))) {
+            // A [Flags] enum of the runtime library: it has a case for each combination.
+            $enum = $this->classRef((string) $lt->class);
+
+            return Emitted::value("$enum::from(" . $this->wrap($l, Prec::ATOM) . "->value $op " . $this->wrap($r, Prec::ATOM) . '->value)', $lt);
+        }
+        if ($this->conversions->isEnum($lt) || $this->conversions->isEnum($rt)) {
+            // PHP failed at run time ("Unsupported operand types"): an enum value is an object.
+            throw $this->error('SP1010', "Combining values of an enum without [Flags] with '$op' is not supported: SharpPHP compiles it to a PHP enum, which has no combined values; add [Flags] to the enum", $at);
+        }
+        if ($lt->isBool() && $rt->isBool()) {
+            return Emitted::value('(bool) (' . $this->infix($op, $l, $r, $prec, Type::int())->code . ')', Type::bool(), Prec::UNARY);
+        }
+
+        return $this->infix($op, $l, $r, $prec, $intType);
     }
 
     private const array BINARY_OPERATORS = [

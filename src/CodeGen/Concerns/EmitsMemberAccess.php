@@ -167,8 +167,44 @@ trait EmitsMemberAccess
         $name = $e->name;
         $nc = $e->nullConditional;
         $t = $target->type;
-        $arrow = $nc ? '?->' : '->';
 
+        $builtIn = $this->memberOfBuiltInType($target, $e);
+        if ($builtIn !== null) {
+            return $builtIn;
+        }
+        if ($t->isTuple() && ($index = $t->tupleIndex($name)) !== null && !$t->nullable) {
+            return $this->nullSafe($target, $nc, fn (string $c): string => ($c === $target->code ? $this->tupleItems($target) : "{$c}->items") . "[$index]", $t->args[$index]);
+        }
+        if ($t->isTuple() && $nc && ($index = $t->tupleIndex($name)) !== null) {
+            return $this->nullSafe($target, true, static fn (string $c): string => "{$c}->items[$index]", $t->args[$index]);
+        }
+        if ($t->isTuple() && !in_array($name, ['HasValue', 'Value'], true) && $this->extensionPropertyAccess($target, $e) === null) {
+            throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$t->describe()}' could be found", $e);
+        }
+        $symbol = $this->symbolForType($t);
+        if ($symbol !== null) {
+            return $this->memberOfClass($target, $e, $symbol);
+        }
+
+        if (in_array($name, self::DYNAMIC_MEMBERS, true)) {
+            $dyn = $this->runtime('Dyn');
+
+            return $this->nullSafe($target, $nc, static fn (string $c): string => "$dyn::get($c, '$name')", Type::mixed());
+        }
+
+        return Emitted::value($this->wrap($target, Prec::ATOM) . ($nc ? '?->' : '->') . $name, Type::mixed());
+    }
+
+    /**
+     * value.Name of a string, an array, a sequence, a delegate, a number, a bool or a char: the members PHP has no
+     * object for (Length, Count, IsReadOnly, a delegate's Method and Target), or an extension property; SP1061 for
+     * the others. Null for a value of another type.
+     */
+    private function memberOfBuiltInType(Emitted $target, MemberAccessExpr $e): ?Emitted
+    {
+        $name = $e->name;
+        $nc = $e->nullConditional;
+        $t = $target->type;
         if ($t->isString()) {
             if ($name === 'Length') {
                 return $this->nullSafe($target, $nc, static fn (string $c): string => "\\mb_strlen($c)", Type::int());
@@ -217,79 +253,86 @@ trait EmitsMemberAccess
                 ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
         }
 
-        if ($t->isTuple() && ($index = $t->tupleIndex($name)) !== null && !$t->nullable) {
-            return $this->nullSafe($target, $nc, fn (string $c): string => ($c === $target->code ? $this->tupleItems($target) : "{$c}->items") . "[$index]", $t->args[$index]);
-        }
-        if ($t->isTuple() && $nc && ($index = $t->tupleIndex($name)) !== null) {
-            return $this->nullSafe($target, true, static fn (string $c): string => "{$c}->items[$index]", $t->args[$index]);
-        }
-        if ($t->isTuple() && !in_array($name, ['HasValue', 'Value'], true) && $this->extensionPropertyAccess($target, $e) === null) {
-            throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$t->describe()}' could be found", $e);
-        }
-        $symbol = $this->symbolForType($t);
-        if ($symbol !== null) {
-            if (isset(self::THROWABLE_GETTERS[$name]) && $this->symbols->isThrowable($symbol->fqn)) {
-                $getter = self::THROWABLE_GETTERS[$name];
-                $type = $name === 'InnerException' ? Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Exception', [], true) : Type::string();
+        return null;
+    }
 
-                return Emitted::value($this->wrap($target, Prec::ATOM) . "$arrow$getter()", $type);
-            }
+    /**
+     * value.Name of a class, a struct or an enum: an exception's Message, StackTrace and InnerException, a field or
+     * property with C#'s checks (accessibility, CS0176, events), a method as a first-class callable, an extension
+     * property, or what a PHP class answers through __get; SP1061 when there is no such member.
+     */
+    private function memberOfClass(Emitted $target, MemberAccessExpr $e, TypeSymbol $symbol): Emitted
+    {
+        $name = $e->name;
+        $nc = $e->nullConditional;
+        $t = $target->type;
+        $arrow = $nc ? '?->' : '->';
+        if (isset(self::THROWABLE_GETTERS[$name]) && $this->symbols->isThrowable($symbol->fqn)) {
+            $getter = self::THROWABLE_GETTERS[$name];
+            $type = $name === 'InnerException' ? Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Exception', [], true) : Type::string();
 
-            $this->requireNotNullableStruct($t, $symbol, $name, $nc, $e);
-            $member = $this->symbols->findMember($symbol, $name);
-            if ($member !== null && $this->onlyInInterface($member, $symbol, $t)) {
-                throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $e);
-            }
-            if ($member !== null && $member->isValue()) {
-                if ($member->isStatic) {
-                    throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
-                }
-                $this->requireAccessible($member, $e);
-                $this->requireQualifier($member, $target, $symbol, $e);
-                $this->requireEventAccess($member, $e);
-                $type = $member->type->substitute($this->symbols->typeArguments($member->owner, $t));
-                if (!$nc && self::isDefaultable($member) && $this->isValueType($type)) {
-                    // set.Min of a SortedSet<int> without items: 0.
-                    $type = $member->type->withNullable(false)->substitute($this->symbols->typeArguments($member->owner, $t));
-                    $default = $type->nullable ? null : $this->defaultValue($type)->code;
-
-                    return new Emitted($this->wrap($target, Prec::ATOM) . "->$name" . ($default !== null ? " ?? $default" : ''), $type, $default !== null ? Prec::COALESCE : Prec::ATOM, member: $member);
-                }
-
-                return new Emitted($this->wrap($target, Prec::ATOM) . "$arrow$name", $nc ? $type->withNullable() : $type, member: $member);
-            }
-            $method = $this->findMethod($symbol, $name);
-            if ($method !== null) {
-                $method = $this->overloadForDelegate($method, $symbol);
-                $this->requireAccessible($method, $e);
-                $this->requireQualifier($method, $target, $symbol, $e);
-                $this->model?->reference($this->file, $e, $name, 'method', $method->type, $method);
-
-                return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
-            }
-            if ($member !== null) {
-                throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
-            }
-            $extension = $this->extensionPropertyAccess($target, $e);
-            if ($extension !== null) {
-                return $extension;
-            }
-            // A PHP class may answer any name (__get); so does a SharpPHP class derived from one that
-            // does, such as a model's attributes: post.title.
-            if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__get') && !$this->answersAnyName($symbol, '__set')) {
-                throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name'", $e);
-            }
-
-            return Emitted::value($this->wrap($target, Prec::ATOM) . "$arrow$name", Type::mixed());
+            return Emitted::value($this->wrap($target, Prec::ATOM) . "$arrow$getter()", $type);
         }
 
-        if (in_array($name, self::DYNAMIC_MEMBERS, true)) {
-            $dyn = $this->runtime('Dyn');
+        $this->requireNotNullableStruct($t, $symbol, $name, $nc, $e);
+        $member = $this->symbols->findMember($symbol, $name);
+        if ($member !== null && $this->onlyInInterface($member, $symbol, $t)) {
+            throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $e);
+        }
+        if ($member !== null && $member->isValue()) {
+            return $this->fieldOrProperty($target, $e, $symbol, $member);
+        }
+        $method = $this->findMethod($symbol, $name);
+        if ($method !== null) {
+            $method = $this->overloadForDelegate($method, $symbol);
+            $this->requireAccessible($method, $e);
+            $this->requireQualifier($method, $target, $symbol, $e);
+            $this->model?->reference($this->file, $e, $name, 'method', $method->type, $method);
 
-            return $this->nullSafe($target, $nc, static fn (string $c): string => "$dyn::get($c, '$name')", Type::mixed());
+            return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
+        }
+        if ($member !== null) {
+            throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
+        }
+        $extension = $this->extensionPropertyAccess($target, $e);
+        if ($extension !== null) {
+            return $extension;
+        }
+        // A PHP class may answer any name (__get); so does a SharpPHP class derived from one that
+        // does, such as a model's attributes: post.title.
+        if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__get') && !$this->answersAnyName($symbol, '__set')) {
+            throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name'", $e);
         }
 
         return Emitted::value($this->wrap($target, Prec::ATOM) . "$arrow$name", Type::mixed());
+    }
+
+    /**
+     * value.Name of a field or property, accessible from here (also through a qualifier: CS1540) and not static
+     * (CS0176); of a runtime collection whose member is declared T|null (set.Min of a SortedSet<int>), default(T)
+     * where it is null.
+     */
+    private function fieldOrProperty(Emitted $target, MemberAccessExpr $e, TypeSymbol $symbol, MemberSymbol $member): Emitted
+    {
+        $name = $e->name;
+        $nc = $e->nullConditional;
+        $t = $target->type;
+        if ($member->isStatic) {
+            throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
+        }
+        $this->requireAccessible($member, $e);
+        $this->requireQualifier($member, $target, $symbol, $e);
+        $this->requireEventAccess($member, $e);
+        $type = $member->type->substitute($this->symbols->typeArguments($member->owner, $t));
+        if (!$nc && self::isDefaultable($member) && $this->isValueType($type)) {
+            // set.Min of a SortedSet<int> without items: 0.
+            $type = $member->type->withNullable(false)->substitute($this->symbols->typeArguments($member->owner, $t));
+            $default = $type->nullable ? null : $this->defaultValue($type)->code;
+
+            return new Emitted($this->wrap($target, Prec::ATOM) . "->$name" . ($default !== null ? " ?? $default" : ''), $type, $default !== null ? Prec::COALESCE : Prec::ATOM, member: $member);
+        }
+
+        return new Emitted($this->wrap($target, Prec::ATOM) . ($nc ? '?->' : '->') . $name, $nc ? $type->withNullable() : $type, member: $member);
     }
 
     /**
