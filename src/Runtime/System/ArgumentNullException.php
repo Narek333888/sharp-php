@@ -11,8 +11,14 @@ class ArgumentNullException extends ArgumentException
 {
     protected const ?string DEFAULT_MESSAGE = 'Value cannot be null.';
 
-    public function __construct(?string $paramName = null, ?string $message = null)
+    /** (paramName), (paramName, message), (message, innerException) */
+    public function __construct(?string $paramName = null, string|\Throwable|null $message = null)
     {
+        if ($message instanceof \Throwable) {
+            parent::__construct($paramName, null, $message);
+
+            return;
+        }
         parent::__construct($message, $paramName);
     }
 

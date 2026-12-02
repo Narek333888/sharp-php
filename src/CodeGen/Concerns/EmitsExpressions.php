@@ -2160,7 +2160,7 @@ trait EmitsExpressions
             foreach (['Empty', 'Zero', 'MinValue'] as $name) {
                 $member = $symbol->members[$name] ?? null;
                 if ($member !== null && $member->isStatic && $member->kind === 'property') {
-                    return Emitted::value($this->classRef($symbol->fqn) . '::$' . $name, $type);
+                    return Emitted::value($this->classRef($symbol->fqn) . '::' . ($member->isStaticAccessor ? $member->accessorName('get') . '()' : '$' . $name), $type);
                 }
             }
 

@@ -133,4 +133,81 @@ class Random
 
         return $d;
     }
+
+    private static ?self $shared = null;
+
+    /**
+     * Random.Shared: one for everybody.
+     *
+     * @sharp-property
+     */
+    public static function getShared(): self
+    {
+        return self::$shared ??= new self();
+    }
+
+    /** A long: NextInt64(), NextInt64(max), NextInt64(min, max). */
+    public function nextInt64(?int $minOrMax = null, ?int $max = null): int
+    {
+        [$min, $max] = match (true) {
+            $minOrMax === null => [0, PHP_INT_MAX],
+            $max === null => [0, $minOrMax],
+            default => [$minOrMax, $max],
+        };
+
+        return $max <= $min ? $min : ($this->randomizer ?? new Randomizer())->getInt($min, $max - 1);
+    }
+
+    /** [0.0, 1.0) as a float. */
+    public function nextSingle(): float
+    {
+        return (float) \SharpPhp\Runtime\Op::single($this->nextDouble() * 0.99999994);
+    }
+
+    /**
+     * Fills the array with random bytes.
+     *
+     * @param Array_<int> $buffer
+     * @sharp-param byte[] $buffer
+     */
+    public function nextBytes(Array_ $buffer): void
+    {
+        foreach (array_keys($buffer->items) as $i) {
+            $buffer->items[$i] = $this->next(0, 256);
+        }
+    }
+
+    /**
+     * Puts the elements in a random order.
+     *
+     * @template T
+     * @param Array_<T> $values
+     * @sharp-param T[] $values
+     */
+    public function shuffle(Array_ $values): void
+    {
+        for ($i = count($values->items) - 1; $i > 0; $i--) {
+            $j = $this->next(0, $i + 1);
+            [$values->items[$i], $values->items[$j]] = [$values->items[$j], $values->items[$i]];
+        }
+    }
+
+    /**
+     * Some of the choices, each maybe several times.
+     *
+     * @template T
+     * @param Array_<T> $choices
+     * @return Array_<T>
+     * @sharp-param T[] $choices
+     * @sharp-return T[]
+     */
+    public function getItems(Array_ $choices, int $length): Array_
+    {
+        $items = [];
+        for ($i = 0; $i < $length; $i++) {
+            $items[] = $choices->items[$this->next(0, count($choices->items))];
+        }
+
+        return new Array_($items, $choices->of);
+    }
 }

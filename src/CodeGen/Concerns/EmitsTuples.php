@@ -221,6 +221,10 @@ trait EmitsTuples
             }
             $source = $this->tupleItems($value);
             $types = $type->args;
+        } elseif ($type->isClass() && $type->class === Names::RUNTIME_NAMESPACE . '\\System\\Tuple') {
+            $items = array_map(fn (int $i): string => $this->wrap($value, Prec::ATOM) . '->Item' . ($i + 1), range(0, $count - 1));
+            $source = '[' . implode(', ', $items) . ']';
+            $types = array_map(static fn (int $i): Type => $type->args[$i] ?? Type::mixed(), range(0, $count - 1));
         } elseif ($this->isPair($type) && $count === 2) {
             $source = $value->code; // it answers [0] and [1]
             $types = [$type->args[0] ?? Type::mixed(), $type->args[1] ?? Type::mixed()];

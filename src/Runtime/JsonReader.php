@@ -10,14 +10,18 @@ use SharpPhp\Runtime\System\Collections\Generic\HashSet;
 use SharpPhp\Runtime\System\Collections\Generic\List_;
 use SharpPhp\Runtime\System\Collections\Generic\Queue;
 use SharpPhp\Runtime\System\Collections\Generic\Stack;
+use SharpPhp\Runtime\System\DateOnly;
 use SharpPhp\Runtime\System\DateTime;
+use SharpPhp\Runtime\System\DateTimeOffset;
 use SharpPhp\Runtime\System\FormatException;
 use SharpPhp\Runtime\System\Guid;
 use SharpPhp\Runtime\System\NotSupportedException;
 use SharpPhp\Runtime\System\Text\Json\JsonException;
 use SharpPhp\Runtime\System\Text\Json\JsonNamingPolicy;
 use SharpPhp\Runtime\System\Text\Json\JsonSerializerOptions;
+use SharpPhp\Runtime\System\TimeOnly;
 use SharpPhp\Runtime\System\TimeSpan;
+use SharpPhp\Runtime\System\Version;
 
 /**
  * JSON as C# values. A type is written as the compiler passes it: "int", "?double", "App\Person",
@@ -56,6 +60,10 @@ final class JsonReader
             Stack::class => $value === null ? null : new Stack($this->items($value, $arguments[0] ?? 'mixed', $type, $path)),
             Dictionary::class => $value === null ? null : $this->dictionary($value, $arguments, $type, $path),
             DateTime::class => $this->parsed($value, DateTime::parse(...), $type, $path),
+            DateTimeOffset::class => $this->parsed($value, DateTimeOffset::parse(...), $type, $path),
+            DateOnly::class => $this->parsed($value, DateOnly::parse(...), $type, $path),
+            TimeOnly::class => $this->parsed($value, TimeOnly::parse(...), $type, $path),
+            Version::class => $this->parsed($value, Version::parse(...), $type, $path),
             Guid::class => $this->parsed($value, Guid::parse(...), $type, $path),
             TimeSpan::class => $this->parsed($value, TimeSpan::parse(...), $type, $path),
             default => $this->object($value, $name, $arguments, $type, $path),

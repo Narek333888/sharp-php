@@ -262,6 +262,12 @@ final class TypeResolver
             return $inherited;
         }
 
+        // A type of the program in the global namespace comes before the usings of the file, as in C#.
+        $global = !str_contains($dotted, '.') ? $this->symbols->find(Names::phpClass($dotted)) : null;
+        if ($global !== null && !$global->external) {
+            return $global;
+        }
+
         if (!str_contains($dotted, '.')) {
             $matches = [];
             foreach (array_unique([...$ctx->usings, ...ResolutionContext::IMPLICIT_USINGS]) as $using) {

@@ -623,7 +623,7 @@ final class DateTime implements \JsonSerializable
         $s = trim($s);
         $info = date_parse($s);
         // PHP also reads relative dates ("tomorrow", "+1 week"), which .NET does not.
-        if ($s === '' || $info['error_count'] > 0 || $info['warning_count'] > 0 || isset($info['relative'])) {
+        if (preg_match('/\d/', $s) !== 1 || $info['error_count'] > 0 || $info['warning_count'] > 0 || isset($info['relative'])) {
             return null;
         }
         try {

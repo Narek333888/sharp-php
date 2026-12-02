@@ -13,8 +13,12 @@ class ArgumentException extends SystemException
 
     public readonly ?string $ParamName;
 
-    public function __construct(?string $message = null, ?string $paramName = null, ?\Throwable $innerException = null)
+    /** (message), (message, paramName), (message, innerException), (message, paramName, innerException) */
+    public function __construct(?string $message = null, string|\Throwable|null $paramName = null, ?\Throwable $innerException = null)
     {
+        if ($paramName instanceof \Throwable) {
+            [$paramName, $innerException] = [null, $paramName];
+        }
         $this->ParamName = $paramName;
         $message ??= static::DEFAULT_MESSAGE;
         parent::__construct($paramName !== null ? "$message (Parameter '$paramName')" : $message, $innerException);

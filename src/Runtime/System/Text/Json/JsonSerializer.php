@@ -7,11 +7,16 @@ namespace SharpPhp\Runtime\System\Text\Json;
 use SharpPhp\Runtime\AnonymousObject;
 use SharpPhp\Runtime\Json;
 use SharpPhp\Runtime\JsonReader;
+use SharpPhp\Runtime\JsonText;
 use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
 use SharpPhp\Runtime\System\Collections\Generic\KeyValuePair;
+use SharpPhp\Runtime\System\DateOnly;
+use SharpPhp\Runtime\System\DateTime;
+use SharpPhp\Runtime\System\DateTimeOffset;
 use SharpPhp\Runtime\System\NotSupportedException;
+use SharpPhp\Runtime\System\TimeOnly;
 
 /**
  * System.Text.Json.JsonSerializer
@@ -74,6 +79,7 @@ final class JsonSerializer
             is_int($data) => (string) $data,
             is_float($data) => Op::shortest($data),
             is_string($data) => self::quote($data),
+            $data instanceof JsonText => '"' . $data->text . '"',
             is_array($data) => $data === [] ? '[]' : '[' . $newline . implode(',' . $newline, array_map(static fn (mixed $item): string => self::write($item, $indented, $level + 1), $data)) . $close . ']',
             $data instanceof \stdClass => ($members = get_object_vars($data)) === [] ? '{}' : '{' . $newline . implode(',' . $newline, array_map(
                 static fn (int|string $key, mixed $item): string => self::quote((string) $key) . ($indented ? ': ' : ':') . self::write($item, $indented, $level + 1),
@@ -149,6 +155,8 @@ final class JsonSerializer
                 }
 
                 return $object;
+            case $value instanceof DateTime || $value instanceof DateTimeOffset || $value instanceof DateOnly || $value instanceof TimeOnly:
+                return new JsonText($value->jsonSerialize()); // the + of an offset is not escaped
             case $value instanceof \JsonSerializable && !$value instanceof \Traversable && !Json::isDescribed($value):
                 return self::toJson($value->jsonSerialize(), $naming, $depth);
             case is_array($value) && !array_is_list($value):

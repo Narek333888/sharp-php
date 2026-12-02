@@ -118,4 +118,14 @@ final class UInt64
 
         return $found;
     }
+
+    /**
+     * The quotient and the remainder.
+     *
+     * @sharp-return object{Quotient: int, Remainder: int}
+     */
+    public static function divRem(int $left, int $right): ValueTuple
+    {
+        return Math::divRem($left, $right);
+    }
 }

@@ -230,4 +230,78 @@ final class Math
     {
         return exp($value);
     }
+
+    /**
+     * Math.DivRem(a, b): the quotient and the remainder.
+     *
+     * @sharp-return object{Quotient: int, Remainder: int}
+     */
+    public static function divRem(int $left, int $right): ValueTuple
+    {
+        if ($right === 0) {
+            throw new DivideByZeroException();
+        }
+
+        return new ValueTuple([intdiv($left, $right), $left % $right]);
+    }
+
+    /** Math.Asin(x): the angle in radians. */
+    public static function asin(float $d): float
+    {
+        return asin($d);
+    }
+
+    /** Math.Acos(x): the angle in radians. */
+    public static function acos(float $d): float
+    {
+        return acos($d);
+    }
+
+    /** Math.Atan(x): the angle in radians. */
+    public static function atan(float $d): float
+    {
+        return atan($d);
+    }
+
+    /** Math.Sinh(x): the hyperbolic sine. */
+    public static function sinh(float $value): float
+    {
+        return sinh($value);
+    }
+
+    /** Math.Cosh(x): the hyperbolic cosine. */
+    public static function cosh(float $value): float
+    {
+        return cosh($value);
+    }
+
+    /** Math.Tanh(x): the hyperbolic tangent. */
+    public static function tanh(float $value): float
+    {
+        return tanh($value);
+    }
+
+    /** Math.BigMul(a, b): the product as a long. */
+    public static function bigMul(int $a, int $b): int
+    {
+        return $a * $b;
+    }
+
+    /** Math.CopySign(x, y): x with the sign of y. */
+    public static function copySign(float $x, float $y): float
+    {
+        return $y < 0 || ($y === 0.0 && fdiv(1.0, $y) < 0) ? -abs($x) : abs($x);
+    }
+
+    /** Math.FusedMultiplyAdd(x, y, z): x * y + z. */
+    public static function fusedMultiplyAdd(float $x, float $y, float $z): float
+    {
+        return $x * $y + $z;
+    }
+
+    /** Math.IEEERemainder(x, y): what is left of x after the nearest multiple of y. */
+    public static function iEEERemainder(float $x, float $y): float
+    {
+        return $x - $y * round(fdiv($x, $y), 0, PHP_ROUND_HALF_EVEN);
+    }
 }

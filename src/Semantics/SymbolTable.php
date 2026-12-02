@@ -41,7 +41,7 @@ final class SymbolTable
      * A type in a docblock, with generics that may contain spaces and nest (array<string, List<int>>),
      * array suffixes and unions: ?int, string[], array<string, int>|null, $this.
      */
-    private const TYPE_DOC = '(?:\$this|\??[\\\\\w-]+(?<g><(?:[^<>]|(?&g))*>)?(?:\[\])*)(?:\|(?:\??[\\\\\w-]+(?&g)?(?:\[\])*))*';
+    private const TYPE_DOC = '(?:object\{[^}]*\}|\$this|\??[\\\\\w-]+(?<g><(?:[^<>]|(?&g))*>)?(?:\[\])*)(?:\|(?:\??[\\\\\w-]+(?&g)?(?:\[\])*))*';
 
     /** @var array<string, TypeSymbol> */
     private array $project = [];

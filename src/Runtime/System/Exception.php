@@ -64,4 +64,33 @@ class Exception extends \Exception
     {
         return Type::fromValue($this);
     }
+
+    /** @var Collections\Generic\Dictionary<mixed, mixed>|null */
+    private ?Collections\Generic\Dictionary $data = null;
+
+    /**
+     * What else is known about the exception.
+     *
+     * @var Collections\Generic\Dictionary<mixed, mixed>
+     */
+    public Collections\Generic\Dictionary $Data {
+        get => $this->data ??= new Collections\Generic\Dictionary();
+    }
+
+    public ?string $Source = null;
+
+    public int $HResult = -2146233088;
+
+    public ?string $HelpLink = null;
+
+    /** The exception that was the first cause. */
+    public function getBaseException(): \Throwable
+    {
+        $base = $this;
+        while ($base->getPrevious() !== null) {
+            $base = $base->getPrevious();
+        }
+
+        return $base;
+    }
 }
