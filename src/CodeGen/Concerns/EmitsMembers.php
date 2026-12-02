@@ -879,6 +879,17 @@ trait EmitsMembers
             return $this->extensionPropertyAccess($target, $e)
                 ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
         }
+        // handler.Method, handler.Target, handler.HasSingleTarget of a delegate.
+        if ($t->kind === 'closure' && in_array($name, ['Method', 'Target', 'HasSingleTarget'], true)) {
+            $delegate = $this->runtime('System\\Delegate');
+            $type = match ($name) {
+                'Method' => Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Reflection\\MethodInfo'),
+                'Target' => Type::mixed(),
+                default => Type::bool(),
+            };
+
+            return $this->nullSafe($target, $nc, static fn (string $c): string => "$delegate::" . lcfirst($name) . "($c)", $type);
+        }
         if ($t->isNumeric() || $t->isBool() || $t->isChar() || $t->kind === 'closure' || $t->isNull()) {
             return $this->extensionPropertyAccess($target, $e)
                 ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
@@ -1700,6 +1711,20 @@ trait EmitsMembers
                 $delegate = $this->runtime('System\\Delegate');
 
                 return $this->newArray("$delegate::getInvocationList({$target->code})", $t->withNullable(false));
+            }
+            // handler.DynamicInvoke(1, "a"): the arguments as an object[], checked at run time; handler.Clone().
+            if ($name === 'DynamicInvoke') {
+                $delegate = $this->runtime('System\\Delegate');
+                $values = array_map(fn (Argument $a): Emitted => $this->expr($a->value), $args);
+                // params object[]: one object[] argument is the array itself, as in C#.
+                $list = count($values) === 1 && $values[0]->type->kind === 'array'
+                    ? $values[0]->code
+                    : '[' . implode(', ', array_map(static fn (Emitted $v): string => $v->code, $values)) . ']';
+
+                return Emitted::value("$delegate::dynamicInvoke({$target->code}, $list)", Type::mixed());
+            }
+            if ($name === 'Clone' && $args === []) {
+                return Emitted::value($target->code, Type::mixed());
             }
 
             return $this->callExtension($target, $callee, $call)

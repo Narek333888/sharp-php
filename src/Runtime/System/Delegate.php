@@ -66,6 +66,79 @@ final class Delegate
         return self::$lists[$delegate] ?? [$delegate];
     }
 
+    /**
+     * handler.DynamicInvoke(args): calls it with the arguments of an object[]; TargetParameterCountException when
+     * their number does not fit.
+     *
+     * @internal the compiler emits it
+     * @param Array_<mixed>|list<mixed>|null $args
+     */
+    public static function dynamicInvoke(\Closure $delegate, Array_|array|null $args): mixed
+    {
+        $values = $args instanceof Array_ ? $args->items : ($args ?? []);
+        $required = (new \ReflectionFunction($delegate))->getNumberOfRequiredParameters();
+        $max = (new \ReflectionFunction($delegate))->isVariadic() ? PHP_INT_MAX : (new \ReflectionFunction($delegate))->getNumberOfParameters();
+        if (count($values) < $required || count($values) > $max) {
+            throw new Reflection\TargetParameterCountException('Parameter count mismatch.');
+        }
+
+        return $delegate(...array_values($values));
+    }
+
+    /**
+     * handler.Method: the method it calls (of a combined delegate, the last one's).
+     *
+     * @internal the compiler emits it
+     */
+    public static function method(\Closure $delegate): Reflection\MethodInfo
+    {
+        $last = self::getInvocationList($delegate);
+        $function = new \ReflectionFunction(end($last) ?: $delegate);
+        $class = $function->getClosureScopeClass()?->getName();
+        $name = $function->getName();
+        $lambda = str_contains($name, '{closure');
+        $owner = $class !== null ? Type::ofClass($class) : Type::named('Program');
+        $static = $function->getClosureThis() === null;
+        $csharp = $lambda ? '<' . ($function->getClosureCalledClass()?->getShortName() ?? 'Main') . '>b__0_0' : ucfirst($name);
+
+        return new Reflection\MethodInfo($csharp, $owner, $lambda ? '' : $name, $static);
+    }
+
+    /**
+     * handler.Target: the object an instance method is called on; null for a static method or lambda that uses no
+     * instance.
+     *
+     * @internal the compiler emits it
+     */
+    public static function target(\Closure $delegate): ?object
+    {
+        $last = self::getInvocationList($delegate);
+
+        return (new \ReflectionFunction(end($last) ?: $delegate))->getClosureThis();
+    }
+
+    /**
+     * Whether it calls one method (not a combination).
+     *
+     * @internal the compiler emits it
+     */
+    public static function hasSingleTarget(\Closure $delegate): bool
+    {
+        return count(self::getInvocationList($delegate)) === 1;
+    }
+
+    /**
+     * Delegate.RemoveAll(source, value): source without every occurrence of value.
+     */
+    public static function removeAll(?\Closure $source, ?\Closure $value): ?\Closure
+    {
+        if ($source === null || $value === null) {
+            return $source;
+        }
+
+        return self::of(array_values(array_filter(self::getInvocationList($source), static fn (\Closure $d): bool => $d !== $value && !self::same($d, $value))));
+    }
+
     /** @param list<\Closure> $list */
     private static function of(array $list): ?\Closure
     {
