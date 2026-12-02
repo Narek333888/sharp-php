@@ -75,6 +75,11 @@ trait ParsesMembers
         return $member;
     }
 
+    /**
+     * One member after its attributes, by what follows its modifiers: a nested type, a finalizer (~), an extension
+     * block, a delegate type, an event, a conversion operator, a constructor, or else a member that starts with its
+     * type (see parseTypedMember()).
+     */
     private function parseMemberDeclaration(string $typeName, string $typeKind): Node
     {
         $memberStart = $this->pos;
@@ -86,13 +91,7 @@ trait ParsesMembers
         $this->inStaticMember = in_array('static', $modifiers, true) || $typeKind === 'extension';
 
         if ($token->is('class') || $token->is('struct') || $token->is('interface') || $token->is('enum') || $token->isIdentifier('record') && $this->peek(1)->isIdentifier()) {
-            $this->pos = $memberStart;
-            $outerFunctions = $this->localFunctions;
-            $this->localFunctions = [];
-            $this->nestedTypes[] = $this->parseTypeDecl();
-            $this->localFunctions = $outerFunctions;
-
-            return (new ExtensionBlock([]))->at($start);
+            return $this->parseNestedType($memberStart, $start);
         }
         if ($token->is('~')) {
             return $this->parseFinalizer($start, $modifiers, $typeName, $typeKind);
@@ -114,27 +113,7 @@ trait ParsesMembers
             return (new ExtensionBlock([]))->at($start);
         }
         if ($token->is('event')) {
-            // public event Action<string>? Changed;  a field holding the delegate, which code outside
-            // the class can only add to and remove from (+= and -=).
-            $this->advance();
-            $eventType = $this->parseType();
-            $nameToken = $this->expectIdentifier('event name');
-            if ($this->check('{')) {
-                return $this->parseEventAccessors($start, $modifiers, $eventType, $nameToken);
-            }
-            $declarators = [];
-            $declToken = $nameToken;
-            while (true) {
-                $init = $this->accept('=') ? $this->parseVariableInitializer() : null;
-                $declarators[] = (new VarDeclarator($declToken->text(), $init))->at($declToken);
-                if (!$this->accept(',')) {
-                    break;
-                }
-                $declToken = $this->expectIdentifier('event name');
-            }
-            $this->expect(';');
-
-            return (new FieldDecl([...$modifiers, 'event'], $eventType, $declarators, false))->at($start);
+            return $this->parseEvent($start, $modifiers);
         }
         if ($token->is('implicit') || $token->is('explicit')) {
             $this->advance();
@@ -143,28 +122,85 @@ trait ParsesMembers
 
             return $this->parseOperator($start, $modifiers, $token->text() === 'implicit' ? 'op_Implicit' : 'op_Explicit', $type, $typeName, $typeKind);
         }
-
-        // Constructor
         if ($token->isIdentifier($typeName) && $this->peek(1)->is('(')) {
-            $this->advance();
-            $params = $this->parseParameterList();
-            $initializer = null;
-            $initializerArgs = [];
-            if ($this->accept(':')) {
-                $kind = $this->current();
-                if (!$kind->is('base') && !$kind->is('this')) {
-                    throw $this->error("'base' or 'this' expected", $kind);
-                }
-                $this->advance();
-                $initializer = $kind->text();
-                $initializerArgs = $this->parseArgumentList();
-            }
-            [$body, $exprBody] = $this->parseMethodBody();
-            $kind = in_array('static', $modifiers, true) ? 'static_constructor' : 'constructor';
-
-            return (new MethodDecl($modifiers, null, $typeName, [], $params, $body, $exprBody, $kind, $initializer, $initializerArgs, []))->at($start)->named($token);
+            return $this->parseConstructor($start, $modifiers, $typeName);
         }
 
+        return $this->parseTypedMember($start, $modifiers, $typeName, $typeKind);
+    }
+
+    /**
+     * A type declared in the type being parsed, from its attributes on ($memberStart): kept in $nestedTypes, while an
+     * empty ExtensionBlock stands in for it among the members. The local functions of its members are its own.
+     */
+    private function parseNestedType(int $memberStart, Token $start): ExtensionBlock
+    {
+        $this->pos = $memberStart;
+        $outerFunctions = $this->localFunctions;
+        $this->localFunctions = [];
+        $this->nestedTypes[] = $this->parseTypeDecl();
+        $this->localFunctions = $outerFunctions;
+
+        return (new ExtensionBlock([]))->at($start);
+    }
+
+    /**
+     * public event Action<string>? Changed;  a field holding the delegate, which code outside the class can only add
+     * to and remove from (+= and -=). With { add ... remove ... }, the accessors instead (see parseEventAccessors()).
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseEvent(Token $start, array $modifiers): ExtensionBlock|FieldDecl
+    {
+        $this->advance();
+        $eventType = $this->parseType();
+        $nameToken = $this->expectIdentifier('event name');
+        if ($this->check('{')) {
+            return $this->parseEventAccessors($start, $modifiers, $eventType, $nameToken);
+        }
+        $declarators = $this->parseFieldDeclarators($nameToken, 'event name');
+        $this->expect(';');
+
+        return (new FieldDecl([...$modifiers, 'event'], $eventType, $declarators, false))->at($start);
+    }
+
+    /**
+     * Name(parameters), an optional ": base(...)" or ": this(...)" initializer, then the body; a static constructor
+     * when the modifiers say static.
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseConstructor(Token $start, array $modifiers, string $typeName): MethodDecl
+    {
+        $nameToken = $this->advance();
+        $params = $this->parseParameterList();
+        $initializer = null;
+        $initializerArgs = [];
+        if ($this->accept(':')) {
+            $kind = $this->current();
+            if (!$kind->is('base') && !$kind->is('this')) {
+                throw $this->error("'base' or 'this' expected", $kind);
+            }
+            $this->advance();
+            $initializer = $kind->text();
+            $initializerArgs = $this->parseArgumentList();
+        }
+        [$body, $exprBody] = $this->parseMethodBody();
+        $kind = in_array('static', $modifiers, true) ? 'static_constructor' : 'constructor';
+
+        return (new MethodDecl($modifiers, null, $typeName, [], $params, $body, $exprBody, $kind, $initializer, $initializerArgs, []))->at($start)->named($nameToken);
+    }
+
+    /**
+     * A member that starts with its type (void, or a type after an optional "ref" or "ref readonly"): an operator, an
+     * indexer, a method, a property or field(s). An indexer, method or property may name the interface it implements
+     * explicitly (IShape.Area, IList<T>.this[int i]).
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseTypedMember(Token $start, array $modifiers, string $typeName, string $typeKind): Node
+    {
+        $token = $this->current();
         $returnsRef = $this->accept('ref') !== null;
         if ($returnsRef) {
             $this->accept('readonly');
@@ -198,55 +234,72 @@ trait ParsesMembers
         }
         $nameToken = $this->expectIdentifier('member name');
 
-        // Method
         if ($this->check('(') || $this->check('<')) {
-            $typeParams = $this->check('<') ? $this->parseTypeParameterList() : [];
-            $params = $this->parseParameterList();
-            $constraints = $this->parseConstraints();
-            $this->enclosingTypeParams = $typeParams;
-            try {
-                [$body, $exprBody] = $this->inAsyncContext(in_array('async', $modifiers, true), fn (): array => $this->parseMethodBody());
-            } finally {
-                $this->enclosingTypeParams = [];
-            }
-
-            $method = (new MethodDecl($modifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints))->at($start)->named($nameToken)->implementing($explicit);
-            $method->returnsRef = $returnsRef;
-
-            return $method;
+            return $this->parseMethod($start, $modifiers, $type, $nameToken, $explicit, $returnsRef);
+        }
+        if ($this->check('{') || $this->check('=>')) {
+            return $this->parseProperty($start, $modifiers, $type, $nameToken, $explicit);
         }
 
-        // Property with accessors
-        if ($this->check('{')) {
-            $accessors = $this->parseAccessors();
-            $init = null;
-            if ($this->accept('=')) {
-                $init = $this->parseVariableInitializer();
-                $this->expect(';');
-            }
+        return $this->parseFields($start, $modifiers, $type, $nameToken, $typeKind);
+    }
 
-            return (new PropertyDecl($modifiers, $type, $nameToken->text(), $accessors, null, $init))->at($start)->named($nameToken)->implementing($explicit);
+    /**
+     * A method after its name: type parameters, parameters, where constraints and the body, which is async code when
+     * the method is async. The local functions in the body get the method's type parameters.
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseMethod(Token $start, array $modifiers, TypeRef $type, Token $nameToken, ?TypeRef $explicit, bool $returnsRef): MethodDecl
+    {
+        $typeParams = $this->check('<') ? $this->parseTypeParameterList() : [];
+        $params = $this->parseParameterList();
+        $constraints = $this->parseConstraints();
+        $this->enclosingTypeParams = $typeParams;
+        try {
+            [$body, $exprBody] = $this->inAsyncContext(in_array('async', $modifiers, true), fn (): array => $this->parseMethodBody());
+        } finally {
+            $this->enclosingTypeParams = [];
         }
 
-        // Expression-bodied property
+        $method = (new MethodDecl($modifiers, $type, $nameToken->text(), $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints))->at($start)->named($nameToken)->implementing($explicit);
+        $method->returnsRef = $returnsRef;
+
+        return $method;
+    }
+
+    /**
+     * A property after its name: an expression body (=> value;), or accessors ({ get; set; }) with an optional
+     * initializer (= value;).
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseProperty(Token $start, array $modifiers, TypeRef $type, Token $nameToken, ?TypeRef $explicit): PropertyDecl
+    {
         if ($this->accept('=>')) {
             $expr = $this->parseExpression();
             $this->expect(';');
 
             return (new PropertyDecl($modifiers, $type, $nameToken->text(), [], $expr, null))->at($start)->named($nameToken)->implementing($explicit);
         }
-
-        // Field(s)
-        $declarators = [];
-        $declToken = $nameToken;
-        while (true) {
-            $init = $this->accept('=') ? $this->parseVariableInitializer() : null;
-            $declarators[] = (new VarDeclarator($declToken->text(), $init))->at($declToken);
-            if (!$this->accept(',')) {
-                break;
-            }
-            $declToken = $this->expectIdentifier('field name');
+        $accessors = $this->parseAccessors();
+        $init = null;
+        if ($this->accept('=')) {
+            $init = $this->parseVariableInitializer();
+            $this->expect(';');
         }
+
+        return (new PropertyDecl($modifiers, $type, $nameToken->text(), $accessors, null, $init))->at($start)->named($nameToken)->implementing($explicit);
+    }
+
+    /**
+     * Field(s) after the first name: "int a = 1, b;" (a constant with const). An interface cannot have fields.
+     *
+     * @param list<string> $modifiers
+     */
+    private function parseFields(Token $start, array $modifiers, TypeRef $type, Token $nameToken, string $typeKind): FieldDecl
+    {
+        $declarators = $this->parseFieldDeclarators($nameToken, 'field name');
         $this->expect(';');
 
         if ($typeKind === 'interface') {
@@ -254,6 +307,28 @@ trait ParsesMembers
         }
 
         return (new FieldDecl($modifiers, $type, $declarators, in_array('const', $modifiers, true)))->at($start);
+    }
+
+    /**
+     * The declarators of a field or field-like event from its first name on: each name with an optional initializer,
+     * separated by commas. $what is what a further name is called in the error when one is missing.
+     *
+     * @return list<VarDeclarator>
+     */
+    private function parseFieldDeclarators(Token $first, string $what): array
+    {
+        $declarators = [];
+        $declToken = $first;
+        while (true) {
+            $init = $this->accept('=') ? $this->parseVariableInitializer() : null;
+            $declarators[] = (new VarDeclarator($declToken->text(), $init))->at($declToken);
+            if (!$this->accept(',')) {
+                break;
+            }
+            $declToken = $this->expectIdentifier($what);
+        }
+
+        return $declarators;
     }
 
     /**
