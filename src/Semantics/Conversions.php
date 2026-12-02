@@ -39,11 +39,12 @@ final class Conversions
         $candidates = [];
         foreach ([$from, $to] as $type) {
             $symbol = $type->kind === 'class' ? $this->symbols->symbolForType($type) : null;
-            if ($symbol === null || $symbol->external || $symbol->isEnum()) {
+            if ($symbol === null || ($symbol->external && !str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\')) || $symbol->isEnum()) {
                 continue;
             }
             foreach ($explicit ? ['op_Implicit', 'op_Explicit'] : ['op_Implicit'] as $name) {
-                foreach ($this->signatures->methods($symbol, $name) as $method) {
+                $methods = $symbol->external ? array_filter($symbol->members, static fn (MemberSymbol $m): bool => $m->kind === 'method' && explode('#', $m->name)[0] === $name) : $this->signatures->methods($symbol, $name);
+                foreach ($methods as $method) {
                     if (count($method->params) !== 1) {
                         continue;
                     }

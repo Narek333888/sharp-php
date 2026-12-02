@@ -1373,14 +1373,14 @@ trait EmitsExpressions
     private function operatorMethod(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): ?Emitted
     {
         $kind = match ($op) {
-            '+', '-', '*', '/' => $op,
+            '+', '-', '*', '/', '%' => $op,
             '<', '>', '<=', '>=', '==', '!=' => 'compare',
             default => null,
         };
         $lt = $l->type->withNullable(false);
         $rt = $r->type->withNullable(false);
         // span * 2.5 and 2.5 * span too: a number is the other operand.
-        $scaling = ($kind === '*' || $kind === '/') && (($lt->isClass() && $rt->isNumeric()) || ($lt->isNumeric() && $rt->isClass()));
+        $scaling = (($lt->isClass() && $rt->isNumeric()) || ($lt->isNumeric() && $rt->isClass()));
         if ($kind === null || ((!$lt->isClass() || !$rt->isClass()) && !$scaling)) {
             return null;
         }

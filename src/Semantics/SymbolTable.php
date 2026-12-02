@@ -611,6 +611,15 @@ final class SymbolTable
                 $params = array_values(array_filter($params, static fn (ParameterSymbol $p): bool => !in_array($p->name, $reified, true)));
             }
             $name = $this->isRuntime($symbol) ? self::csharpMethod($method, $doc) : $method->getName();
+            // "@sharp-implicit": a conversion operator, BigInteger x = 5;
+            $name = match (true) {
+                $this->isRuntime($symbol) && str_contains($doc, '@sharp-implicit') => 'op_Implicit',
+                $this->isRuntime($symbol) && str_contains($doc, '@sharp-explicit') => 'op_Explicit',
+                default => $name,
+            };
+            if (isset($symbol->members[$name]) && in_array($name, ['op_Implicit', 'op_Explicit'], true)) {
+                $name .= '#' . count($symbol->members);
+            }
             $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates);
             $member->phpName = $method->getName();
             $member->rawArray = $this->isRuntime($symbol) && $method->getReturnType() instanceof \ReflectionNamedType && $method->getReturnType()->getName() === 'array';
