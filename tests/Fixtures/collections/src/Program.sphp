@@ -1232,6 +1232,19 @@ H.P(System.Collections.Immutable.ImmutableList.ToImmutableList(new[] { 3, 1 }).A
 static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
 }
 
+namespace N81
+{
+    public static class Case
+    {
+        // coll2-f-nestedtype
+        public static void Run()
+        {
+var d = new SortedDictionary<string, int> { ["a"] = 1 }; SortedDictionary<string, int>.ValueCollection v = d.Values; System.Collections.Immutable.ImmutableList<int>.Builder b = System.Collections.Immutable.ImmutableList.CreateBuilder<int>(); b.Add(3); Dictionary<string, int>.KeyCollection k = new Dictionary<string, int> { ["x"] = 2 }.Keys; H.P(v.Count + " " + b.Count + " " + k.First() + typeof(Dictionary<string, int>.KeyCollection).Name + " " + v.GetType().Name + " " + b.GetType().Name);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
 public static class Program
 {
     public static async Task Main()
@@ -1398,5 +1411,7 @@ public static class Program
         N79.Case.Run();
         Console.WriteLine("== coll2-f-fullnames");
         N80.Case.Run();
+        Console.WriteLine("== coll2-f-nestedtype");
+        N81.Case.Run();
     }
 }

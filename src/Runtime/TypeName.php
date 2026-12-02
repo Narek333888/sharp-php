@@ -46,6 +46,12 @@ final class TypeName
         if (str_ends_with($last, '_') && in_array(strtolower(substr($last, 0, -1)), self::RESERVED, true)) {
             $last = substr($last, 0, -1);
         }
+        // A nested class of the runtime library (Dictionary\\KeyCollection) is Dictionary`2+KeyCollection, its arity the
+        // outer class's.
+        $outer = substr($original, 0, max(0, (int) strrpos($original, '\\')));
+        if ($outer !== '' && class_exists($outer)) {
+            return self::ofClass($outer) . '+' . $last;
+        }
         $parts[] = $last . self::arity($original);
 
         return implode('.', $parts);

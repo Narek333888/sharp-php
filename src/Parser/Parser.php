@@ -1203,6 +1203,14 @@ final class Parser
             if ($this->check('<')) {
                 $args = $this->tryParseTypeArgumentList() ?? [];
             }
+            // Dictionary<string, int>.KeyCollection: a type nested in a generic one.
+            while ($args !== [] && $this->check('.') && $this->peek(1)->isIdentifier() && !$this->peek(2)->is('(')) {
+                $this->advance();
+                $name .= '.' . $this->advance()->text();
+                if ($this->check('<')) {
+                    array_push($args, ...($this->tryParseTypeArgumentList() ?? []));
+                }
+            }
             $type = (new TypeRef($name, $args, false))->at($token);
         } else {
             $this->pos = $start;
