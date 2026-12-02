@@ -828,10 +828,11 @@ trait EmitsExpressions
                 return Emitted::value("(($temp = {$target->code}) === null ? null : (($assign) !== null ? $temp : $temp))", $target->type);
             }
 
-            if ($this->overflow !== null && $target->type->isInt() && !$target->type->nullable) {
-                $next = $this->binaryOperation($op === '++' ? '+' : '-', new Emitted($target->code, $target->type), new Emitted('1', $target->type, Prec::ATOM, intValue: 1), $e);
+            $wraps = $this->overflow !== null || (in_array($target->type->integralName(), ['int', 'long', 'ulong'], true) && $this->boundedStep !== $target->code && ($target->isRepeatablePath() || $this->readAgain($target) !== $target));
+            if ($wraps && $target->type->isInt() && !$target->type->nullable) {
+                $next = $this->binaryOperation($op === '++' ? '+' : '-', $this->readAgain(new Emitted($target->code, $target->type)), new Emitted('1', $target->type, Prec::ATOM, intValue: 1), $e);
                 $name = $target->type->integralName();
-                $code = in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint' ? $this->runtime('Op') . ($this->overflow ? '::checked(' : '::narrow(') . "{$target->code} " . ($op === '++' ? '+' : '-') . " 1, '$name')" : $next->code;
+                $code = $this->overflow !== null && in_array($name, self::NARROW_INTEGRALS, true) && $name !== 'uint' ? $this->runtime('Op') . ($this->overflow ? '::checked(' : '::narrow(') . "{$target->code} " . ($op === '++' ? '+' : '-') . " 1, '$name')" : $next->code;
                 if (!$e->postfix || $this->discarded === $e) {
                     return Emitted::value("{$target->code} = $code", $target->type, Prec::ASSIGN);
                 }
@@ -901,6 +902,15 @@ trait EmitsExpressions
             return $this->fn !== null
                 ? Emitted::value("(($x = {$operand->code}) === null ? null : {$inner->code})", $inner->type->withNullable())
                 : Emitted::value($this->runtime('Op') . "::lifted(static fn (\$__x) => {$inner->code}, {$operand->code})", $inner->type->withNullable());
+        }
+
+        // -x of int.MinValue is int.MinValue: it wraps, outside checked code.
+        if ($op === '-' && $operand->type->isInt() && $this->overflow !== true && in_array($negated->integralName(), ['int', 'long'], true) && in_array($operand->type->integralName(), ['int', 'long'], true)) {
+            $code = '-' . $this->unaryOperand($operand, '-');
+
+            return $negated->integralName() === 'int'
+                ? Emitted::value("($code) << 32 >> 32", $negated, Prec::SHIFT)
+                : Emitted::value($this->runtime('Op') . "::wrapLong(0, '-', {$operand->code})", $negated);
         }
 
         return match ($op) {
@@ -1001,11 +1011,14 @@ trait EmitsExpressions
     private function binaryOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
     {
         $result = $this->uncheckedOperation($op, $l, $r, $at);
-        if ($this->overflow === null || !in_array($op, ['+', '-', '*'], true) || !$result->type->isInt() || $result->type->nullable || !$l->type->isInt() || !$r->type->isInt()) {
+        if (!in_array($op, ['+', '-', '*'], true) || !$result->type->isInt() || $result->type->nullable || !$l->type->isInt() || !$r->type->isInt()) {
             return $result;
         }
         $type = $result->type->integralName();
         $runtime = $this->runtime('Op');
+        if ($this->overflow === null) {
+            return $this->wrapped($op, $l, $r, $result, $at);
+        }
         if ($this->overflow) {
             return Emitted::value("$runtime::checked({$result->code}, '$type')", $result->type);
         }
@@ -1013,6 +1026,103 @@ trait EmitsExpressions
         return in_array($type, ['long', 'ulong', Type::UNSIZED], true)
             ? Emitted::value("$runtime::wrapLong({$l->code}, '$op', {$r->code})", $result->type)
             : Emitted::value("$runtime::narrow({$result->code}, '$type')", $result->type);
+    }
+
+    /**
+     * An array element that is being written, $a->items[Op::index($a->items, $i)], as it is read: $a->items[$i] (the
+     * write checks the index). The value itself when it is something else.
+     */
+    private function readAgain(Emitted $target): Emitted
+    {
+        if (preg_match('/^(\$\w+(?:->\w+)*)->items\[[\w\\\\]+::index\(\1->items, (\$\w+|\d+)\)\]$/', $target->code, $m) !== 1) {
+            return $target;
+        }
+
+        return new Emitted("{$m[1]}->items[{$m[2]}]", $target->type, $target->prec, intValue: $target->intValue);
+    }
+
+    /** A variable that a for statement steps while a condition keeps it in range: its ++ cannot overflow. */
+    private ?string $boundedStep = null;
+
+    /**
+     * int and long arithmetic outside checked and unchecked: it wraps, as in C# (int.MaxValue + 1 is int.MinValue);
+     * constants that overflow are CS0220. PHP's integers have 64 bits, so an expression of ints is computed as it is
+     * and cut to 32 bits once, (a * 31 + b) << 32 >> 32, while its value fits 62 bits; a long is computed by PHP,
+     * and again by Op::wrapLong() when PHP made a float of it.
+     */
+    private function wrapped(string $op, Emitted $l, Emitted $r, Emitted $result, \SharpPhp\Syntax\Node $at): Emitted
+    {
+        $type = $result->type->integralName();
+        if (!in_array($type, ['int', 'uint', 'long', 'ulong'], true) || $l->type->isChar() || $r->type->isChar()) {
+            return $result; // an integer of PHP code, whose size the compiler does not know
+        }
+        // Constants are computed by the compiler: int.MaxValue + 1 is CS0220.
+        if ($l->intValue !== null && $r->intValue !== null) {
+            try {
+                $constant = \SharpPhp\Runtime\Op::checked(match ($op) {
+                    '+' => $l->intValue + $r->intValue,
+                    '-' => $l->intValue - $r->intValue,
+                    default => $l->intValue * $r->intValue,
+                }, $type);
+            } catch (\SharpPhp\Runtime\System\OverflowException) {
+                throw $this->error('SP0220', 'The operation overflows at compile time in checked mode', $at);
+            }
+
+            return new Emitted($result->code, $result->type, $result->prec, intValue: $constant);
+        }
+        $runtime = $this->runtime('Op');
+        if ($type === 'uint') {
+            return $op === '*'
+                ? Emitted::value("$runtime::wrapLong({$l->code}, '*', {$r->code}) & 4294967295", $result->type, Prec::BAND)
+                : Emitted::value($this->wrap($result, Prec::BAND + 1) . ' & 4294967295', $result->type, Prec::BAND);
+        }
+        if ($type === 'int') {
+            // The operands as they are before their own wrap, while the whole fits PHP's integer.
+            $bitsOf = static fn (Emitted $v): int => $v->intValue !== null ? strlen(decbin(abs($v->intValue))) : 31;
+            /** @return array{0: Emitted, 1: int}|null the operand before its wrap, and its bits */
+            $open = static fn (Emitted $v): ?array => $v->lazy !== null && $v->lazy[2] === null && $v->type->isInt() && !$v->type->nullable && $v->type->integralName() === 'int'
+                ? [$v->lazy[0], $v->lazy[1]]
+                : null;
+            [$lo, $ro] = [$open($l), $open($r)];
+            $lb = $lo[1] ?? $bitsOf($l);
+            $rb = $ro[1] ?? $bitsOf($r);
+            $bits = $op === '*' ? $lb + $rb : max($lb, $rb) + 1;
+            $native = $result;
+            if ($bits <= 62 && ($lo !== null || $ro !== null)) {
+                $native = $this->uncheckedOperation($op, $lo[0] ?? $l, $ro[0] ?? $r, $at);
+            } else {
+                $bits = $op === '*' ? $bitsOf($l) + $bitsOf($r) : max($bitsOf($l), $bitsOf($r)) + 1;
+            }
+            $wrapped = Emitted::value($this->wrap($native, Prec::SHIFT + 1) . ' << 32 >> 32', $result->type, Prec::SHIFT);
+            $wrapped->lazy = [$native, $bits, null];
+
+            return $wrapped;
+        }
+        // A long: PHP's result, unless it is a float; then the operands again, exactly.
+        if ($this->fn === null) {
+            return Emitted::value("$runtime::wrapLong({$l->code}, '$op', {$r->code})", $result->type);
+        }
+        $operand = function (Emitted $v): array {
+            $isLong = $v->type->isInt() && !$v->type->nullable && in_array($v->type->integralName(), ['long', 'ulong'], true);
+            if ($v->lazy !== null && $v->lazy[2] !== null && $isLong) {
+                return [$v->lazy[0], $v->lazy[2]];
+            }
+            if ($v->isSimple() || $v->intValue !== null || preg_match('/^-?\d+$/', $v->code) === 1) {
+                return [$v, $v->code];
+            }
+            $temp = $this->currentFunction()->temp();
+
+            return [Emitted::value("($temp = {$v->code})", $v->type), $temp];
+        };
+        [$ln, $lx] = $operand($l);
+        [$rn, $rx] = $operand($r);
+        $native = $this->uncheckedOperation($op, $ln, $rn, $at);
+        $exact = "$runtime::wrapLong($lx, '$op', $rx)";
+        $temp = $this->currentFunction()->temp();
+        $wrapped = Emitted::value("(\\is_int($temp = {$native->code}) ? $temp : $exact)", $result->type);
+        $wrapped->lazy = [$native, 0, $exact];
+
+        return $wrapped;
     }
 
     private function uncheckedOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
@@ -1075,7 +1185,16 @@ trait EmitsExpressions
         $lt = $l->type;
         $rt = $r->type;
         // C#'s numeric promotion: byte + byte is an int, int + long a long, uint + int a long.
-        $numericType = $lt->isFloat() || $rt->isFloat() ? $this->promotedFloating($lt, $rt, $op, $at) : self::promotedIntegral($lt, $rt);
+        // uint * 2: a constant that fits the other operand's type has that type (the result is a uint, not a long).
+        $fits = static function (Emitted $constant, Type $other): bool {
+            [$min, $max] = Type::INTEGRAL_RANGES[$other->integralName()] ?? [1, 0];
+
+            return $constant->intValue !== null && $constant->type->isInt() && $other->isInt() && !$other->nullable
+                && in_array($other->integralName(), ['uint', 'ulong'], true) && $constant->intValue >= $min && $constant->intValue <= $max;
+        };
+        $numericType = $lt->isFloat() || $rt->isFloat()
+            ? $this->promotedFloating($lt, $rt, $op, $at)
+            : self::promotedIntegral($fits($l, $rt) ? $rt : $lt, $fits($r, $lt) ? $lt : $rt);
         $bothNumeric = $lt->isNumeric() && $rt->isNumeric();
         $bothInt = $lt->isInt() && $rt->isInt();
         $op_ = $this->runtime('Op');
@@ -1127,7 +1246,28 @@ trait EmitsExpressions
             case '<<':
             case '>>':
                 // The type of a shift is the left operand's, promoted: byte << 1 is an int, long << 1 a long.
-                return $this->infix($op, $l, $r, Prec::SHIFT, self::promotedIntegral($lt, $lt));
+                $shifted = self::promotedIntegral($lt, $lt);
+                $bits = match ($shifted->nullable ? '' : $shifted->integralName()) {
+                    'int', 'uint' => 32,
+                    'long', 'ulong' => 64,
+                    default => null,
+                };
+                if ($bits === null || !$rt->isInt() || $rt->nullable) {
+                    return $this->infix($op, $l, $r, Prec::SHIFT, $shifted);
+                }
+                // The count is taken modulo the bits of the type, and what leaves an int is cut off: 1 << 40 is 256.
+                $count = $r->intValue !== null
+                    ? new Emitted((string) ($r->intValue & ($bits - 1)), Type::int(), Prec::ATOM, intValue: $r->intValue & ($bits - 1))
+                    : Emitted::value($this->wrap($r, Prec::BAND + 1) . ' & ' . ($bits - 1), Type::int(), Prec::BAND);
+                $value = $this->infix($op, $l, $count, Prec::SHIFT, $shifted);
+                if ($op === '>>' || $bits === 64) {
+                    return $value;
+                }
+                $code = $this->wrap($value, Prec::ADD + 1);
+
+                return $shifted->integralName() === 'int'
+                    ? Emitted::value($this->wrap($value, Prec::SHIFT + 1) . ' << 32 >> 32', $shifted, Prec::SHIFT)
+                    : Emitted::value("$code & 4294967295", $shifted, Prec::BAND);
             case '&':
             case '|':
             case '^':
@@ -1671,8 +1811,9 @@ trait EmitsExpressions
         }
         $bothNumeric = $type->isNumeric() && $vt->isNumeric();
         $bothInt = $type->isInt() && $vt->isInt();
-        if ($this->overflow !== null && $bothInt && !$type->nullable && !$vt->nullable && in_array($binaryOp, ['+', '-', '*'], true)) {
-            return Emitted::value($target->code . ' = ' . $this->binaryOperation($binaryOp, $target, $value, $e)->code, $type, Prec::ASSIGN);
+        $sized = ($target->isRepeatablePath() || $this->readAgain($target) !== $target) && in_array($type->integralName(), ['int', 'long', 'ulong'], true) && in_array($vt->integralName(), ['int', 'long', 'ulong', 'uint', 'byte', 'sbyte', 'short', 'ushort'], true) && $this->conversions->isImplicit($vt, $type);
+        if (($this->overflow !== null || $sized) && $bothInt && !$type->nullable && !$vt->nullable && (in_array($binaryOp, ['+', '-', '*'], true) || ($sized && in_array($binaryOp, ['<<', '>>'], true)))) {
+            return Emitted::value($target->code . ' = ' . $this->binaryOperation($binaryOp, $this->readAgain($target), $value, $e)->code, $type, Prec::ASSIGN);
         }
         // i += 1.5, i += aLong: the value must convert to the variable's type (CS0266), as C# stores the
         // result without a cast; a constant that fits it does (ul += 1).

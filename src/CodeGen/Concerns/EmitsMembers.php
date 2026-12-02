@@ -267,6 +267,13 @@ trait EmitsMembers
     /** The value of an integral constant (byte b = Max; needs it), when it is written with literals. */
     private function constantInt(MemberSymbol $member): ?int
     {
+        // int.MaxValue, long.MinValue: constants of the runtime library.
+        if ($member->kind === 'const' && $member->type->isInt() && $member->owner->external && self::isRuntimeLibrary($member->owner)) {
+            $name = $member->owner->fqn . '::' . $member->name;
+            $value = defined($name) ? constant($name) : null;
+
+            return is_int($value) ? $value : null;
+        }
         if ($member->kind !== 'const' || $member->constantValue === null || !$member->type->isInt()) {
             return null;
         }

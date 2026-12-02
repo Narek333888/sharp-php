@@ -52,6 +52,14 @@ final class Emitted
     ) {
     }
 
+    /**
+     * Integer arithmetic before C#'s wrap, for a larger expression to wrap once: the code without the wrap, the bits
+     * its value may take (an int's), and for a long the code that is exact when PHP's result is a float.
+     *
+     * @var array{0: Emitted, 1: int, 2: ?string}|null
+     */
+    public ?array $lazy = null;
+
     public static function value(string $code, Type $type, int $prec = Prec::ATOM, ?string $local = null): self
     {
         return new self($code, $type, $prec, 'value', null, null, null, $local);

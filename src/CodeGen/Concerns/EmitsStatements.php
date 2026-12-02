@@ -468,7 +468,14 @@ trait EmitsStatements
     {
         $this->w->line('while (' . $this->condition($s->condition) . ') {');
         $whenFalse = $this->isConstantTrue($s->condition) ? null : $this->flow->save();
-        $jumps = $this->loopBody($s->body);
+        // while (i < n) { ...; i++; }: the one step of i cannot overflow.
+        $outer = $this->boundedStep;
+        $this->boundedStep = $this->steppedOnce($s->condition, $s->body) ?? $outer;
+        try {
+            $jumps = $this->loopBody($s->body);
+        } finally {
+            $this->boundedStep = $outer;
+        }
         $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
         $this->w->line('}');
     }
@@ -554,7 +561,12 @@ trait EmitsStatements
                 }
                 $jumps = $this->loopBody($s->body);
                 $this->flow->merge([$this->flow->save(), ...$jumps['continues']]);
-                $iterators = array_map(fn (Expr $e): string => $this->effect($e), $s->iterators);
+                $this->boundedStep = $this->boundedStepOf($s);
+                try {
+                    $iterators = array_map(fn (Expr $e): string => $this->effect($e), $s->iterators);
+                } finally {
+                    $this->boundedStep = null;
+                }
                 $body = $this->w;
             } finally {
                 $this->w = $outer;
@@ -612,6 +624,52 @@ trait EmitsStatements
      * has the declared type or the element type and cannot be assigned (SP1656); `var (k, v)` deconstructs into
      * `[$k, $v]` with the element type's arguments. SP1579 when the type cannot be enumerated.
      */
+    /**
+     * for (...; i < n; i++), for (...; i > n; i--): the variable whose step stays in the range of an int, as the
+     * condition held before it ("$i"); null for other loops.
+     */
+    private function boundedStepOf(ForStmt $s): ?string
+    {
+        $step = $s->iterators[0] ?? null;
+
+        return count($s->iterators) === 1 && $step instanceof UnaryExpr ? $this->boundedBy($s->condition, $step) : null;
+    }
+
+    /** The variable that a loop's body steps once, and writes nowhere else, while the condition keeps it in range. */
+    private function steppedOnce(Expr $condition, Stmt $body): ?string
+    {
+        $name = $condition instanceof BinaryExpr && $condition->left instanceof NameExpr ? $condition->left->name : null;
+        if ($name === null) {
+            return null;
+        }
+        $isIt = static fn (?Expr $e): bool => $e instanceof NameExpr && $e->name === $name;
+        $writes = NodeFinder::all([$body], static fn (\SharpPhp\Syntax\Node $n): bool => ($n instanceof UnaryExpr && in_array($n->operator, ['++', '--'], true) && $isIt($n->operand))
+            || ($n instanceof \SharpPhp\Syntax\AssignExpr && $isIt($n->target))
+            || ($n instanceof \SharpPhp\Syntax\Argument && $n->modifier !== null && $isIt($n->value))
+            || ($n instanceof \SharpPhp\Syntax\TupleExpr && array_filter($n->elements, static fn (\SharpPhp\Syntax\Argument $a): bool => $isIt($a->value)) !== []));
+        $step = $writes[0] ?? null;
+
+        // (A statement of the body itself: in a loop inside the body it would run many times.)
+        $direct = array_filter($body instanceof \SharpPhp\Syntax\Block ? $body->statements : [$body], static fn (Stmt $x): bool => $x instanceof ExprStmt && $x->expr === $step) !== [];
+
+        return count($writes) === 1 && $direct && $step instanceof UnaryExpr ? $this->boundedBy($condition, $step) : null;
+    }
+
+    private function boundedBy(?Expr $test, UnaryExpr $step): ?string
+    {
+        if (!$step->operand instanceof NameExpr || !$test instanceof BinaryExpr || !$test->left instanceof NameExpr || $test->left->name !== $step->operand->name) {
+            return null;
+        }
+        $literal = $test->right instanceof \SharpPhp\Syntax\LiteralExpr;
+        $bounded = match ($step->operator) {
+            '++' => $test->operator === '<' || ($test->operator === '<=' && $literal),
+            '--' => $test->operator === '>' || ($test->operator === '>=' && $literal),
+            default => false,
+        };
+
+        return $bounded ? '$' . $step->operand->name : null;
+    }
+
     private function foreachStatement(ForeachStmt $s): void
     {
         $collection = $this->expr($s->collection);

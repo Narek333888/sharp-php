@@ -36,8 +36,8 @@ final class CodeGenTest extends TestCase
         yield 'string method' => ['var s = "abc".ToUpper();', "\$s = String_::toUpper('abc');"];
         yield 'null conditional' => ['string s = null; var n = s?.Length;', "\$s = null;\n\$n = \$s === null ? null : \\mb_strlen(\$s);"];
         yield 'compound concat' => ['var s = ""; s += 5;', "\$s = '';\n\$s .= 5;"];
-        yield 'lambda by value' => ['int k = 2; Func<int, int> f = x => x * k;', "\$k = 2;\n\$f = fn (\$x) => \$x * \$k;"];
-        yield 'lambda by reference' => ['int k = 0; Action inc = () => k++;', "\$k = 0;\n\$inc = function () use (&\$k) {\nreturn \$k++;\n};"];
+        yield 'lambda by value' => ['int k = 2; Func<int, int> f = x => x * k;', "\$k = 2;\n\$f = fn (\$x) => \$x * \$k << 32 >> 32;"];
+        yield 'lambda by reference' => ['int k = 0; Action inc = () => k++;', "\$k = 0;\n\$inc = function () use (&\$k) {\nreturn Op::first(\$__t2 = \$k, \$k = \$k + 1 << 32 >> 32);\n};"];
         yield 'type pattern' => ['object o = 1; if (o is int i) Console.WriteLine(i);', "\$o = 1;\nif (\\is_int(\$i = \$o)) {\nConsole::writeLine(\$i);\n}"];
         yield 'switch expression' => ['int n = 2; var s = n switch { 1 => "a", 2 => "b", _ => "c" };', "\$n = 2;\n\$s = match (\$n) {\n1 => 'a',\n2 => 'b',\ndefault => 'c',\n};"];
         yield 'generic list' => ['var l = new System.Collections.Generic.List<int> { 1, 2 };', "\$l = new List_([1, 2], of: 'int');"];
@@ -46,7 +46,7 @@ final class CodeGenTest extends TestCase
         yield 'saturating double cast' => ['double d = 3.9; int i = (int)d;', "\$d = 3.9;\n\$i = Op::truncate(\$d, 'int');"];
         yield 'escaped string' => ['var s = "a\nb$c";', "\$s = \"a\\nb\\\$c\";"];
         yield 'static member' => ['Console.WriteLine(Math.PI);', 'Console::writeLine(Op::doubleText(Math::PI));'];
-        yield 'array element write' => ['int[] a = new int[2]; a[1] = 5; a[0]++;', "\$a = new Array_(\\array_fill(0, 2, 0), 'int');\n\$a->items[Op::index(\$a->items, 1)] = 5;\n\$a->items[Op::index(\$a->items, 0)]++;"];
+        yield 'array element write' => ['int[] a = new int[2]; a[1] = 5; a[0]++;', "\$a = new Array_(\\array_fill(0, 2, 0), 'int');\n\$a->items[Op::index(\$a->items, 1)] = 5;\n\$a->items[Op::index(\$a->items, 0)] = \$a->items[0] + 1 << 32 >> 32;"];
         yield 'array element read' => ['int[] a = new int[2]; var x = a[1];', "\$a = new Array_(\\array_fill(0, 2, 0), 'int');\n\$x = \$a->items[1];"];
         yield 'lambda writing an array element' => ['int[] a = new int[1]; Action f = () => a[0] = 1;', "\$a = new Array_(\\array_fill(0, 1, 0), 'int');\n\$f = fn () => \$a->items[Op::index(\$a->items, 0)] = 1;"];
         yield 'lambda reading an array' => ['int[] a = new int[1]; Func<int> f = () => a[0];', "\$a = new Array_(\\array_fill(0, 1, 0), 'int');\n\$f = fn () => \$a->items[0];"];
@@ -141,7 +141,7 @@ final class Rect extends Shape
     {
         $this->W = $w;
         $this->H = $h;
-        self::$created++;
+        self::$created = self::$created + 1 << 32 >> 32;
     }
 
     public static function created(): int
