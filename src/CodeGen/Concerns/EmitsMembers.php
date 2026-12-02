@@ -220,7 +220,11 @@ trait EmitsMembers
     /** @return list<MemberSymbol> the methods of $member's name, for the editor */
     private function overloadsOf(MemberSymbol $member, ?TypeSymbol $in): array
     {
-        return $this->model === null || $member->owner->external
+        if ($this->model !== null && $member->owner->external) {
+            return $member->overloads === [] ? [] : [$member, ...$member->overloads];
+        }
+
+        return $this->model === null
             ? []
             : $this->signatures->methods($in !== null && $this->symbols->isSubtypeOf($in->fqn, $member->owner->fqn) ? $in : $member->owner, $member->name);
     }

@@ -189,7 +189,15 @@ final class Conversions
     public function isPhpArrayBoundary(Type $from, Type $to): bool
     {
         return ($from->isPhpArray() && $this->collectionName($to, exact: true) !== null)
-            || ($to->isPhpArray() && ($this->collectionName($from) !== null || $from->kind === 'iterable'));
+            || ($to->isPhpArray() && ($this->collectionName($from) !== null || $from->kind === 'iterable' || $this->isRuntimeCollection($from)));
+    }
+
+    /** A collection of the runtime library: SortedSet<T>, ImmutableList<T> ... */
+    private function isRuntimeCollection(Type $type): bool
+    {
+        $symbol = $type->isClass() ? $this->symbols->symbolForType($type) : null;
+
+        return $symbol !== null && $symbol->external && $symbol->elementType !== null && str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\');
     }
 
     /**
