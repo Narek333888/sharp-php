@@ -29,6 +29,8 @@ final class ParameterSymbol
         public readonly ?string $typedNumbers = null,
         /** A runtime method's parameter that takes the PHP array in a C# array. */
         public readonly bool $rawArray = false,
+        /** The PHP name of a runtime method's parameter, where the C# overload calls it otherwise. */
+        public readonly ?string $phpName = null,
     ) {
     }
 

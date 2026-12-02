@@ -68,6 +68,9 @@ final class MemberSymbol
      */
     public bool $isInternal = false;
 
+    /** A property of the runtime library that cannot be assigned, or the setter of an indexer that has none in C#. */
+    public bool $isGetOnly = false;
+
     /** Project fields declared readonly. */
     public bool $isReadonly = false;
 
@@ -82,6 +85,18 @@ final class MemberSymbol
 
     /** A static member of an extension block: the type it extends (string.Repeat(...) for extension(string)). */
     public ?Type $staticExtensionOf = null;
+
+    /** A LINQ method that the runtime collections have for PHP code (see EnumerableMethods); to C# it is an extension method. */
+    public bool $isLinq = false;
+
+    /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives its default(T) (@sharp-default) */
+    public ?array $defaultOf = null;
+
+    /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives its type spec (@sharp-type) */
+    public ?array $typeSpecOf = null;
+
+    /** @var array{0: string, 1: string}|null a type parameter, and the PHP parameter that receives a comparer for chars (@sharp-ordinal) */
+    public ?array $ordinalOf = null;
 
     /** @var array<string, string> runtime methods: type parameter => PHP parameter that receives its class (@sharp-reified) */
     public array $reified = [];

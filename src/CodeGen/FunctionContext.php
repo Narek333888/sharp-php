@@ -45,6 +45,9 @@ final class FunctionContext
     /** @var list<array{id: int, sections: list<\SharpPhp\Syntax\SwitchSection>}> the switches around, for goto case */
     public array $switches = [];
 
+    /** @var list<Type> what the return statements return, for a lambda whose result they tell */
+    public array $returned = [];
+
     private int $temp = 0;
 
     /** An async method or lambda: await may be used, returnType is the T of Task<T> (void for Task). */

@@ -46,6 +46,12 @@ final class TypeName
         if (str_ends_with($last, '_') && in_array(strtolower(substr($last, 0, -1)), self::RESERVED, true)) {
             $last = substr($last, 0, -1);
         }
+        // A nested class of the runtime library (Dictionary\\KeyCollection) is Dictionary`2+KeyCollection, its arity the
+        // outer class's.
+        $outer = substr($original, 0, max(0, (int) strrpos($original, '\\')));
+        if ($outer !== '' && class_exists($outer)) {
+            return self::ofClass($outer) . '+' . $last;
+        }
         $parts[] = $last . self::arity($original);
 
         return implode('.', $parts);
@@ -59,12 +65,27 @@ final class TypeName
     {
         if (!isset(self::$arities[$class])) {
             $count = class_exists($class) || interface_exists($class)
-                ? preg_match_all('/@template\s+\w+/', (string) (new \ReflectionClass($class))->getDocComment())
+                ? preg_match_all('/@template(?:-\w+)?\s+\w+/', (string) (new \ReflectionClass($class))->getDocComment())
                 : 0;
             self::$arities[$class] = $count > 0 ? '`' . $count : '';
         }
 
         return self::$arities[$class];
+    }
+
+    /**
+     * The name of a generic class with its type arguments: System.Collections.Generic.List`1[System.Int32]
+     * (System.Object where one is not known).
+     *
+     * @param string|array{0: string, 1: string}|null $of the type specs it was made with
+     */
+    public static function generic(string $class, string|array|null $of): string
+    {
+        $name = self::ofClass($class);
+        $count = max(1, (int) substr($name, (int) strrpos($name, '`') + 1));
+        $specs = array_pad((array) $of, $count, 'mixed');
+
+        return $name . '[' . implode(',', array_map(self::ofSpec(...), $specs)) . ']';
     }
 
     public static function of(mixed $value): string

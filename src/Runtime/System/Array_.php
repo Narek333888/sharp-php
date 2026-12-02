@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System;
 
+use SharpPhp\Runtime\Bounds;
 use SharpPhp\Runtime\Op;
+use SharpPhp\Runtime\Ordering;
+use SharpPhp\Runtime\System\Collections\Generic\IComparer;
 use SharpPhp\Runtime\System\Collections\Generic\List_;
+use SharpPhp\Runtime\System\Collections\ObjectModel\ReadOnlyCollection;
 
 /**
  * An array (int[], string[,]), as .NET's System.Array: an object of fixed length that variables share. Its elements
@@ -256,7 +260,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Copies the elements to another array, from its index on.
      *
      * @param self<T> $array
-     * @sharp-param mixed[] $array
+     * @sharp-param Array_<mixed> $array
      */
     public function copyTo(self $array, int $index): void
     {
@@ -284,14 +288,20 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
         return isset($this->items[$offset]);
     }
 
+    /** An element, for PHP code and for an IList<T> that is an array: ArgumentOutOfRangeException outside it. */
     public function offsetGet(mixed $offset): mixed
     {
+        Bounds::index($offset, count($this->items));
+
         return $this->items[$offset];
     }
 
+    /** Sets an element, for PHP code and for an IList<T> that is an array. */
     public function offsetSet(mixed $offset, mixed $value): void
     {
-        $this->items[$this->at($offset ?? -1)] = $value;
+        Bounds::index($offset, count($this->items));
+        /** @var int $offset (an index) */
+        $this->items[$offset] = $value;
     }
 
     public function offsetUnset(mixed $offset): void
@@ -314,45 +324,48 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * them. Array.Sort(array, index, length) sorts a part.
      *
      * @template TItem
+     * @sharp-template TOther
      * @param self<TItem>|null $array
-     * @sharp-param TItem[] $array
-     * @param \Closure(TItem, TItem): int|object|int|null $comparison
+     * @param self<mixed>|\Closure|IComparer<TItem>|int|null $comparison
+     * @param IComparer<TItem>|int|null $length
+     * @param IComparer<TItem>|int|null $comparer
+     * @param IComparer<TItem>|null $last
+     * @sharp-overload fn(TItem[] $array)
+     * @sharp-overload fn(TItem[] $array, \Closure(TItem, TItem): int $comparison)
+     * @sharp-overload fn(TItem[] $array, IComparer<TItem>|null $comparer)
+     * @sharp-overload fn(TItem[] $array, int $index, int $length)
+     * @sharp-overload fn(TItem[] $array, int $index, int $length, IComparer<TItem>|null $comparer)
+     * @sharp-overload fn(TItem[] $keys, TOther[] $items)
+     * @sharp-overload fn(TItem[] $keys, TOther[] $items, IComparer<TItem>|null $comparer)
+     * @sharp-overload fn(TItem[] $keys, TOther[] $items, int $index, int $length)
+     * @sharp-overload fn(TItem[] $keys, TOther[] $items, int $index, int $length, IComparer<TItem>|null $comparer)
      */
-    public static function sort(?self $array, mixed $comparison = null, mixed $length = null, ?object $comparer = null): void
+    public static function sort(?self $array, self|\Closure|IComparer|int|null $comparison = null, IComparer|int|null $length = null, IComparer|int|null $comparer = null, ?IComparer $last = null): void
     {
         $array ??= throw new ArgumentNullException('array');
+        $default = Ordering::of($array->of);
         if ($comparison instanceof self) {
-            $keys = $array->items;
-            $compare = self::comparison($length);
-            uasort($keys, $compare);
-            $order = array_keys($keys);
-            $array->items = array_values($keys);
-            $comparison->items = array_map(static fn (int $i): mixed => $comparison->items[$i], $order);
-
-            return;
+            $index = is_int($length) ? $length : 0;
+            $count = is_int($comparer) ? $comparer : count($array->items);
+            Bounds::range($index, $count, count($array->items));
+            $order = Ordering::order(array_slice($array->items, $index, $count), $last ?? ($length instanceof IComparer ? $length : $default));
+            foreach ([$array, $comparison] as $sorted) {
+                array_splice($sorted->items, $index, $count, array_map(static fn (int $i): mixed => $sorted->items[$index + $i], $order));
+            }
+        } elseif (is_int($comparison)) {
+            $count = is_int($length) ? $length : 0;
+            Bounds::range($comparison, $count, count($array->items));
+            array_splice($array->items, $comparison, $count, Ordering::sort(array_slice($array->items, $comparison, $count), is_int($comparer) ? $default : $comparer ?? $default));
+        } else {
+            $array->items = Ordering::sort(array_values($array->items), $comparison ?? $default);
         }
-        if (is_int($comparison)) {
-            $count = is_int($length) ? $length : count($array->items) - $comparison;
-            self::checkRange($array, $comparison, $count);
-            $part = array_slice($array->items, $comparison, $count);
-            usort($part, self::comparison($comparer));
-            array_splice($array->items, $comparison, $count, $part);
-
-            return;
-        }
-        if ($comparison === null && in_array($array->of, ['int', 'long', 'short', 'byte', 'sbyte', 'uint', 'ushort'], true)) {
-            sort($array->items); // PHP's own order is the same for integers, and much faster
-
-            return;
-        }
-        usort($array->items, self::comparison($comparison));
     }
 
     /**
      * Reverses the elements, or $length of them from $index on.
      *
      * @param self<mixed>|null $array
-     * @sharp-param mixed[] $array
+     * @sharp-param Array_<mixed> $array
      */
     public static function reverse(?self $array, int $index = 0, ?int $length = null): void
     {
@@ -385,23 +398,44 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
-     * The index of the last element equal to $value, or -1.
+     * The index of the last element equal to $value (of $count ones up to $startIndex), or -1.
      *
      * @template TItem
      * @param self<TItem>|null $array
      * @sharp-param TItem[] $array
      * @param TItem $value
      */
-    public static function lastIndexOf(?self $array, mixed $value): int
+    public static function lastIndexOf(?self $array, mixed $value, ?int $startIndex = null, ?int $count = null): int
     {
         $array ??= throw new ArgumentNullException('array');
-        for ($i = count($array->items) - 1; $i >= 0; $i--) {
+        $size = count($array->items);
+        $startIndex ??= $size - 1;
+        if ($size > 0) {
+            Bounds::index($startIndex, $size, 'startIndex');
+        }
+        if ($count !== null && ($count < 0 || $count > $startIndex + 1)) {
+            Bounds::count(0, -1, 0);
+        }
+        for ($i = $startIndex, $end = $startIndex - ($count ?? $startIndex + 1); $i > $end; $i--) {
             if (Op::equals($array->items[$i], $value)) {
                 return $i;
             }
         }
 
         return -1;
+    }
+
+    /**
+     * Copies elements from one array to another: all of them, or none.
+     *
+     * @param self<mixed>|null $sourceArray
+     * @sharp-param Array_<mixed> $sourceArray
+     * @param self<mixed>|null $destinationArray
+     * @sharp-param Array_<mixed> $destinationArray
+     */
+    public static function constrainedCopy(?self $sourceArray, int $sourceIndex, ?self $destinationArray, int $destinationIndex, int $length): void
+    {
+        self::copy($sourceArray, $sourceIndex, $destinationArray, $destinationIndex, $length);
     }
 
     /**
@@ -482,43 +516,35 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
-     * The index of the first element that matches, or -1.
+     * The index of the first element that matches (of $count ones from $startIndex on), or -1.
      *
      * @template TItem
      * @param self<TItem>|null $array
-     * @sharp-param TItem[] $array
-     * @param \Closure(TItem): bool $match
+     * @sharp-overload fn(TItem[] $array, \Closure(TItem): bool $match)
+     * @sharp-overload fn(TItem[] $array, int $startIndex, \Closure(TItem): bool $match)
+     * @sharp-overload fn(TItem[] $array, int $startIndex, int $count, \Closure(TItem): bool $match)
      */
-    public static function findIndex(?self $array, \Closure $match): int
+    public static function findIndex(?self $array, \Closure|int|null $match, \Closure|int|null $count = null, ?\Closure $predicate = null): int
     {
         $array ??= throw new ArgumentNullException('array');
-        foreach ($array->items as $i => $item) {
-            if ($match($item)) {
-                return $i;
-            }
-        }
 
-        return -1;
+        return new List_($array->items)->findIndex($match, $count, $predicate);
     }
 
     /**
-     * The index of the last element that matches, or -1.
+     * The index of the last element that matches (of $count ones up to $startIndex), or -1.
      *
      * @template TItem
      * @param self<TItem>|null $array
-     * @sharp-param TItem[] $array
-     * @param \Closure(TItem): bool $match
+     * @sharp-overload fn(TItem[] $array, \Closure(TItem): bool $match)
+     * @sharp-overload fn(TItem[] $array, int $startIndex, \Closure(TItem): bool $match)
+     * @sharp-overload fn(TItem[] $array, int $startIndex, int $count, \Closure(TItem): bool $match)
      */
-    public static function findLastIndex(?self $array, \Closure $match): int
+    public static function findLastIndex(?self $array, \Closure|int|null $match, \Closure|int|null $count = null, ?\Closure $predicate = null): int
     {
         $array ??= throw new ArgumentNullException('array');
-        for ($i = count($array->items) - 1; $i >= 0; $i--) {
-            if ($match($array->items[$i])) {
-                return $i;
-            }
-        }
 
-        return -1;
+        return new List_($array->items)->findLastIndex($match, $count, $predicate);
     }
 
     /**
@@ -556,28 +582,29 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
-     * The index of $value in a sorted array, or the complement (~) of where it would be.
+     * The index of $value in a sorted array (or in $length elements of it from $index on), or the complement (~) of where
+     * it would be.
      *
      * @template TItem
      * @param self<TItem>|null $array
-     * @sharp-param TItem[] $array
-     * @param TItem $value
+     * @param IComparer<TItem>|null $comparer
+     * @sharp-overload fn(TItem[] $array, TItem $value)
+     * @sharp-overload fn(TItem[] $array, TItem $value, IComparer<TItem>|null $comparer)
+     * @sharp-overload fn(TItem[] $array, int $index, int $length, TItem $value)
+     * @sharp-overload fn(TItem[] $array, int $index, int $length, TItem $value, IComparer<TItem>|null $comparer)
      */
-    public static function binarySearch(?self $array, mixed $value, ?object $comparer = null): int
+    public static function binarySearch(?self $array, mixed $value, mixed $length = null, mixed $searched = null, ?IComparer $comparer = null): int
     {
         $array ??= throw new ArgumentNullException('array');
-        $compare = self::comparison($comparer);
-        [$low, $high] = [0, count($array->items) - 1];
-        while ($low <= $high) {
-            $middle = intdiv($low + $high, 2);
-            $order = $compare($array->items[$middle], $value);
-            if ($order === 0) {
-                return $middle;
-            }
-            $order < 0 ? $low = $middle + 1 : $high = $middle - 1;
+        $default = Ordering::of($array->of);
+        if (func_num_args() < 4) {
+            return Ordering::search($array->items, 0, count($array->items) - 1, $value, $length ?? $default);
         }
+        $index = is_int($value) ? $value : 0;
+        $count = is_int($length) ? $length : 0;
+        Bounds::range($index, $count, count($array->items));
 
-        return ~$low;
+        return Ordering::search($array->items, $index, $index + $count - 1, $searched, $comparer ?? $default);
     }
 
     /**
@@ -602,7 +629,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * Sets every element (or $length of them from $index on) to its type's default.
      *
      * @param self<mixed>|null $array
-     * @sharp-param mixed[] $array
+     * @sharp-param Array_<mixed> $array
      */
     public static function clear(?self $array, int $index = 0, ?int $length = null): void
     {
@@ -679,11 +706,11 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * @template TItem
      * @param self<TItem>|null $array
      * @sharp-param TItem[] $array
-     * @return iterable<TItem>
+     * @return ReadOnlyCollection<TItem>
      */
-    public static function asReadOnly(?self $array): iterable
+    public static function asReadOnly(?self $array): ReadOnlyCollection
     {
-        return $array ?? throw new ArgumentNullException('array');
+        return new ReadOnlyCollection($array ?? throw new ArgumentNullException('array'));
     }
 
     /**
@@ -717,14 +744,17 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      */
     private static function copyRange(self $source, int $from, self $target, int $to, int $length): void
     {
-        if ($length < 0 || $from < 0 || $to < 0) {
-            throw new ArgumentOutOfRangeException($length < 0 ? 'length' : ($from < 0 ? 'sourceIndex' : 'destinationIndex'));
+        foreach (['sourceIndex' => $from, 'destinationIndex' => $to] as $name => $index) {
+            if ($index < 0) {
+                throw new ArgumentOutOfRangeException($name, $index, "$name ('$index') must be greater than or equal to '0'.");
+            }
         }
+        Bounds::zeroOrMore($length, 'length');
         if ($from + $length > count($source->items)) {
-            throw new ArgumentException("Source array was not long enough. Check the source index, length, and the array's lower bounds. (Parameter 'sourceArray')");
+            throw new ArgumentException("Source array was not long enough. Check the source index, length, and the array's lower bounds.", 'sourceArray');
         }
         if ($to + $length > count($target->items)) {
-            throw new ArgumentException("Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')");
+            throw new ArgumentException("Destination array was not long enough. Check the destination index, length, and the array's lower bounds.", 'destinationArray');
         }
         $part = Op::copyElements(array_slice($source->items, $from, $length));
         foreach ($part as $i => $item) {
@@ -741,23 +771,5 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
         if ($length < 0 || $index + $length > count($array->items)) {
             throw new ArgumentOutOfRangeException('count', 'Count must be positive and count must refer to a location within the string/array/collection.');
         }
-    }
-
-    /** @return \Closure(mixed, mixed): int */
-    private static function comparison(mixed $comparison): \Closure
-    {
-        if ($comparison instanceof \Closure) {
-            return static fn (mixed $a, mixed $b): int => self::order($comparison($a, $b));
-        }
-        if (is_object($comparison) && method_exists($comparison, 'compare')) {
-            return static fn (mixed $a, mixed $b): int => self::order($comparison->compare($a, $b));
-        }
-
-        return Op::compare(...);
-    }
-
-    private static function order(mixed $result): int
-    {
-        return is_int($result) ? $result : 0;
     }
 }

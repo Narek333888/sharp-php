@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SharpPhp\Runtime\System\Collections\Generic\SortedDictionary;
+
+use SharpPhp\Runtime\System\Collections\Generic\ValueView;
+
+/**
+ * SortedDictionary<TKey, TValue>.ValueCollection: the values of a dictionary; they follow its changes.
+ *
+ * @template TKey
+ * @template TValue
+ * @sharp-element TValue
+ *
+ * @extends ValueView<TValue>
+ */
+final class ValueCollection extends ValueView
+{
+}

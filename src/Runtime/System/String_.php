@@ -156,6 +156,10 @@ final class String_
                 return mb_ord($x[$i]) - mb_ord($y[$i]);
             }
         }
+        // .NET compares two chars at a time: after an odd number of them, one with the end of the shorter string.
+        if ($firstCharFirst && $n % 2 === 1 && count($x) !== count($y)) {
+            return isset($x[$n]) ? mb_ord($x[$n]) : -mb_ord($y[$n]);
+        }
 
         return count($x) - count($y);
     }

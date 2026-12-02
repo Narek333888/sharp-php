@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System\Collections\Generic;
 
 use SharpPhp\Runtime\System\Linq\Enumerable;
+use SharpPhp\Runtime\System\Linq\IGrouping;
 use SharpPhp\Runtime\System\Linq\IOrderedEnumerable;
 
 /**
- * LINQ methods available on every runtime collection (list.Where(...), set.Any(), ...).
+ * The common LINQ methods on every runtime collection (list.Where(...), set.Any(), ...), with the parameters that those
+ * of Enumerable have after the source. C# code is compiled by Enumerable's declarations; the other methods are there.
  * T is the element type of the using class, which declares "@use EnumerableMethods<T>".
  *
  * @template T
@@ -18,7 +20,7 @@ trait EnumerableMethods
     /**
      * What the LINQ methods read: the collection itself, or (List) its array, which is faster to
      * walk than an iterator and needs no copy (PHP copies arrays only when one is changed). The
-     * deferred operators (Where, Select, ...) get the collection and read this when they are
+     * deferred operators (Where, Select, ...) get the collection and read it when they are
      * enumerated, so that a query sees the elements the collection has then, as in LINQ.
      *
      * @internal
@@ -29,28 +31,43 @@ trait EnumerableMethods
         return $this;
     }
 
-    /** @return iterable<T> */
+    /**
+     * @param \Closure(T, int): mixed $predicate
+     * @return iterable<T>
+     */
     public function where(\Closure $predicate): iterable
     {
         return Enumerable::where($this, $predicate);
     }
 
-    /** @return T|null */
-    public function minBy(\Closure $keySelector): mixed
+    /**
+     * @param \Closure(T): mixed $keySelector
+     * @param IComparer<mixed>|null $comparer
+     * @return T|null
+     */
+    public function minBy(\Closure $keySelector, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::minBy($this->sequence(), $keySelector);
+        return Enumerable::minBy($this->sequence(), $keySelector, $comparer);
     }
 
-    /** @return T|null */
-    public function maxBy(\Closure $keySelector): mixed
+    /**
+     * @param \Closure(T): mixed $keySelector
+     * @param IComparer<mixed>|null $comparer
+     * @return T|null
+     */
+    public function maxBy(\Closure $keySelector, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::maxBy($this->sequence(), $keySelector);
+        return Enumerable::maxBy($this->sequence(), $keySelector, $comparer);
     }
 
-    /** @return iterable<T> */
-    public function distinctBy(\Closure $keySelector): iterable
+    /**
+     * @param \Closure(T): mixed $keySelector
+     * @param IEqualityComparer<mixed>|null $comparer
+     * @return iterable<T>
+     */
+    public function distinctBy(\Closure $keySelector, ?IEqualityComparer $comparer = null): iterable
     {
-        return Enumerable::distinctBy($this, $keySelector);
+        return Enumerable::distinctBy($this, $keySelector, $comparer);
     }
 
     /** @return iterable<T[]> */
@@ -59,16 +76,24 @@ trait EnumerableMethods
         return Enumerable::chunk($this, $size);
     }
 
-    /** @return iterable<mixed> */
+    /**
+     * @template TResult
+     * @param \Closure(T, int): TResult $selector
+     * @return iterable<TResult>
+     */
     public function select(\Closure $selector): iterable
     {
         return Enumerable::select($this, $selector);
     }
 
-    /** @return iterable<mixed> */
-    public function selectMany(\Closure $selector): iterable
+    /**
+     * @param \Closure(T, int): mixed $selector
+     * @param (\Closure(T, mixed): mixed)|null $resultSelector
+     * @return iterable<mixed>
+     */
+    public function selectMany(\Closure $selector, ?\Closure $resultSelector = null): iterable
     {
-        return Enumerable::selectMany($this, $selector);
+        return Enumerable::selectMany($this, $selector, $resultSelector);
     }
 
     /** source.Any() or source.Any(x => ...): whether there is an element (one that matches); stops at the first. */
@@ -77,7 +102,11 @@ trait EnumerableMethods
         return Enumerable::any($this->sequence(), $predicate);
     }
 
-    /** source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements. */
+    /**
+     * source.All(x => ...): whether every element matches; stops at the first that does not; true for no elements.
+     *
+     * @param \Closure(T): bool $predicate
+     */
     public function all(\Closure $predicate): bool
     {
         return Enumerable::all($this->sequence(), $predicate);
@@ -93,7 +122,7 @@ trait EnumerableMethods
     }
 
     /** @return T|null */
-    public function firstOrDefault(?\Closure $predicate = null, mixed $defaultValue = null): mixed
+    public function firstOrDefault(mixed $predicate = null, mixed $defaultValue = null): mixed
     {
         return Enumerable::firstOrDefault($this->sequence(), $predicate, $defaultValue);
     }
@@ -105,9 +134,9 @@ trait EnumerableMethods
     }
 
     /** @return T|null */
-    public function lastOrDefault(?\Closure $predicate = null): mixed
+    public function lastOrDefault(mixed $predicate = null, mixed $defaultValue = null): mixed
     {
-        return Enumerable::lastOrDefault($this->sequence(), $predicate);
+        return Enumerable::lastOrDefault($this->sequence(), $predicate, $defaultValue);
     }
 
     /** @return T */
@@ -117,9 +146,9 @@ trait EnumerableMethods
     }
 
     /** @return T */
-    public function elementAt(int $index): mixed
+    public function elementAt(int $index, bool $fromEnd = false): mixed
     {
-        return Enumerable::elementAt($this->sequence(), $index);
+        return Enumerable::elementAt($this->sequence(), $index, $fromEnd);
     }
 
     /**
@@ -143,41 +172,55 @@ trait EnumerableMethods
     /**
      * Min() and Min(x => ...): the smallest value in Comparer<T>.Default's order; nulls are skipped. With no
      * values: InvalidOperationException for a non-nullable value type (int, double, ...), else null, as in .NET.
+     *
+     * @param \Closure|IComparer<mixed>|null $selector
+     * @param IComparer<mixed>|null $comparer
      */
-    public function min(?\Closure $selector = null): mixed
+    public function min(\Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::min($this->sequence(), $selector);
+        return Enumerable::min($this->sequence(), $selector, $comparer);
     }
 
     /**
      * Max() and Max(x => ...): the largest value in Comparer<T>.Default's order; nulls are skipped. With no
      * values: InvalidOperationException for a non-nullable value type (int, double, ...), else null, as in .NET.
+     *
+     * @param \Closure|IComparer<mixed>|null $selector
+     * @param IComparer<mixed>|null $comparer
      */
-    public function max(?\Closure $selector = null): mixed
+    public function max(\Closure|IComparer|null $selector = null, ?IComparer $comparer = null): mixed
     {
-        return Enumerable::max($this->sequence(), $selector);
+        return Enumerable::max($this->sequence(), $selector, $comparer);
     }
 
-    /** @return IOrderedEnumerable<T> */
-    public function orderBy(?\Closure $keySelector = null): IOrderedEnumerable
+    /**
+     * @param (\Closure(T): mixed)|null $keySelector
+     * @param IComparer<mixed>|null $comparer
+     * @return IOrderedEnumerable<T>
+     */
+    public function orderBy(?\Closure $keySelector = null, ?IComparer $comparer = null): IOrderedEnumerable
     {
-        return Enumerable::orderBy($this, $keySelector);
+        return Enumerable::orderBy($this, $keySelector, $comparer);
     }
 
-    /** @return IOrderedEnumerable<T> */
-    public function orderByDescending(?\Closure $keySelector = null): IOrderedEnumerable
+    /**
+     * @param (\Closure(T): mixed)|null $keySelector
+     * @param IComparer<mixed>|null $comparer
+     * @return IOrderedEnumerable<T>
+     */
+    public function orderByDescending(?\Closure $keySelector = null, ?IComparer $comparer = null): IOrderedEnumerable
     {
-        return Enumerable::orderByDescending($this, $keySelector);
+        return Enumerable::orderByDescending($this, $keySelector, $comparer);
     }
 
     /**
      * @template TSecond
      * @template TResult
-     * @param iterable<TSecond> $second
+     * @param iterable<TSecond>|null $second
      * @param \Closure(T, TSecond): TResult $resultSelector
      * @return iterable<TResult>
      */
-    public function zip(iterable $second, \Closure $resultSelector): iterable
+    public function zip(?iterable $second, \Closure $resultSelector): iterable
     {
         return Enumerable::zip($this, $second, $resultSelector);
     }
@@ -194,29 +237,38 @@ trait EnumerableMethods
         return Enumerable::skip($this, $count);
     }
 
-    /** @return iterable<T> */
+    /**
+     * @param \Closure(T, int): mixed $predicate
+     * @return iterable<T>
+     */
     public function takeWhile(\Closure $predicate): iterable
     {
         return Enumerable::takeWhile($this, $predicate);
     }
 
-    /** @return iterable<T> */
+    /**
+     * @param \Closure(T, int): mixed $predicate
+     * @return iterable<T>
+     */
     public function skipWhile(\Closure $predicate): iterable
     {
         return Enumerable::skipWhile($this, $predicate);
     }
 
-    /** @return iterable<T> */
-    public function distinct(): iterable
+    /**
+     * @param IEqualityComparer<T>|null $comparer
+     * @return iterable<T>
+     */
+    public function distinct(?IEqualityComparer $comparer = null): iterable
     {
-        return Enumerable::distinct($this);
+        return Enumerable::distinct($this, $comparer);
     }
 
     /**
-     * @param iterable<T> $second
+     * @param iterable<T>|null $second
      * @return iterable<T>
      */
-    public function concat(iterable $second): iterable
+    public function concat(?iterable $second): iterable
     {
         return Enumerable::concat($this, $second);
     }
@@ -233,16 +285,25 @@ trait EnumerableMethods
         return Enumerable::toArray($this->sequence());
     }
 
-    /** @phpstan-return Dictionary<mixed, mixed> */
-    public function toDictionary(\Closure $keySelector, ?\Closure $elementSelector = null): Dictionary
+    /**
+     * @param \Closure|IEqualityComparer<mixed>|null $keySelector
+     * @param \Closure|IEqualityComparer<mixed>|null $elementSelector
+     * @param IEqualityComparer<mixed>|null $comparer
+     * @phpstan-return Dictionary<mixed, mixed>
+     */
+    public function toDictionary(\Closure|IEqualityComparer|null $keySelector = null, \Closure|IEqualityComparer|null $elementSelector = null, ?IEqualityComparer $comparer = null): Dictionary
     {
-        return Enumerable::toDictionary($this->sequence(), $keySelector, $elementSelector);
+        return Enumerable::toDictionary($this->sequence(), $keySelector, $elementSelector, $comparer);
     }
 
-    /** @return iterable<\SharpPhp\Runtime\System\Linq\Grouping> */
-    public function groupBy(\Closure $keySelector): iterable
+    /**
+     * @param \Closure(T): mixed $keySelector
+     * @param IEqualityComparer<mixed>|null $comparer
+     * @return iterable<IGrouping<mixed, T>>
+     */
+    public function groupBy(\Closure $keySelector, ?IEqualityComparer $comparer = null): iterable
     {
-        return Enumerable::groupBy($this, $keySelector);
+        return Enumerable::groupBy($this, $keySelector, $comparer);
     }
 
     /**
@@ -254,9 +315,12 @@ trait EnumerableMethods
         return Enumerable::aggregate($this->sequence(), $seedOrFunc, $func, $resultSelector);
     }
 
-    /** @param iterable<mixed> $other */
-    public function sequenceEqual(iterable $other): bool
+    /**
+     * @param iterable<T>|null $second
+     * @param IEqualityComparer<T>|null $comparer
+     */
+    public function sequenceEqual(?iterable $second, ?IEqualityComparer $comparer = null): bool
     {
-        return Enumerable::sequenceEqual($this->sequence(), $other);
+        return Enumerable::sequenceEqual($this, $second, $comparer);
     }
 }

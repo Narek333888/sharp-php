@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime;
 
+use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
 use SharpPhp\Runtime\System\DivideByZeroException;
 use SharpPhp\Runtime\System\FormatException;
 use SharpPhp\Runtime\System\InvalidCastException;
@@ -817,7 +818,7 @@ final class Op
     /** Default object.Equals semantics. */
     public static function equals(mixed $a, mixed $b): bool
     {
-        if (is_object($a) && method_exists($a, 'Equals')) {
+        if (is_object($a) && method_exists($a, 'Equals') && !$a instanceof IEqualityComparer) {
             return (bool) $a->equals($b);
         }
         if ((is_int($a) || is_float($a)) && (is_int($b) || is_float($b))) {
@@ -848,7 +849,7 @@ final class Op
             $value instanceof \UnitEnum => 'e:' . $value::class . '::' . $value->name,
             $value instanceof FlagsValue => 'e:' . $value::class . '::' . $value->value,
             $value instanceof System\ValueTuple => self::tupleKey($value),
-            is_object($value) => !$value instanceof \Closure && method_exists($value, 'GetHashCode') ? null : 'o:' . spl_object_id($value),
+            is_object($value) => !$value instanceof \Closure && !$value instanceof IEqualityComparer && method_exists($value, 'GetHashCode') ? null : 'o:' . spl_object_id($value),
             is_array($value) => 'a:' . self::arrayKey($value),
             default => 'x:' . get_debug_type($value),
         };
@@ -866,9 +867,8 @@ final class Op
             return true;
         }
         $implements = match (true) {
-            $value instanceof \SharpPhp\Runtime\System\Collections\Generic\List_ => ['IList', 'ICollection', 'IReadOnlyList', 'IReadOnlyCollection'],
-            $value instanceof \SharpPhp\Runtime\System\Collections\Generic\HashSet, $value instanceof \SharpPhp\Runtime\System\Collections\Generic\Dictionary => ['ICollection', 'IReadOnlyCollection'],
-            $value instanceof \SharpPhp\Runtime\System\Collections\Generic\Queue, $value instanceof \SharpPhp\Runtime\System\Collections\Generic\Stack => ['IReadOnlyCollection'],
+            $value instanceof System\Array_ => ['IList', 'ICollection', 'IReadOnlyList', 'IReadOnlyCollection'],
+            is_object($value) && ($collections = CollectionTypes::of($value)) !== [] => $collections,
             is_object($value) && str_starts_with($value::class, 'SharpPhp\\Runtime\\') => [],
             $value instanceof \Traversable && $value instanceof \Countable => $value instanceof \ArrayAccess ? ['IList', 'ICollection', 'IReadOnlyList', 'IReadOnlyCollection'] : ['ICollection', 'IReadOnlyCollection'],
             default => [],
@@ -895,7 +895,7 @@ final class Op
             is_string($value) => self::int32(crc32($value)),
             $value instanceof \BackedEnum => self::hashCode($value->value),
             $value instanceof \UnitEnum => self::int32(crc32($value::class . '::' . $value->name)),
-            is_object($value) => !$value instanceof \Closure && method_exists($value, 'GetHashCode') ? self::int32(self::intOf($value->getHashCode())) : spl_object_id($value),
+            is_object($value) => !$value instanceof \Closure && !$value instanceof IEqualityComparer && method_exists($value, 'GetHashCode') ? self::int32(self::intOf($value->getHashCode())) : spl_object_id($value),
             is_array($value) => self::combine($value),
             default => 0,
         };
@@ -1047,6 +1047,7 @@ final class Op
     {
         return match (true) {
             $a === $b => 0,
+            is_float($a) && is_float($b) && !is_nan($a) && !is_nan($b) => $a <=> $b,
             $a === null => -1,
             $b === null => 1,
             $a instanceof \BackedEnum && $b instanceof \BackedEnum => $a->value <=> $b->value,
@@ -1054,6 +1055,10 @@ final class Op
             is_object($a) && method_exists($a, 'CompareTo') => $a->compareTo($b) <=> 0,
             is_object($b) && method_exists($b, 'CompareTo') => -($b->compareTo($a) <=> 0),
             is_string($a) && is_string($b) => self::compareStrings($a, $b),
+            is_object($a) || is_object($b) => $a instanceof \DateTimeInterface ? $a <=> $b : throw new System\ArgumentException('At least one object must implement IComparable.'),
+            is_float($a) && is_nan($a) => is_float($b) && is_nan($b) ? 0 : -1, // NaN first, as .NET sorts it
+            is_float($b) && is_nan($b) => 1,
+            is_string($a) !== is_string($b) => throw new System\ArgumentException('Object must be of type ' . substr(TypeName::of($a), 7) . '.'),
             default => $a <=> $b,
         };
     }

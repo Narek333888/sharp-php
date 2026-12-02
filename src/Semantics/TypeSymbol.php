@@ -57,6 +57,15 @@ final class TypeSymbol
     /** Element type when iterated (runtime collections declare it with @sharp-element). */
     public ?Type $elementType = null;
 
+    /** @var list<string> the collection interfaces of a runtime class: IList, IReadOnlyCollection (@sharp-collection) */
+    public array $collections = [];
+
+    /** A runtime class whose constructor takes its type arguments, as "of". */
+    public bool $takesTypeArguments = false;
+
+    /** The static method of a runtime class that a collection expression calls: ImmutableList.CreateRange (@sharp-builder). */
+    public ?string $collectionBuilder = null;
+
     /** @var array{0: string, 1: int, 2: int}|null where it is declared: file, line, column */
     public ?array $location = null;
 

@@ -143,7 +143,8 @@ final class ImplementationVerifier
             }
         }
 
-        foreach ($this->symbols->sequencesOf($symbol) as $sequence) {
+        $base = $this->externalBase($symbol);
+        foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, 'Traversable') ? [] : $this->symbols->sequencesOf($symbol) as $sequence) {
             foreach (self::SEQUENCE_MEMBERS[$sequence->collectionInterface()] ?? [] as $required) {
                 if ($this->mostDerived($symbol, $required) === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null) {
                     $shown = match ($required) {
@@ -161,7 +162,7 @@ final class ImplementationVerifier
             if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null) {
                 throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
             }
-            foreach ($interface->allMembers() as $member) {
+            foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
                 if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
                     $own = $symbol->members[$member->name] ?? null;
                     $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn (MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
@@ -172,13 +173,27 @@ final class ImplementationVerifier
                 if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                     continue;
                 }
-                if ($this->isGenerated($symbol, $member->name) || $member->default !== null || $member->explicitOf !== null) {
+                if ($this->isGenerated($symbol, $member) || $member->default !== null || $member->explicitOf !== null) {
                     continue;
                 }
                 if (in_array($interface->fqn, ['IteratorAggregate', 'Traversable', 'Countable', 'ArrayAccess'], true) && $this->symbols->sequencesOf($symbol) !== []) {
                     continue; // what the compiler adds for IEnumerable<T>
                 }
+                // What IDictionary<K, V> has for PHP code: the indexer of the class, and what the compiler adds.
+                if (in_array($member->name, ['offsetExists', 'offsetGet', 'offsetSet', 'offsetUnset', 'getIterator'], true)) {
+                    $accessor = ['offsetGet' => 'get_Item', 'offsetSet' => 'set_Item'][$member->name] ?? null;
+                    if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null) {
+                        throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}.this[" . ParameterSymbol::describeTypes(array_slice($member->params, 0, 1)) . "]'", $file, $decl);
+                    }
+                    continue;
+                }
                 $implementation = $interface->external ? $this->explicitOf($symbol, $interface, $member) ?? $this->mostDerived($symbol, $member->name, caseInsensitive: true) : $this->implementationOf($symbol, $member);
+                foreach ($interface->external ? $implementation->overloads ?? [] : [] as $overload) {
+                    $implementation = $implementation !== null && $this->takes($symbol, $interface, $implementation, $member) ? $implementation : $overload;
+                }
+                if ($interface->external && $implementation !== null && $member->kind === 'method' && !$this->takes($symbol, $interface, $implementation, $member)) {
+                    $implementation = null;
+                }
                 if ($implementation !== null && $implementation->isStatic) {
                     throw $this->error('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$member->displayName()}' because it is static", $file, $decl);
                 }
@@ -421,10 +436,42 @@ final class ImplementationVerifier
         return $implementation->isValue();
     }
 
-    /** System.Object members the compiler generates for records (and for classes, see Emitter). */
-    private function isGenerated(TypeSymbol $symbol, string $name): bool
+    /** The PHP class (or one of the runtime library) that a class derives from: it implements its interfaces. */
+    private function externalBase(TypeSymbol $symbol): ?TypeSymbol
     {
-        return in_array($name, self::OBJECT_MEMBERS, true) && ($symbol->isRecord || $this->mostDerived($symbol, $name) === null);
+        for ($base = $this->baseOf($symbol); $base !== null && !$base->external; $base = $this->baseOf($base));
+
+        return $base;
+    }
+
+    /**
+     * Whether a method takes the parameters of one of a PHP interface: as many, and of the types that the type arguments
+     * say, for an interface of the runtime library (Compare(string, string) of an IComparer<string>).
+     */
+    private function takes(TypeSymbol $symbol, TypeSymbol $interface, MemberSymbol $implementation, MemberSymbol $member): bool
+    {
+        if (!$this->matches($implementation, $member, phpInterface: true)) {
+            return false;
+        }
+        $arguments = $implementation->owner->external ? null : $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $interface->fqn);
+        foreach ($arguments !== null ? $member->params : [] as $i => $param) {
+            $type = $param->type->kind === 'typeparam' && in_array($param->type->param, $interface->typeParams, true)
+                ? $arguments[(int) array_search($param->type->param, $interface->typeParams, true)] ?? null
+                : null;
+            if ($type !== null && $implementation->owner === $symbol && !$this->sameType($implementation->params[$i]->type->withNullable($param->type->nullable ? false : $implementation->params[$i]->type->nullable), $type)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** System.Object members the compiler generates for records (and for classes, see Emitter). */
+    private function isGenerated(TypeSymbol $symbol, MemberSymbol $member): bool
+    {
+        // (Not Equals(a, b) and GetHashCode(x) of IEqualityComparer<T>.)
+        return in_array($member->name, self::OBJECT_MEMBERS, true) && count($member->params) === ($member->name === 'Equals' ? 1 : 0)
+            && ($symbol->isRecord || $this->mostDerived($symbol, $member->name) === null);
     }
 
 

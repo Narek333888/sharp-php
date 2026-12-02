@@ -20,7 +20,7 @@ final class Type
 
     /** "App.Models.Person" */
     public string $Name {
-        get => substr((string) strrchr('.' . preg_replace('/(`\d+)\[.*$/', '$1', $this->FullName), '.'), 1);
+        get => substr((string) strrchr('+' . substr((string) strrchr('.' . preg_replace('/(`\d+)\[.*$/', '$1', $this->FullName), '.'), 1), '+'), 1);
     }
 
     /** "App.Models", or null for the global namespace */

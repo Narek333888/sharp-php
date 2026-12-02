@@ -1,0 +1,1156 @@
+== coll2-l-search
+1 3 -1 3 1 3 -1
+5 0 4 13-131-1
+True
+True True True1,1,3
+1,1,3,4,53-3-6-33
+== coll2-l-change
+1,7,8,2,3
+8,2,3
+8,2,3,8,2,3
+8,2,3,8,2,3,8,2,3,8,2,3
+8,8,3,2,2,3,8,2,3,8,2,3
+3,2,2,3,2,3,2,38
+n3,n2,n2,n3,n2,n3,n2,n32,23,2
+3,2,2,3,2,3,2,3,0,0,0,0
+3,3,2,2,3,2,3,2,3,0,0,0
+3,2,2,2,3,2,3,2,3,0,0,0
+3;2;2;3;2;3;2;3;
+9 99True8
+True
+0 0
+== coll2-l-sort
+apple,Date,fig,kiwi,pear
+fig,Date,kiwi,pear,apple
+Date,apple,fig,kiwi,pear
+Date,kiwi,fig,apple,pear
+fig,Date,kiwi,pear,apple
+apple,Date,fig,kiwi,pear
+NaN,-1,0,2,3.5
+,1,3
+2020
+== coll2-l-sortunstable
+0:0 0:100 0:20 0:110 0:40 0:120 0:70 0:130 0:140 0:90 0:60 0:150 0:160 0:30 0:170 0:50 0:180 0:190 0:10 0:80 1:59 1:69 1:79 1:49 1:119 1:109 1:129 1:139 1:149 1:159 1:169 1:179 1:189 1:89 1:39 1:99 1:199 1:29 1:19 1:9 2:28 2:58 2:108 2:128 2:78 2:138 2:148 2:118 2:198 2:158 2:8 2:98 2:68 2:168 2:178 2:88 2:188 2:38 2:48 2:18 3:107 3:97 3:87 3:137 3:127 3:147 3:157 3:7 3:167 3:177 3:187 3:197 3:17 3:77 3:117 3:37 3:67 3:27 3:57 3:47 4:36 4:56 4:66 4:96 4:146 4:116 4:156 4:46 4:106 4:26 4:136 4:166 4:86 4:6 4:16 4:176 4:186 4:196 4:76 4:126 5:125 5:35 5:55 5:155 5:135 5:145 5:45 5:165 5:5 5:175 5:185 5:195 5:15 5:115 5:75 5:85 5:25 5:65 5:105 5:95 6:54 6:84 6:74 6:144 6:174 6:134 6:154 6:4 6:14 6:104 6:64 6:124 6:184 6:24 6:114 6:34 6:194 6:94 6:164 6:44 7:163 7:93 7:83 7:43 7:173 7:3 7:183 7:33 7:193 7:73 7:23 7:153 7:113 7:103 7:13 7:133 7:63 7:143 7:123 7:53 8:152 8:42 8:132 8:82 8:122 8:2 8:192 8:62 8:72 8:112 8:182 8:102 8:32 8:22 8:12 8:142 8:52 8:162 8:92 8:172 9:31 9:11 9:111 9:61 9:51 9:191 9:1 9:91 9:101 9:81 9:161 9:21 9:181 9:131 9:41 9:71 9:141 9:171 9:121 9:151
+0 1
+0 2 1
+0 3 2 1
+0 4 3 2 1
+0 5 4 3 2 1
+0 6 5 4 3 2 1
+0 7 6 5 4 3 2 1
+0 8 7 6 5 4 3 2 1
+0 9 8 7 6 5 4 3 2 1
+0 10 9 8 7 6 5 4 3 2 1
+0 10 9 8 7 6 5 4 3 2 1 11
+0 10 9 8 7 6 5 4 3 2 12 1 11
+0 10 9 8 7 6 5 4 3 13 2 12 1 11
+0 10 9 8 7 6 5 4 14 3 13 2 12 1 11
+0 10 9 8 7 6 5 15 4 14 3 13 2 12 1 11
+0 10 9 8 7 6 16 5 15 4 14 13 3 2 12 1 11
+0 10 9 8 7 17 6 16 5 15 4 14 13 3 2 12 1 11
+0 10 9 8 18 7 17 6 16 5 15 4 14 3 13 12 2 1 11
+0 10 9 19 8 18 7 17 6 16 5 15 4 14 3 13 12 2 1 11
+0 10 20 9 19 8 18 7 17 6 16 5 15 4 14 3 13 2 12 1 11
+0 20 10 9 19 8 18 7 17 6 16 5 15 4 14 3 13 12 2 11 1 21
+0 20 10 19 9 18 8 7 17 6 16 15 5 4 14 3 13 22 2 12 21 1 11
+0 20 10 19 9 18 8 7 17 6 16 5 15 4 14 23 3 13 12 22 2 1 21 11
+0 20 10 19 9 18 8 17 7 6 16 5 15 14 24 4 23 3 13 2 22 12 11 1 21
+0 20 10 19 9 18 8 17 7 16 6 15 25 5 14 4 24 13 3 23 2 22 12 11 1 21
+0 20 10 19 9 18 8 17 7 16 26 6 25 15 5 14 4 24 3 23 13 12 2 22 11 1 21
+0 20 10 19 9 18 8 17 27 7 6 26 16 5 25 15 24 14 4 23 3 13 22 2 12 21 11 1
+0 20 10 19 9 18 8 28 7 27 17 6 26 16 5 25 15 24 14 4 23 13 3 2 22 12 1 21 11
+0 20 10 19 9 29 8 18 28 17 7 27 26 16 6 15 5 25 24 4 14 23 3 13 12 2 22 11 1 21
+0 20 10 30 9 19 29 28 8 18 17 7 27 6 26 16 25 15 5 14 24 4 13 23 3 22 12 2 1 21 11
+0 20 10 30 29 19 9 18 8 28 27 17 7 6 26 16 25 15 5 24 4 14 13 23 3 12 22 2 11 21 1 31
+0 30 20 10 29 9 19 28 8 18 27 7 17 26 16 6 15 5 25 4 24 14 3 23 13 12 2 22 32 21 11 31 1
+0 30 20 10 29 9 19 28 8 18 27 7 17 26 16 6 15 5 25 4 14 24 23 13 3 33 22 12 32 2 11 1 31 21
+0 30 20 10 29 19 9 28 18 8 27 17 7 16 6 26 15 5 25 34 14 4 24 3 23 33 13 22 2 32 12 21 1 31 11
+0 30 20 10 29 19 9 28 18 8 27 17 7 16 6 26 35 15 5 25 14 34 4 24 33 3 23 13 22 2 32 12 21 1 31 11
+0 30 20 10 29 19 9 28 18 8 7 27 17 26 16 36 6 35 5 25 15 14 4 34 24 13 33 23 3 32 22 2 12 31 21 1 11
+0 30 20 10 29 19 9 28 18 8 7 27 17 37 16 36 6 26 25 15 35 5 34 24 14 4 13 3 33 23 22 2 32 12 21 1 31 11
+0 30 20 10 29 9 19 38 8 28 18 27 37 17 7 26 16 36 6 35 5 25 15 24 14 4 34 23 3 33 13 2 32 12 22 11 1 31 21
+0 100 20 110 40 120 70 130 140 90 60 150 160 30 170 50 180 190 10 80 59 69 79 49 119 109 129 139 149 159 169 179 189 89 39 99 199 29 19 9 28 58 108 128 78 138 148 118 198 158 8 98 68 168 178 88 188 38 48 18 107 97 87 137 127 147 157 7 167 177 187 197 17 77 117 37 67 27 57 47 36 56 66 96 146 116 156 46 106 26 136 166 86 6 16 176 186 196 76 126 125 35 55 155 135 145 45 165 5 175 185 195 15 115 75 85 25 65 105 95 54 84 74 144 174 134 154 4 14 104 64 124 184 24 114 34 194 94 164 44 163 93 83 43 173 3 183 33 193 73 23 153 113 103 13 133 63 143 123 53 152 42 132 82 122 2 192 62 72 112 182 102 32 22 12 142 52 162 92 172 31 11 111 61 51 191 1 91 101 81 161 21 181 131 41 71 141 171 121 151
+0 72 71 70 69 68 67 66 65 64 63 62 61 60 59 58 57 56 55 54 53 52 73 51 74 76 97 96 95 94 93 92 91 90 89 88 87 86 85 84 83 82 81 80 79 78 77 75 50 49 48 21 20 19 18 17 16 15 14 13 12 11 10 9 8 7 6 5 4 3 2 1 22 23 24 25 47 46 45 44 43 42 41 40 39 38 98 37 35 34 33 32 31 30 29 28 27 26 36 99
+== coll2-l-comparable
+0 24 4 20 16 8 28 12 25 21 17 13 29 9 1 5 10 26 2 22 14 18 6 11 23 7 15 27 19 3
+3 0
+x: InvalidOperationException | Failed to compare two elements in the array. | ArgumentException At least one object must implement IComparable.
+one: ok
+mixed: InvalidOperationException | Failed to compare two elements in the array. | ArgumentException Object must be of type Int32.
+== coll2-l-errors
+insert: ArgumentOutOfRangeException | Index must be within the bounds of the List. (Parameter 'index')
+insertrange: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+insertrange null: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+addrange null: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+ctor null: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+ctor neg: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'capacity')
+removerange: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+removerange: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+removerange: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'count')
+removeat: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+getrange: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+getrange: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+getrange: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'count')
+reverse: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+reverse: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+reverse: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'count')
+indexof: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+indexof: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+indexof: ArgumentOutOfRangeException | Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+indexof: ArgumentOutOfRangeException | Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+lastindexof: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+lastindexof: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+lastindexof: ArgumentOutOfRangeException | Larger than collection size. (Parameter 'count')
+lastindexof: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'count')
+lastindexof empty: ok
+findindex: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+findindex: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+findindex: ArgumentOutOfRangeException | Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+findindex: ArgumentOutOfRangeException | Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+findlastindex: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+findlastindex: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+findlastindex: ArgumentOutOfRangeException | Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+findlastindex: ArgumentOutOfRangeException | Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+findlastindex empty: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+copyto: ArgumentException | Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')
+copyto: ArgumentException | Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')
+copyto: ArgumentOutOfRangeException | destinationIndex ('-1') must be greater than or equal to '0'. (Parameter 'destinationIndex')
+Actual value was -1.
+copyto: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+copyto: ArgumentOutOfRangeException | sourceIndex ('-2') must be greater than or equal to '0'. (Parameter 'sourceIndex')
+Actual value was -2.
+copyto: ArgumentOutOfRangeException | length ('-2') must be a non-negative value. (Parameter 'length')
+Actual value was -2.
+copyto null: ArgumentNullException | Value cannot be null. (Parameter 'destinationArray')
+binarysearch: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+binarysearch: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+binarysearch: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'count')
+get: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+set: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+capacity: ArgumentOutOfRangeException | capacity was less than the current size. (Parameter 'value')
+ensure: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'capacity')
+slice: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+asro: NotSupportedException | Collection is read-only.
+asro: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+asro: ArgumentException | Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')
+roc: ArgumentNullException | Value cannot be null. (Parameter 'list')
+sort: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+sort: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+sort: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'count')
+sortcmp: InvalidOperationException | Failed to compare two elements in the array. | FormatException x
+sortcmp2: InvalidOperationException | Failed to compare two elements in the array. | FormatException x
+null: ArgumentNullException | Value cannot be null. (Parameter 'action')
+null: ArgumentNullException | Value cannot be null. (Parameter 'match')
+null: ArgumentNullException | Value cannot be null. (Parameter 'converter')
+null: ArgumentNullException | Value cannot be null. (Parameter 'match')
+null: ArgumentNullException | Value cannot be null. (Parameter 'match')
+null: ArgumentNullException | Value cannot be null. (Parameter 'match')
+null: ArgumentNullException | Value cannot be null. (Parameter 'match')
+== coll2-l-modify
+modify foreach: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+sort mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+reverse mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+ensure mod: ok
+trim mod: ok
+clear mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+removeall none mod: ok
+removerange 0 mod: ok
+insertrange 0 mod: ok
+addrange 0 mod: ok
+remove none mod: ok
+sort 1 mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+where mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+select mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+take mod: ok
+6
+takeskip mod: ok
+reverse mod: ok
+chunk mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+all mod: ok
+groupby mod: ok
+orderby mod: ok
+distinct mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+concat mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+append mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+selectmany mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+skipwhile mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+zip mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+== coll2-l-structs
+1
+2
+0
+2,4
+2 1False
+1
+1
+== coll2-l-ilist
+5,22False1True
+5,2
+1 False
+0
+True 221
+9,2
+add: NotSupportedException | Collection was of a fixed size.
+removeat: NotSupportedException | Collection was of a fixed size.
+clear: NotSupportedException | Collection is read-only.
+set: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+get: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+insert: NotSupportedException | Collection was of a fixed size.
+remove: NotSupportedException | Collection was of a fixed size.
+7
+1
+1,2,3
+2
+2
+7
+== coll2-d-members
+True 1False0FalseTrue07True3
+n,b,c9,2,33TrueTrue
+4n,b,c,later
+|n|b|c|later
+59 11
+0 0
+3 1 
+[p, 1],[q, 2]
+[k, 5],[l, 6]6
+== coll2-d-comparer
+1 2KeyTrueTrue0
+[1, b],[2, c]
+True FalseTrue[2, c]
+add: ArgumentException | An item with the same key has already been added. Key: 12
+True True
+x,yTrueTruexFalseTrue
+1,2,3TrueTrue1,2True
+1
+1
+[0, z4],[2, c]
+== coll2-d-errors
+add: ArgumentException | An item with the same key has already been added. Key: a
+add null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+get: KeyNotFoundException | The given key 'z' was not present in the dictionary.
+get null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+set null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+cap: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'capacity')
+ctor dup: ArgumentException | An item with the same key has already been added. Key: 1
+ensure: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'capacity')
+trim: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'capacity')
+keys add: NotSupportedException | Mutating a key collection derived from a dictionary is not allowed.
+values add: NotSupportedException | Mutating a value collection derived from a dictionary is not allowed.
+keys clear: NotSupportedException | Mutating a key collection derived from a dictionary is not allowed.
+values remove: NotSupportedException | Mutating a value collection derived from a dictionary is not allowed.
+keys copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+keys copy: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+keys copy: ArgumentOutOfRangeException | Non-negative number required. (Parameter 'index')
+keys copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+True FalseFalseFalse
+5 True
+coll: ok
+keys mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+values mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+remove null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+tgv null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+ck null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+ec mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+trim mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+set mod: ok
+0
+keys rem: ok
+clear mod: ok
+System.Collections.Generic.Dictionary`2[System.String,System.Int32] System.Collections.Generic.Dictionary`2+KeyCollection[System.String,System.Int32] System.Collections.Generic.Dictionary`2+ValueCollection[System.String,System.Int32]
+== coll2-d-interfaces
+2 1TrueFalse0Trueb2False
+b2
+b2
+b20
+1
+0
+6 TrueTrue5q508
+True q
+x=1y=1z=3
+x1
+True FalseTrue1
+0
+True TrueFalse
+== coll2-d-own
+1 2TrueTrue2Trueb
+[b, 2]
+2
+1 True
+2
+== coll2-d-kv
+True False[a, 1]a1
+[1, x]
+1
+[, 1] [1.5, 2.5]
+True TrueFalse
+0 True[, 0]
+== coll2-h-sets
+True FalseTrueTrueFalseTrueTrueFalseTrueFalse
+1,2,4,5
+2,9,5
+22
+2,8
+2,8
+0
+0
+0,2,4,6,8,10,12,14,16,101,18,100
+2,6,10,14,101,18,200
+0,5,6,0
+5,6,6,0
+23
+True False1TrueFalse
+True1,23
+True 1True
+3
+1,3True
+== coll2-h-errors
+h copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+h copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+h copy: ArgumentOutOfRangeException | arrayIndex ('-3') must be a non-negative value. (Parameter 'arrayIndex')
+Actual value was -3.
+h copy: ArgumentOutOfRangeException | count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+h copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+h copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+h null: ArgumentNullException | Value cannot be null. (Parameter 'other')
+h null: ArgumentNullException | Value cannot be null. (Parameter 'other')
+h null: ArgumentNullException | Value cannot be null. (Parameter 'match')
+h null: ArgumentNullException | Value cannot be null. (Parameter 'other')
+h null: ArgumentNullException | Value cannot be null. (Parameter 'other')
+h ctor: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'capacity')
+h cap: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'capacity')
+h removewhere mod: ok
+add mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+0
+rem mod: ok
+System.Collections.Generic.HashSet`1[System.Int32]
+2
+== coll2-qs-members
+True 1TrueFalse1,2,3
+0,1,2,3,0
+5 True23
+False 0False0
+666 334443889999
+10 4
+True 3True3,2,1
+3,2,1,3,0
+7 True21
+False 0False0
+12,106
+1,2
+== coll2-qs-errors
+q: InvalidOperationException | Queue empty.
+q: InvalidOperationException | Queue empty.
+s: InvalidOperationException | Stack empty.
+s: InvalidOperationException | Stack empty.
+q: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+q: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+s: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+s: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+q copy: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+q copy: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'arrayIndex')
+q copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+q copy: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'arrayIndex')
+s copy: ArgumentException | Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.
+s copy: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'arrayIndex')
+Actual value was -1.
+s copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+s copy: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'arrayIndex')
+Actual value was 4.
+q ens: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+s ens: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+q trim: ArgumentOutOfRangeException | capacity ('1') must be greater than or equal to '2'. (Parameter 'capacity')
+Actual value was 1.
+s trim: ArgumentOutOfRangeException | capacity ('1') must be greater than or equal to '2'. (Parameter 'capacity')
+Actual value was 1.
+q mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+s mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+q mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+s mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+q mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+System.Collections.Generic.Queue`1[System.Int32] System.Collections.Generic.Stack`1[System.Int32]
+== coll2-q-basic
+0,5,3,8,1,1 5,3,8 8,1 1,3,5,8 8,5,3,1 4203800-15-5-6-7
+5,3,8,1 04none|False1
+3,8 8,1 5,3,8 3,8 5,33,8 150
+x,x,x3,4,5,61,4,7,105,7,9
+True 4False0
+4 True81174.25
+1,8,3,55,3,8,11,3,5,8
+== coll2-q-where
+yy,zzzx0,yy1,zzz2yy,zzz,zzzx,y,y,z,z,z1x,2y,2y,3z,3z,3zxx,yyy,yyy,zzzz,zzzz,zzzzx,yyyy,zzz
+1,21,2,3A,B,C21s2,4a,nil
+cast: InvalidCastException | Unable to cast object of type 'System.String' to type 'System.Int32'.
+3 2
+2 1
+== coll2-q-group
+a:apple,alice2
+b:bob,bill2
+c:cat1
+3=bob/cat
+4=bill
+5=alice/apple
+a10,b7,c3
+a2,b2,c1
+a5,b4,c3
+a2,b1
+a!,A!
+a2
+a2
+x2,null1
+5 apple
+2 alice
+a2,b2,c1
+[a, 10],[b, 7],[c, 3]
+[a, a>55],[b, b>34],[c, c>3]
+7,3,5,4
+7ZZZZZZZ
+3BOB,CAT
+5ALICE
+4BILL
+7z1
+== coll2-q-join
+ax,ay,cz
+a2x,y,b0,c1z
+ax,ay,b-,cz
+ax,ay,cz,-w
+1:0,2:2
+1:1,0:5
+Aa
+A2
+1
+33,33,11
+0
+== coll2-q-lookup
+2 TrueFalseaa,cc0b
+2:aa,cc 1:b,d 
+2a!,A!
+cc2
+2,12,2
+2010,30
+1 True
+aa,cc
+== coll2-q-sets
+1,2,3,4,9 3,4 1,2 1,2,2,3,4,4,3,9,9 1,2,3,4
+1,2,3 2 2 1,2
+a,B,caBaa,bb1TrueTrue
+True FalseFalseTrue
+2 2True12
+== coll2-q-order
+apple,Apple,fig,Fig,kiwi,pear
+Apple,Fig,apple,fig,kiwi,pear
+apple,Apple,Fig,fig,kiwi,pear
+Apple,apple,kiwi,pear,Fig,fig
+Fig,fig,pear,kiwi,Apple,apple
+apple,Apple,pear,kiwi,Fig,fig
+Apple,Fig,apple,fig,kiwi,pearpear,kiwi,fig,apple,Fig,Apple
+Apple5,Fig3,apple5,fig3,kiwi4,pear4
+FigapplepearApplepearApple5
+NaN,-1,2,3.5,1,3False,TrueMon,Tue
+x: InvalidOperationException | Failed to compare two elements in the array. | ArgumentException At least one object must implement IComparable.
+Fig,figapplepearfig
+fig,Fig,kiwi,pear,apple,Apple
+== coll2-q-agg
+24 20 1234total 10411.5
+the,quick,foxQUICK11
+1 11
+15 5-101.5342.5|3.75bb2021
+e: InvalidOperationException | Sequence contains no elements
+e: InvalidOperationException | Sequence contains no elements
+e: InvalidOperationException | Sequence contains no elements
+e: InvalidOperationException | Sequence contains no elements
+True
+0 TrueTrue
+o: OverflowException | Arithmetic operation resulted in an overflow.
+== coll2-q-dict
+2[a, 1],[bb, 2]
+bb
+bb
+1
+[a, 1],[bb, 2]
+4
+5
+dup: ArgumentException | An item with the same key has already been added. Key: 1
+null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+a1bb2
+BB
+bbbbbb3TrueTruea2bb,a
+== coll2-q-chain
+NY 32.5 Ann+Cid
+LA 25 Bob
+SF 25 Dan
+BobDan
+2Cid
+AnnBob
+4 Cid
+3CidNY
+3la
+Cid
+True
+3NY
+True
+30A
+Cid,Ann,Bob,Dan
+== coll2-q-errors
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'source')
+null: ArgumentNullException | Value cannot be null. (Parameter 'second')
+null: ArgumentNullException | Value cannot be null. (Parameter 'second')
+null: ArgumentNullException | Value cannot be null. (Parameter 'second')
+null: ArgumentNullException | Value cannot be null. (Parameter 'inner')
+chunk: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'size')
+range: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'count')
+repeat: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'count')
+range: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'count')
+elementat: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+elementat: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+first: InvalidOperationException | Sequence contains no elements
+first: InvalidOperationException | Sequence contains no matching element
+last: InvalidOperationException | Sequence contains no elements
+single: InvalidOperationException | Sequence contains more than one element
+single: InvalidOperationException | Sequence contains more than one matching element
+single: InvalidOperationException | Sequence contains no matching element
+sod: InvalidOperationException | Sequence contains more than one element
+sod: InvalidOperationException | Sequence contains more than one matching element
+where null: ArgumentNullException | Value cannot be null. (Parameter 'predicate')
+min: InvalidOperationException | Sequence contains no elements
+mod: InvalidOperationException | Sequence contains no elements
+== coll2-q-deferred
+20,30
+0
+1
+4
+9,1
+-5
+7
+0,5,1,2
+2
+2
+[start]1
+[start]True
+[start]1
+[start][mid]2
+[start]True
+[start][mid]False
+[start]1
+[start][mid]1
+[start][mid]1
+[start]False
+[start]1
+[start]1
+[start]1
+[start]1
+[start][mid]2
+== coll2-q-static
+2,31!3511,21,201,031.5False2,1,0True12
+s1311
+== coll2-q-typing
+211.511c1A2True1112161
+A2
+== coll2-q-userext
+mine 25!
+== coll2-cmp-basic
+1 -1-1-1
+-3 98 1 -3 0 30 -10
+False TrueFalseTrue
+True
+so: ArgumentNullException | Value cannot be null. (Parameter 'obj')
+System.OrdinalCaseSensitiveComparer System.OrdinalIgnoreCaseComparer System.CultureAwareComparer
+ec: NotSupportedException | Specified method is not supported.
+10 True
+True
+cmp: ArgumentException | At least one object must implement IComparable.
+-1 True
+3,2,13,2,1
+0
+-1
+2
+1
+7
+== coll2-cmp-own
+a,bb,ccc
+z,x,yy
+x,yy,z1
+1 True
+[b, 2],[cc, 9],[aaa, 1]
+-1
+True True
+ccc,bb,aa,bb,ccc
+1,2,3a,b,c
+c,b,a
+5,2,3,4,1
+5,2,3,4,1
+5,4,3,2,1
+A,B,a,bA,a,bA,a,bbAA,a,b
+== coll2-sd-basic
+[a, 1],[b, 2],[c, 3]a,b,c1,2,313FalseTrue2TrueTrueb2True
+b2c3[b, 2][c, 3]
+[5, y],[3, z],[1, x]1
+[b, 3],[B, 2],[q, 1]
+[B, 2],[b, 3],[q, 1]
+3000 03000[100, 764]29955
+1501 25
+b
+0
+== coll2-sd-errors
+sd add: ArgumentException | An item with the same key has already been added. Key: [a, 1]
+sd get: KeyNotFoundException | The given key 'z' was not present in the dictionary.
+sd null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sd null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sd null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sd null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sd null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sd null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+System.Collections.Generic.SortedDictionary`2[System.String,System.Int32] System.Collections.Generic.SortedDictionary`2+KeyCollection[System.String,System.Int32] System.Collections.Generic.SortedDictionary`2+ValueCollection[System.String,System.Int32]
+sd mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+sd mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+sd mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+sd mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+sd copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+sd copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+sd copy: ArgumentOutOfRangeException | index ('-1') must be a non-negative value. (Parameter 'index')
+Actual value was -1.
+sd copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+sd k: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+sd k: NotSupportedException | Mutating a key collection derived from a dictionary is not allowed.
+sd v: NotSupportedException | Mutating a value collection derived from a dictionary is not allowed.
+sd nocmp: ArgumentException | At least one object must implement IComparable.
+== coll2-sl-basic
+[a, 1],[b, 2],[c, 3]a3a,b,c1,2,31-11-1Truea24True3
+[a, 55],[c, 3]False21True0
+2c
+2
+[2, y],[1, x]y
+1
+ac
+== coll2-sl-errors
+sl add: ArgumentException | An item with the same key has already been added. Key: a (Parameter 'key')
+sl get: KeyNotFoundException | The given key 'z' was not present in the dictionary.
+sl null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sl null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+sl null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+System.Collections.Generic.SortedList`2[System.String,System.Int32] System.Collections.Generic.SortedList`2+KeyList[System.String,System.Int32] System.Collections.Generic.SortedList`2+ValueList[System.String,System.Int32]
+sl at: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 7.
+sl at: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 7.
+sl at: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was -1.
+sl at: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 9.
+sl at: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 7.
+sl at: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 7.
+sl k: NotSupportedException | This operation is not supported on SortedList nested types because they require modifying the original SortedList.
+sl k: NotSupportedException | Mutating a key collection derived from a dictionary is not allowed.
+sl k: NotSupportedException | This operation is not supported on SortedList nested types because they require modifying the original SortedList.
+sl k: NotSupportedException | This operation is not supported on SortedList nested types because they require modifying the original SortedList.
+sl k: NotSupportedException | This operation is not supported on SortedList nested types because they require modifying the original SortedList.
+sl mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+sl mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+sl cap: ArgumentOutOfRangeException | capacity was less than the current size. (Parameter 'value')
+Actual value was 1.
+sl cap: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+sl copy: ArgumentException | Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')
+== coll2-ss-basic
+1 3 0TrueSystem.Collections.Generic.SortedSet`1[System.Int32]3,2,1FalseTrue3True1,3
+3,a,bTrue
+3,8TrueTrueFalseTrueFalseTrue1True3
+A,b
+1,3,0,0
+1,3,1,3
+1,1,1,3
+2,6413
+0
+2020
+1,3
+== coll2-ss-view
+2,3,4324
+2,42
+1,2,3,4,5,33
+add: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'item')
+False FalseTrue 1,3,4,5,33
+1,5,33
+0 0
+range: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'lowerValue')
+ss view: ArgumentException | Must be less than or equal to upperValue. (Parameter 'lowerValue')
+33,5,1
+== coll2-ss-errors
+ss mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+ss mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+ss mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+ss copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+ss copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+ss copy: ArgumentOutOfRangeException | index ('-1') must be a non-negative value. (Parameter 'index')
+Actual value was -1.
+ss copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+ss copy: ArgumentOutOfRangeException | count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+ss null: ArgumentNullException | Value cannot be null. (Parameter 'other')
+== coll2-ll-basic
+1 3True3True2TrueSystem.Collections.Generic.LinkedList`1[System.Int32]3
+0,5,1,2,8,3,97
+True False
+1,2,8,3
+True
+2,8,3,1
+2,8,3,77
+2 8 3 77 
+5,2,8,3,77
+0,5,2,8,3,77
+95 6,3,9,4,78
+True True0True
+1
+A
+1
+== coll2-ll-errors
+ll: InvalidOperationException | The LinkedList is empty.
+ll: InvalidOperationException | The LinkedList is empty.
+ll: InvalidOperationException | The LinkedList node does not belong to current LinkedList.
+ll: InvalidOperationException | The LinkedList node already belongs to a LinkedList.
+ll: ArgumentNullException | Value cannot be null. (Parameter 'node')
+ll: ArgumentNullException | Value cannot be null. (Parameter 'node')
+ll: InvalidOperationException | The LinkedList node does not belong to current LinkedList.
+ll: ArgumentNullException | Value cannot be null. (Parameter 'node')
+ll mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+ll mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+ll copy: ArgumentException | Insufficient space in the target location to copy the information.
+ll copy: ArgumentOutOfRangeException | index ('-1') must be a non-negative value. (Parameter 'index')
+Actual value was -1.
+ll copy: ArgumentOutOfRangeException | Must be less than or equal to the size of the collection. (Parameter 'index')
+Actual value was 5.
+ll copy: ArgumentNullException | Value cannot be null. (Parameter 'array')
+ll ctor: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+== coll2-pq-basic
+ab2
+Trueb2Truec3
+False True0
+2 9 4 6 1 8 3 5 7 0 
+e0 e8 e24 e28 e32 e36 e12 e40 e44 e48 e52 e16 e56 e4 e20 e21 e5 e25 e29 e53 
+ze33e1Truee73
+e371 e411 e91 e491 e451 e571 e131 e171 y2 e222 e62 e262 e582 e302 e542 e102 e502 e382 e22 e422 e342 e182 e462 e142 e153 e353 e513 e113 e233 x3 e553 e433 e273 e393 e313 e473 e193 e593 e33 
+2
+89576
+5 System.Collections.Generic.PriorityQueue`2[System.String,System.Int32]
+y
+early
+== coll2-pq-random
+4:2 D2 8:0 6:3 D11 17:0 15:1 D13 18:1 12:2 26:0 R14:6 D24 35:0 33:1 D22 36:2 40:2 R20:3 D31 44:0 42:1 53:0 R9:4 D51 49:2 58:2 D47 62:0 60:2 D56 71:0 66:1 R68:6 69:1 D67 80:0 76:2 R57:7 D38 89:0 87:1 R10:8 D85 90:1 84:2 R63:4 98:0 R99:4 D96 107:0 105:1 R52:5 D103 108:2 94:2 R5:6 D112 116:0 114:1 125:0 D123 121:2 130:2 D128 134:0 132:2 R0:4 D30 143:0 138:1 141:1 D139 152:0 148:2 D74 161:0 159:1 R95:6 D156 162:1 166:2 R48:7 170:0 D168 179:0 177:1 R37:8 D157 180:2 175:2 D184 188:0 186:1 R43:5 197:0 R79:5 D195 193:2 202:2 R32:6 D182 206:0 204:2 D191 215:0 210:1 213:1 D211 224:0 220:2 R27:4 D222 233:0 231:1 D228 234:1 229:2 242:0 D240 251:0 249:1 D238 252:2 247:2 R75:7 D256 260:0 258:1 R28:8 269:0 R64:8 D267 265:2 274 198 200 272 227 236 174 263 245 246 254 270 173 218 209 102 65 29 83 92 78 101 54 119 110 126 137 146 150 155 164 45 171 189 207 216 261 135 243 81 72 117 225 144 153 169 34 187 196 7 205 178 214 232 16 268 259 70 223 61 250 241 88 97 25 115 106 124 133 142 151 160 41 248 59 167 185 176 266 239 77 194 221 23 149 212 86 275 158 50 104 113 230 122 257 140 131 203 147 129 255 165 273 192 183 237 264 3 120 93 201 21 39 219 111 181 118 262 190 46 199 271 82 154 163 91 145 109 217 100 208 235 19 253 55 1 73 244 226 136 172 127 
+== coll2-pq-errors
+pq: InvalidOperationException | Queue empty.
+pq: InvalidOperationException | Queue empty.
+pq: ArgumentOutOfRangeException | initialCapacity ('-1') must be a non-negative value. (Parameter 'initialCapacity')
+Actual value was -1.
+pq: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+pq: InvalidOperationException | Queue empty.
+cmp: ArgumentException | At least one object must implement IComparable.
+== coll2-od-basic
+System.Collections.Generic.OrderedDictionary`2[System.String,System.Int32][b, 2],[a, 1]1-1[b, 2]a2
+[first, 9],[mid, 7],[a, 1]True7[first, 9],[a, 1]
+[a, 1]
+True FalseTrue1TrueTrue
+False 1True113
+x,n,m1,4,63
+x1n4m6
+x311
+[A, 5]
+0
+1
+== coll2-od-errors
+od: ArgumentException | An item with the same key has already been added. Key: a (Parameter 'key')
+od: KeyNotFoundException | The given key 'z' was not present in the dictionary.
+od: ArgumentNullException | Value cannot be null. (Parameter 'key')
+od: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+od: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+od: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+od: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+od: ArgumentException | An item with the same key has already been added. Key: a (Parameter 'key')
+od: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+od: ArgumentException | An item with the same key has already been added. Key: a (Parameter 'key')
+od: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+od mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+od mod: ok
+od mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+od: ArgumentOutOfRangeException | capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+od mod: InvalidOperationException | Collection was modified after the enumerator was instantiated.
+== coll2-cd-basic
+System.Collections.Concurrent.ConcurrentDictionary`2[System.String,System.Int32] 1FalseFalseFalse0True5False111167107True
+[a, 6],[b, 1],[c, 11],[n, 107]41254True11FalseTrue
+get: KeyNotFoundException | The given key 'zzz' was not present in the dictionary.
+null: ArgumentNullException | Value cannot be null. (Parameter 'key')
+add: ArgumentException | The key already existed in the dictionary.
+True
+mod: ok
+ctor: ArgumentOutOfRangeException | The concurrencyLevel argument must be positive, or -1 to indicate a default level. (Parameter 'concurrencyLevel')
+ctor: ArgumentOutOfRangeException | capacity ('-5') must be a non-negative value. (Parameter 'capacity')
+Actual value was -5.
+dup: ArgumentException | The source argument contains duplicate keys.
+0,1,3,40,93,62,31
+1
+the,jumps,brown,quick,fox
+d,c,b,apple,f,e,zebra,a
+d1c1b1apple1f1e1zebra1a1
+1
+True
+== coll2-cq-basic
+System.Collections.Concurrent.ConcurrentQueue`1[System.Int32] 1,2True1False2 2,1True2True11TrueFalse0 3,2,1True3True22False
+3,2,1
+9,8,3,2,1
+19,0
+1,2,1,2
+cq mod: ok
+1,1
+cs mod: ok
+cq null: ArgumentNullException | Value cannot be null. (Parameter 'collection')
+cq copy: ArgumentException | Destination array is not long enough to copy all the items in the collection. Check array index and length.
+cq copy: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+cs copy: ArgumentException | Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')
+cb copy: ArgumentException | The number of elements in the collection is greater than the available space from index to the end of the destination array. (Parameter 'index')
+cs rng: ArgumentNullException | Value cannot be null. (Parameter 'items')
+cs rng: ArgumentException | The sum of the startIndex and count arguments must be less than or equal to the collection's Count.
+cs rng: ArgumentOutOfRangeException | startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+10 3
+1212
+0
+== coll2-bc-basic
+True False22FalseFalse1
+True FalseTrue2TrueFalse
+take: InvalidOperationException | The collection argument is empty and has been marked as complete with regards to additions.
+bc: InvalidOperationException | The collection has been marked as complete with regards to additions.
+bc: ArgumentOutOfRangeException | boundedCapacity ('0') must be a non-negative and non-zero value. (Parameter 'boundedCapacity')
+Actual value was 0.
+1230
+32,12,1
+== coll2-co-basic
+7,9,2,341TrueFalseTrue
+2,3
+0,2,3
+c: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+c: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+c: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+c: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+c: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+c: ArgumentException | Destination array was not long enough. Check the destination index, length, and the array's lower bounds. (Parameter 'destinationArray')
+c null: ArgumentNullException | Value cannot be null. (Parameter 'list')
+1 True
+c ro: NotSupportedException | Collection is read-only.
+c ro: NotSupportedException | Collection is read-only.
+c mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+System.Collections.ObjectModel.Collection`1[System.Int32]
+2
+4 11
+0
++0a+1b=0z+0q!33
+bad: ArgumentException | no
+== coll2-ro-basic
+True 12 1,202
+r: NotSupportedException | Collection is read-only.
+r: NotSupportedException | Collection is read-only.
+r: NotSupportedException | Collection is read-only.
+r: NotSupportedException | Collection is read-only.
+r: NotSupportedException | Collection is read-only.
+True
+1
+1 1TrueFalse0a1 System.Collections.ObjectModel.ReadOnlyDictionary`2[System.String,System.Int32]
+rd: KeyNotFoundException | The given key 'z' was not present in the dictionary.
+rd: NotSupportedException | Collection is read-only.
+rd: NotSupportedException | Collection is read-only.
+rd: NotSupportedException | Collection is read-only.
+rd: NotSupportedException | Collection is read-only.
+rd: ArgumentNullException | Value cannot be null. (Parameter 'dictionary')
+True
+True
+2
+[x, 1][y, 2]
+== coll2-ob-basic
+prop Count
+prop Item[]
+Add 3 -1 4 -
+prop Item[]
+Replace 0 0 9 1
+prop Item[]
+Move 2 0 9 9
+prop Count
+prop Item[]
+Remove -1 1 - 3
+prop Count
+prop Item[]
+Remove -1 2 - 4
+prop Count
+prop Item[]
+Add 0 -1 7 -
+prop Count
+prop Item[]
+Reset -1 -1 - -
+oc: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+oc: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+oc re: InvalidOperationException | Cannot change ObservableCollection during a CollectionChanged event.
+3
+oc re: ok
+changed b
+a,b,c3
+added 10
+1
+== coll2-kc-basic
+2 aTrueFalse2True1
+True 1False
+dup: ArgumentException | An item with the same key has already been added. Key: b
+get: KeyNotFoundException | The given key 'q' was not present in the dictionary.
+False 9
+c
+9
+False
+== coll2-il-basic
+3,1,2,43,1,2,5,63,9,1,23,21,27,1,23,8,21,2,32,1,32True3False120,0,3,1,21,2116,2,4-4TrueTrue3
+il: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+il: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+il: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+il: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+il: ArgumentException | Cannot find the old value (Parameter 'oldValue')
+True FalseTrue
+il: ArgumentNullException | Value cannot be null. (Parameter 'items')
+il: NotSupportedException | Specified method is not supported.
+il: NotSupportedException | Specified method is not supported.
+il: NotSupportedException | Specified method is not supported.
+9,5,2,049,5,2,03,1,21
+a,b
+mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+x,y2xY2
+2000 15001999000
+699 -15
+xy
+True
+4
+3,2,13,2,13,2
+312
+7,8
+4
+== coll2-ia-basic
+3,1,2,43,1,2,5,63,9,1,23,21,27,1,23,8,21,2,32True3FalseFalseFalse11,23True3,1,2False
+ia: IndexOutOfRangeException | Index was outside the bounds of the array.
+ia: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+ia: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+ia: NullReferenceException | Object reference not set to an instance of an object.
+ia: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+ia: ArgumentException | Cannot find the old value (Parameter 'oldValue')
+ia: NotSupportedException | Specified method is not supported.
+1,200
+move: InvalidOperationException | MoveToImmutable can only be performed when Count equals Capacity.
+1,221,20
+get: IndexOutOfRangeException | Index was outside the bounds of the array.
+3126 36,2,43
+a,b2
+0 True
+312
+3
+== coll2-id-basic
+1 1True20False01FalseTrueTrueTruea
+id: ArgumentException | An element with the same key but a different value already exists. Key: 'a'
+id: KeyNotFoundException | The given key 'z' was not present in the dictionary.
+id: ArgumentException | An element with the same key but a different value already exists. Key: 'a'
+id: ArgumentNullException | Value cannot be null. (Parameter 'key')
+True TrueTrue
+[-4, 16],[1, 1],[3, 9],[5, 25],[9, 81]
+2 True[q, 5],[r, 1]
+mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+b: ArgumentException | An element with the same key but a different value already exists. Key: 'q'
+1
+1500v100,1,2v0
+0v01v429
+1498five
+3
+1
+1
+== coll2-ih-basic
+1,2,3,92,3True1,2,3,712,32,3,8TrueTrueTrueTrue33TrueFalseTrueTrue
+False TrueTrue2,3,53
+2,3,5,10
+a0True
+1,5
+1236
+== coll2-iq-basic
+1,2,312,31,2,3,9False2,31 3,2,132,19,3,2,1False2,132,11,2
+iq: InvalidOperationException | This operation does not apply to an empty instance.
+iq: InvalidOperationException | This operation does not apply to an empty instance.
+is: InvalidOperationException | This operation does not apply to an empty instance.
+is: InvalidOperationException | This operation does not apply to an empty instance.
+1237
+9 3
+== coll2-is-basic
+[a, 1],[b, 2]1[a, 5],[b, 2][b, 2]2a,b1,2[a, 1],[b, 2]False
+isd: ArgumentException | An element with the same key but a different value already exists. Key: 'a'
+isd: KeyNotFoundException | The given key 'zz' was not present in the dictionary.
+1,2,31322-40,1,2,32,33,2,11,2,3,512,32,3,7True1,2,30
+iss: ArgumentOutOfRangeException | Specified argument was out of the range of valid values. (Parameter 'index')
+3[a, 1],[b, 2],[c, 3]
+b: ArgumentException | An element with the same key but a different value already exists. Key: 'b'
+a1b2
+A,bA,b
+== coll2-ie-extensions
+2,12,11,21,2[1, a],[2, bb][a, 1],[b, 1]True2
+== coll2-fr-basic
+1,2,33True1,2,3[c, cc],[a, aa],[b, bb]aa3c,a,bcc,aa,bbFalseTruebb0TrueTrueTrue2
+f: KeyNotFoundException | The given key 'zz' was not present in the dictionary.
+f: NotSupportedException | Specified method is not supported.
+dup: ArgumentException | An item with the same key has already been added. Key: 1
+x1,5
+cccaaabbb
+6 c6
+cc
+True
+1
+== coll2-al-basic
+System.Collections.ArrayList 34aTrue23FalseFalse
+8 7 null 2.5 1 5 21System.Collections.ArrayList
+0
+123-4 31
+s
+al: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+al: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+al: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+al: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+al mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+al sort: InvalidOperationException | Failed to compare two elements in the array. | ArgumentException Object must be of type Int32.
+al: ArgumentOutOfRangeException | 'capacity' must be non-negative. (Parameter 'capacity')
+al: ArgumentNullException | Value cannot be null. (Parameter 'c')
+3
+3
+3 5
+== coll2-ht-basic
+System.Collections.Hashtable 21twoTrueTrueTrueTrue22
+2=two
+ht: ArgumentException | Item has already been added. Key in dictionary: '2'  Key being added: '2'
+ht: ArgumentNullException | Value cannot be null. (Parameter 'key')
+ht: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+12 11 10 9 8 7 6 5 4 3 2 1 
+12 11 10 9 8 7 6 5 4 3 2 1 
+5 9 1 
+12 10 8 6 4 2 6
+0
+87 86 84 83 80 77 76 74 73 70 67 66 63 60 59 57 56 53 50 49 47 46 43 40 39 37 36 33 30 29 26 23 22 20 19 16 13 12 100 10 9 97 96 6 94 93 3 2 90 0 
+== coll2-ba-basic
+System.Collections.BitArray 33TrueFalseFalseTrue
+True,True,True
+False,False,False
+True,True,FalseTrue,False,FalseFalse,True,True
+False,True,True,False,False
+False,False,True,True,TrueFalse,True,True,True,False
+5False,True,True,False
+ba: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 9.
+ba: ArgumentOutOfRangeException | Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+Actual value was 9.
+ba: ArgumentException | Array lengths must be the same.
+ba: ArgumentOutOfRangeException | length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+ba mod: InvalidOperationException | Collection was modified; enumeration operation may not execute.
+ba: ArgumentNullException | Value cannot be null. (Parameter 'value')
+FalseFalseFalse
+False
+== coll2-x-using
+1
+== coll2-z-generic
+18
+6
+1w0w2w0w
+True TrueFalseTrueTrue
+False True
+True True
+q
+1
+2a,bTrue1b12
+3x3True2
+x2y3
+== coll2-f-blocklambda
+2BIG1262193False
+123
+9 42
+2
+== coll2-f-methodgroups
+11,1211True
+a,b1,3<x>6
+== coll2-f-inherit
+rex!,fido!tomrex!,fido!
+aa,b
+Dog2,Cat14fido2
+z
+tom
+1 True
+p
+== coll2-f-nested
+6 21213,4,43
+123 22
+5ax
+4
+1;2,4;3,6,9
+x.y.
+012
+2caxb,a,ne,o,oa3,n2,b1caTrueFalseabc
+== coll2-f-nullable
+4 4221,31,0,33True,1,31,,3True2,1
+1.5 1.51.5
+1 1,-1anil,a12
+True
+-1 50
+2020
+5 b5a
+== coll2-f-generic
+9b
+a11,3a,b
+y2Truex
+v
+1:4 0:2
+aa
+2 o
+== coll2-f-default
+False 1
+False BlueBlue
+False False
+Blue BlueBlue
+False 1
+False Blue0
+Blue True00:00:0000000000-0000-0000-0000-000000000000
+0
+Blue
+== coll2-f-interop
+ab21
+a,b1,2x-y214[a, 2],[b, 1]
+1,3
+0,1,3,7,8
+True False
+4,5,2,1
+a,b,z
+b
+1
+True 2
+[a, 2],[b, 1]
+[a, 2],[b, 1]
+== coll2-g-covariance
+a
+1
+1
+a
+a
+1
+== coll2-g-null
+a,ba,b01b,aq1
+-,a,b
+True 0True2
+== coll2-f-fullnames
+3 1,2True2
+== coll2-f-nestedtype
+1 1 xKeyCollection ValueCollection Builder

@@ -117,7 +117,7 @@ final class Conversions
             },
             'char' => in_array($to->kind, ['char', 'float'], true) || ($to->kind === 'int' && self::integralConverts('ushort', $to->integralName()))
                 || ($charAsString && $to->isString()),
-            'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable'),
+            'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable' && $this->argumentConverts(Type::char(), $to->element(), null)),
             'closure' => ($to->kind === 'closure' && $this->delegateConverts($from, $to)) || ($to->isClass() && strcasecmp((string) $to->class, 'Closure') === 0),
             'iterable' => $to->kind === 'iterable'
                 ? $from->isCollection($to->collectionInterface()) && $this->argumentConverts($from->element(), $to->element(), self::collectionVariance($to))
@@ -282,7 +282,15 @@ final class Conversions
     public function isPhpArrayBoundary(Type $from, Type $to): bool
     {
         return ($from->isPhpArray() && $this->collectionName($to, exact: true) !== null)
-            || ($to->isPhpArray() && ($this->collectionName($from) !== null || $from->kind === 'iterable'));
+            || ($to->isPhpArray() && ($this->collectionName($from) !== null || $from->kind === 'iterable' || $this->isRuntimeCollection($from)));
+    }
+
+    /** A collection of the runtime library: SortedSet<T>, ImmutableList<T> ... */
+    private function isRuntimeCollection(Type $type): bool
+    {
+        $symbol = $type->isClass() ? $this->symbols->symbolForType($type) : null;
+
+        return $symbol !== null && $symbol->external && $symbol->elementType !== null && str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\');
     }
 
     /**
@@ -335,7 +343,15 @@ final class Conversions
         }
         $fromSymbol = $this->symbols->symbolForType($from);
         $toSymbol = $this->symbols->symbolForType($to);
-        if ($fromSymbol === null || $toSymbol === null || !$this->symbols->isSubtypeOf($toSymbol->fqn, $fromSymbol->fqn)) {
+        if ($fromSymbol === null || $toSymbol === null) {
+            return false;
+        }
+        // A class that others may derive from, and an interface it does not implement: one of those may.
+        $open = static fn (TypeSymbol $s): bool => !$s->isSealed && !$s->isStruct && !$s->isEnum() && !$s->isStatic;
+        if (($toSymbol->isInterface() && $open($fromSymbol)) || ($fromSymbol->isInterface() && $open($toSymbol))) {
+            return true;
+        }
+        if (!$this->symbols->isSubtypeOf($toSymbol->fqn, $fromSymbol->fqn)) {
             return false;
         }
         // A downcast (Animal to Dog, IBox<Animal> to Box<Animal>) keeps the generic arguments: a
@@ -391,6 +407,11 @@ final class Conversions
             return true;
         }
         if ($this->sameType($from, $to)) {
+            return true;
+        }
+        // KeyValuePair<string, int> where a KeyValuePair<K, V> of unknown K and V is expected.
+        if ($from->kind === 'class' && $to->kind === 'class' && $from->class === $to->class && $to->args !== [] && count($from->args) === count($to->args)
+            && array_filter($to->args, fn (Type $arg, int $i): bool => !$this->argumentConverts($from->args[$i], $arg, null), ARRAY_FILTER_USE_BOTH) === []) {
             return true;
         }
         if ($variance === null || !$this->isReferenceType($from) || !$this->isReferenceType($to)) {
@@ -480,20 +501,15 @@ final class Conversions
      */
     private function collectionInterfacesOf(TypeSymbol $symbol): ?array
     {
-        $generic = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\';
-        foreach ([
-            'List_' => ['IList', 'ICollection', 'IReadOnlyList', 'IReadOnlyCollection', 'IEnumerable'],
-            'HashSet' => ['ICollection', 'IReadOnlyCollection', 'IEnumerable'],
-            'Dictionary' => ['ICollection', 'IReadOnlyCollection', 'IEnumerable'],
-            'Queue' => ['IReadOnlyCollection', 'IEnumerable'],
-            'Stack' => ['IReadOnlyCollection', 'IEnumerable'],
-        ] as $class => $interfaces) {
-            if ($this->symbols->isSubtypeOf($symbol->fqn, $generic . $class)) {
-                return $interfaces;
-            }
+        $collections = [];
+        for ($current = $symbol; $current !== null; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            array_push($collections, ...$current->collections);
+        }
+        foreach ($this->symbols->interfacesOf($symbol) as $interface) {
+            array_push($collections, ...$interface->collections);
         }
 
-        return null;
+        return $collections === [] ? null : $collections;
     }
 
     /**
@@ -523,11 +539,12 @@ final class Conversions
         }
         if ($to->kind === 'iterable') {
             // Collections, including project classes derived from them (class Bag : List<int>).
-            if ($fromSymbol !== null && !$fromSymbol->external && !$this->symbols->isSubtypeOf($fromSymbol->fqn, 'Traversable')) {
+            $known = $fromSymbol !== null && (!$fromSymbol->external || str_starts_with($fromSymbol->fqn, Names::RUNTIME_NAMESPACE . '\\'));
+            if ($known && !$this->symbols->isSubtypeOf((string) $fromSymbol->fqn, 'Traversable')) {
                 return false;
             }
             $interface = $to->collectionInterface();
-            $declared = $fromSymbol !== null ? $this->symbols->sequencesOf($fromSymbol) : [];
+            $declared = $fromSymbol !== null && !$fromSymbol->external ? $this->symbols->sequencesOf($fromSymbol) : [];
             if ($declared !== [] && !$to->element()->isUnknown()) {
                 foreach ($declared as $sequence) {
                     if ($sequence->isCollection($interface) && $this->argumentConverts($sequence->substitute($fromSymbol->substitutionFor($from))->element(), $to->element(), self::collectionVariance($to))) {

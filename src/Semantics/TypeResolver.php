@@ -293,6 +293,12 @@ final class TypeResolver
         foreach ($found === null && !str_contains($dotted, '.') ? ResolutionContext::FALLBACK_USINGS : [] as $using) {
             $found ??= $this->symbols->find(Names::phpClass($using . '.' . $dotted));
         }
+        // Dictionary<string, int>.KeyCollection: a type of the runtime library nested in one that is in scope.
+        [$first, $rest] = explode('.', $dotted, 2) + [1 => ''];
+        $container = $found === null && $rest !== '' ? $this->findClass($first, $ctx) : null;
+        if ($container !== null && $container->external) {
+            $found = $this->symbols->find($container->fqn . '\\' . Names::phpClass($rest));
+        }
         $dot = strrpos($dotted, '.');
         if ($found !== null || $dot === false) {
             return $found;

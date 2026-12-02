@@ -34,6 +34,17 @@ final class SymbolTable
         'SharpPhp\\Runtime\\System\\Byte' => 'byte', 'SharpPhp\\Runtime\\System\\SByte' => 'sbyte',
     ];
 
+    /** The extension methods of the runtime library that are not LINQ's: the class of each. */
+    private const RUNTIME_EXTENSIONS = [
+        'AsReadOnly' => 'Generic\\CollectionExtensions', 'GetValueOrDefault' => 'Generic\\CollectionExtensions',
+        'Remove' => 'Generic\\CollectionExtensions', 'TryAdd' => 'Generic\\CollectionExtensions',
+        'ToFrozenDictionary' => 'Frozen\\FrozenDictionary', 'ToFrozenSet' => 'Frozen\\FrozenSet',
+        'ToImmutableArray' => 'Immutable\\ImmutableArray', 'ToImmutableDictionary' => 'Immutable\\ImmutableDictionary',
+        'ToImmutableHashSet' => 'Immutable\\ImmutableHashSet', 'ToImmutableList' => 'Immutable\\ImmutableList',
+        'ToImmutableSortedDictionary' => 'Immutable\\ImmutableSortedDictionary',
+        'ToImmutableSortedSet' => 'Immutable\\ImmutableSortedSet',
+    ];
+
     /** A closure type in a docblock: \Closure(int, string): bool (PHPStan syntax). */
     private const CLOSURE_DOC = '\\\\?(?:Closure|callable)\([^)\r\n]*\)\s*:\s*[^\s$]+';
 
@@ -60,6 +71,9 @@ final class SymbolTable
 
     /** File whose use statements apply to the docblock currently being read. */
     private ?string $docFile = null;
+
+    /** @var array<string, array<string, Type>> runtime class => what the type parameters of its base classes are */
+    private array $inheritedTypes = [];
 
     /** @var list<string> template names of the method being loaded (see load()) */
     private array $methodTemplates = [];
@@ -106,6 +120,26 @@ final class SymbolTable
     public function extensions(): array
     {
         return $this->extensions;
+    }
+
+    /**
+     * The runtime library's extension methods (@sharp-extension) named $name, or all of them.
+     *
+     * @return list<MemberSymbol>
+     */
+    public function runtimeExtensions(?string $name): array
+    {
+        $methods = [];
+        foreach ($name === null ? self::RUNTIME_EXTENSIONS : array_intersect_key(self::RUNTIME_EXTENSIONS, [$name => true]) as $method => $class) {
+            $member = $this->find(Names::RUNTIME_NAMESPACE . '\\System\\Collections\\' . $class)?->members[$method] ?? null;
+            foreach ($member !== null ? [$member, ...$member->overloads] : [] as $overload) {
+                if ($overload->isExtension) {
+                    $methods[] = $overload;
+                }
+            }
+        }
+
+        return $methods;
     }
 
     public function addStaticExtension(MemberSymbol $member): void
@@ -263,6 +297,11 @@ final class SymbolTable
         }
         foreach ($this->interfacesOf($type) as $interface) {
             array_push($result, ...$interface->sequences);
+            // IDictionary<K, V> is an ICollection<KeyValuePair<K, V>>.
+            $args = $interface->collections !== [] ? $this->supertypeArgs($type, array_values($type->typeParamTypes), $interface->fqn) : null;
+            foreach ($args !== null ? $interface->collections : [] as $collection) {
+                $result[] = Type::iterable($this->elementType(Type::class($interface->fqn, $args ?? [])), $collection);
+            }
         }
 
         return $result;
@@ -348,7 +387,7 @@ final class SymbolTable
             $symbol = $this->find($super);
             $args = $from->supertypeArgs[strtolower($super)] ?? null;
             if ($symbol === null || $args === null) {
-                return null;
+                continue;
             }
             $result = $this->supertypeArgs($symbol, array_map(static fn (Type $t): Type => $t->substitute($map), $args), $target, $depth + 1);
             if ($result !== null) {
@@ -372,6 +411,23 @@ final class SymbolTable
         }
 
         return array_values($members);
+    }
+
+    /**
+     * What the type parameters of $owner, the type of $receiver or a base of it, are for a member of the receiver: T is
+     * string for a member that Names : List<string> inherits.
+     *
+     * @return array<string, Type>
+     */
+    public function typeArguments(TypeSymbol $owner, Type $receiver): array
+    {
+        $symbol = $owner->typeParams !== [] ? $this->symbolForType($receiver) : null;
+        if ($symbol === null || $symbol === $owner || $receiver->kind !== 'class') {
+            return $owner->substitutionFor($receiver);
+        }
+        $args = $this->supertypeArgs($symbol, $receiver->args, $owner->fqn);
+
+        return $args === null ? $owner->substitutionFor($receiver) : array_combine($owner->typeParams, $args);
     }
 
     public function isThrowable(string $fqn): bool
@@ -462,8 +518,9 @@ final class SymbolTable
     }
 
     /**
-     * The C# name of a runtime library method: WriteLine for writeLine. Methods of PHP's own interfaces and internal
-     * ones have none and keep theirs; get_Now is the getter of the static property Now (getNow, "@sharp-property").
+     * The C# name of a runtime library method: WriteLine for writeLine, or the one its "@sharp-name" gives (methods of
+     * one name are overloads). Methods of PHP's own interfaces and internal ones have none and keep theirs; get_Now is
+     * the getter of the static property Now (getNow, "@sharp-property").
      */
     private static function csharpMethod(ReflectionMethod $method, string $doc): string
     {
@@ -471,11 +528,14 @@ final class SymbolTable
         if (str_contains($doc, '@sharp-property')) {
             return substr($name, 0, 3) . '_' . substr($name, 3);
         }
+        if (preg_match('/@sharp-name\s+(\w+)/', $doc, $m) === 1) {
+            return $m[1];
+        }
         if (str_contains($doc, '@internal')) {
             return $name;
         }
         foreach ([\ArrayAccess::class, \IteratorAggregate::class, \JsonSerializable::class] as $interface) {
-            if (is_subclass_of($method->class, $interface) && method_exists($interface, $name)) {
+            if (is_a($method->class, $interface, true) && method_exists($interface, $name)) {
                 return $name;
             }
         }
@@ -525,26 +585,64 @@ final class SymbolTable
         $symbol->baseClass = $class->getParentClass() !== false ? $class->getParentClass()->getName() : null;
         $symbol->interfaces = $class->getInterfaceNames();
         $symbol->isAbstract = $class->isAbstract() && !$class->isInterface();
+        $symbol->isSealed = $class->isFinal() && $this->isRuntime($symbol);
         $symbol->hasConstructor = $class->getConstructor() !== null;
 
         $this->docFile = $class->getFileName() ?: null;
         $symbol->isFlags = is_subclass_of($class->getName(), \SharpPhp\Runtime\FlagsValue::class);
         $doc = (string) $class->getDocComment();
         $symbol->doc = $doc !== '' ? $doc : null;
-        if (preg_match_all('/@(?:sharp-)?template\s+(\w+)/', $doc, $m)) {
-            $symbol->typeParams = $m[1];
-            foreach ($m[1] as $name) {
+        if (preg_match_all('/@(?:sharp-)?template(?:-(covariant|contravariant))?\s+(\w+)/', $doc, $m, PREG_SET_ORDER)) {
+            foreach ($m as [, $variance, $name]) {
+                $symbol->typeParams[] = $name;
                 $symbol->typeParamTypes[$name] = Type::typeParam($name);
+                if ($variance !== '' && $class->isInterface()) {
+                    $symbol->variance[$name] = $variance === 'covariant' ? 'out' : 'in';
+                }
             }
+        }
+        // "@sharp-collection IList, IReadOnlyList": the collection interfaces that a runtime class implements.
+        if (preg_match('/@sharp-collection\s+([^\r\n*]+)/', $doc, $m)) {
+            $symbol->collections = array_map(trim(...), explode(',', $m[1]));
+        }
+        $symbol->collectionBuilder = preg_match('/@sharp-builder\s+(\w+)/', $doc, $m) === 1 ? $m[1] : null;
+        // "@implements IDictionary<TKey, TValue>": the type arguments of the base class and interfaces.
+        if ($this->isRuntime($symbol) && preg_match_all('/@(?:implements|extends)\s+([\\\\\w]+<[^\r\n]+>)/', $doc, $m)) {
+            foreach ($m[1] as $spec) {
+                $super = $this->docType($spec, $symbol);
+                if ($super->isClass()) {
+                    $symbol->supertypeArgs[strtolower((string) $super->class)] = $super->args;
+                }
+            }
+        }
+        // What the type parameters of its base class are in the members it inherits (MatchCollection is a List<Match>).
+        $base = $symbol->baseClass !== null && $this->isRuntime($symbol) ? $this->find($symbol->baseClass) : null;
+        if ($base !== null) {
+            $map = [];
+            foreach ($base->typeParams as $i => $name) {
+                $map[$name] = $symbol->supertypeArgs[strtolower($base->fqn)][$i] ?? Type::mixed();
+            }
+            $this->inheritedTypes[$symbol->fqn] = $map + array_map(static fn (Type $t): Type => $t->substitute($map), $this->inheritedTypes[$base->fqn] ?? []);
         }
         if (preg_match('/@sharp-element\s+([^\r\n*]+)/', $doc, $m)) {
             $symbol->elementType = $this->docType($m[1], $symbol);
+        } elseif ($base !== null) {
+            $symbol->elementType = $base->elementType?->substitute($this->inheritedTypes[$symbol->fqn]);
         }
         // After the class's @template tags: "@param iterable<T> $collection" means the class's T.
         if ($class->getConstructor()?->isPublic()) {
             $this->docFile = $class->getConstructor()->getFileName() ?: null;
             $this->methodTemplates = preg_match_all('/@(?:sharp-)?template\s+(\w+)/', (string) $class->getConstructor()->getDocComment(), $cm) > 0 ? $cm[1] : [];
             $symbol->constructorParams = $this->reflectionParams($class->getConstructor(), $symbol);
+            $last = $symbol->constructorParams[array_key_last($symbol->constructorParams)] ?? null;
+            if ($this->isRuntime($symbol) && $last?->name === 'of') {
+                $symbol->takesTypeArguments = true;
+                array_pop($symbol->constructorParams);
+            }
+            foreach ($this->isRuntime($symbol) ? $this->docOverloads($class->getConstructor(), $symbol) : [] as [$params]) {
+                $symbol->constructors[] = new MemberSymbol('constructor', $symbol->shortName(), false, Type::void(), $symbol, $params);
+                $symbol->constructorParams = $params;
+            }
             $this->methodTemplates = [];
         }
         // A runtime class that is a struct in .NET (DateTime, TimeSpan): a value type to C# code.
@@ -575,22 +673,28 @@ final class SymbolTable
             $symbol->addMember($member);
         }
 
-        foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+        // The protected members of a runtime class that C# code may derive from (Collection<T>.InsertItem).
+        $protected = $this->isRuntime($symbol) && !$class->isFinal() && str_contains((string) $class->getDocComment(), '@sharp-inheritable');
+        foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC | ($protected ? ReflectionProperty::IS_PROTECTED : 0)) as $property) {
             if ($this->isRuntime($symbol) && str_contains((string) $property->getDocComment(), '@internal')) {
                 continue;
             }
             $this->docFile = $property->getDeclaringClass()->getFileName() ?: null;
-            $type = $this->docTag((string) $property->getDocComment(), 'var', $symbol)
+            $type = $this->docTag((string) $property->getDocComment(), 'sharp-var', $symbol)
+                ?? $this->docTag((string) $property->getDocComment(), 'var', $symbol)
                 ?? $this->reflectionType($property->getType(), $symbol);
-            $member = new MemberSymbol('property', $property->getName(), $property->isStatic(), $type, $symbol);
+            $member = new MemberSymbol('property', $property->getName(), $property->isStatic(), $type, $symbol, visibility: $property->isPublic() ? 'public' : 'protected');
             $member->doc = $property->getDocComment() ?: null;
+            $member->isEvent = str_contains((string) $member->doc, '@sharp-event');
+            $member->isGetOnly = $this->isRuntime($symbol) && !$property->isStatic()
+                && ($property->isReadOnly() || $property->isPrivateSet() || ($property->isVirtual() && !$property->hasHook(\PropertyHookType::Set)));
             $symbol->addMember($member);
         }
 
         $instanceVariants = [];
-        foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-            if ($method->isConstructor()) {
-                continue;
+        foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC | ($protected ? ReflectionMethod::IS_PROTECTED : 0)) as $method) {
+            if ($method->isConstructor() || ($method->class === \Countable::class && $this->isRuntime($symbol))) {
+                continue; // (Count() of an interface that is Countable is LINQ's.)
             }
             $doc = (string) $method->getDocComment();
             $this->docFile = $method->getFileName() ?: null;
@@ -620,8 +724,21 @@ final class SymbolTable
             if (isset($symbol->members[$name]) && in_array($name, ['op_Implicit', 'op_Explicit'], true)) {
                 $name .= '#' . count($symbol->members);
             }
-            $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates);
+            $member = new MemberSymbol('method', $name, $method->isStatic(), $type, $symbol, $params, $this->methodTemplates, $method->isPublic() ? 'public' : 'protected');
             $member->phpName = $method->getName();
+            // The indexer of IReadOnlyDictionary<K, V>, ILookup<K, T>, an immutable collection: nothing to assign.
+            $member->isGetOnly = $this->isRuntime($symbol) && $method->getName() === 'offsetSet'
+                && ($method->class === \ArrayAccess::class || (string) $method->getReturnType() === 'never');
+            $member->isAbstract = $method->isAbstract() && !$class->isInterface() && $this->isRuntime($symbol);
+            $member->isExtension = $this->isRuntime($symbol) && str_contains($doc, '@sharp-extension');
+            $member->isLinq = basename((string) $method->getFileName()) === 'EnumerableMethods.php';
+            // "@sharp-default T $value": the compiler passes default(T) there when the call leaves it out; "@sharp-type T
+            // $type" the type spec of T ("int"); "@sharp-ordinal T $comparer" a comparer, when T is char.
+            foreach (['default' => 'defaultOf', 'type' => 'typeSpecOf', 'ordinal' => 'ordinalOf'] as $tag => $field) {
+                if (preg_match("/@sharp-$tag\s+(\w+)\s+\\$(\w+)/", $doc, $dm) === 1) {
+                    $member->$field = [$dm[1], $dm[2]];
+                }
+            }
             $member->rawArray = $this->isRuntime($symbol) && $method->getReturnType() instanceof \ReflectionNamedType && $method->getReturnType()->getName() === 'array';
             $member->doc = $doc !== '' ? $doc : null;
             $member->reified = $reified;
@@ -631,7 +748,27 @@ final class SymbolTable
             if ($method->isStatic() && preg_match('/@sharp-operator\s+(\S+)/', $doc, $m) === 1) {
                 $member->operator = $m[1];
             }
+            // The C# overloads that one PHP method answers, or (with "@sharp-name") several.
+            $overloads = [];
+            foreach ($this->isRuntime($symbol) ? $this->docOverloads($method, $symbol) : [] as [$overloadParams, $overloadType]) {
+                $overload = clone $member;
+                $overload->params = $overloadParams;
+                $overload->type = $overloadType ?? $member->type;
+                // Only the type parameters it uses: C# infers each of an overload's.
+                $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn (string $t): bool => preg_match('/\b' . $t . '\b/', ParameterSymbol::describeTypes($overloadParams) . ' ' . $overload->type->describe()) === 1));
+                $overloads[] = $overload;
+            }
+            if ($overloads !== []) {
+                $member = array_shift($overloads);
+                $member->overloads = $overloads;
+            }
             $this->methodTemplates = [];
+            $same = $this->isRuntime($symbol) && str_contains($doc, '@sharp-name') ? $symbol->members[$name . '()'] ?? $symbol->members[$name] ?? null : null;
+            if ($same !== null && $same->kind === 'method') {
+                array_push($same->overloads, $member, ...$member->overloads);
+                $member->overloads = [];
+                continue;
+            }
             // "@sharp-instance IsMatch": what regex.IsMatch(input) calls, next to the static Regex.IsMatch(input, pattern).
             if (!$method->isStatic() && preg_match('/@sharp-instance\s+(\w+)/', $doc, $m) === 1) {
                 $member->csharpName = $m[1];
@@ -715,20 +852,46 @@ final class SymbolTable
     {
         $params = [];
         foreach (self::splitTopLevel($list, ',') as $part) {
-            if (preg_match('/^(?:(?<type>' . self::CLOSURE_DOC . '|' . self::TYPE_DOC . ')\s+)?(?<ref>&)?(?<variadic>\.\.\.)?\$(?<name>\w+)(?<default>\s*=.*)?$/s', trim($part), $m) !== 1) {
+            if (preg_match('/^(?<out>(?:out|ref)\s+)?(?:(?<type>' . self::CLOSURE_DOC . '|' . self::TYPE_DOC . ')\s+)?(?<ref>&)?(?<variadic>\.\.\.)?\$(?<name>\w+)(?<default>\s*=.*)?$/s', trim($part), $m) !== 1) {
                 continue;
             }
             $type = ($m['type'] ?? '') !== '' ? $this->docType($m['type'], $self) : Type::mixed();
-            $modifier = ($m['ref'] ?? '') !== '' ? 'ref' : (($m['variadic'] ?? '') !== '' ? 'params' : null);
+            $modifier = ($m['out'] ?? '') !== '' ? trim($m['out']) : (($m['ref'] ?? '') !== '' ? 'ref' : (($m['variadic'] ?? '') !== '' ? 'params' : null));
             if ($modifier === 'params') {
                 $type = Type::array($type);
-            } elseif ($modifier === 'ref') {
+            } elseif ($modifier === 'ref' && ($m['out'] ?? '') === '') {
                 $type = Type::mixed();
             }
             $params[] = new ParameterSymbol($m['name'], $type, $modifier, ($m['default'] ?? '') !== '' || $modifier === 'params');
         }
 
         return $params;
+    }
+
+    /**
+     * The overloads that a docblock declares, parameters and result: "@sharp-overload fn(int $index, T $item): bool". The
+     * parameters stand for those of the PHP method in the same order.
+     *
+     * @return list<array{0: list<ParameterSymbol>, 1: ?Type}>
+     */
+    private function docOverloads(\ReflectionFunctionAbstract $method, TypeSymbol $self): array
+    {
+        if (preg_match_all('/@sharp-overload\s+fn\((?<params>(?:[^()\r\n]|\((?&params)\))*)\)(?:\s*:\s*(?<type>[^\r\n*]+))?/', (string) $method->getDocComment(), $m, PREG_SET_ORDER) < 1) {
+            return [];
+        }
+        $names = array_map(static fn (\ReflectionParameter $p): string => $p->getName(), $method->getParameters());
+        $arrays = array_map(static fn (\ReflectionParameter $p): bool => !$p->isVariadic() && preg_match('/\barray\b/', (string) $p->getType()) === 1, $method->getParameters());
+        $overloads = [];
+        foreach ($m as $match) {
+            $params = [];
+            foreach ($this->docParams($match['params'], $self) as $i => $param) {
+                $params[] = new ParameterSymbol($param->name, $param->type, $param->modifier, $param->optional, rawArray: $arrays[$i] ?? false, phpName: $names[$i] ?? null);
+            }
+            $type = trim($match['type'] ?? '');
+            $overloads[] = [$params, $type !== '' ? $this->docType($type, $self) : null];
+        }
+
+        return $overloads;
     }
 
     /** @return list<ParameterSymbol> */
@@ -965,6 +1128,8 @@ final class SymbolTable
             $type = match ($base) {
                 'array', 'list', 'non-empty-list', 'non-empty-array' => $this->isRuntime($self) ? Type::array($last) : Type::phpArray($last),
                 'iterable', 'iterator', 'traversable', 'generator', 'iteratoraggregate' => Type::iterable($last),
+                // C#'s own (@sharp-var ICollection<TKey>): no PHP interfaces.
+                'icollection', 'ilist', 'ireadonlycollection', 'ireadonlylist' => Type::iterable($last, $m[1]),
                 default => Type::class($this->docClass($m[1], $self), $args),
             };
 
@@ -973,6 +1138,9 @@ final class SymbolTable
 
         if (in_array($s, $self->typeParams, true) || in_array($s, $this->methodTemplates, true)) {
             return Type::typeParam($s)->withNullable($nullable);
+        }
+        if (isset($this->inheritedTypes[$self->fqn][$s])) {
+            return $this->inheritedTypes[$self->fqn][$s]->withNullable($nullable || $this->inheritedTypes[$self->fqn][$s]->nullable);
         }
         if (in_array(strtolower($s), ['int', 'float', 'string', 'char', 'bool', 'array', 'iterable', 'void', 'mixed', 'callable', 'object', 'self', 'static', 'true', 'false', 'never', 'closure', '\\closure', 'byte', 'sbyte', 'short', 'ushort', 'uint', 'long', 'ulong'], true)
             || $s === '$this') {

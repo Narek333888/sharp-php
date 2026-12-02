@@ -12,16 +12,59 @@ use SharpPhp\Runtime\Op;
  *
  * @template TKey
  * @template TValue
+ * @sharp-struct
  * @implements \ArrayAccess<int, mixed> kv[0] is the key, kv[1] the value
  */
 final class KeyValuePair implements \ArrayAccess
 {
+    /**
+     * @param TKey $Key
+     * @param TValue $Value
+     */
     public function __construct(
         /** @var TKey */
         public readonly mixed $Key,
         /** @var TValue */
         public readonly mixed $Value,
     ) {
+    }
+
+    /**
+     * A pair of a key and a value.
+     *
+     * @template TNewKey
+     * @template TNewValue
+     * @param TNewKey $key
+     * @param TNewValue $value
+     * @return KeyValuePair<TNewKey, TNewValue>
+     */
+    public static function create(mixed $key, mixed $value): self
+    {
+        return new self($key, $value);
+    }
+
+    /**
+     * Gives the key and the value.
+     *
+     * @param-out TKey $key
+     * @param-out TValue $value
+     */
+    public function deconstruct(mixed &$key, mixed &$value): void
+    {
+        $key = $this->Key;
+        $value = $this->Value;
+    }
+
+    /** Whether the other is a pair of an equal key and an equal value. */
+    public function equals(mixed $other): bool
+    {
+        return $other instanceof self && Op::equals($this->Key, $other->Key) && Op::equals($this->Value, $other->Value);
+    }
+
+    /** A hash code: the same one for equal pairs. */
+    public function getHashCode(): int
+    {
+        return Op::hashCode([$this->Key, $this->Value]);
     }
 
     /** pair.ToString(): "[key, value]", as in .NET. */

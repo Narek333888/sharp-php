@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Collections\Generic;
 
+use SharpPhp\Runtime\Bounds;
 use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\ArgumentNullException;
+use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
+use SharpPhp\Runtime\System\Array_;
+use SharpPhp\Runtime\System\Collections\Generic\Dictionary\KeyCollection;
+use SharpPhp\Runtime\System\Collections\Generic\Dictionary\ValueCollection;
 use SharpPhp\Runtime\System\Linq\Enumerable;
 use SharpPhp\Runtime\TypeCheck;
 use SharpPhp\Runtime\TypeName;
@@ -19,10 +24,10 @@ use SharpPhp\Runtime\TypeName;
  * @template TValue
  * @sharp-element KeyValuePair<TKey, TValue>
  *
- * @implements \ArrayAccess<TKey, TValue>
- * @implements \IteratorAggregate<int, KeyValuePair<TKey, TValue>>
+ * @implements IDictionary<TKey, TValue>
+ * @implements IReadOnlyDictionary<TKey, TValue>
  */
-class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable
+class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
 {
     /** @use EnumerableMethods<KeyValuePair<TKey, TValue>> */
     use EnumerableMethods;
@@ -38,29 +43,83 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     private readonly ?string $keyType;
     private readonly ?string $valueType;
 
+    /** The capacity the dictionary was made or grown for. */
+    private int $reserved = 0;
+
     public int $Count {
         get => count($this->keys);
     }
 
-    /** @var List_<TKey> */
-    public List_ $Keys {
-        get => new List_(array_map(fn (string $h): mixed => $this->keys[$h], $this->orderedHashes($this->keys)));
-    }
-
-    /** @var List_<TValue> */
-    public List_ $Values {
-        get => new List_(array_map(fn (string $h): mixed => $this->values[$h], $this->orderedHashes($this->keys)));
+    /** @internal */
+    public bool $IsReadOnly {
+        get => false;
     }
 
     /**
-     * @param iterable<mixed, mixed> $collection pairs, or key => value
-     * @param array{0: string, 1: string}|null $of key and value type specs
+     * The keys; they follow the changes of the dictionary.
+     *
+     * @var KeyCollection<TKey, TValue>
      */
-    public function __construct(iterable $collection = [], ?array $of = null)
+    public iterable $Keys {
+        get {
+            /** @var KeyCollection<TKey, TValue> */
+            return new KeyCollection($this);
+        }
+    }
+
+    /**
+     * The values; they follow the changes of the dictionary.
+     *
+     * @var ValueCollection<TKey, TValue>
+     */
+    public iterable $Values {
+        get {
+            /** @var ValueCollection<TKey, TValue> */
+            return new ValueCollection($this);
+        }
+    }
+
+    /**
+     * What decides which keys are equal.
+     *
+     * @var IEqualityComparer<TKey>
+     */
+    public IEqualityComparer $Comparer {
+        get => $this->givenComparer ?? EqualityComparer::getDefault();
+    }
+
+    /** How many entries the dictionary has room for before it grows; the count never is limited by it. */
+    public int $Capacity {
+        get => Primes::capacity(count($this->keys), $this->reserved);
+    }
+
+    /**
+     * @param iterable<mixed, mixed>|IEqualityComparer<TKey>|int|null $collection pairs, or key => value; a comparer or an initial capacity
+     * @param IEqualityComparer<TKey>|array{0: string, 1: string}|null $comparer
+     * @param array{0: string, 1: string}|null $of key and value type specs
+     * @sharp-overload fn()
+     * @sharp-overload fn(int $capacity)
+     * @sharp-overload fn(IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(int $capacity, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary)
+     * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection)
+     * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
+     */
+    public function __construct(iterable|IEqualityComparer|int|null $collection = [], IEqualityComparer|array|null $comparer = null, ?array $of = null)
     {
+        $of = is_array($comparer) ? $comparer : $of; // (PHP code may pass the types second)
         $this->keyType = $of[0] ?? null;
         $this->valueType = $of[1] ?? null;
-        foreach ($collection as $key => $value) {
+        if ($collection instanceof IEqualityComparer || $comparer instanceof IEqualityComparer) {
+            $this->compareWith($collection instanceof IEqualityComparer ? $collection : $comparer);
+        }
+        if (is_int($collection)) {
+            $this->reserved = $collection < 0 ? throw new ArgumentOutOfRangeException('capacity') : $collection;
+
+            return;
+        }
+        foreach (is_iterable($collection) ? $collection : [] as $key => $value) {
             if ($value instanceof KeyValuePair) {
                 $this->add($value->Key, $value->Value);
             } else {
@@ -70,6 +129,8 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     }
 
     /**
+     * Adds an entry; ArgumentException when the key is there.
+     *
      * @param TKey $key
      * @param TValue $value
      */
@@ -85,6 +146,9 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     /**
      * dict.TryAdd(key, value): adds the entry and returns true; returns false, keeping the stored
      * value, when the key is already there. ArgumentNullException for a null key.
+     *
+     * @param TKey $key
+     * @param TValue $value
      */
     public function tryAdd(mixed $key, mixed $value): bool
     {
@@ -97,13 +161,21 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
         return true;
     }
 
-    /** @param TKey $key */
+    /**
+     * Whether a key is there.
+     *
+     * @param TKey $key
+     */
     public function containsKey(mixed $key): bool
     {
         return array_key_exists($this->hash($key), $this->keys);
     }
 
-    /** @param TValue $value */
+    /**
+     * Whether a value is there.
+     *
+     * @param TValue $value
+     */
     public function containsValue(mixed $value): bool
     {
         foreach ($this->values as $existing) {
@@ -115,13 +187,23 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
         return false;
     }
 
-    /** @param TKey $key */
-    public function remove(mixed $key): bool
+    /**
+     * Removes the entry of a key, and gives its value; false when the key is not there.
+     *
+     * @param TKey $key
+     * @param-out TValue|null $value
+     * @sharp-overload fn(TKey $key)
+     * @sharp-overload fn(TKey $key, out TValue $value)
+     */
+    public function remove(mixed $key, mixed &$value = null): bool
     {
         $hash = $this->hash($key);
         if (!array_key_exists($hash, $this->keys)) {
+            $value = null;
+
             return false;
         }
+        $value = $this->values[$hash];
         $this->slotRemoved($hash, $this->keys);
         unset($this->keys[$hash], $this->values[$hash]);
         $this->keyRemoved($hash);
@@ -130,6 +212,8 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     }
 
     /**
+     * Gives the value of a key; false when it is not there.
+     *
      * @param TKey $key
      * @param-out TValue|null $value
      */
@@ -146,7 +230,13 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
         return false;
     }
 
-    /** @return TValue|null */
+    /**
+     * The value of a key, or a default value when it is not there.
+     *
+     * @param TKey $key
+     * @param TValue|null $defaultValue
+     * @return TValue|null
+     */
     public function getValueOrDefault(mixed $key, mixed $defaultValue = null): mixed
     {
         $hash = $this->hash($key);
@@ -161,6 +251,79 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
         $this->values = [];
         $this->hashBuckets = [];
         $this->slotsCleared();
+    }
+
+    /**
+     * Makes room for at least $capacity entries and returns the new capacity.
+     */
+    public function ensureCapacity(int $capacity): int
+    {
+        if ($capacity < 0) {
+            throw new ArgumentOutOfRangeException('capacity');
+        }
+        $this->reserved = max($this->reserved, $capacity);
+        $this->version++; // as .NET: a foreach over the dictionary throws
+
+        return $this->Capacity;
+    }
+
+    /** Lowers the capacity to what the entries (or $capacity of them) need. */
+    public function trimExcess(?int $capacity = null): void
+    {
+        if ($capacity !== null && $capacity < count($this->keys)) {
+            throw new ArgumentOutOfRangeException('capacity');
+        }
+        $this->reserved = $capacity ?? 0;
+        $this->version++;
+    }
+
+    /**
+     * Copies the entries into an array.
+     *
+     * @internal what ICollection<KeyValuePair<TKey, TValue>>.CopyTo calls
+     * @param Array_<mixed>|null $array
+     */
+    public function copyTo(?Array_ $array, int $index): void
+    {
+        if ($array !== null && $index > count($array->items)) {
+            Bounds::notNegative(-1, 'index');
+        }
+        Bounds::copyTo($this->toArray(), $array, $index, 'index');
+    }
+
+    /**
+     * The entries in the order in which they were added.
+     *
+     * @internal
+     * @return list<array{TKey, TValue}>
+     */
+    public function entries(): array
+    {
+        return array_map(fn (string $hash): array => [$this->keys[$hash], $this->values[$hash]], array_keys($this->keys));
+    }
+
+    /**
+     * Its keys or its values, for the collections of them.
+     *
+     * @internal
+     * @return \Iterator<int, mixed>
+     */
+    public function iterate(bool $keys): \Iterator
+    {
+        $version = $this->version;
+        $removals = $this->removals;
+        foreach ($this->slots === null ? $this->keys : array_fill_keys($this->orderedHashes($this->keys), null) as $hash => $key) {
+            if ($version !== $this->version) {
+                $this->assertNoAdditions($version, $removals);
+                if (!array_key_exists($hash, $this->keys)) {
+                    continue;
+                }
+            }
+            yield $keys ? $this->keys[$hash] : $this->values[$hash];
+        }
+        if ($version !== $this->version) {
+            $this->assertNoAdditions($version, $removals);
+        }
     }
 
     /**
@@ -222,7 +385,12 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
         return $this->containsKey($offset);
     }
 
-    /** @return TValue */
+    /**
+     * The value of a key; KeyNotFoundException when it is not there.
+     *
+     * @param TKey $offset
+     * @return TValue
+     */
     public function offsetGet(mixed $offset): mixed
     {
         $hash = $this->hash($offset);
@@ -236,6 +404,9 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
     /**
      * dict[key] = value: adds the entry, or replaces the value of an existing key (the stored key
      * stays); ArgumentNullException for a null key.
+     *
+     * @param TKey $offset
+     * @param TValue $value
      */
     public function offsetSet(mixed $offset, mixed $value): void
     {
@@ -275,6 +446,16 @@ class Dictionary implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonS
 
     private function hash(mixed $key): string
     {
+        // The common keys first, without another call (see EqualityKeys).
+        if ($this->comparer === null) {
+            if (is_int($key)) {
+                return 'i:' . $key;
+            }
+            if (is_string($key)) {
+                return 's:' . $key;
+            }
+        }
+
         return $key === null ? throw new ArgumentNullException('key') : $this->keyOf($key);
     }
 

@@ -60,8 +60,8 @@ use SharpPhp\Syntax\WithExpr;
  */
 trait EmitsExpressions
 {
-    /** Runtime generic collections that accept an "of:" element type for runtime checks. */
-    private const TYPED_COLLECTIONS = ['List_', 'Dictionary', 'HashSet', 'Queue', 'Stack'];
+    /** Runtime collections that are made of the elements of a collection initializer, not filled with Add(). */
+    private const MADE_OF_ELEMENTS = ['List_', 'HashSet', 'SortedSet'];
 
     private function expr(Expr $e, ?Type $expected = null): Emitted
     {
@@ -1188,7 +1188,7 @@ trait EmitsExpressions
             $type = $operand->type->withNullable(false);
             $symbol = $type->isClass() || $type->kind === 'typeparam' ? $this->symbolForType($type) : null;
             foreach ($symbol === null || $symbol->external ? [] : $this->signatures->methods($symbol, $name) as $method) {
-                $candidates[spl_object_id($method)] = [$method, $symbol->substitutionFor($type)];
+                $candidates[spl_object_id($method)] = [$method, $symbol?->substitutionFor($type) ?? []];
             }
         }
         foreach ($candidates === [] ? [] : [false, true] as $lifted) {
@@ -2194,12 +2194,18 @@ trait EmitsExpressions
             // A runtime struct's default value: Guid.Empty, TimeSpan.Zero, DateTime.MinValue.
             foreach (['Empty', 'Zero', 'MinValue'] as $name) {
                 $member = $symbol->members[$name] ?? null;
-                if ($member !== null && $member->isStatic && $member->kind === 'property') {
-                    return Emitted::value($this->classRef($symbol->fqn) . '::' . ($member->isStaticAccessor ? $member->accessorName('get') . '()' : '$' . $name), $type);
+                // (Not ImmutableArray.Empty, a getter: default(ImmutableArray<int>) is the one without an array.)
+                if ($member !== null && $member->isStatic && $member->kind === 'property' && !$member->isStaticAccessor) {
+                    return Emitted::value($this->classRef($symbol->fqn) . '::$' . $name, $type);
                 }
             }
 
-            return Emitted::value('new ' . $this->classRef($symbol->fqn) . '()', $type);
+            // default(KeyValuePair<string, int>): of its type arguments.
+            $args = array_filter($symbol->constructorParams ?? [], static fn (ParameterSymbol $p): bool => !$p->optional) !== []
+                ? implode(', ', array_map(fn (Type $arg): string => $this->defaultValue($arg)->code, $type->args))
+                : '';
+
+            return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($args)", $type);
         }
         if ($type !== null && $symbol !== null && $symbol->isStruct && !$symbol->external) {
             // default(Point) of a struct: every field at its default, no constructor run.
@@ -2367,7 +2373,7 @@ trait EmitsExpressions
         }
         $this->requireMembers($symbol, $overload[0] ?? $symbol->constructors[0] ?? null, $e);
         [$args] = $this->arguments($e->args, $ctorParams ?? [], $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
-        if ($overload !== null) {
+        if ($overload !== null && !$overload[0]->owner->external) {
             $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
         }
         foreach ($symbol->external ? [] : $symbol->reified as $param) {
@@ -2382,7 +2388,7 @@ trait EmitsExpressions
         $elementType = $this->elementTypeOf($type);
 
         // new List<int> { 1, 2, 3 }  =>  new List_([1, 2, 3], of: 'int')
-        if ($items !== [] && $args === '' && $of !== null && $symbol->fqn !== Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\Dictionary'
+        if ($items !== [] && $args === '' && $of !== null && self::isMadeOfElements($symbol)
             && array_reduce($items, static fn (bool $c, InitializerItem $i): bool => $c && $i->kind === 'element', true)) {
             $elements = array_map(fn (InitializerItem $i): string => $this->convert($i->values[0], $elementType)->code, $items);
 
@@ -2428,7 +2434,7 @@ trait EmitsExpressions
                         $this->requireWritable($member, $item, initializer: true);
                     }
                 }
-                $memberType = $member !== null ? $member->type->substitute($member->owner->substitutionFor($type)) : Type::mixed();
+                $memberType = $member !== null ? $member->type->substitute($this->symbols->typeArguments($member->owner, $type)) : Type::mixed();
                 if ($item->nested !== null) {
                     // Items = { "a", "b" } adds to the list the member already holds; Address = { City = "X" }
                     // sets members of the object it holds. The member is read, not assigned.
@@ -2450,6 +2456,9 @@ trait EmitsExpressions
             return Emitted::value("$op::init($code, [" . implode(', ', $pairs) . ']' . ($nested !== [] ? ', [' . implode(', ', $nested) . ']' : '') . ')', $type);
         }
 
+        if ($kind !== 'index' && self::isRuntimeLibrary($symbol) && $this->findMethod($symbol, 'Add') === null && $this->extensions->best($type, $this->ctx, 'Add') === []) {
+            throw $this->error('SP1061', "'{$type->describe()}' does not contain a definition for 'Add'", $initializer);
+        }
         $keyType = $type->args[0] ?? Type::mixed();
         $valueType = $type->args[1] ?? Type::mixed();
         $indexers = $this->indexersOf($symbol);
@@ -2476,11 +2485,17 @@ trait EmitsExpressions
         return Emitted::value("$op::$helper($code, [" . implode(', ', $entries) . '])', $type);
     }
 
+    private static function isMadeOfElements(TypeSymbol $symbol): bool
+    {
+        $prefix = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\';
+
+        return str_starts_with($symbol->fqn, $prefix) && in_array(substr($symbol->fqn, strlen($prefix)), self::MADE_OF_ELEMENTS, true);
+    }
+
     /** "of:" argument for runtime-checked generic collections, or null. */
     private function collectionElementSpec(Type $type, \SharpPhp\Semantics\TypeSymbol $symbol): ?string
     {
-        $prefix = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\';
-        if (!str_starts_with($symbol->fqn, $prefix) || !in_array(substr($symbol->fqn, strlen($prefix)), self::TYPED_COLLECTIONS, true) || $type->args === []) {
+        if (!$symbol->takesTypeArguments || $type->args === []) {
             return null;
         }
         $specs = array_map(static fn (Type $t): string => self::phpString($t->runtimeSpec()), $type->args);
@@ -2683,8 +2698,23 @@ trait EmitsExpressions
 
         if ($symbol !== null && $expected->isClass()) {
             $of = $this->collectionElementSpec($expected, $symbol);
+            $class = $this->classRef($symbol->fqn);
+            if ($symbol->collectionBuilder !== null) {
+                return Emitted::value("$class::{$symbol->collectionBuilder}($array)", $expected);
+            }
+            if (self::isRuntimeLibrary($symbol) && !self::isMadeOfElements($symbol) && $this->findMethod($symbol, 'Add') !== null) {
+                return Emitted::value($this->runtime('Op') . "::collect(new $class(" . ($of !== null ? "of: $of" : '') . "), $array)", $expected);
+            }
 
-            return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($array" . ($of !== null ? ", of: $of" : '') . ')', $expected);
+            return Emitted::value("new $class($array" . ($of !== null ? ", of: $of" : '') . ')', $expected);
+        }
+        // IList<int> and ICollection<int>: a List<int>, which can grow; the read-only ones, an array.
+        if ($expected?->kind === 'iterable' && $expected->isCollection('ICollection')) {
+            $list = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\List_');
+            $type = Type::class((string) $list?->fqn, [$elementType ?? Type::mixed()]);
+            $of = $list !== null ? $this->collectionElementSpec($type, $list) : null;
+
+            return Emitted::value('new ' . $this->classRef((string) $type->class) . "($array" . ($of !== null ? ", of: $of" : '') . ')', $type);
         }
 
         if ($expected?->isArray() === true && $expected->rank() > 1) {
@@ -2834,7 +2864,7 @@ trait EmitsExpressions
                     $body = '    return ' . $task . '::async(' . ($static ? 'static ' : '') . 'function ()' . $use . " {\n" . $body . "\n    });";
                 }
                 $code = 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n" . $body . "\n}";
-                $returnType = $expectedReturn ?? Type::mixed();
+                $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : ($this->bestCommonType($function->returned) ?? Type::mixed());
             } else {
                 $value = $this->inFunction($function, fn (): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : $value->type;

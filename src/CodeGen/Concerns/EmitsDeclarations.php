@@ -1343,8 +1343,8 @@ trait EmitsDeclarations
                 $this->checkArguments($initializerArgs, $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
             $base = $this->symbols->find((string) $symbol->baseClass);
-            [$args] = $this->arguments($initializerArgs, $baseParams ?? [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
-            if ($overload !== null) {
+            [$args] = $this->arguments($initializerArgs, $baseParams ?? [], $base?->external === true ? $base->substitutionFor($this->baseType($symbol)) : [], runtime: $base->external ?? false, phpCode: $base !== null && self::isPhpCode($base));
+            if ($overload !== null && !$overload[0]->owner->external) {
                 $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
             }
             $this->w->line('parent::__construct(' . ltrim($args . $this->baseTypeArguments($symbol), ', ') . ');');
@@ -1358,7 +1358,7 @@ trait EmitsDeclarations
             if ($baseParams !== null) {
                 $this->checkArguments([], $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
             }
-            $this->w->line('parent::__construct(' . ltrim(($overload !== null ? "overload: {$overload[1]}" : '') . $this->baseTypeArguments($symbol), ', ') . ');');
+            $this->w->line('parent::__construct(' . ltrim(($overload !== null && !$overload[0]->owner->external ? "overload: {$overload[1]}" : '') . $this->baseTypeArguments($symbol), ', ') . ');');
         }
 
         if ($constructor !== null) {
@@ -1366,12 +1366,12 @@ trait EmitsDeclarations
         }
     }
 
-    /** @return list<\SharpPhp\Semantics\ParameterSymbol>|null */
     private function baseType(TypeSymbol $symbol): Type
     {
         return Type::class((string) $symbol->baseClass, $symbol->supertypeArgs[strtolower((string) $symbol->baseClass)] ?? []);
     }
 
+    /** @return list<\SharpPhp\Semantics\ParameterSymbol>|null */
     private function baseConstructorParams(TypeSymbol $symbol): ?array
     {
         $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
@@ -1816,7 +1816,9 @@ trait EmitsDeclarations
         foreach ($this->symbols->interfacesOf($symbol) as $interface) {
             // A struct has Equals and GetHashCode already (by its fields).
             foreach ($symbol->isStruct ? ['ToString'] : ['ToString', 'Equals', 'GetHashCode'] as $name) {
-                if (isset($interface->members[$name]) && $this->symbols->findMember($symbol, $name)?->owner->isInterface() !== false) {
+                // (Not Equals(a, b) and GetHashCode(x) of IEqualityComparer<T>.)
+                $params = $name === 'Equals' ? 1 : 0;
+                if (isset($interface->members[$name]) && count($interface->members[$name]->params) === $params && $this->symbols->findMember($symbol, $name)?->owner->isInterface() !== false) {
                     $required[$name] = true;
                 }
             }

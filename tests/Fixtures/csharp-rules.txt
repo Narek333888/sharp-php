@@ -339,3 +339,55 @@ gaps1202-raw-generic-new	SP0305	var r = new R();	class R<T> { }
 gaps1202-raw-generic-base	SP0305	Console.WriteLine(1);	class R<T> { } class S : R { }
 gaps1202-raw-list	SP0305	List l = null;	
 gaps1202-nongeneric-args	SP0308	A<int> a = null;	class A { }
+coll2-d-own-missing	SP0535	Console.WriteLine(1);	class Own : IReadOnlyDictionary<string, int> { public int this[string k] => 1; public IEnumerable<string> Keys => null; public IEnumerable<int> Values => null; public int Count => 1; public bool ContainsKey(string k) => true; public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => null; System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => null; }
+coll2-d-own-noindexer	SP0535	Console.WriteLine(1);	class Own : IReadOnlyDictionary<string, int> { public IEnumerable<string> Keys => null; public IEnumerable<int> Values => null; public int Count => 1; public bool ContainsKey(string k) => true; public bool TryGetValue(string k, out int v) { v = 0; return true; } public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => null; System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => null; }
+coll2-q-noadd	SP1061	var q = new Queue<int> { 1 };	
+coll2-k-noindexer	SP0021	var d = new Dictionary<string, int>(); Console.WriteLine(d.Keys[0]);	
+coll2-k-notlist	SP0029	var d = new Dictionary<string, int>(); List<string> l = d.Keys;	
+coll2-q-badtype	SP0029	string s = new[] { 1 }.Select(x => x + 1).First();	
+coll2-q-badkey	SP0029	int k = new[] { "a" }.GroupBy(x => x).First().Key;	
+coll2-q-badlambda	SP1061	var x = new[] { 1 }.Select(x => x.Foo());	
+coll2-q-badagg	SP0029	int s = new[] { 1 }.Aggregate("", (a, b) => a + b);	
+coll2-q-badmethod	SP1061	var l = new List<int>(); l.Foo();	
+coll2-q-badmethod2	SP1061	var l = new SortedSet<int>(); l.Foo(x => x);	
+coll2-q-badargs	SP1501	var l = new List<int> { 1 }; l.Where();	
+coll2-q-badargs3	SP1503	var l = new List<int> { 1 }; l.Sort("a");	
+coll2-q-badtolist	SP0029	List<string> l = new[] { 1 }.ToList();	
+coll2-cmp-missing	SP0535	Console.WriteLine(1);	class Len : IComparer<string> { }
+coll2-cmp-missing2	SP0535	Console.WriteLine(1);	class Ci : IEqualityComparer<string> { public bool Equals(string a, string b) => true; }
+coll2-cmp-badsig	SP0535	Console.WriteLine(1);	class Len : IComparer<string> { public int Compare(int a, int b) => 0; }
+coll2-cmp-badarg	SP1503	var l = new List<int>(); l.Sort(StringComparer.Ordinal);	
+coll2-cmp-abstract	SP0534	Console.WriteLine(1);	class C : Comparer<int> { }
+coll2-cmp-new	SP0144	var c = new Comparer<int>();	
+coll2-ll-noadd	SP1061	var l = new LinkedList<int> { 1 };	
+coll2-ll-readonly	SP0200	var l = new LinkedList<int>(); l.First = null;	
+coll2-ro-noset	SP1061	var r = new System.Collections.ObjectModel.ReadOnlyCollection<int>(new List<int>{1,2}); r.Add(1);	
+coll2-ob-event	SP0079	var oc = new System.Collections.ObjectModel.ObservableCollection<int>(); oc.CollectionChanged(null, null);	
+coll2-ie-nousing	SP1061	var l = new[] { 1 }.ToImmutableList();	
+coll2-f-blocktype	SP0029	var l = new List<int> { 1 }; string s = l.Select(x => { return x * 2; }).First();	
+coll2-f-blocktype2	SP0019	var l = new List<int> { 1, 2 }; H.P(l.Select(x => { if (x > 1) return 1.5; return 2; }).Sum() + l.Select(x => { return "q" + x; }).First().Length + l.ToDictionary(x => { return "k" + x; })["k1"] + l.Max(x => { return x * 2m; })); var g = l.GroupBy(x => { return x % 2 == 0; }).ToDictionary(x => x.Key, x => x.Count()); H.P(g[true]);	static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+coll2-g-badiface	SP0266	IDictionary<string, int> d = new HashSet<int>();	
+coll2-g-badiface2	SP0266	ISet<int> s = new List<int>();	
+coll2-g-badiface3	SP0266	IList<int> s = new SortedSet<int>();	
+coll2-g-badiface4	SP0266	IReadOnlyList<int> s = new Queue<int>();	
+coll2-g-badiface5	SP0266	ICollection<int> s = new Queue<int>();	
+coll2-g-badctor	SP1503	var d = new Dictionary<string, int>("x");	
+coll2-g-badctor2	SP1503	var d = new SortedDictionary<string, int>(5);	
+coll2-g-badctor3	SP1503	var d = new HashSet<int>(StringComparer.Ordinal);	
+coll2-g-badkey	SP1503	var d = new Dictionary<string, int>(); d.Add(1, 2);	
+coll2-g-badval	SP0029	var d = new SortedDictionary<string, int>(); d["a"] = "b";	
+coll2-g-badindex	SP1503	var d = new SortedList<string, int>(); var x = d[0];	
+coll2-g-badout	SP1503	var d = new Dictionary<string, int>(); d.TryGetValue("a", out string s);	
+coll2-g-badremove	SP1503	var d = new Dictionary<string, int>(); d.Remove("a", out string s);	
+coll2-g-badarity	SP0305	var d = new SortedDictionary<string>();	
+coll2-g-badarity2	SP0305	SortedSet s = null;	
+coll2-g-badprop	SP0200	var d = new Dictionary<string, int>(); d.Count = 5;	
+coll2-g-badprop2	SP0200	var g = new[] { 1 }.GroupBy(x => x).First(); g.Key = 5;	
+coll2-g-badimm	SP0200	var l = System.Collections.Immutable.ImmutableList.Create(1); l[0] = 5;	
+coll2-g-badro	SP0200	IReadOnlyDictionary<string, int> d = new Dictionary<string, int>(); d["a"] = 1;	
+coll2-g-badro2	SP1061	IReadOnlyDictionary<string, int> d = new Dictionary<string, int>(); d.Add("a", 1);	
+coll2-g-badlookup	SP0200	var l = new[] { 1 }.ToLookup(x => x); l[1] = null;	
+coll2-g-badmember	SP1061	IGrouping<int, string> g = null; var x = g.Foo;	
+coll2-g-badmember2	SP1579	var q = new PriorityQueue<int, int>(); foreach (var x in q) { }	
+coll2-g-badlinq	SP1061	var q = new PriorityQueue<int, int>(); q.Where(x => x > 1);	
+coll2-q-badargs2	SP0411	var l = new List<int> { 1 }; l.GroupBy(1);	

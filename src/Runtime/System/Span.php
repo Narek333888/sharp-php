@@ -173,7 +173,9 @@ final class Span implements \ArrayAccess, \IteratorAggregate, \Countable
     /** Sorts the elements in place. */
     public function sort(mixed $comparison = null): void
     {
-        Array_::sort($this->array, $this->start, $this->Length, is_object($comparison) ? $comparison : null);
+        $part = $this->toArray();
+        Array_::sort($part, $comparison instanceof \Closure || $comparison instanceof Collections\Generic\IComparer ? $comparison : null);
+        array_splice($this->array->items, $this->start, $this->Length, $part->items);
     }
 
     /** The characters as a string; the type's name for other elements. */

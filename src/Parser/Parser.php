@@ -1503,7 +1503,7 @@ final class Parser
             if ($this->check('<')) {
                 $args = $this->tryParseTypeArgumentList() ?? [];
             }
-            // Tree<int>.Node: a type nested in a generic one.
+            // Tree<int>.Node, Dictionary<string, int>.KeyCollection: a type nested in a generic one.
             while ($args !== [] && $this->check('.') && $this->peek(1)->isIdentifier() && !$this->peek(2)->is('(')) {
                 $this->advance();
                 $name .= '.' . $this->advance()->text();

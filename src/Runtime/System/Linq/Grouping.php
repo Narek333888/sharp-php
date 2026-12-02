@@ -4,27 +4,45 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Linq;
 
+use SharpPhp\Runtime\System\Collections\Generic\EnumerableMethods;
+use SharpPhp\Runtime\System\NotSupportedException;
 
 /**
  * Result element of GroupBy: a key plus the items that share it.
  *
- * @sharp-element mixed
+ * @template TKey
+ * @template TElement
+ * @sharp-element TElement
+ * @sharp-collection IList, ICollection
  *
- * @implements \IteratorAggregate<int, mixed>
+ * @implements IGrouping<TKey, TElement>
+ * @implements \ArrayAccess<int, TElement>
  */
-final class Grouping implements \IteratorAggregate, \Countable
+final class Grouping implements IGrouping, \ArrayAccess, \JsonSerializable
 {
-    /** @use \SharpPhp\Runtime\System\Collections\Generic\EnumerableMethods<mixed> */
-    use \SharpPhp\Runtime\System\Collections\Generic\EnumerableMethods;
+    /** @use EnumerableMethods<TElement> */
+    use EnumerableMethods;
 
-    /** @param list<mixed> $items */
+    /**
+     * @param TKey $Key
+     * @param list<TElement> $items
+     */
     public function __construct(
         public readonly mixed $Key,
         private readonly array $items,
     ) {
     }
 
-    /** @return \Iterator<int, mixed> */
+    /**
+     * @internal
+     * @return list<TElement>
+     */
+    public function sequence(): array
+    {
+        return $this->items;
+    }
+
+    /** @return \Iterator<int, TElement> */
     public function getIterator(): \Iterator
     {
         return new \ArrayIterator($this->items);
@@ -37,6 +55,33 @@ final class Grouping implements \IteratorAggregate, \Countable
     public function count(?\Closure $predicate = null): int
     {
         return $predicate === null ? count($this->items) : Enumerable::count($this, $predicate);
+    }
+
+    public function offsetExists(mixed $offset): bool
+    {
+        return isset($this->items[$offset]);
+    }
+
+    /** @return TElement */
+    public function offsetGet(mixed $offset): mixed
+    {
+        return Enumerable::elementAt($this->items, $offset);
+    }
+
+    public function offsetSet(mixed $offset, mixed $value): never
+    {
+        throw new NotSupportedException('Collection is read-only.');
+    }
+
+    public function offsetUnset(mixed $offset): never
+    {
+        throw new NotSupportedException('Collection is read-only.');
+    }
+
+    /** @return list<TElement> */
+    public function jsonSerialize(): array
+    {
+        return $this->items;
     }
 
     /** group.ToString(): the type name "System.Linq.Grouping", without .NET's type arguments. */

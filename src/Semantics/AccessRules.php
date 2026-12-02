@@ -33,7 +33,7 @@ final class AccessRules
 
     public function accessViolation(MemberSymbol $member, ?TypeSymbol $from): ?Violation
     {
-        if ($member->owner->external || $this->canAccess($from, $this->declaringType($member), $member->visibility)) {
+        if (($member->owner->external && $member->visibility === 'public') || $this->canAccess($from, $this->declaringType($member), $member->visibility)) {
             return null;
         }
 
@@ -76,7 +76,7 @@ final class AccessRules
     public function writeViolation(MemberSymbol $member, ?TypeSymbol $from, ?TypeSymbol $constructorOf, bool $inInitializer = false): ?Violation
     {
         if ($member->owner->external) {
-            return null;
+            return $member->isGetOnly ? new Violation('SP0200', "Property or indexer '{$member->displayName()}' cannot be assigned to -- it is read only") : null;
         }
         $name = $member->displayName();
         // Get-only properties and readonly fields: only the declaring class's constructor.

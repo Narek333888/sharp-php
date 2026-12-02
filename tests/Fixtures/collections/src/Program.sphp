@@ -1,0 +1,1417 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // coll2-l-search
+        public static void Run()
+        {
+var l = new List<int> { 5, 1, 4, 1, 3 };
+H.P(l.IndexOf(1) + " " + l.IndexOf(1, 2) + " " + l.IndexOf(1, 0, 1) + " " + l.LastIndexOf(1) + " " + l.LastIndexOf(1, 2) + " " + l.LastIndexOf(1, 4, 2) + " " + l.LastIndexOf(9));
+H.P(l.Find(x => x > 3) + " " + l.Find(x => x > 30) + " " + l.FindLast(x => x > 3) + " " + l.FindIndex(x => x == 1) + l.FindIndex(2, x => x == 1) + l.FindIndex(0, 1, x => x == 1) + l.FindLastIndex(x => x == 1) + l.FindLastIndex(2, x => x == 1) + l.FindLastIndex(4, 1, x => x == 1));
+H.P(new List<string> { "a" }.Find(x => x == "z") == null);
+H.P(l.Exists(x => x == 4) + " " + l.TrueForAll(x => x > 0) + " " + l.Contains(3) + H.J(l.FindAll(x => x < 4)));
+l.Sort(); H.P(H.J(l) + l.BinarySearch(4) + l.BinarySearch(2) + l.BinarySearch(99) + l.BinarySearch(0, 2, 9, null) + l.BinarySearch(4, Comparer<int>.Default));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // coll2-l-change
+        public static void Run()
+        {
+var l = new List<int> { 1, 2, 3 };
+l.InsertRange(1, new[] { 7, 8 }); H.P(H.J(l)); l.RemoveRange(0, 2); H.P(H.J(l)); l.InsertRange(3, l); H.P(H.J(l)); l.AddRange(l); H.P(H.J(l)); l.Reverse(1, 3); H.P(H.J(l)); l.RemoveAll(x => x == 8); H.P(H.J(l) + l.Count);
+H.P(H.J(l.ConvertAll(x => "n" + x)) + H.J(l.Slice(1, 2)) + H.J(l.GetRange(0, 2)));
+var a = new int[12]; l.CopyTo(a); H.P(H.J(a)); l.CopyTo(a, 1); H.P(H.J(a)); l.CopyTo(0, a, 0, 2); H.P(H.J(a));
+l.ForEach(x => Console.Write(x + ";")); H.P("");
+var ro = l.AsReadOnly(); l.Add(99); H.P(ro.Count + " " + ro[ro.Count - 1] + ro.Contains(99) + ro.IndexOf(99));
+H.P(l.Capacity >= l.Count); l.Clear(); H.P(l.Count + " " + ro.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // coll2-l-sort
+        public static void Run()
+        {
+var l = new List<string> { "pear", "fig", "apple", "kiwi", "Date" };
+l.Sort(); H.P(H.J(l)); l.Sort((a, b) => a.Length - b.Length); H.P(H.J(l)); l.Sort(StringComparer.Ordinal); H.P(H.J(l)); l.Sort(1, 3, Comparer<string>.Create((a, b) => b.CompareTo(a))); H.P(H.J(l));
+l.Sort(new ByLength()); H.P(H.J(l)); l.Sort((IComparer<string>)null); H.P(H.J(l));
+var d = new List<double> { 3.5, -1, 2, double.NaN, 0 }; d.Sort(); H.P(H.J(d));
+var n = new List<int?> { 3, null, 1 }; n.Sort(); H.P(H.J(n)); var dates = new List<DateTime> { new DateTime(2024, 5, 1), new DateTime(2020, 1, 1) }; dates.Sort(); H.P(dates[0].Year);
+        }
+    }
+class ByLength : IComparer<string> { public int Compare(string a, string b) => a.Length.CompareTo(b.Length); }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // coll2-l-sortunstable
+        public static void Run()
+        {
+var r = new Random(42); var l = new List<Item>(); for (int i = 0; i < 200; i++) l.Add(new Item { K = (i * 7919) % 10, N = i });
+var m = new List<Item>(l); m.Sort((a, b) => a.K.CompareTo(b.K)); H.P(string.Join(" ", m.Select(x => x.K + ":" + x.N)));
+for (int n = 2; n < 40; n++) { var s = l.Take(n).ToList(); s.Sort((a, b) => a.K.CompareTo(b.K)); H.P(string.Join(" ", s.Select(x => x.N))); }
+var arr = l.ToArray(); Array.Sort(arr, (a, b) => a.K.CompareTo(b.K)); H.P(string.Join(" ", arr.Select(x => x.N)));
+var z = new List<Item>(); for (int i = 0; i < 100; i++) z.Add(new Item { K = 1, N = i }); z.Sort((a, b) => a.K - b.K); H.P(string.Join(" ", z.Select(x => x.N)));
+        }
+    }
+class Item { public int K; public int N; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // coll2-l-comparable
+        public static void Run()
+        {
+var l = new List<P1>(); for (int i = 0; i < 30; i++) l.Add(new P1 { Age = i % 4, N = i }); l.Sort(); H.P(string.Join(" ", l.Select(x => x.N))); H.P(l.Max().Age + " " + l.Min().N);
+H.T("x", () => new List<Q>{new Q(), new Q()}.Sort()); H.T("one", () => new List<Q>{new Q()}.Sort()); H.T("mixed", () => new List<object>{1, "a"}.Sort());
+        }
+    }
+class P1 : IComparable<P1> { public int Age, N; public int CompareTo(P1 o) => Age.CompareTo(o.Age); }
+class Q { }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // coll2-l-errors
+        public static void Run()
+        {
+var l = new List<int>{1,2,3};
+H.T("insert", () => l.Insert(9,1)); H.T("insertrange", () => l.InsertRange(9,new[]{1})); H.T("insertrange null", () => l.InsertRange(0,null)); H.T("addrange null", () => l.AddRange(null));
+H.T("ctor null", () => new List<int>((IEnumerable<int>)null)); H.T("ctor neg", () => new List<int>(-1));
+H.T("removerange", () => l.RemoveRange(1,5)); H.T("removerange", () => l.RemoveRange(-1,5)); H.T("removerange", () => l.RemoveRange(1,-5)); H.T("removeat", () => l.RemoveAt(5));
+H.T("getrange", () => l.GetRange(1,5)); H.T("getrange", () => l.GetRange(-1,5)); H.T("getrange", () => l.GetRange(1,-5)); H.T("reverse", () => l.Reverse(1,5)); H.T("reverse", () => l.Reverse(-1,5)); H.T("reverse", () => l.Reverse(1,-1));
+H.T("indexof", () => l.IndexOf(1,5)); H.T("indexof", () => l.IndexOf(1,-1)); H.T("indexof", () => l.IndexOf(1,1,5)); H.T("indexof", () => l.IndexOf(1,1,-1));
+H.T("lastindexof", () => l.LastIndexOf(1,5)); H.T("lastindexof", () => l.LastIndexOf(1,-1)); H.T("lastindexof", () => l.LastIndexOf(1,2,5)); H.T("lastindexof", () => l.LastIndexOf(1,2,-1)); H.T("lastindexof empty", () => new List<int>().LastIndexOf(1,2,-1));
+H.T("findindex", () => l.FindIndex(5,x=>true)); H.T("findindex", () => l.FindIndex(-1,x=>true)); H.T("findindex", () => l.FindIndex(1,7,x=>true)); H.T("findindex", () => l.FindIndex(1,-7,x=>true));
+H.T("findlastindex", () => l.FindLastIndex(5,x=>true)); H.T("findlastindex", () => l.FindLastIndex(-1,x=>true)); H.T("findlastindex", () => l.FindLastIndex(1,7,x=>true)); H.T("findlastindex", () => l.FindLastIndex(1,-7,x=>true)); H.T("findlastindex empty", () => new List<int>().FindLastIndex(5,x=>true));
+H.T("copyto", () => l.CopyTo(new int[2])); H.T("copyto", () => l.CopyTo(new int[4],2)); H.T("copyto", () => l.CopyTo(new int[4],-1)); H.T("copyto", () => l.CopyTo(2, new int[4],0,2)); H.T("copyto", () => l.CopyTo(-2, new int[4],0,2)); H.T("copyto", () => l.CopyTo(0, new int[4],0,-2)); H.T("copyto null", () => l.CopyTo(null));
+H.T("binarysearch", () => l.BinarySearch(0,9,1,null)); H.T("binarysearch", () => l.BinarySearch(-1,9,1,null)); H.T("binarysearch", () => l.BinarySearch(1,-9,1,null));
+H.T("get", () => Console.WriteLine(l[3])); H.T("set", () => l[3]=1); H.T("capacity", () => l.Capacity=1); H.T("ensure", () => l.EnsureCapacity(-1)); H.T("slice", () => l.Slice(1,5));
+H.T("asro", () => ((IList<int>)l.AsReadOnly()).Add(1)); H.T("asro", () => Console.WriteLine(l.AsReadOnly()[9])); H.T("asro", () => l.AsReadOnly().CopyTo(new int[1],0)); H.T("roc", () => new System.Collections.ObjectModel.ReadOnlyCollection<int>(null));
+H.T("sort", () => l.Sort(1,9,null)); H.T("sort", () => l.Sort(-1,9,null)); H.T("sort", () => l.Sort(1,-9,null)); H.T("sortcmp", () => l.Sort((a,b)=>throw new FormatException("x"))); H.T("sortcmp2", () => l.Sort(Comparer<int>.Create((a,b)=>throw new FormatException("x"))));
+H.T("null", () => l.ForEach(null)); H.T("null", () => l.RemoveAll(null)); H.T("null", () => l.ConvertAll<int>(null)); H.T("null", () => l.Exists(null)); H.T("null", () => l.TrueForAll(null)); H.T("null", () => l.Find(null)); H.T("null", () => l.FindIndex(null));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // coll2-l-modify
+        public static void Run()
+        {
+H.T("modify foreach", () => { var l = new List<int>{1,2,3}; l.ForEach(x => l.Add(x)); });
+H.T("sort mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.Sort(); });
+H.T("reverse mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.Reverse(); });
+H.T("ensure mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.EnsureCapacity(100); });
+H.T("trim mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.TrimExcess(); });
+H.T("clear mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.Clear(); });
+H.T("removeall none mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.RemoveAll(y=>false); });
+H.T("removerange 0 mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.RemoveRange(0,0); });
+H.T("insertrange 0 mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.InsertRange(0,new int[0]); });
+H.T("addrange 0 mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.AddRange(new int[0]); });
+H.T("remove none mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l) l.Remove(9); });
+H.T("sort 1 mod", () => { var l = new List<int>{3}; foreach (var x in l) l.Sort(); });
+H.T("where mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l.Where(x=>true)) l.Add(1); });
+H.T("select mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l.Select(x=>x)) l.Add(1); });
+H.T("take mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l.Take(2)) l.Add(1); });
+H.T("takeskip mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l.Take(3)) l.Add(1); H.P(l.Count); });
+H.T("reverse mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l.Reverse<int>()) l.Add(1); });
+H.T("chunk mod", () => { var l = new List<int>{3,2,1}; foreach (var x in l.Chunk(1)) l.Add(1); });
+H.T("all mod", () => { var l = new List<int>{3,2,1}; l.All(x=>{l.Add(1);return true;}); });
+H.T("groupby mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.GroupBy(x=>x)) l.Add(1); });
+H.T("orderby mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.OrderBy(x=>x)) l.Add(1); });
+H.T("distinct mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.Distinct()) l.Add(1); });
+H.T("concat mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.Concat(new[]{1})) l.Add(1); });
+H.T("append mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.Append(1)) l.Add(1); });
+H.T("selectmany mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.SelectMany(x => new[]{x})) l.Add(1); });
+H.T("skipwhile mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.SkipWhile(x => x > 2)) l.Add(1); });
+H.T("zip mod", () => { var l = new List<int>{3,2,1}; foreach (var g in l.Zip(l, (a,b) => a)) l.Add(1); });
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // coll2-l-structs
+        public static void Run()
+        {
+var l = new List<Pt> { new Pt { X = 1 }, new Pt { X = 2 } }; var a = new Pt[2]; l.CopyTo(a); a[0].X = 50; H.P(l[0].X); var f = l.Find(p => p.X == 2); f.X = 9; H.P(l[1].X); var none = l.Find(p => p.X == 77); H.P(none.X);
+var c = l.ConvertAll(p => p.X * 2); H.P(H.J(c)); H.P(l.FindLast(p => p.X > 0).X + " " + l.IndexOf(new Pt { X = 2 }) + l.Contains(new Pt { X = 5 }));
+var lk = new LinkedList<Pt>(l); H.P(lk.First.Value.X); var q = new Queue<Pt>(l); var top = q.Peek(); top.X = 100; H.P(q.Dequeue().X);
+        }
+    }
+struct Pt { public int X; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // coll2-l-ilist
+        public static void Run()
+        {
+IList<int> l = new List<int> { 1 }; l.Add(2); l.Insert(0, 0); l[0] = 5; l.RemoveAt(1); H.P(H.J(l) + l.Count + l.IsReadOnly + l.IndexOf(2) + l.Contains(2)); var a = new int[2]; l.CopyTo(a, 0); H.P(H.J(a)); ICollection<int> c = l; c.Remove(5); H.P(c.Count + " " + c.IsReadOnly); c.Clear(); H.P(l.Count);
+IList<int> arr = new int[] { 1, 2 }; H.P(arr.IsReadOnly + " " + arr.Count + arr[1] + arr.IndexOf(2)); arr[0] = 9; H.P(H.J(arr)); H.T("add", () => arr.Add(1)); H.T("removeat", () => arr.RemoveAt(0)); H.T("clear", () => arr.Clear()); H.T("set", () => arr[4] = 1); H.T("get", () => H.P(arr[4])); H.T("insert", () => arr.Insert(0, 1)); H.T("remove", () => arr.Remove(0));
+IReadOnlyList<int> ro = new List<int> { 4, 5 }; H.P(ro[1] + ro.Count); IReadOnlyCollection<int> rc = new HashSet<int> { 1 }; H.P(rc.Count); IList<int> made = [1, 2]; made.Add(3); H.P(H.J(made)); ICollection<string> mc = ["a"]; mc.Add("b"); H.P(mc.Count); IEnumerable<int> e = [1, 2]; H.P(e.Count()); IReadOnlyList<int> rl = [7]; H.P(rl[0]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // coll2-d-members
+        public static void Run()
+        {
+var d = new Dictionary<string, int> { ["a"] = 1, ["b"] = 2, ["c"] = 3 };
+H.P(d.Remove("a", out var v) + " " + v + d.Remove("z", out var w) + w + d.TryAdd("b", 9) + d.TryAdd("n", 9) + d.GetValueOrDefault("q") + d.GetValueOrDefault("q", 7) + d.ContainsValue(3) + d.Count);
+H.P(H.J(d.Keys) + H.J(d.Values) + d.Keys.Count + d.Keys.Contains("b") + d.Values.Contains(9)); var keys = d.Keys; d["later"] = 5; H.P(keys.Count + H.J(keys));
+var arr = new string[5]; d.Keys.CopyTo(arr, 1); H.P(string.Join("|", arr)); H.P(d.EnsureCapacity(50) + " " + new Dictionary<int, int>(10).Capacity); d.TrimExcess(); d.Clear(); H.P(d.Count + " " + keys.Count);
+foreach (var k in new Dictionary<int, string> { [3] = "x", [1] = "y" }.Keys) Console.Write(k + " "); H.P("");
+var copy = new Dictionary<string, int>(new Dictionary<string, int> { ["p"] = 1 }) { ["q"] = 2 }; H.P(H.J(copy)); var fromPairs = new Dictionary<string, int>(new[] { new KeyValuePair<string, int>("k", 5), KeyValuePair.Create("l", 6) }); H.P(H.J(fromPairs) + fromPairs["l"]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // coll2-d-comparer
+        public static void Run()
+        {
+var d = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["Key"] = 1 }; d["KEY"] = 2; H.P(d.Count + " " + d["key"] + H.J(d.Keys) + d.ContainsKey("kEY") + d.Remove("KEY") + d.Count);
+var m = new Dictionary<int, string>(new Mod10()) { [1] = "a" }; m[11] = "b"; m[2] = "c"; H.P(H.J(m)); H.P(m.ContainsKey(22) + " " + m.ContainsKey(23) + m.Remove(31) + H.J(m)); H.T("add", () => m.Add(12, "x"));
+H.P((new Dictionary<string, int>().Comparer == EqualityComparer<string>.Default) + " " + (new Dictionary<string, int>(StringComparer.Ordinal).Comparer == StringComparer.Ordinal));
+var h = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase) { "x", "X", "y" }; H.P(H.J(h) + h.Contains("Y") + h.TryGetValue("X", out var s) + s + h.TryGetValue("q", out var t) + (t == null));
+var p = new HashSet<int>(new[] { 1, 11, 2, 21, 3 }, new Mod10()); H.P(H.J(p) + p.Contains(43) + p.Remove(33) + H.J(p) + p.SetEquals(new[] { 51, 62 })); var cap = new Dictionary<string, int>(5, StringComparer.OrdinalIgnoreCase) { ["a"] = 1 }; H.P(cap["A"]);
+var both = new Dictionary<string, int>(new Dictionary<string, int> { ["a"] = 1 }, StringComparer.OrdinalIgnoreCase); H.P(both["A"]); for (int i = 0; i < 5; i++) m[i * 10] = "z" + i; H.P(H.J(m));
+        }
+    }
+class Mod10 : IEqualityComparer<int> { public bool Equals(int a, int b) => a % 10 == b % 10; public int GetHashCode(int x) => x % 10; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // coll2-d-errors
+        public static void Run()
+        {
+var d = new Dictionary<string,int>{["a"]=1,["b"]=2};
+H.T("add", () => d.Add("a",1)); H.T("add null", () => d.Add(null,1)); H.T("get", () => Console.WriteLine(d["z"])); H.T("get null", () => Console.WriteLine(d[null])); H.T("set null", () => d[null]=1); H.T("cap", () => new Dictionary<int,int>(-1));
+H.T("ctor dup", () => new Dictionary<int,int>(new[]{new KeyValuePair<int,int>(1,1),new KeyValuePair<int,int>(1,1)})); H.T("ensure", () => d.EnsureCapacity(-1)); H.T("trim", () => d.TrimExcess(1));
+H.T("keys add", () => ((ICollection<string>)d.Keys).Add("x")); H.T("values add", () => ((ICollection<int>)d.Values).Add(1)); H.T("keys clear", () => ((ICollection<string>)d.Keys).Clear()); H.T("values remove", () => ((ICollection<int>)d.Values).Remove(1));
+H.T("keys copy", () => d.Keys.CopyTo(new string[1],0)); H.T("keys copy", () => d.Keys.CopyTo(new string[2],-1)); H.T("keys copy", () => d.Keys.CopyTo(new string[2],5)); H.T("keys copy", () => d.Keys.CopyTo(null,5));
+H.T("coll", () => {ICollection<KeyValuePair<string,int>> c=d; Console.WriteLine(c.Contains(new KeyValuePair<string,int>("a",1))+" "+c.Contains(new KeyValuePair<string,int>("a",2))+c.Remove(new KeyValuePair<string,int>("a",2))+c.IsReadOnly); c.Add(new KeyValuePair<string,int>("q",5)); Console.WriteLine(d["q"]+" "+c.Remove(new KeyValuePair<string,int>("q",5)));});
+H.T("keys mod", () => {foreach(var k in d.Keys) d.Add(k+"x",1);}); H.T("values mod", () => {foreach(var k in d.Values) d["zz"+k]=1;}); H.T("remove null", () => d.Remove(null)); H.T("tgv null", () => d.TryGetValue(null, out _)); H.T("ck null", () => d.ContainsKey(null));
+H.T("ec mod", () => {foreach(var k in d) d.EnsureCapacity(1000);}); H.T("trim mod", () => {foreach(var k in d) d.TrimExcess();}); H.T("set mod", () => {foreach(var k in d) d["a"]=5;}); H.T("keys rem", () => {foreach(var k in d.Keys) d.Remove(k); Console.WriteLine(d.Count);}); H.T("clear mod", () => {d["a"]=1; foreach(var k in d) d.Clear();});
+H.P(d + " " + d.Keys + " " + d.Values);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // coll2-d-interfaces
+        public static void Run()
+        {
+IDictionary<string, int> d = new Dictionary<string, int>(); d.Add("a", 1); d["b"] = 2; H.P(d.Count + " " + d["a"] + d.ContainsKey("b") + d.TryGetValue("z", out var z) + z + d.Remove("a") + H.J(d.Keys) + H.J(d.Values) + d.IsReadOnly); foreach (var kv in d) Console.Write(kv.Key + kv.Value); H.P(""); foreach (var (k, v) in d) Console.Write(k + v); H.P(""); H.P(d.First().Key + d.Sum(x => x.Value) + d.Count(x => x.Value > 5)); d.Keys.Contains("b"); ICollection<string> keys = d.Keys; H.P(keys.Count); d.Clear(); H.P(d.Count);
+IReadOnlyDictionary<string, int> r = new Dictionary<string, int> { ["q"] = 5 }; H.P(r["q"] + r.Count + " " + r.ContainsKey("q") + r.TryGetValue("q", out var q) + q + H.J(r.Keys) + H.J(r.Values) + r.GetValueOrDefault("zz") + r.GetValueOrDefault("zz", 8)); H.P(r.Any() + " " + r.Select(x => x.Key).First());
+H.P(Show(new SortedDictionary<string, int> { ["x"] = 1 }) + Show(new SortedList<string, int> { ["y"] = 1 }) + Show(new Dictionary<string, int> { ["z"] = 3 })); H.P(Show2(new SortedDictionary<string, int> { ["x"] = 1 }));
+IDictionary<string, int> s = new SortedList<string, int>(); H.P(s.TryAdd("a", 1) + " " + s.TryAdd("a", 2) + s.Remove("a", out var rem) + rem); var ro = d.AsReadOnly(); H.P(ro.Count); object o = new Dictionary<string, int>(); H.P((o is IDictionary<string, int>) + " " + (o is IReadOnlyDictionary<string, int>) + (o is ISet<int>));
+static string Show(IDictionary<string, int> d) => string.Join(";", d.Select(p => p.Key + "=" + p.Value));
+static string Show2(IReadOnlyDictionary<string, int> d) => d.Keys.First() + d.Values.Sum();
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // coll2-d-own
+        public static void Run()
+        {
+IDictionary<string, int> d = new Own(); d.Add("a", 1); d["b"] = 2; H.P(d["a"] + " " + d.Count + d.ContainsKey("b") + d.TryGetValue("b", out var v) + v + d.Remove("a") + H.J(d.Keys)); foreach (var kv in d) Console.Write(kv); H.P(""); H.P(d.Select(x => x.Value).Sum()); ICollection<KeyValuePair<string, int>> c = d; H.P(c.Count + " " + c.Contains(new KeyValuePair<string, int>("b", 2))); var copy = new Dictionary<string, int>(d); H.P(copy["b"]);
+        }
+    }
+class Own : IDictionary<string, int> {
+  readonly Dictionary<string, int> x = new Dictionary<string, int>();
+  public int this[string k] { get => x[k]; set => x[k] = value; }
+  public ICollection<string> Keys => x.Keys; public ICollection<int> Values => x.Values; public int Count => x.Count; public bool IsReadOnly => false;
+  public void Add(string k, int v) => x.Add(k, v); public void Add(KeyValuePair<string, int> p) => x.Add(p.Key, p.Value); public void Clear() => x.Clear(); public bool Contains(KeyValuePair<string, int> p) => x.ContainsKey(p.Key); public bool ContainsKey(string k) => x.ContainsKey(k);
+  public void CopyTo(KeyValuePair<string, int>[] a, int i) { } public bool Remove(string k) => x.Remove(k); public bool Remove(KeyValuePair<string, int> p) => x.Remove(p.Key); public bool TryGetValue(string k, out int v) => x.TryGetValue(k, out v);
+  public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => x.GetEnumerator(); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // coll2-d-kv
+        public static void Run()
+        {
+var a = new KeyValuePair<string, int>("a", 1); H.P(a.Equals(new KeyValuePair<string, int>("a", 1)) + " " + a.Equals(new KeyValuePair<string, int>("a", 2)) + a + a.Key + a.Value); H.P(KeyValuePair.Create(1, "x")); var s = new HashSet<KeyValuePair<string, int>> { a, new KeyValuePair<string, int>("a", 1) }; H.P(s.Count); H.P(new KeyValuePair<string, int>(null, 1) + " " + new KeyValuePair<double, float>(1.5, 2.5f)); var d1 = new Dictionary<string, int> { ["x"] = 1 }; var d2 = new Dictionary<string, int> { ["x"] = 1 }; H.P(d1.SequenceEqual(d2) + " " + d1.Contains(new KeyValuePair<string, int>("x", 1)) + d1.Equals(d2));
+var empty = new Dictionary<string, int>(); H.P(empty.FirstOrDefault().Value + " " + (empty.FirstOrDefault().Key == null) + empty.FirstOrDefault());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // coll2-h-sets
+        public static void Run()
+        {
+var h = new HashSet<int> { 1, 2, 3 }; H.P(h.IsSubsetOf(new[] { 1, 2, 3, 4 }) + " " + h.IsProperSubsetOf(new[] { 1, 2, 3 }) + h.IsProperSubsetOf(new[] { 1, 2, 3, 4 }) + h.IsSupersetOf(new[] { 1, 1 }) + h.IsProperSupersetOf(new[] { 1, 2, 3 }) + h.IsProperSupersetOf(new[] { 1 }) + h.Overlaps(new[] { 3, 9 }) + h.Overlaps(new int[0]) + h.SetEquals(new[] { 3, 2, 1, 1 }) + h.SetEquals(new[] { 3, 2 }));
+h.SymmetricExceptWith(new[] { 3, 4, 4, 5 }); H.P(H.J(h)); h.SymmetricExceptWith(new HashSet<int> { 4, 9, 1 }); H.P(H.J(h)); H.P(h.RemoveWhere(x => x > 4) + H.J(h)); h.UnionWith(new[] { 7, 8 }); h.ExceptWith(new[] { 7 }); H.P(H.J(h)); h.IntersectWith(new List<int> { 8, 2 }); H.P(H.J(h)); h.ExceptWith(h); H.P(h.Count); h.Add(1); h.SymmetricExceptWith(h); H.P(h.Count);
+var big = new HashSet<int>(Enumerable.Range(0, 20)); big.IntersectWith(Enumerable.Range(0, 10).Select(x => x * 2)); big.Add(100); big.Add(101); H.P(H.J(big)); big.RemoveWhere(x => x % 4 == 0); big.Add(200); H.P(H.J(big)); var arr = new int[4]; new HashSet<int> { 5, 6, 7 }.CopyTo(arr, 1, 2); H.P(H.J(arr)); new HashSet<int> { 5, 6 }.CopyTo(arr); H.P(H.J(arr)); H.P(new HashSet<int>().EnsureCapacity(20));
+ISet<int> s = new HashSet<int>(); H.P(s.Add(1) + " " + s.Add(1) + s.Count + s.Contains(1) + s.IsReadOnly); s.UnionWith(new[] { 2 }); H.P(s.SetEquals(new[] { 2, 1 }) + H.J(s) + s.Sum()); IReadOnlySet<int> r = new HashSet<int> { 4 }; H.P(r.Contains(4) + " " + r.Count + r.IsSubsetOf(new[] { 4, 5 })); ICollection<int> c = s; c.Add(9); H.P(c.Count); ISet<int> sorted = new SortedSet<int> { 3, 1 }; H.P(H.J(sorted) + sorted.Remove(3));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // coll2-h-errors
+        public static void Run()
+        {
+var h = new HashSet<int>{1,2,3}; H.T("h copy", () => h.CopyTo(new int[1])); H.T("h copy", () => h.CopyTo(new int[4],3)); H.T("h copy", () => h.CopyTo(new int[4],-3)); H.T("h copy", () => h.CopyTo(new int[4],0,-1)); H.T("h copy", () => h.CopyTo(null,0,-1)); H.T("h copy", () => h.CopyTo(new int[4],9));
+H.T("h null", () => h.UnionWith(null)); H.T("h null", () => h.IsSubsetOf(null)); H.T("h null", () => h.RemoveWhere(null)); H.T("h null", () => h.IntersectWith(null)); H.T("h null", () => h.Overlaps(null)); H.T("h ctor", () => new HashSet<int>(-1)); H.T("h cap", () => h.EnsureCapacity(-1)); H.T("h removewhere mod", () => {foreach (var x in h) h.RemoveWhere(y=>y==2);}); H.T("add mod", () => {foreach (var x in h) h.Add(x + 10);}); H.T("rem mod", () => {foreach (var x in h) h.Remove(x); H.P(h.Count);});
+H.P(h); H.P(new HashSet<string> { null, "a", null }.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // coll2-qs-members
+        public static void Run()
+        {
+var q = new Queue<int>(new[] { 1, 2, 3 }); H.P(q.TryPeek(out var a) + " " + a + q.Contains(2) + q.Contains(9) + H.J(q)); var arr = new int[5]; q.CopyTo(arr, 1); H.P(H.J(arr)); H.P(q.Dequeue() + q.Peek() + q.Count + " " + q.TryDequeue(out var b) + b + H.J(q.ToArray())); q.Clear(); H.P(q.TryDequeue(out var c) + " " + c + q.TryPeek(out var d) + d); for (int i = 0; i < 1000; i++) { q.Enqueue(i); if (i % 3 == 0) q.Dequeue(); } H.P(q.Count + " " + q.Peek() + q.Sum() + q.Last()); H.P(new Queue<int>(10).Capacity + " " + new Queue<int>().EnsureCapacity(3)); q.TrimExcess();
+var s = new Stack<int>(new[] { 1, 2, 3 }); H.P(s.TryPeek(out var e) + " " + e + s.Contains(2) + H.J(s)); s.CopyTo(arr, 0); H.P(H.J(arr)); H.P(s.Pop() + s.Peek() + s.Count + " " + s.TryPop(out var f) + f + H.J(s.ToArray())); s.Clear(); H.P(s.TryPop(out var g) + " " + g + s.TryPeek(out var h) + h); s.Push(5); s.Push(6); H.P(H.J(s.Select(x => x * 2)) + s.First()); H.P(H.J(new Stack<int>(new Stack<int>(new[] { 1, 2 }))));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // coll2-qs-errors
+        public static void Run()
+        {
+var q = new Queue<int>(); var s = new Stack<int>(); H.T("q", () => q.Dequeue());H.T("q", () => q.Peek());H.T("s", () => s.Pop());H.T("s", () => s.Peek()); H.T("q", () => new Queue<int>(-1));H.T("q", () => new Queue<int>(null));H.T("s", () => new Stack<int>(-1));H.T("s", () => new Stack<int>(null)); q.Enqueue(1);q.Enqueue(2);s.Push(1);s.Push(2);
+H.T("q copy", () => q.CopyTo(new int[1],0));H.T("q copy", () => q.CopyTo(new int[1],-1));H.T("q copy", () => q.CopyTo(null,0));H.T("q copy", () => q.CopyTo(new int[1],4)); H.T("s copy", () => s.CopyTo(new int[1],0));H.T("s copy", () => s.CopyTo(new int[1],-1));H.T("s copy", () => s.CopyTo(null,0));H.T("s copy", () => s.CopyTo(new int[1],4));
+H.T("q ens", () => q.EnsureCapacity(-1));H.T("s ens", () => s.EnsureCapacity(-1));H.T("q trim", () => q.TrimExcess(1));H.T("s trim", () => s.TrimExcess(1)); H.T("q mod", () => {foreach(var x in q) q.Enqueue(1);});H.T("s mod", () => {foreach(var x in s) s.Push(1);}); H.T("q mod", () => {foreach(var x in q) q.Dequeue();});H.T("s mod", () => {foreach(var x in s) s.Pop();}); H.T("q mod", () => {q.Clear();q.Enqueue(1);foreach(var x in q) q.Clear();}); H.P(q + " " + s);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // coll2-q-basic
+        public static void Run()
+        {
+var a = new[] { 5, 3, 8, 1 }; H.P(H.J(a.Append(1).Prepend(0)) + " " + H.J(a.SkipLast(1)) + " " + H.J(a.TakeLast(2)) + " " + H.J(a.Order()) + " " + H.J(a.OrderDescending()) + " " + a.LongCount() + a.LongCount(x => x > 3) + a.ElementAtOrDefault(9) + a.ElementAtOrDefault(1) + a.SingleOrDefault(x => x == 8) + a.SingleOrDefault(x => x == 99) + a.LastOrDefault(x => x > 100) + a.FirstOrDefault(x => x > 100, -1) + a.FirstOrDefault(-5) + new int[0].FirstOrDefault(-5) + new int[0].LastOrDefault(-6) + new int[0].SingleOrDefault(-7));
+H.P(H.J(a.DefaultIfEmpty()) + " " + H.J(new int[0].DefaultIfEmpty()) + H.J(new int[0].DefaultIfEmpty(4)) + H.J(new List<string>().DefaultIfEmpty("none")) + new List<string>().DefaultIfEmpty().First() + "|" + H.J(new bool[0].DefaultIfEmpty()) + H.J(new DateTime[0].DefaultIfEmpty().Select(x => x.Year)));
+H.P(H.J(a.Take(1..3)) + " " + H.J(a.Take(^2..)) + " " + H.J(a.Take(..^1)) + " " + H.J(a.Take(1..^1)) + " " + H.J(a.Take(..2)) + H.J(a.ToList().Take(^3..^1)) + " " + a.ElementAt(^1) + a.ElementAt(^4) + a.ElementAtOrDefault(^9));
+H.P(H.J(Enumerable.Empty<int>()) + H.J(Enumerable.Repeat("x", 3)) + H.J(Enumerable.Range(3, 4)) + H.J(Enumerable.Sequence(1, 10, 3)) + H.J(Enumerable.InfiniteSequence(5, 2).Take(3)));
+H.P(a.TryGetNonEnumeratedCount(out var c) + " " + c + a.Where(x => x > 1).TryGetNonEnumeratedCount(out var c2) + c2); H.P(a.AsEnumerable().Count() + " " + a.Contains(8) + a.Max() + a.Min() + a.Sum() + a.Average()); H.P(H.J(a.Reverse()) + H.J(a.Distinct()) + H.J(a.ToHashSet().Order()));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // coll2-q-where
+        public static void Run()
+        {
+var a = new[] { "x", "yy", "zzz" }; H.P(H.J(a.Where((s, i) => i > 0)) + H.J(a.Select((s, i) => s + i)) + H.J(a.SelectMany((s, i) => Enumerable.Repeat(s, i))) + H.J(a.SelectMany(s => s)) + H.J(a.SelectMany(s => s, (s, ch) => s.Length + "" + ch)) + H.J(a.SelectMany((s, i) => s.ToCharArray(), (s, ch) => ch + s)) + H.J(a.TakeWhile((s, i) => i < 2)) + H.J(a.SkipWhile((s, i) => i < 1)));
+H.P(H.J(new[] { "1", "2" }.Select(int.Parse)) + H.J(a.Select(Len)) + H.J(a.Where(string.IsNullOrEmpty)) + H.J("abc".Select(char.ToUpper)) + "a1b2".Count(char.IsDigit) + H.J(new object[] { 1, "s", 2.5, 'c', null, true }.OfType<int>()) + H.J(new object[] { 1, "s" }.OfType<string>()) + H.J(new object[] { 1, 2 }.Cast<int>().Select(x => x * 2)) + H.J(new object[] { "a", null }.Cast<string>().Select(x => x ?? "nil")));
+H.T("cast", () => new object[] { 1, "x" }.Cast<int>().ToList()); System.Collections.ArrayList al = new System.Collections.ArrayList { 1, 2 }; H.P(al.Cast<int>().Sum() + " " + al.OfType<int>().Count()); IEnumerable<object> objs = new List<object> { new B(), new C(), "q" }; H.P(objs.OfType<B>().Count() + " " + objs.OfType<C>().Count());
+static int Len(string s) => s.Length;
+        }
+    }
+class B { }
+class C : B { }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // coll2-q-group
+        public static void Run()
+        {
+var w = new[] { "apple", "bob", "cat", "alice", "bill" };
+foreach (var g in w.GroupBy(x => x[0])) H.P(g.Key + ":" + H.J(g) + g.Count()); foreach (IGrouping<int, string> g in w.GroupBy(x => x.Length).OrderBy(g => g.Key)) H.P(g.Key + "=" + string.Join("/", g.OrderBy(x => x)));
+H.P(H.J(w.GroupBy(x => x[0], x => x.Length).Select(g => g.Key + "" + g.Sum()))); H.P(H.J(w.GroupBy(x => x[0], (k, v) => k + "" + v.Count()))); H.P(H.J(w.GroupBy(x => x[0], x => x.Length, (k, v) => k + "" + v.Max()))); H.P(H.J(new[] { "a", "A", "b" }.GroupBy(x => x, StringComparer.OrdinalIgnoreCase).Select(g => g.Key + g.Count()))); H.P(H.J(new[] { "a", "A" }.GroupBy(x => x, x => x + "!", StringComparer.OrdinalIgnoreCase).Select(g => H.J(g)))); H.P(H.J(new[] { "a", "A" }.GroupBy(x => x, (k, v) => k + v.Count(), StringComparer.OrdinalIgnoreCase))); H.P(H.J(new[] { "a", "A" }.GroupBy(x => x, x => 1, (k, v) => k + v.Sum(), StringComparer.OrdinalIgnoreCase)));
+var byNull = new[] { "x", null, "x" }.GroupBy(x => x).Select(g => (g.Key ?? "null") + g.Count()); H.P(H.J(byNull)); var max = w.GroupBy(x => x.Length).MaxBy(g => g.Count()); H.P(max.Key + " " + max.First()); var dict = w.GroupBy(x => x[0]).ToDictionary(g => g.Key, g => g.ToList()); H.P(dict['b'].Count + " " + dict['a'][1]); H.P(H.J(w.CountBy(x => x[0]).Select(k => k.Key + "" + k.Value))); H.P(H.J(w.AggregateBy(x => x[0], 0, (acc, x) => acc + x.Length))); H.P(H.J(w.AggregateBy(x => x[0], k => k + ">", (acc, x) => acc + x.Length)));
+var gr = w.GroupBy(x => x.Length); w[0] = "zzzzzzz"; H.P(H.J(gr.Select(g => g.Key))); var nested = w.GroupBy(x => x.Length).Select(g => new { g.Key, Items = g.Select(s => s.ToUpper()).ToList() }); foreach (var n in nested) H.P(n.Key + H.J(n.Items)); var any = new { A = 1, B = "q" }; H.P(w.GroupBy(x => new { L = x.Length, F = x[0] }).Select(g => g.Key.L + "" + g.Key.F + g.Count()).First());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // coll2-q-join
+        public static void Run()
+        {
+var p = new[] { new { Id = 1, N = "a" }, new { Id = 2, N = "b" }, new { Id = 3, N = "c" } }; var o = new[] { new { P = 1, T = "x" }, new { P = 1, T = "y" }, new { P = 3, T = "z" }, new { P = 9, T = "w" } };
+H.P(H.J(p.Join(o, x => x.Id, y => y.P, (x, y) => x.N + y.T))); H.P(H.J(p.GroupJoin(o, x => x.Id, y => y.P, (x, ys) => x.N + ys.Count() + H.J(ys.Select(y => y.T))))); H.P(H.J(p.LeftJoin(o, x => x.Id, y => y.P, (x, y) => x.N + (y == null ? "-" : y.T)))); H.P(H.J(p.RightJoin(o, x => x.Id, y => y.P, (x, y) => (x == null ? "-" : x.N) + y.T)));
+H.P(H.J(new[] { 1, 2 }.LeftJoin(new[] { 2 }, x => x, y => y, (x, y) => x + ":" + y))); H.P(H.J(new[] { 1 }.RightJoin(new[] { 1, 5 }, x => x, y => y, (x, y) => x + ":" + y))); H.P(H.J(new[] { "A" }.Join(new[] { "a", "b" }, x => x, y => y, (x, y) => x + y, StringComparer.OrdinalIgnoreCase))); H.P(H.J(new[] { "A" }.GroupJoin(new[] { "a", "a" }, x => x, y => y, (x, y) => x + y.Count(), StringComparer.OrdinalIgnoreCase))); H.P(new string[] { null, "q" }.Join(new string[] { null, "q" }, x => x, y => y, (x, y) => x).Count()); H.P(H.J(new[] { 3, 1 }.Join(new List<int> { 1, 3, 3 }, x => x, y => y, (x, y) => x * 10 + y))); H.P(H.J(new string[] { null }.GroupJoin(new string[] { null }, x => x, y => y, (x, y) => y.Count())));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // coll2-q-lookup
+        public static void Run()
+        {
+var l = new[] { "aa", "b", "cc", "d" }.ToLookup(x => x.Length); H.P(l.Count + " " + l.Contains(1) + l.Contains(9) + H.J(l[2]) + l[9].Count() + l[1].First()); foreach (var g in l) Console.Write(g.Key + ":" + H.J(g) + " "); H.P(""); var m = new[] { "a", "A", "b" }.ToLookup(x => x, x => x + "!", StringComparer.OrdinalIgnoreCase); H.P(m.Count + H.J(m["A"])); ILookup<int, string> i = l; H.P(i[2].Last() + i.Count()); H.P(H.J(l.Select(g => g.Key)) + H.J(l.OrderByDescending(g => g.Key).Select(g => g.Count()))); var n = new[] { 1, 2, 3 }.ToLookup(x => x % 2 == 0, x => x * 10); H.P(H.J(n[true]) + H.J(n[false])); var nul = new[] { "x", null }.ToLookup(x => x); H.P(nul[null].Count() + " " + nul.Contains(null)); H.P(H.J(l.First()));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // coll2-q-sets
+        public static void Run()
+        {
+var a = new[] { 1, 2, 2, 3, 4 }; var b = new[] { 4, 3, 9, 9 }; H.P(H.J(a.Union(b)) + " " + H.J(a.Intersect(b)) + " " + H.J(a.Except(b)) + " " + H.J(a.Concat(b)) + " " + H.J(a.Distinct())); H.P(H.J(a.UnionBy(b, x => x % 3)) + " " + H.J(a.IntersectBy(new[] { 0 }, x => x % 2)) + " " + H.J(a.ExceptBy(new[] { 1 }, x => x % 2)) + " " + H.J(a.DistinctBy(x => x % 2))); H.P(H.J(new[] { "a", "B" }.Union(new[] { "A", "c" }, StringComparer.OrdinalIgnoreCase)) + H.J(new[] { "a", "B" }.Intersect(new[] { "A" }, StringComparer.OrdinalIgnoreCase)) + H.J(new[] { "a", "B" }.Except(new[] { "A" }, StringComparer.OrdinalIgnoreCase)) + H.J(new[] { "a", "A" }.Distinct(StringComparer.OrdinalIgnoreCase)) + H.J(new[] { "a", "bb", "cc" }.DistinctBy(x => x.Length)) + new[] { "a", "A" }.ToHashSet(StringComparer.OrdinalIgnoreCase).Count + new[] { "a" }.Contains("A", StringComparer.OrdinalIgnoreCase) + new[] { "a" }.SequenceEqual(new[] { "A" }, StringComparer.OrdinalIgnoreCase)); H.P(a.SequenceEqual(new List<int> { 1, 2, 2, 3, 4 }) + " " + a.SequenceEqual(b) + a.SequenceEqual(new[] { 1, 2, 2, 3 }) + new int[0].SequenceEqual(new List<int>()));
+var recs = new[] { new R(1, "x"), new R(1, "x"), new R(2, "y") }; H.P(recs.Distinct().Count() + " " + recs.ToHashSet().Count + recs.Contains(new R(2, "y")) + recs.Except(new[] { new R(2, "y") }).Count() + recs.GroupBy(r => r).Count());
+        }
+    }
+record R(int A, string B);
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // coll2-q-order
+        public static void Run()
+        {
+var w = new[] { "pear", "Fig", "apple", "fig", "kiwi", "Apple" }; H.P(H.J(w.OrderBy(x => x))); H.P(H.J(w.OrderBy(x => x, StringComparer.Ordinal))); H.P(H.J(w.OrderBy(x => x, StringComparer.OrdinalIgnoreCase))); H.P(H.J(w.OrderByDescending(x => x.Length).ThenBy(x => x, StringComparer.Ordinal))); H.P(H.J(w.OrderBy(x => x.Length).ThenByDescending(x => x))); H.P(H.J(w.OrderBy(x => x, Comparer<string>.Create((a, b) => b.Length - a.Length)))); H.P(H.J(w.Order(StringComparer.Ordinal)) + H.J(w.OrderDescending(StringComparer.Ordinal))); H.P(H.J(w.OrderBy(x => x[0]).ThenBy(x => x.Length).Select(x => x + x.Length))); H.P(w.MinBy(x => x.Length) + w.MaxBy(x => x.Length) + w.MaxBy(x => x, StringComparer.Ordinal) + w.MinBy(x => x, StringComparer.Ordinal) + w.Max(StringComparer.Ordinal) + w.Min(StringComparer.Ordinal) + w.Max(x => x.Length)); H.P(H.J(new[] { 3.5, -1, double.NaN, 2 }.Order()) + H.J(new int?[] { 3, null, 1 }.OrderBy(x => x)) + H.J(new[] { true, false }.Order()) + H.J(new[] { Day.Tue, Day.Mon }.Order())); H.T("x", () => new[] { new Q(), new Q() }.OrderBy(x => x).ToList()); H.P(H.J(w.OrderBy(x => x.Length).Take(2)) + w.OrderBy(x => x).First() + w.OrderBy(x => x).Last() + w.OrderBy(x => x).ElementAt(2)); IOrderedEnumerable<string> oe = w.OrderBy(x => x.Length); H.P(H.J(oe.ThenBy(x => x)));
+        }
+    }
+enum Day { Mon, Tue }
+class Q { }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // coll2-q-agg
+        public static void Run()
+        {
+var a = new[] { 1, 2, 3, 4 }; H.P(a.Aggregate((x, y) => x * y) + " " + a.Aggregate(10, (x, y) => x + y) + " " + a.Aggregate("", (s, y) => s + y) + a.Aggregate(0, (s, y) => s + y, s => "total " + s) + a.Aggregate(new List<int>(), (l, x) => { l.Add(x * 2); return l; }).Count + a.Aggregate(1.5, (s, y) => s + y)); var words = new[] { "the", "quick", "fox" }; H.P(words.Aggregate((x, y) => x + "," + y) + words.Aggregate(words[0], (longest, next) => next.Length > longest.Length ? next : longest, w => w.ToUpper()) + words.Aggregate(0, (n, w) => n + w.Length)); var counts = words.SelectMany(w => w).Aggregate(new Dictionary<char, int>(), (d, c) => { d[c] = d.GetValueOrDefault(c) + 1; return d; }); H.P(counts['u'] + " " + counts.Count);
+H.P(a.Sum(x => x * 1.5) + " " + a.Average(x => x * 2) + a.Max(x => -x) + a.Min(x => x % 3) + new[] { 1f, 2f }.Average() + new[] { 1L, 2L }.Sum() + new int?[] { 1, null, 3 }.Sum() + new int?[] { 1, null, 4 }.Average() + new int?[] { null }.Max() + "|" + new[] { 1.5f, 2.25f }.Sum() + new[] { "b", "a" }.Max() + new[] { 'x', 'b' }.Min() + new List<DateTime> { new DateTime(2020, 1, 1), new DateTime(2021, 1, 1) }.Max().Year); H.T("e", () => new int[0].Max()); H.T("e", () => new int[0].Average()); H.T("e", () => new int[0].Aggregate((x, y) => x)); H.T("e", () => new int[0].MinBy(x => x)); H.P(new string[0].MinBy(x => x) == null); H.P(new int[0].Sum() + " " + (new int?[0].Min() == null) + (new string[0].Max() == null)); H.T("o", () => new[] { int.MaxValue, 1 }.Sum());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // coll2-q-dict
+        public static void Run()
+        {
+var w = new[] { "a", "bb" }; var d = w.ToDictionary(x => x, x => x.Length); H.P(d["bb"] + H.J(d)); var e = w.ToDictionary(x => x.Length); H.P(e[2]); var f = w.ToDictionary(x => x, StringComparer.OrdinalIgnoreCase); H.P(f["BB"]); var g = w.ToDictionary(x => x, x => 1, StringComparer.OrdinalIgnoreCase); H.P(g["A"]); H.P(H.J(d.ToDictionary())); var h = d.Select(p => KeyValuePair.Create(p.Key + "!", p.Value * 2)).ToDictionary(); H.P(h["bb!"]); int total = d.Values.Sum() + e.Keys.Max(); H.P(total); H.T("dup", () => w.ToDictionary(x => 1)); H.T("null", () => w.ToDictionary(x => (string)null)); foreach (var (k, v) in d) Console.Write(k + v); H.P(""); var inv = d.ToDictionary(p => p.Value, p => p.Key); H.P(inv[2].ToUpper()); H.P(d.OrderByDescending(p => p.Value).First().Key + d.MaxBy(p => p.Value).Key + d.Where(p => p.Value > 1).Select(p => p.Key).Single() + d.Sum(p => p.Value) + d.All(p => p.Value > 0) + d.Any(p => p.Key == "a") + d.ToList()[0].Key + d.ToArray().Length + H.J(d.Reverse().Select(p => p.Key)));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // coll2-q-chain
+        public static void Run()
+        {
+var people = new List<Person> { new Person("Ann", 30, "NY"), new Person("Bob", 25, "LA"), new Person("Cid", 35, "NY"), new Person("Dan", 25, "SF") };
+var r = people.Where(p => p.Age > 20).GroupBy(p => p.City).Select(g => new { City = g.Key, Avg = g.Average(p => p.Age), Names = string.Join("+", g.Select(p => p.Name)) }).OrderByDescending(x => x.Avg).ThenBy(x => x.City); foreach (var x in r) H.P(x.City + " " + x.Avg + " " + x.Names); H.P(people.ToLookup(p => p.Age)[25].Select(p => p.Name).Aggregate((a, b) => a + b)); H.P(people.Select((p, i) => i + p.Name).Skip(1).Take(2).Last()); H.P(people.Zip(people.Skip(1), (a, b) => a.Name + b.Name).First()); H.P(people.Chunk(3).Select(c => c.Length).Sum() + " " + people.Chunk(3).First()[2].Name); H.P(people.DistinctBy(p => p.Age).Count() + people.MaxBy(p => p.Age).Name + people.CountBy(p => p.City).First().Key); List<string> names = people.Select(p => p.Name).ToList(); string[] arr = people.Select(p => p.City).Distinct().ToArray(); H.P(names[0].Length + arr[1].ToLower()); Dictionary<string, List<Person>> by = people.GroupBy(p => p.City).ToDictionary(g => g.Key, g => g.ToList()); H.P(by["NY"][1].Name); HashSet<string> set = people.Select(p => p.City).ToHashSet(); H.P(set.Contains("LA")); IEnumerable<IGrouping<string, Person>> gs = people.GroupBy(p => p.City); H.P(gs.Count() + gs.First().Key); int? maybe = people.Select(p => (int?)p.Age).FirstOrDefault(a => a > 100); H.P(maybe == null); H.P(people.SelectMany(p => p.Name, (p, ch) => p.Age + ch.ToString()).First()); var q = from0(people); H.P(H.J(q)); static IEnumerable<string> from0(IEnumerable<Person> ps) { foreach (var p in ps.OrderBy(p => p.Name.Length).ThenByDescending(p => p.Age)) yield return p.Name; }
+        }
+    }
+class Person { public string Name; public int Age; public string City; public Person(string n, int a, string c) { Name = n; Age = a; City = c; } }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // coll2-q-errors
+        public static void Run()
+        {
+int[] none = null; H.T("null", () => none.Where(x => true)); H.T("null", () => none.Select(x => x)); H.T("null", () => none.ToList()); H.T("null", () => none.Sum()); H.T("null", () => none.First()); H.T("null", () => none.GroupBy(x => x)); H.T("null", () => Enumerable.Count(none)); H.T("null", () => new[] { 1 }.Concat(null)); H.T("null", () => new[] { 1 }.Union(null)); H.T("null", () => new[] { 1 }.Zip((int[])null, (a, b) => a)); H.T("null", () => new[] { 1 }.Join((int[])null, x => x, y => y, (x, y) => x)); H.T("chunk", () => new[] { 1 }.Chunk(0)); H.T("range", () => Enumerable.Range(1, -1)); H.T("repeat", () => Enumerable.Repeat(1, -1)); H.T("range", () => Enumerable.Range(int.MaxValue, 2)); H.T("elementat", () => new[] { 1 }.ElementAt(5)); H.T("elementat", () => new[] { 1 }.ElementAt(-1)); H.T("first", () => new int[0].First()); H.T("first", () => new[] { 1 }.First(x => x > 5)); H.T("last", () => new int[0].Last()); H.T("single", () => new[] { 1, 2 }.Single()); H.T("single", () => new[] { 1, 2 }.Single(x => x > 0)); H.T("single", () => new[] { 1, 2 }.Single(x => x > 5)); H.T("sod", () => new[] { 1, 2 }.SingleOrDefault()); H.T("sod", () => new[] { 1, 2 }.SingleOrDefault(x => x > 0)); H.T("where null", () => new[] { 1 }.Where((Func<int, bool>)null)); H.T("min", () => new List<double>().Min()); H.T("mod", () => new HashSet<int>().Max());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // coll2-q-deferred
+        public static void Run()
+        {
+var l = new List<int> { 1, 2 }; var q = l.Where(x => x > 1).Select(x => x * 10); l.Add(3); H.P(H.J(q)); int n = 0; var s = l.Select(x => { n++; return x; }); H.P(n); s.First(); H.P(n); s.ToList(); H.P(n); var t = l.Take(2); l.Insert(0, 9); H.P(H.J(t)); var o = l.OrderBy(x => x); l.Add(-5); H.P(o.First()); var d = l.DefaultIfEmpty(7); l.Clear(); H.P(H.J(d)); var c = l.Concat(new[] { 1 }).Append(2).Prepend(0); l.Add(5); H.P(H.J(c)); var g = l.GroupBy(x => x); l.Add(6); H.P(g.Count()); var u = l.ToLookup(x => x); l.Add(7); H.P(u.Count); IEnumerable<int> Gen() { Console.Write("[start]"); yield return 1; Console.Write("[mid]"); yield return 2; Console.Write("[end]"); } var e = Gen(); H.P(e.First()); H.P(e.Any()); H.P(e.Take(1).Count()); H.P(e.Skip(1).First()); H.P(e.Contains(1)); H.P(e.SequenceEqual(new[] { 1, 5 })); H.P(e.ElementAt(0)); H.P(e.Zip(new[] { 1 }, (a, b) => a + b).Count()); H.P(e.TakeWhile(x => x < 2).Count()); H.P(e.All(x => x < 1)); H.P(e.DefaultIfEmpty(3).First()); H.P(e.Distinct().First()); H.P(e.Union(e).First()); H.P(e.Chunk(1).First().Length); H.P(e.Except(new[] { 1 }).First());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // coll2-q-static
+        public static void Run()
+        {
+H.P(H.J(Enumerable.Where(new[] { 1, 2, 3 }, x => x > 1)) + H.J(Enumerable.Select(new List<int> { 1 }, x => x + "!")) + Enumerable.Sum(new[] { 1, 2 }) + Enumerable.Max(new[] { 1, 5 }) + Enumerable.ToList(new[] { 1 }).Count + H.J(Enumerable.OrderBy(new[] { 2, 1 }, x => x)) + H.J(Enumerable.Concat(new[] { 1 }, new[] { 2 })) + Enumerable.FirstOrDefault(new int[0]) + H.J(Enumerable.GroupBy(new[] { 1, 2, 3 }, x => x % 2).Select(g => g.Key)) + Enumerable.Aggregate(new[] { 1, 2 }, (a, b) => a + b) + Enumerable.Average(new[] { 1, 2 }) + Enumerable.Any(new int[0]) + H.J(Enumerable.Range(0, 3).Reverse()) + Enumerable.Contains(new[] { 1 }, 1) + H.J(Enumerable.Cast<int>(new object[] { 1 })) + H.J(Enumerable.Zip(new[] { 1 }, new[] { 2 }, (a, b) => a * b))); H.P(new[] { 1, 2 }.Select<int, string>(x => "s" + x).First() + new[] { 3 }.ToList<int>()[0] + new object[] { 1 }.Cast<int>().First() + new[] { 1 }.Where<int>(x => true).Count());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // coll2-q-typing
+        public static void Run()
+        {
+int a = new[] { 1, 2 }.Select(x => x + 1).First(); string s = new[] { 1 }.Select(x => x.ToString()).Single(); double d = new[] { 1, 2 }.Average(); long l = new[] { 1 }.LongCount(); decimal m = new[] { 1m }.Sum(); char c = "abc".Max(); int len = new[] { "a" }.GroupBy(x => x.Length).First().Key; string j = new[] { "a" }.ToLookup(x => 1)[1].First().ToUpper(); int v = new[] { "a" }.ToDictionary(x => x, x => x.Length)["a"] + 1; bool b = new List<int> { 1 }.Aggregate(true, (acc, x) => acc && x > 0); float f = new[] { 1f }.Average(); int k = new[] { new { A = 1 } }.Select(x => x.A).Sum(); int cnt = new[] { 1 }.CountBy(x => x).First().Value; var big = new[] { 1, 2 }.Join(new[] { "a" }, x => 1, y => 1, (x, y) => y + x).First().Length; int? n = new int?[] { 1, null }.Max(); int q = new[] { "x" }.Select((z, i) => i).Last() + new[] { 5 }.MinBy(x => x) + new[] { 7 }.Zip(new[] { 8 }, (x, y) => x * y).First(); H.P(a + s + d + l + m + c + len + j + v + b + f + k + cnt + big + n + q); foreach (var g in new[] { "a", "b" }.GroupBy(x => x.Length)) { string first = g.First(); H.P(first.ToUpper() + (g.Key + 1)); }
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // coll2-q-userext
+        public static void Run()
+        {
+H.P(new List<int> { 1, 2 }.Where(x => x > 1) + " " + H.J(new[] { 1, 2 }.Where(x => x > 1)) + new List<int> { 5 }.Shout());
+        }
+    }
+static class Ext { public static string Where(this List<int> l, Func<int, bool> f) => "mine"; public static string Shout<T>(this IEnumerable<T> xs) => string.Join("!", xs) + "!"; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // coll2-cmp-basic
+        public static void Run()
+        {
+H.P(Comparer<int>.Default.Compare(3,1) + " " + Comparer<string>.Default.Compare("a","B") + Comparer<string>.Default.Compare(null,"B")+ Comparer<int?>.Default.Compare(null,1)); H.P(StringComparer.Ordinal.Compare("a","d") + " " + StringComparer.Ordinal.Compare("ab","a")+ " " + StringComparer.Ordinal.Compare("a",null)+" "+StringComparer.OrdinalIgnoreCase.Compare("a","D")+" "+StringComparer.OrdinalIgnoreCase.Compare("a","A")+" "+StringComparer.OrdinalIgnoreCase.Compare("_","a")+" "+StringComparer.InvariantCulture.Compare("a","A")+StringComparer.InvariantCultureIgnoreCase.Compare("a","A"));
+H.P(StringComparer.Ordinal.Equals("a","A") + " " + StringComparer.OrdinalIgnoreCase.Equals("a","A")+ StringComparer.OrdinalIgnoreCase.Equals(null,"A")+StringComparer.OrdinalIgnoreCase.Equals(null,null)); H.P(StringComparer.OrdinalIgnoreCase.GetHashCode("a")==StringComparer.OrdinalIgnoreCase.GetHashCode("A")); H.T("so", () => H.P(StringComparer.OrdinalIgnoreCase.GetHashCode((string)null))); H.P(StringComparer.Ordinal+" "+StringComparer.OrdinalIgnoreCase+" "+StringComparer.CurrentCulture); H.T("ec", () => H.P(EqualityComparer<int>.Create((a,b)=>a==b).GetHashCode(5))); H.P(EqualityComparer<int>.Create((a,b)=>a==b, a=>a*2).GetHashCode(5)+" "+EqualityComparer<string>.Default.Equals("a","a")); H.P(StringComparer.FromComparison(StringComparison.Ordinal) == StringComparer.Ordinal); H.T("cmp", () => H.P(Comparer<object>.Default.Compare(new object(), new object())));
+IComparer<string> c = StringComparer.OrdinalIgnoreCase; IEqualityComparer<string> e = StringComparer.OrdinalIgnoreCase; H.P(c.Compare("a", "B") + " " + e.Equals("x", "X")); IComparer<int> rev = Comparer<int>.Create((a, b) => b.CompareTo(a)); H.P(H.J(new[] { 1, 3, 2 }.Order(rev)) + H.J(new SortedSet<int>(rev) { 1, 3, 2 })); Comparer<int> d = Comparer<int>.Default; H.P(d.Compare(2, 2)); var by = new ByAge(); H.P(by.Compare(new Pers { Age = 1 }, new Pers { Age = 2 })); var ps = new List<Pers> { new Pers { Age = 5 }, new Pers { Age = 2 } }; ps.Sort(by); H.P(ps[0].Age); H.P(new HashSet<Pers>(new SameAge()) { new Pers { Age = 1 }, new Pers { Age = 1 } }.Count); H.P(ps.Distinct(new SameAge()).Count() + ps.Max(by).Age);
+        }
+    }
+class Pers { public int Age; }
+class ByAge : Comparer<Pers> { public override int Compare(Pers a, Pers b) => a.Age - b.Age; }
+class SameAge : EqualityComparer<Pers> { public override bool Equals(Pers a, Pers b) => a.Age == b.Age; public override int GetHashCode(Pers p) => p.Age; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // coll2-cmp-own
+        public static void Run()
+        {
+var l = new List<string> { "bb", "a", "ccc" }; l.Sort(new Len()); H.P(H.J(l)); Array.Sort(new[] { 1 }); var arr = new[] { "z", "yy", "x" }; Array.Sort(arr, new Len()); H.P(H.J(arr)); Array.Sort(arr, StringComparer.Ordinal); H.P(H.J(arr) + Array.BinarySearch(arr, "yy", StringComparer.Ordinal)); var h = new HashSet<string>(new Ci()) { "a", "A" }; H.P(h.Count + " " + h.Contains("A")); var sd = new SortedDictionary<string, int>(new Len()) { ["aaa"] = 1, ["b"] = 2, ["cc"] = 3 }; sd["dd"] = 9; H.P(H.J(sd)); IComparer<string> i = new Len(); H.P(i.Compare("a", "bb")); IEqualityComparer<string> e = new Ci(); H.P(e.Equals("q", "Q") + " " + (e.GetHashCode("q") == e.GetHashCode("Q"))); H.P(H.J(l.OrderByDescending(x => x, new Len())) + H.J(l.Union(new[] { "A" }, new Ci()))); var keys = new[] { 3, 1, 2 }; var items = new[] { "c", "a", "b" }; Array.Sort(keys, items); H.P(H.J(keys) + H.J(items)); Array.Sort(keys, items, Comparer<int>.Create((a, b) => b - a)); H.P(H.J(items)); var part = new[] { 5, 4, 3, 2, 1 }; Array.Sort(part, 1, 3); H.P(H.J(part)); Array.Sort(part, 0, 2, Comparer<int>.Create((a, b) => b - a)); H.P(H.J(part)); Array.Sort(part, (a, b) => b - a); H.P(H.J(part)); var chars = new[] { 'b', 'A', 'a', 'B' }; Array.Sort(chars); H.P(H.J(chars) + H.J(new List<char> { 'b', 'A', 'a' }.Order()) + H.J(new SortedSet<char> { 'b', 'A', 'a' }) + "bAaB".Max() + "bAaB".Min() + H.J("bAa".OrderBy(x => x)));
+        }
+    }
+class Len : IComparer<string> { public int Compare(string a, string b) => a.Length - b.Length; }
+class Ci : IEqualityComparer<string> { public bool Equals(string a, string b) => a.ToLower() == b.ToLower(); public int GetHashCode(string s) => s.ToLower().GetHashCode(); }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // coll2-sd-basic
+        public static void Run()
+        {
+var d = new SortedDictionary<string,int>{["b"]=2,["a"]=1}; d.Add("c", 3); H.P(H.J(d) + H.J(d.Keys) + H.J(d.Values) + d["a"] + d.Count + d.ContainsKey("z") + d.TryGetValue("b", out var v) + v + d.Remove("a") + d.ContainsValue(3) + d.First().Key + d.Keys.Count + d.Keys.Contains("b")); foreach (var (k, x) in d) Console.Write(k + x); foreach (KeyValuePair<string, int> p in d) Console.Write(p); H.P(""); var r = new SortedDictionary<int, string>(Comparer<int>.Create((a, b) => b - a)) { { 1, "x" }, { 5, "y" }, { 3, "z" } }; H.P(H.J(r) + r.Comparer.Compare(1, 2)); H.P(H.J(new SortedDictionary<string, int>(new Dictionary<string, int> { ["q"] = 1, ["B"] = 2, ["b"] = 3 }))); H.P(H.J(new SortedDictionary<string, int>(new Dictionary<string, int> { ["q"] = 1, ["B"] = 2, ["b"] = 3 }, StringComparer.Ordinal))); var big = new SortedDictionary<int, int>(); for (int i = 0; i < 3000; i++) big[(i * 7919) % 3001] = i; H.P(big.Count + " " + big.First().Key + big.Last().Key + big.Skip(100).First() + big.Keys.Skip(2990).Sum()); for (int i = 0; i < 3000; i += 2) big.Remove(i); H.P(big.Count + " " + big.Keys.Take(5).Sum()); var arr = new KeyValuePair<string, int>[3]; d.CopyTo(arr, 1); H.P(arr[1].Key); d.Clear(); H.P(d.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // coll2-sd-errors
+        public static void Run()
+        {
+var d = new SortedDictionary<string,int>{["b"]=2,["a"]=1}; H.T("sd add", () => d.Add("a",1)); H.T("sd get", () => H.P(d["z"])); H.T("sd null", () => d.Add(null,1)); H.T("sd null", () => H.P(d[null])); H.T("sd null", () => d[null]=1); H.T("sd null", () => d.ContainsKey(null)); H.T("sd null", () => d.Remove(null)); H.T("sd null", () => d.TryGetValue(null, out _)); H.P(d+" "+d.Keys+" "+d.Values); H.T("sd mod", () => {foreach(var x in d) d.Add("q",1);}); H.T("sd mod", () => {foreach(var x in d) d["a"]=9;}); H.T("sd mod", () => {foreach(var x in d) d.Remove("q");}); H.T("sd mod", () => {foreach(var x in d.Keys) d["u"]=9;}); H.T("sd copy", () => d.CopyTo(new KeyValuePair<string,int>[1],0)); H.T("sd copy", () => d.CopyTo(null,0)); H.T("sd copy", () => d.CopyTo(new KeyValuePair<string,int>[1],-1));H.T("sd copy", () => d.CopyTo(new KeyValuePair<string,int>[1],7)); H.T("sd k", () => d.Keys.CopyTo(new string[1],0)); H.T("sd k", () => ((ICollection<string>)d.Keys).Add("x")); H.T("sd v", () => ((ICollection<int>)d.Values).Clear()); H.T("sd nocmp", () => new SortedDictionary<object,int>{[new object()]=1,[new object()]=2});
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // coll2-sl-basic
+        public static void Run()
+        {
+var l = new SortedList<string,int>{["b"]=2,["a"]=1}; l.Add("c", 3); H.P(H.J(l) + l.Keys[0] + l.Values[2] + H.J(l.Keys) + H.J(l.Values) + l.IndexOfKey("b")+l.IndexOfKey("z")+l.IndexOfValue(2)+l.IndexOfValue(9)+l.ContainsValue(1)+l.GetKeyAtIndex(0)+l.GetValueAtIndex(1) + l.Capacity + l.TryGetValue("c", out var v) + v); l.SetValueAtIndex(0,55); l.RemoveAt(1); H.P(H.J(l) + l.Remove("z") + l.Count + l.Keys.IndexOf("c") + l.Keys.Contains("c") + l.Values.IndexOf(55)); IList<string> ks = l.Keys; H.P(ks.Count + ks[1]); l.Capacity = 10; l.TrimExcess(); H.P(l.Capacity); var r = new SortedList<int, string>(Comparer<int>.Create((a, b) => b - a)) { { 1, "x" }, { 2, "y" } }; H.P(H.J(r) + r.First().Value); H.P(new SortedList<string, int>(StringComparer.OrdinalIgnoreCase) { ["A"] = 1 }["a"]); foreach (var kv in l) Console.Write(kv.Key); H.P("");
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // coll2-sl-errors
+        public static void Run()
+        {
+var l = new SortedList<string,int>{["b"]=2,["a"]=1}; H.T("sl add", () => l.Add("a",1)); H.T("sl get", () => H.P(l["z"])); H.T("sl null", () => l.Add(null,1)); H.T("sl null", () => H.P(l[null])); H.T("sl null", () => l.IndexOfKey(null)); H.P(l+" "+l.Keys+" "+l.Values); H.T("sl at", () => l.RemoveAt(7)); H.T("sl at", () => l.GetKeyAtIndex(7)); H.T("sl at", () => l.GetValueAtIndex(-1)); H.T("sl at", () => l.SetValueAtIndex(9,1)); H.T("sl at", () => H.P(l.Keys[7])); H.T("sl at", () => H.P(l.Values[7])); H.T("sl k", () => l.Keys.Add("x")); H.T("sl k", () => l.Keys[0]="x"); H.T("sl k", () => l.Values.RemoveAt(0)); H.T("sl k", () => l.Values.Clear());H.T("sl k", () => l.Values[0]=1); H.T("sl mod", () => {foreach(var x in l) l["zz"]=1;}); H.T("sl mod", () => {foreach(var x in l.Keys) l["zzz"]=1;}); H.T("sl cap", () => l.Capacity=1); H.T("sl cap", () => new SortedList<int,int>(-1)); H.T("sl copy", () => l.Keys.CopyTo(new string[1],0));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // coll2-ss-basic
+        public static void Run()
+        {
+var s = new SortedSet<int>{3,1,2}; H.P(s.Min+" "+s.Max+" "+new SortedSet<int>().Min+(new SortedSet<string>().Max==null)+s+H.J(s.Reverse()) + s.Add(1) + s.Contains(2) + s.Count + s.Remove(2) + H.J(s)); var n=new SortedSet<string>{"b",null,"a"}; H.P(n.Count+H.J(n)+n.Contains(null)); var v=new SortedSet<int>{1,2,3,4,5}; v.IntersectWith(new[]{2,3,9}); v.UnionWith(new[]{7}); v.SymmetricExceptWith(new[]{7,8,8}); v.ExceptWith(new[]{2}); H.P(H.J(v)+v.SetEquals(new[]{8,3,3})+v.IsSubsetOf(new[]{8,3,3,1})+v.IsProperSubsetOf(new[]{8,3,3})+v.IsSupersetOf(new[]{8})+v.IsProperSupersetOf(new[]{8,3})+v.Overlaps(new[]{3})+v.RemoveWhere(x=>x>5)+v.TryGetValue(3,out var q)+q); H.P(H.J(new SortedSet<string>(new[] { "b", "A", "a" }, StringComparer.OrdinalIgnoreCase))); var arr = new int[4]; s.CopyTo(arr); H.P(H.J(arr)); s.CopyTo(arr, 2); H.P(H.J(arr)); s.CopyTo(arr, 1, 1); H.P(H.J(arr)); H.P(H.J(s.Select(x => x * 2)) + s.Sum() + s.First() + s.Max()); s.Clear(); H.P(s.Count); var d = new SortedSet<DateTime> { new DateTime(2020, 1, 1) }; H.P(d.Min.Year); SortedSet<int> ce = [3, 1, 1]; H.P(H.J(ce));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // coll2-ss-view
+        public static void Run()
+        {
+var v=new SortedSet<int>{1,2,3,4,5}; var w=v.GetViewBetween(2,4); H.P(H.J(w)+w.Count+w.Min+w.Max); v.Remove(3); v.Add(33); H.P(H.J(w)+w.Count); w.Add(3); H.P(H.J(v)); H.T("add", () => w.Add(9)); H.P(w.Remove(5)+" "+w.Contains(5)+w.Remove(2)+" "+H.J(v)); w.Clear(); H.P(H.J(v)); H.P(w.Min + " " + w.Count); H.T("range", () => w.GetViewBetween(1,3)); H.T("ss view", () => v.GetViewBetween(5,1)); H.P(H.J(v.GetViewBetween(0, 100).Reverse()));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // coll2-ss-errors
+        public static void Run()
+        {
+var s = new SortedSet<int>{3,1,2}; H.T("ss mod", () => {foreach(var x in s) s.Add(x+10);}); H.T("ss mod", () => {foreach(var x in s) s.Remove(x);}); H.T("ss mod", () => {foreach(var x in s.Reverse()) s.Add(100);}); H.T("ss copy", () => s.CopyTo(new int[1])); H.T("ss copy", () => s.CopyTo(new int[1],0)); H.T("ss copy", () => s.CopyTo(new int[1],-1)); H.T("ss copy", () => s.CopyTo(null));H.T("ss copy", () => s.CopyTo(new int[9],0,-1)); H.T("ss null", () => s.UnionWith(null));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // coll2-ll-basic
+        public static void Run()
+        {
+var ll = new LinkedList<int>(new[]{1,2,3}); H.P(ll.First.Value+" "+ll.Last.Value+(ll.First.Previous==null)+ll.Find(2).Next.Value+(ll.Find(9)==null)+ll.FindLast(3).Previous.Value+ll.Contains(2)+ll+ll.First.List.Count); var n = ll.AddFirst(0); ll.AddAfter(n, 5); ll.AddBefore(ll.Last, 8); ll.AddLast(9); H.P(H.J(ll) + ll.Count); H.P(ll.Remove(5) + " " + ll.Remove(55)); ll.RemoveFirst(); ll.RemoveLast(); H.P(H.J(ll)); var m=ll.First; ll.Remove(m); H.P(m.List==null); ll.AddLast(m); H.P(H.J(ll)); m.Value=77; H.P(H.J(ll)); for (var x = ll.First; x != null; x = x.Next) Console.Write(x.Value + " "); H.P(""); ll.AddFirst(new LinkedListNode<int>(4)); LinkedListNode<int> f = ll.First; f.Value++; H.P(H.J(ll)); var arr = new int[6]; ll.CopyTo(arr, 1); H.P(H.J(arr)); H.P(ll.Sum() + " " + H.J(ll.Select(x => x + 1))); var c=ll.First; ll.Clear(); H.P((c.List==null)+" "+(ll.First==null)+ll.Count+(c.Next==null)); ICollection<int> col = ll; col.Add(1); H.P(ll.Count); foreach (var x in new LinkedList<string>(new[] { "a" })) H.P(x.ToUpper()); var node = new LinkedList<string>().AddLast("q"); H.P(node.Value.Length);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // coll2-ll-errors
+        public static void Run()
+        {
+var ll = new LinkedList<int>(new[]{1,2,3}); H.T("ll", () => new LinkedList<int>().RemoveFirst()); H.T("ll", () => new LinkedList<int>().RemoveLast()); H.T("ll", () => ll.AddAfter(new LinkedListNode<int>(1),5)); H.T("ll", () => ll.AddFirst(ll.First)); H.T("ll", () => ll.AddAfter(null,5)); H.T("ll", () => ll.Remove((LinkedListNode<int>)null)); H.T("ll", () => ll.Remove(new LinkedListNode<int>(5))); H.T("ll", () => ll.AddLast((LinkedListNode<int>)null)); H.T("ll mod", () => {foreach(var x in ll) ll.AddLast(1);}); H.T("ll mod", () => {foreach(var x in ll) ll.RemoveFirst();}); H.T("ll copy", () => ll.CopyTo(new int[1],0)); H.T("ll copy", () => ll.CopyTo(new int[1],-1)); H.T("ll copy", () => ll.CopyTo(new int[1],5));H.T("ll copy", () => ll.CopyTo(null,0)); H.T("ll ctor", () => new LinkedList<int>(null));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // coll2-pq-basic
+        public static void Run()
+        {
+var q = new PriorityQueue<string, int>(); q.Enqueue("b", 2); q.Enqueue("a", 1); q.Enqueue("c", 3); H.P(q.Dequeue() + q.Peek() + q.Count); H.P(q.TryDequeue(out var e, out var p) + e + p + q.TryPeek(out var f, out var g) + f + g); q.Clear(); H.P(q.TryDequeue(out var h, out var i) + " " + (h == null) + i); var r = new PriorityQueue<int, int>(Comparer<int>.Create((a, b) => b - a)); for (int k = 0; k < 10; k++) r.Enqueue(k, k * 3 % 7); while (r.Count > 0) Console.Write(r.Dequeue() + " "); H.P(""); var t = new PriorityQueue<string, int>(); for (int k = 0; k < 60; k++) t.Enqueue("e" + k, k % 4); for (int k = 0; k < 20; k++) Console.Write(t.Dequeue() + " "); H.P(""); H.P(t.EnqueueDequeue("z", -1) + t.EnqueueDequeue("y", 2) + t.DequeueEnqueue("x", 3) + t.Remove("e7", out var re, out var rp) + re + rp); while (t.TryDequeue(out var x, out var y)) Console.Write(x + y + " "); H.P(""); var s = new PriorityQueue<int, string>(StringComparer.Ordinal); s.Enqueue(1, "b"); s.Enqueue(2, "B"); H.P(s.Dequeue()); var u = new PriorityQueue<int, int>(); u.EnqueueRange(new[] { 5, 6, 7 }, 1); u.EnqueueRange(new[] { 8, 9 }, 0); while (u.Count > 0) Console.Write(u.Dequeue()); H.P(""); H.P(new PriorityQueue<int, int>(5).EnsureCapacity(3) + " " + q); var d = new PriorityQueue<string, double>(); d.Enqueue("x", 1.5); d.Enqueue("y", 0.5); H.P(d.Dequeue()); var dt = new PriorityQueue<string, DateTime>(); dt.Enqueue("late", new DateTime(2025, 1, 1)); dt.Enqueue("early", new DateTime(2020, 1, 1)); H.P(dt.Dequeue());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // coll2-pq-random
+        public static void Run()
+        {
+var r = new Random(7); var q = new PriorityQueue<int, int>(); var log = new System.Text.StringBuilder(); int n = 0; for (int i = 0; i < 400; i++) { int op = (i * 31 + i / 7) % 10; if (op < 6) q.Enqueue(n++, (n * 13) % 9); else if (op < 8) { if (q.TryDequeue(out var a, out var b)) log.Append(a + ":" + b + " "); } else if (op == 8) { if (q.Remove((i * 17) % 100, out var a, out var b)) log.Append("R" + a + ":" + b + " "); } else if (q.Count > 0) log.Append("D" + q.DequeueEnqueue(n++, i % 5) + " "); } while (q.Count > 0) log.Append(q.Dequeue() + " "); H.P(log.ToString());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // coll2-pq-errors
+        public static void Run()
+        {
+var pq = new PriorityQueue<string,int>(); H.T("pq", () => pq.Dequeue()); H.T("pq", () => pq.Peek()); H.T("pq", () => new PriorityQueue<int,int>(-1)); H.T("pq", () => pq.EnsureCapacity(-1)); H.T("pq", () => pq.DequeueEnqueue("a",1)); H.T("cmp", () => { var o = new PriorityQueue<int, object>(); o.Enqueue(1, new object()); o.Enqueue(2, new object()); });
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // coll2-od-basic
+        public static void Run()
+        {
+var o = new OrderedDictionary<string,int>{["b"]=2,["a"]=1}; H.P(o+H.J(o)+o.IndexOf("a")+o.IndexOf("z")+o.GetAt(0)+o.GetAt(1).Key+o["b"]); o.Insert(1,"mid",5); o.SetAt(0,"first",9); o.SetAt(1,7); H.P(H.J(o)+o.Remove("mid",out var q)+q+H.J(o)); o.RemoveAt(0); H.P(H.J(o)); H.P(o.TryAdd("x",1)+" "+o.TryAdd("x",2)+o.TryGetValue("x",out var w)+w+o.ContainsKey("x")+o.ContainsValue(1)); H.P(o.TryAdd("x",1,out var i)+" "+i+o.TryGetValue("x",out var v,out var j)+v+j+o.Capacity); o.Add("n", 4); o.Remove("a"); o["m"] = 6; H.P(H.J(o.Keys) + H.J(o.Values) + o.Count); foreach (var (k, x) in o) Console.Write(k + x); H.P(""); H.P(o.First().Key + o.Keys.Count + o.Values.Sum()); var ci = new OrderedDictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["A"] = 1 }; ci["a"] = 5; H.P(H.J(ci)); o.Clear(); H.P(o.Count); IDictionary<string, int> d = o; d.Add("z", 1); H.P(d["z"]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // coll2-od-errors
+        public static void Run()
+        {
+var o = new OrderedDictionary<string,int>{["b"]=2,["a"]=1}; H.T("od", () => o.Add("a",1)); H.T("od", () => H.P(o["z"])); H.T("od", () => o.Add(null,1)); H.T("od", () => o.GetAt(9)); H.T("od", () => o.RemoveAt(9)); H.T("od", () => o.SetAt(9,1)); H.T("od", () => o.SetAt(9,"k",1)); H.T("od", () => o.SetAt(0,"a",1)); H.T("od", () => o.Insert(9,"k",1)); H.T("od", () => o.Insert(0,"a",1)); H.T("od", () => o.Insert(-1,"a",1)); H.T("od mod", () => {foreach(var x in o) o["q"]=1;}); H.T("od mod", () => {foreach(var x in o) o["q"]=2;}); H.T("od mod", () => {foreach(var x in o) o.Remove("q");}); H.T("od", () => new OrderedDictionary<int,int>(-1)); H.T("od mod", () => {foreach(var x in o.Keys) o["q"]=1;});
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // coll2-cd-basic
+        public static void Run()
+        {
+var d = new System.Collections.Concurrent.ConcurrentDictionary<string,int>(); d["a"]=1; H.P(d+" "+d.Count+d.IsEmpty+d.TryAdd("a",2)+d.TryRemove("z",out var z)+z+d.TryUpdate("a",5,1)+d["a"]+d.TryUpdate("a",6,1)+d.GetOrAdd("b",k=>k.Length)+d.GetOrAdd("b",99)+d.GetOrAdd("c",(k,arg)=>k.Length+arg,10)+d.AddOrUpdate("a",1,(k,v)=>v+1)+d.AddOrUpdate("n",k=>7,(k,v)=>v+1)+d.AddOrUpdate("n",(k,a)=>7,(k,v,a)=>v+a,100)+d.ContainsKey("a")); H.P(H.J(d.OrderBy(x => x.Key)) + d.Keys.Count + d.Values.Sum() + d.ToArray().Length + d.TryGetValue("c", out var c) + c + d.TryRemove(new KeyValuePair<string,int>("a",99)) + d.TryRemove(new KeyValuePair<string,int>("a",6))); H.T("get", () => H.P(d["zzz"])); H.T("null", () => d.TryAdd(null,1)); H.T("add", () => ((IDictionary<string,int>)d).Add("b",1)); H.T("mod", () => {foreach(var x in d) d["q"+x.Key]=1; H.P(d.Count>3);}); H.T("ctor", () => new System.Collections.Concurrent.ConcurrentDictionary<int,int>(0,5));H.T("ctor", () => new System.Collections.Concurrent.ConcurrentDictionary<int,int>(1,-5)); H.T("dup", () => new System.Collections.Concurrent.ConcurrentDictionary<int,int>(new[]{new KeyValuePair<int,int>(1,1),new KeyValuePair<int,int>(1,1)})); var e = new System.Collections.Concurrent.ConcurrentDictionary<int, int>(); foreach (var i in new[]{40,3,31,62,1,0,93}) e[i]=i; H.P(H.J(e.Keys)); var s = new System.Collections.Concurrent.ConcurrentDictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["A"] = 1 }; H.P(s["a"]); var words = new System.Collections.Concurrent.ConcurrentDictionary<string,int>(); foreach (var w in new[]{"the","quick","brown","fox","jumps"}) words[w]=1; H.P(H.J(words.Keys)); words = new System.Collections.Concurrent.ConcurrentDictionary<string,int>(); foreach (var w in new[]{"a","b","c","d","e","f", "zebra", "apple"}) words.AddOrUpdate(w, 1, (k, v) => v); H.P(H.J(words.Keys)); foreach (var (k, v) in words) Console.Write(k + v); H.P(""); var lists = new System.Collections.Concurrent.ConcurrentDictionary<string, List<int>>(); lists.GetOrAdd("x", _ => new List<int>()).Add(5); H.P(lists["x"].Count); words.Clear(); H.P(words.IsEmpty);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // coll2-cq-basic
+        public static void Run()
+        {
+var cq = new System.Collections.Concurrent.ConcurrentQueue<int>(new[]{1,2}); var cs = new System.Collections.Concurrent.ConcurrentStack<int>(new[]{1,2}); var cb = new System.Collections.Concurrent.ConcurrentBag<int>(new[]{1,2}); cb.Add(3); H.P(cq+" "+H.J(cq)+cq.TryPeek(out var a)+a+cq.IsEmpty+cq.Count+" "+H.J(cs)+cs.TryPop(out var b)+b+cs.TryPeek(out var c)+c+cs.TryPopRange(new int[5])+cs.IsEmpty+cs.TryPop(out var e)+e+" "+H.J(cb)+cb.TryTake(out var t)+t+cb.TryPeek(out var u)+u+cb.Count+cb.IsEmpty); cs.PushRange(new[]{1,2,3}); H.P(H.J(cs)); cs.PushRange(new[]{7,8,9},1,2); H.P(H.J(cs)); var arr=new int[2]; H.P(cs.TryPopRange(arr,0,1)+H.J(arr)); cs.Clear(); H.T("cq mod", () => {foreach(var x in cq) if (cq.Count<5) cq.Enqueue(x); H.P(H.J(cq));}); H.T("cs mod", () => {cs.Push(1); foreach(var x in cs) if (cs.Count<5) cs.Push(x); H.P(H.J(cs));}); H.T("cq null", () => new System.Collections.Concurrent.ConcurrentQueue<int>(null)); H.T("cq copy", () => cq.CopyTo(new int[1],0)); H.T("cq copy", () => cq.CopyTo(new int[1],-1)); H.T("cs copy", () => cs.CopyTo(new int[1],0)); H.T("cb copy", () => cb.CopyTo(new int[1],0)); H.T("cs rng", () => cs.PushRange(null)); H.T("cs rng", () => cs.PushRange(new int[1],0,5)); H.T("cs rng", () => cs.PushRange(new int[1],-1,5)); H.P(cq.ToArray().Length + cq.Sum() + " " + cb.Sum()); while (cq.TryDequeue(out var item)) Console.Write(item); H.P(""); cb.Clear(); cq.Clear(); H.P(cb.Count + cq.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // coll2-bc-basic
+        public static void Run()
+        {
+var bc = new System.Collections.Concurrent.BlockingCollection<int>(2); bc.Add(1); H.P(bc.TryAdd(2)+" "+bc.TryAdd(3)+bc.Count+bc.BoundedCapacity+bc.IsCompleted+bc.IsAddingCompleted+bc.Take()); bc.CompleteAdding(); H.P(bc.IsAddingCompleted+" "+bc.IsCompleted+bc.TryTake(out var x)+x+bc.IsCompleted+bc.TryTake(out x)); H.T("take", () => bc.Take()); H.T("bc", () => bc.Add(1)); H.T("bc", () => new System.Collections.Concurrent.BlockingCollection<int>(0)); var q=new System.Collections.Concurrent.BlockingCollection<int>{1,2,3}; q.CompleteAdding(); foreach (var i in q.GetConsumingEnumerable()) Console.Write(i); H.P(q.Count); var s=new System.Collections.Concurrent.BlockingCollection<int>(new System.Collections.Concurrent.ConcurrentStack<int>()){1,2,3}; H.P(s.Take() + H.J(s) + H.J(s.ToArray()));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // coll2-co-basic
+        public static void Run()
+        {
+var c = new System.Collections.ObjectModel.Collection<int>{1,2,3}; c.Insert(1, 9); c[0] = 7; H.P(H.J(c) + c.Count + c.IndexOf(9) + c.Contains(3) + c.Remove(99) + c.Remove(9)); c.RemoveAt(0); H.P(H.J(c)); var arr = new int[3]; c.CopyTo(arr, 1); H.P(H.J(arr)); H.T("c", () => H.P(c[9])); H.T("c", () => c[9]=1); H.T("c", () => c.Insert(9,1)); H.T("c", () => c.RemoveAt(9)); H.T("c", () => c.RemoveAt(-1)); H.T("c", () => c.CopyTo(new int[1],0)); H.T("c null", () => new System.Collections.ObjectModel.Collection<int>(null)); H.T("c ro", () => {var x=new System.Collections.ObjectModel.Collection<int>(new int[]{1}); H.P(x.Count+" "+((ICollection<int>)x).IsReadOnly); x.Add(1);}); H.T("c ro", () => {var x=new System.Collections.ObjectModel.Collection<int>(new int[]{1}); x.Clear();}); H.T("c mod", () => {foreach(var x in c) c.Add(1);}); H.P(c); var l = new List<int> { 1 }; var w = new System.Collections.ObjectModel.Collection<int>(l); w.Add(2); H.P(l.Count); IList<int> il = c; il.Add(5); H.P(c.Count + " " + c.Sum()); c.Clear(); H.P(c.Count); var log = new Logged { "a", "b" }; log[0] = "z"; log.Remove("b"); log.Insert(0, "q"); log.Clear(); H.P(log.Log); H.T("bad", () => log.Add("bad"));
+        }
+    }
+class Logged : System.Collections.ObjectModel.Collection<string> { public string Log = ""; protected override void InsertItem(int index, string item) { if (item == "bad") throw new ArgumentException("no"); Log += "+" + index + item; base.InsertItem(index, item.ToUpper()); } protected override void SetItem(int index, string item) { Log += "=" + index + item; base.SetItem(index, item); } protected override void RemoveItem(int index) { Log += "-" + index + this[index]; base.RemoveItem(index); } protected override void ClearItems() { Log += "!" + Count + Items.Count; base.ClearItems(); } }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // coll2-ro-basic
+        public static void Run()
+        {
+var r = new System.Collections.ObjectModel.ReadOnlyCollection<int>(new List<int>{1,2}); H.P(r.Contains(1)+" "+r.IndexOf(2)+r.Count+" "+H.J(r)+System.Collections.ObjectModel.ReadOnlyCollection<int>.Empty.Count + r[1]); H.T("r", () => ((IList<int>)r)[0]=1); H.T("r", () => ((IList<int>)r).RemoveAt(0)); H.T("r", () => ((ICollection<int>)r).Clear()); H.T("r", () => ((ICollection<int>)r).Remove(1)); H.T("r", () => ((IList<int>)r).Insert(0,1)); H.P(((ICollection<int>)r).IsReadOnly); IReadOnlyList<int> il = r; H.P(il[0]); var rd = new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(new Dictionary<string,int>{["a"]=1}); H.P(rd["a"]+" "+rd.Count+rd.ContainsKey("a")+rd.TryGetValue("z", out var q)+q+H.J(rd.Keys)+H.J(rd.Values)+" "+rd); H.T("rd", () => H.P(rd["z"])); H.T("rd", () => ((IDictionary<string,int>)rd)["a"]=1); H.T("rd", () => ((IDictionary<string,int>)rd).Add("a",1)); H.T("rd", () => ((IDictionary<string,int>)rd).Remove("a")); H.T("rd", () => ((IDictionary<string,int>)rd).Clear()); H.T("rd", () => new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(null)); H.P(((IDictionary<string,int>)rd).IsReadOnly); IList<int> arr = Array.AsReadOnly(new[] { 1 }); H.P(arr.IsReadOnly); var d = new Dictionary<string, int> { ["x"] = 1 }; var view = d.AsReadOnly(); d["y"] = 2; H.P(view.Count); foreach (var kv in view) Console.Write(kv); H.P("");
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // coll2-ob-basic
+        public static void Run()
+        {
+var oc = new System.Collections.ObjectModel.ObservableCollection<int>{1,2,3}; oc.CollectionChanged += (s,e) => H.P(e.Action+" "+e.NewStartingIndex+" "+e.OldStartingIndex+" "+(e.NewItems==null?"-":H.J(e.NewItems.Cast<int>()))+" "+(e.OldItems==null?"-":H.J(e.OldItems.Cast<int>()))); ((System.ComponentModel.INotifyPropertyChanged)oc).PropertyChanged += (s,e) => H.P("prop "+e.PropertyName); oc.Add(4); oc[0]=9; oc.Move(0,2); oc.RemoveAt(1); oc.Remove(4); oc.Insert(0,7); oc.Clear(); H.T("oc", () => oc.Move(0,5));H.T("oc", () => oc.RemoveAt(5)); H.T("oc re", () => { var o2=new System.Collections.ObjectModel.ObservableCollection<int>(); o2.CollectionChanged+=(s,e)=>{}; o2.CollectionChanged+=(s,e)=>o2.Add(1); o2.Add(1);}); H.T("oc re", () => { var o2=new System.Collections.ObjectModel.ObservableCollection<int>(); o2.CollectionChanged+=(s,e)=>{ if (o2.Count<3) o2.Add(1);}; o2.Add(1); H.P(o2.Count);}); var c = new System.Collections.ObjectModel.ObservableCollection<string>(new[] { "a" }); c.CollectionChanged += Changed; c.Add("b"); c.CollectionChanged -= Changed; c.Add("c"); H.P(H.J(c) + c.Count); var sub = new Sub(); sub.CollectionChanged += (s, e) => { if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add) H.P("added " + e.NewItems[0]); }; sub.Add(5); H.P(sub.N);
+void Changed(object s, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) { Console.WriteLine("changed " + e.NewItems[0]); }
+        }
+    }
+class Sub : System.Collections.ObjectModel.ObservableCollection<int> { public int N; protected override void InsertItem(int i, int x) { N++; base.InsertItem(i, x * 2); } }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // coll2-kc-basic
+        public static void Run()
+        {
+var k = new Items { new Item("a", 1), new Item("b", 2) }; H.P(k["b"].V + " " + k[0].K + k.Contains("a") + k.Contains("z") + k.Count + k.TryGetValue("a", out var x) + x.V); H.P(k.Remove("a") + " " + k.Count + k.Remove("zz")); H.T("dup", () => k.Add(new Item("b", 5))); H.T("get", () => H.P(k["q"])); k[0] = new Item("c", 9); H.P(k.Contains("b") + " " + k["c"].V); foreach (var i in k) Console.Write(i.K); H.P(""); H.P(k.Sum(i => i.V)); k.Clear(); H.P(k.Contains("c"));
+        }
+    }
+class Item { public string K; public int V; public Item(string k, int v) { K = k; V = v; } }
+class Items : System.Collections.ObjectModel.KeyedCollection<string, Item> { protected override string GetKeyForItem(Item i) => i.K; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // coll2-il-basic
+        public static void Run()
+        {
+var l = System.Collections.Immutable.ImmutableList.Create(3,1,2);
+H.P(H.J(l.Add(4))+H.J(l.AddRange(new[]{5,6}))+H.J(l.Insert(1,9))+H.J(l.Remove(1))+H.J(l.RemoveAt(0))+H.J(l.SetItem(0,7))+H.J(l.Replace(1,8))+H.J(l.Sort())+H.J(l.Reverse())+l.IndexOf(2)+l.Contains(1)+l.Count+l.IsEmpty+H.J(l.RemoveAll(x=>x>1))+H.J(l.RemoveRange(0,2))+H.J(l.InsertRange(0,new[]{0,0}))+H.J(l.GetRange(1,2))+l.Find(x=>x<3)+l.FindIndex(x=>x<3)+H.J(l.ConvertAll(x=>x*2))+l.BinarySearch(5)+l.Exists(x=>x==3)+l.TrueForAll(x=>x>0)+H.J(l.Clear())+l[0]);
+H.T("il", () => H.P(l[9])); H.T("il", () => l.RemoveAt(9)); H.T("il", () => l.Insert(9,1)); H.T("il", () => l.SetItem(9,1)); H.T("il", () => l.Replace(99,1)); H.P(ReferenceEquals(l.Remove(99),l)+" "+ReferenceEquals(l.AddRange(new int[0]),l)+ReferenceEquals(l.Clear(),System.Collections.Immutable.ImmutableList<int>.Empty)); H.T("il", () => System.Collections.Immutable.ImmutableList.CreateRange<int>(null)); H.T("il", () => ((IList<int>)l).Add(1)); H.T("il", () => ((IList<int>)l)[0]=1); H.T("il", () => ((ICollection<int>)l).Clear());
+var b=l.ToBuilder(); b.Add(9); b[0]=0; b.Insert(1,5); b.RemoveAt(2); b.Sort(); b.Reverse(); H.P(H.J(b)+b.Count+H.J(b.ToImmutable())+H.J(l)+b.IndexOf(5)); var c=System.Collections.Immutable.ImmutableList.CreateBuilder<string>(); c.AddRange(new[]{"a","b"}); H.P(H.J(c.ToImmutable())); H.T("mod", () => { foreach (var x in b) b.Add(1); });
+System.Collections.Immutable.ImmutableList<string> s = System.Collections.Immutable.ImmutableList<string>.Empty; s = s.Add("x").Add("y"); H.P(H.J(s) + s.Count + s.First() + s.Last().ToUpper() + s.Sum(x => x.Length)); var big = System.Collections.Immutable.ImmutableList<int>.Empty; for (int i = 0; i < 2000; i++) big = big.Add(i); H.P(big.Count + " " + big[1500] + big.Sum()); big = big.RemoveAt(700).Insert(3, -1).SetItem(1999, 5); H.P(big[700] + " " + big[3] + big[1999]); foreach (var x in s) Console.Write(x); H.P(""); var e = System.Collections.Immutable.ImmutableList.Create<int>(); H.P(e.IsEmpty); var one = System.Collections.Immutable.ImmutableList.Create("solo"); H.P(one[0].Length); H.P(H.J(l.Sort((x, y) => y - x)) + H.J(l.Sort(Comparer<int>.Create((x, y) => y - x))) + H.J(l.FindAll(x => x > 1))); l.ForEach(x => Console.Write(x)); H.P(""); System.Collections.Immutable.ImmutableList<int> ce = [7, 8]; H.P(H.J(ce)); IReadOnlyList<int> ro = l; H.P(ro[1] + ro.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // coll2-ia-basic
+        public static void Run()
+        {
+var a = System.Collections.Immutable.ImmutableArray.Create(3,1,2);
+H.P(H.J(a.Add(4))+H.J(a.AddRange(new[] {5,6}))+H.J(a.Insert(1,9))+H.J(a.Remove(1))+H.J(a.RemoveAt(0))+H.J(a.SetItem(0,7))+H.J(a.Replace(1,8))+H.J(a.Sort())+a.IndexOf(2)+a.Contains(1)+a.Length+a.IsEmpty+a.IsDefault+a.IsDefaultOrEmpty+H.J(a.RemoveAll(x=>x>1))+H.J(a.Slice(1,2))+a[0]+default(System.Collections.Immutable.ImmutableArray<int>).IsDefault+H.J(a.ToBuilder())+a.Equals(System.Collections.Immutable.ImmutableArray.Create(3,1,2)));
+H.T("ia", () => H.P(a[9])); H.T("ia", () => a.RemoveAt(9)); H.T("ia", () => a.Insert(9,1)); H.T("ia", () => H.P(default(System.Collections.Immutable.ImmutableArray<int>).Length)); H.T("ia", () => a.SetItem(9,1)); H.T("ia", () => a.Replace(99,1)); H.T("ia", () => ((IList<int>)a).Add(1));
+var b=System.Collections.Immutable.ImmutableArray.CreateBuilder<int>(2); b.Add(1); b.Add(2); H.P(H.J(b.MoveToImmutable())+b.Count+b.Capacity); b.Add(5); b.Add(6); b.Capacity=7; H.T("move", () => b.MoveToImmutable()); var c=System.Collections.Immutable.ImmutableArray.CreateBuilder<int>(); c.AddRange(new[]{2,1}); c.Sort(); H.P(H.J(c.ToImmutable())+c.ToArray().Length+H.J(c.DrainToImmutable())+c.Count); H.T("get", () => H.P(c[0])); foreach (var x in a) Console.Write(x); H.P(a.Sum() + " " + a.First() + H.J(a.Select(x => x * 2)) + a.Max()); System.Collections.Immutable.ImmutableArray<string> s = ["a", "b"]; H.P(H.J(s) + s.Length); var e = System.Collections.Immutable.ImmutableArray<int>.Empty; H.P(e.Length + " " + e.IsEmpty); for (int i = 0; i < a.Length; i++) Console.Write(a[i]); H.P(""); IReadOnlyList<int> ro = a; H.P(ro.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // coll2-id-basic
+        public static void Run()
+        {
+var d = System.Collections.Immutable.ImmutableDictionary<string,int>.Empty.Add("a",1);
+H.P(d["a"]+" "+d.Count+d.ContainsKey("a")+d.SetItem("a",2)["a"]+d.Remove("a").Count+d.TryGetValue("z",out var z)+z+d.Add("a",1).Count+d.IsEmpty+d.ContainsValue(1)+d.Contains(new KeyValuePair<string,int>("a",1))+d.TryGetKey("a",out var k)+k);
+H.T("id", () => d.Add("a",2)); H.T("id", () => H.P(d["z"])); H.T("id", () => d.AddRange(new[]{new KeyValuePair<string,int>("a",9)})); H.T("id", () => d.Add(null,1)); H.P(ReferenceEquals(d.Add("a",1),d)+" "+ReferenceEquals(d.Remove("z"),d)+ReferenceEquals(d.SetItem("a",1),d));
+H.P(H.J(System.Collections.Immutable.ImmutableDictionary.CreateRange(new[]{5,3,9,1,-4}.Select(x=>KeyValuePair.Create(x,x*x))))); var b=d.ToBuilder(); b["q"]=5; b.Add("r",1); b.Remove("a"); H.P(b.Count+" "+b.ContainsKey("q")+H.J(b.ToImmutable().OrderBy(x=>x.Key))); H.T("mod", () => { foreach (var x in b) b["w"+x.Key]=1; }); H.T("b", () => b.Add("q",7)); H.P(System.Collections.Immutable.ImmutableDictionary.Create<string,int>(StringComparer.OrdinalIgnoreCase).Add("A",1)["a"]); var m = System.Collections.Immutable.ImmutableDictionary<int, string>.Empty; for (int i = 0; i < 1500; i++) m = m.Add(i * 7 % 1501, "v" + i); H.P(m.Count + m[7] + m.First().Key + H.J(m.Keys.Take(3)) + m.Values.First()); foreach (var (x, y) in m.Take(2)) Console.Write(x + y); H.P(""); var r = m.RemoveRange(new[] { 0, 1 }).SetItems(new[] { KeyValuePair.Create(5, "five") }); H.P(r.Count + r[5]); H.P(d.SetItem("b", 2).Select(p => p.Value).Sum()); IReadOnlyDictionary<string, int> ro = d; H.P(ro["a"]); var bb = System.Collections.Immutable.ImmutableDictionary.CreateBuilder<string, int>(); bb.Add("x", 1); H.P(bb.ToImmutable()["x"]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // coll2-ih-basic
+        public static void Run()
+        {
+var h = System.Collections.Immutable.ImmutableHashSet.Create(3,1,2);
+H.P(H.J(h.Add(9))+H.J(h.Remove(1))+h.Contains(3)+H.J(h.Union(new[]{7}))+H.J(h.Intersect(new[]{1,9}))+H.J(h.Except(new[]{1}))+H.J(h.SymmetricExcept(new[]{1,8}))+h.SetEquals(new[]{1,2,3})+h.IsSubsetOf(new[]{1,2,3,4})+h.Overlaps(new[]{1})+h.TryGetValue(3,out var v)+v+h.Count+ReferenceEquals(h.Add(3),h)+h.IsProperSubsetOf(new[]{1,2,3})+h.IsSupersetOf(new[]{1})+h.IsProperSupersetOf(new[]{1}));
+var b=h.ToBuilder(); H.P(b.Add(3)+" "+b.Add(5)+b.Remove(1)+H.J(b.ToImmutable())+b.Count); b.UnionWith(new[]{10}); H.P(H.J(b)); H.P(H.J(System.Collections.Immutable.ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "a", "A")) + System.Collections.Immutable.ImmutableHashSet<string>.Empty.Count + System.Collections.Immutable.ImmutableHashSet.Create<int>().IsEmpty); System.Collections.Immutable.ImmutableHashSet<int> s = [5, 5, 1]; H.P(H.J(s)); foreach (var x in h) Console.Write(x); H.P(h.Sum());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // coll2-iq-basic
+        public static void Run()
+        {
+var q = System.Collections.Immutable.ImmutableQueue.Create(1,2,3); var s = System.Collections.Immutable.ImmutableStack.Create(1,2,3);
+H.P(H.J(q)+q.Peek()+H.J(q.Dequeue())+H.J(q.Enqueue(9))+q.IsEmpty+H.J(q.Dequeue(out var v))+v+H.J(q.Clear())+" "+H.J(s)+s.Peek()+H.J(s.Pop())+H.J(s.Push(9))+s.IsEmpty+H.J(s.Pop(out var w))+w+H.J(s.Clear())+H.J(System.Collections.Immutable.ImmutableStack.CreateRange(new[]{1,2}))+H.J(System.Collections.Immutable.ImmutableQueue.CreateRange(new[]{1,2}))); H.T("iq", () => System.Collections.Immutable.ImmutableQueue<int>.Empty.Peek()); H.T("iq", () => System.Collections.Immutable.ImmutableQueue<int>.Empty.Dequeue()); H.T("is", () => System.Collections.Immutable.ImmutableStack<int>.Empty.Peek()); H.T("is", () => System.Collections.Immutable.ImmutableStack<int>.Empty.Pop()); var t = q; while (!t.IsEmpty) { t = t.Dequeue(out int x); Console.Write(x); t = x == 2 ? t.Enqueue(7) : t; } H.P(""); H.P(q.Sum() + s.Count() + " " + s.First());
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // coll2-is-basic
+        public static void Run()
+        {
+var sd = System.Collections.Immutable.ImmutableSortedDictionary<string,int>.Empty.Add("b",2).Add("a",1); var ss = System.Collections.Immutable.ImmutableSortedSet.Create(3,1,2);
+H.P(H.J(sd)+sd["a"]+H.J(sd.SetItem("a",5))+H.J(sd.Remove("a"))+sd.Count+H.J(sd.Keys)+H.J(sd.Values)+H.J(sd.ToBuilder().ToImmutable())+sd.ContainsKey("q")); H.T("isd", () => sd.Add("a",2)); H.T("isd", () => H.P(sd["zz"]));
+H.P(H.J(ss)+ss.Min+ss.Max+ss[1]+ss.IndexOf(3)+ss.IndexOf(9)+H.J(ss.Add(0))+H.J(ss.Remove(1))+H.J(ss.Reverse())+H.J(ss.Union(new[]{5}))+H.J(ss.Intersect(new[]{1}))+H.J(ss.Except(new[]{1}))+H.J(ss.SymmetricExcept(new[]{1,7}))+ss.SetEquals(new[]{1,2,3})+H.J(ss.ToBuilder())+System.Collections.Immutable.ImmutableSortedSet<int>.Empty.Min); H.T("iss", () => H.P(ss[9])); var b = sd.ToBuilder(); b["c"] = 3; b.Add("b", 2); H.P(b.Count + H.J(b.ToImmutable())); H.T("b", () => b.Add("b", 5)); foreach (var (k, v) in sd) Console.Write(k + v); H.P(""); System.Collections.Immutable.ImmutableSortedSet<string> s = ["b", "A"]; H.P(H.J(s) + H.J(System.Collections.Immutable.ImmutableSortedSet.Create(StringComparer.Ordinal, "b", "A")));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // coll2-ie-extensions
+        public static void Run()
+        {
+H.P(H.J(E.List(new[] { 2, 1 })) + H.J(E.Arr(new[] { 2, 1 })) + H.J(E.Hash(new[] { 2, 1, 2 })) + H.J(E.Sorted(new[] { 2, 1 })) + H.J(E.Dict(new[] { "a", "bb" })) + H.J(E.SortedDict(new[] { "b", "a" })) + E.Frozen(new[] { 1, 2 }).Contains(1) + E.FrozenD(new[] { "a", "bb" })["bb"]);
+        }
+    }
+static class E { public static System.Collections.Immutable.ImmutableList<int> List(IEnumerable<int> x) => System.Collections.Immutable.ImmutableList.ToImmutableList(x); public static System.Collections.Immutable.ImmutableArray<int> Arr(IEnumerable<int> x) => System.Collections.Immutable.ImmutableArray.ToImmutableArray(x); public static System.Collections.Immutable.ImmutableHashSet<int> Hash(IEnumerable<int> x) => System.Collections.Immutable.ImmutableHashSet.ToImmutableHashSet(x); public static System.Collections.Immutable.ImmutableSortedSet<int> Sorted(IEnumerable<int> x) => System.Collections.Immutable.ImmutableSortedSet.ToImmutableSortedSet(x); public static System.Collections.Immutable.ImmutableDictionary<int, string> Dict(IEnumerable<string> x) => System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary(x, s => s.Length); public static System.Collections.Immutable.ImmutableSortedDictionary<string, int> SortedDict(IEnumerable<string> x) => System.Collections.Immutable.ImmutableSortedDictionary.ToImmutableSortedDictionary(x, s => s, s => s.Length); public static System.Collections.Frozen.FrozenSet<int> Frozen(IEnumerable<int> x) => System.Collections.Frozen.FrozenSet.ToFrozenSet(x); public static System.Collections.Frozen.FrozenDictionary<string, int> FrozenD(IEnumerable<string> x) => System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(x, s => s, s => s.Length); }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // coll2-fr-basic
+        public static void Run()
+        {
+var f = System.Collections.Frozen.FrozenSet.ToFrozenSet(new[]{3,1,2}); var fd = System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new[]{"c","a","b"}, x=>x, x=>x+x);
+H.P(H.J(f)+f.Count+f.Contains(3)+H.J(f.Items)+H.J(fd)+fd["a"]+fd.Count+H.J(fd.Keys)+H.J(fd.Values)+fd.ContainsKey("q")+fd.TryGetValue("b",out var v)+v+System.Collections.Frozen.FrozenSet<int>.Empty.Count+f.IsSubsetOf(new[]{1,2,3})+f.SetEquals(new[]{3,2,1})+f.TryGetValue(2,out var w)+w); H.T("f", () => H.P(fd["zz"])); H.T("f", () => ((ICollection<int>)f).Add(1)); H.T("dup", () => System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new[]{1,1}, x=>x)); H.P(H.J(System.Collections.Frozen.FrozenSet.ToFrozenSet(new[]{"x","X"}, StringComparer.OrdinalIgnoreCase)) + H.J(System.Collections.Frozen.FrozenSet.Create(5, 1))); foreach (var (k, x) in fd) Console.Write(k + x); H.P(""); H.P(f.Sum() + " " + fd.First().Key + fd.Select(p => p.Value.Length).Sum()); IReadOnlyDictionary<string, string> ro = fd; H.P(ro["c"]); IReadOnlySet<int> rs = f; H.P(rs.Contains(1)); System.Collections.Frozen.FrozenSet<int> ce = [4, 4]; H.P(ce.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // coll2-al-basic
+        public static void Run()
+        {
+var al = new System.Collections.ArrayList{1,"a",2.5}; H.P(al+" "+al.Count+al.Capacity+al[1]+al.Contains("a")+al.IndexOf(2.5)+al.Add(null)+al.IsFixedSize+al.IsReadOnly); al.Insert(0,"z"); al.Remove("a"); al.RemoveAt(0); al.AddRange(new[]{7,8}); al.Reverse(); foreach (var x in al) Console.Write((x??"null")+" "); H.P(al.ToArray().Length+" "+al.GetRange(0,2).Count+al.LastIndexOf(7)+al.Clone()); al.RemoveRange(0,2); al.Clear(); H.P(al.Count); var b=new System.Collections.ArrayList{3,1,2}; b.Sort(); foreach (int x in b) Console.Write(x); H.P(b.BinarySearch(99)+" "+b.ToArray(typeof(int)).Length + (int)b[0]); b[0] = "s"; H.P(b[0]); H.T("al", () => H.P(al[9])); H.T("al", () => al[9]=1); H.T("al", () => al.RemoveAt(9)); H.T("al", () => al.Insert(9,1)); H.T("al mod", () => {al.Add(1); foreach (var x in al) al.Add(1);}); H.T("al sort", () => new System.Collections.ArrayList{1,"a"}.Sort()); H.T("al", () => new System.Collections.ArrayList(-1)); H.T("al", () => new System.Collections.ArrayList(null)); H.P(System.Collections.ArrayList.Repeat("q", 3).Count); var n = new System.Collections.ArrayList(new[] { 1, 2 }); H.P(n.Cast<int>().Sum()); System.Collections.IList il = n; il.Add(5); H.P(il.Count + " " + il[2]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // coll2-ht-basic
+        public static void Run()
+        {
+var ht = new System.Collections.Hashtable{["k"]=1,[2]="two"}; H.P(ht+" "+ht.Count+ht["k"]+ht[2]+(ht["zz"]==null)+ht.Contains("k")+ht.ContainsKey(2)+ht.ContainsValue("two")+ht.Keys.Count+ht.Values.Count); ht.Remove("k"); foreach (System.Collections.DictionaryEntry e in ht) H.P(e.Key+"="+e.Value); H.T("ht", () => ht.Add(2,1)); H.T("ht", () => ht.Add(null,1)); H.T("ht", () => {foreach (System.Collections.DictionaryEntry e in ht) ht["n"]=1;}); var z=new System.Collections.Hashtable(); for (int i=1;i<=12;i++) z[i]=i; foreach (System.Collections.DictionaryEntry e in z) Console.Write(e.Key+" "); H.P(""); foreach (var k in z.Keys) Console.Write(k+" "); H.P(""); var y=new System.Collections.Hashtable{{5,1},{1,2},{9,3}}; foreach (System.Collections.DictionaryEntry e in y) Console.Write(e.Key+" "); H.P(""); for (int i=1;i<=12;i+=2) z.Remove(i); foreach (var k in z.Keys) Console.Write(k+" "); H.P(z.Count); z.Clear(); H.P(z.Count); var big = new System.Collections.Hashtable(); for (int i = 0; i < 50; i++) big[i * 37 % 101] = i; foreach (var k in big.Keys) Console.Write(k + " "); H.P("");
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // coll2-ba-basic
+        public static void Run()
+        {
+var ba = new System.Collections.BitArray(new[]{true,false,true}); H.P(ba+" "+ba.Count+ba.Length+ba[0]+ba.Get(1)+ba.HasAllSet()+ba.HasAnySet()); ba.Set(1,true); H.P(H.J(ba.Cast<bool>())); ba.Not(); H.P(H.J(ba.Cast<bool>())); H.P(H.J(ba.Or(new System.Collections.BitArray(new[]{true,true,false})).Cast<bool>())+H.J(ba.And(new System.Collections.BitArray(new[]{true,false,false})).Cast<bool>())+H.J(ba.Xor(new System.Collections.BitArray(3,true)).Cast<bool>())); ba.Length=5; H.P(H.J(ba.Cast<bool>())); ba.SetAll(true); H.P(H.J(ba.LeftShift(2).Cast<bool>())+H.J(ba.RightShift(1).Cast<bool>())); var x=new int[1]; new System.Collections.BitArray(new byte[]{5}).CopyTo(x,0); H.P(x[0]+H.J(new System.Collections.BitArray(new[]{6}).Cast<bool>().Take(4))); H.T("ba", () => H.P(ba[9])); H.T("ba", () => ba.Set(9,true)); H.T("ba", () => ba.Or(new System.Collections.BitArray(1))); H.T("ba", () => new System.Collections.BitArray(-1)); H.T("ba mod", () => {foreach (bool b in ba) ba[0]=false;}); H.T("ba", () => ba.Or(null)); foreach (bool b in new System.Collections.BitArray(3)) Console.Write(b); H.P(""); var z = new System.Collections.BitArray(8); z[3] = true; z[3] &= false; H.P(z[3]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // coll2-x-using
+        public static void Run()
+        {
+H.P(1);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // coll2-z-generic
+        public static void Run()
+        {
+H.P(First(new SortedSet<int> { 3, 2 }) + First(new LinkedList<int>(new[] { 7 })) + First(new Stack<int>(new[] { 1, 9 }))); H.P(Total(new SortedDictionary<string, int> { ["a"] = 1 }) + Total(new Dictionary<string, int> { ["b"] = 5 })); H.P(Desc(new HashSet<int> { 1 }) + Desc(new SortedSet<int>()) + Desc(new List<int> { 1, 2 }) + Desc(new LinkedList<int>())); object o = new SortedSet<int>(); H.P((o is ISet<int>) + " " + (o is ICollection<int>) + (o is IList<int>) + (o is IEnumerable<int>) + (o is IReadOnlyCollection<int>)); o = new Queue<int>(); H.P((o is ICollection<int>) + " " + (o is IReadOnlyCollection<int>)); o = new Dictionary<int, int>(); H.P((o is ICollection<KeyValuePair<int, int>>) + " " + (o is IReadOnlyDictionary<int, int>)); IEnumerable<KeyValuePair<string, int>> pairs = new SortedList<string, int> { ["q"] = 1 }; H.P(pairs.First().Key); IReadOnlyCollection<int> rc = new SortedSet<int> { 1 }; H.P(rc.Count); var bag = new Bag<string>(); bag.Add("a"); bag.Add("b"); H.P(bag.Count + H.J(bag) + bag.Contains("a") + bag.Where(x => x == "b").Count() + bag.Find(x => x == "b") + bag[0].Length + bag.ConvertAll(x => x.Length).Sum()); var md = new MyDict { ["x"] = 1 }; md.Add("y", 2); H.P(md["x"] + md.Count + md.Keys.First() + md.Values.Sum() + md.TryGetValue("y", out int yy) + yy); foreach (var (k, v) in md) Console.Write(k + (v + 1)); H.P("");
+static T First<T>(IEnumerable<T> x) => x.First();
+static int Total<K>(IDictionary<K, int> d) => d.Values.Sum();
+static string Desc<T>(ICollection<T> c) => c.Count + (c.IsReadOnly ? "r" : "w");
+        }
+    }
+class Bag<T> : List<T> { }
+class MyDict : Dictionary<string, int> { }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // coll2-f-blocklambda
+        public static void Run()
+        {
+var xs = new List<int> { 1, 2, 3 }; int y = xs.Select(x => { var z = x * 2; return z; }).First(); string s = xs.Select(x => { if (x > 1) return "big"; return "small"; }).Last().ToUpper(); H.P(y + s + xs.Select(x => { return x.ToString(); }).First().Length + xs.Where(x => { return x > 1; }).Count() + xs.Aggregate(0, (a, x) => { a += x; return a; }) + xs.ToDictionary(x => { return x; }, x => { return "v" + x; })[2].Length + xs.GroupBy(x => { return x % 2; }).First().Key + xs.Sum(x => { return x * 1.5; }) + xs.OrderByDescending(x => { return x; }).First() + xs.Any(x => { return x == 9; })); xs.ForEach(x => { Console.Write(x); }); H.P(""); Func<int, int> f = x => { return x + 1; }; H.P(xs.Select(f).Sum() + " " + xs.Max(f) + xs.Select(x => f(x)).First()); var g = xs.Select(x => { return new { A = x, B = x.ToString() }; }).First(); H.P(g.A + g.B.Length);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // coll2-f-methodgroups
+        public static void Run()
+        {
+var c = new C(); H.P(c.Run()); H.P(H.J(new[] { "b", "a" }.OrderBy(Id)) + H.J(new[] { 1, 2, 3 }.Where(IsOdd)) + H.J(new[] { "x" }.Select(C.Wrap)) + new[] { 1, 2 }.Sum(Twice)); 
+static string Id(string s) => s; static bool IsOdd(int x) => x % 2 == 1; static int Twice(int x) => x * 2;
+        }
+    }
+class C { int k = 10; int Add(int x) => x + k; public string Run() => string.Join(",", new List<int> { 1, 2 }.Select(Add)) + new List<int> { 1 }.ConvertAll(Add)[0] + new List<int> { 5 }.Exists(Big); bool Big(int x) => x > 3; public static string Wrap(string s) => "<" + s + ">"; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // coll2-f-inherit
+        public static void Run()
+        {
+var animals = new List<Animal> { new Dog("rex"), new Cat("tom"), new Dog("fido") }; H.P(H.J(animals.OfType<Dog>().Select(d => d.Bark())) + animals.OfType<Cat>().Single().Name + H.J(animals.Where(a => a is Dog).Cast<Dog>().Select(d => d.Bark()))); IEnumerable<Animal> dogs = new List<Dog> { new Dog("a") }; H.P(dogs.First().Name + H.J(dogs.Concat(new[] { new Cat("b") }).Select(a => a.Name))); H.P(H.J(animals.GroupBy(a => a.GetType().Name).Select(g => g.Key + g.Count())) + animals.Max(a => a.Name.Length) + animals.MinBy(a => a.Name).Name + animals.ToLookup(a => a is Dog)[true].Count()); IReadOnlyList<Animal> ro = new List<Dog> { new Dog("z") }; H.P(ro[0].Name); IReadOnlyDictionary<string, Animal> rd = animals.ToDictionary(a => a.Name); H.P(rd["tom"].Name); IEqualityComparer<Dog> ec = new ByName(); H.P(new[] { new Dog("x"), new Dog("x") }.Distinct(ec).Count() + " " + new[] { new Dog("x") }.Contains(new Dog("x"), new ByName())); IComparer<Dog> cmp = Comparer<Animal>.Create((a, b) => a.Name.CompareTo(b.Name)); H.P(new[] { new Dog("q"), new Dog("p") }.Order(cmp).First().Name);
+        }
+    }
+abstract class Animal { public string Name; protected Animal(string n) { Name = n; } }
+class Dog : Animal { public Dog(string n) : base(n) { } public string Bark() => Name + "!"; }
+class Cat : Animal { public Cat(string n) : base(n) { } }
+class ByName : IEqualityComparer<Animal> { public bool Equals(Animal a, Animal b) => a.Name == b.Name; public int GetHashCode(Animal a) => a.Name.GetHashCode(); }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // coll2-f-nested
+        public static void Run()
+        {
+var m = new List<List<int>> { new List<int> { 1, 2 }, new List<int> { 3 } }; H.P(m.SelectMany(x => x).Sum() + " " + m.Select(x => x.Count).Max() + m.Sum(x => x.Sum(y => y * 2)) + m.Where(x => x.Any(y => m.Any(z => z.Contains(y) && z.Count > 1))).Count() + H.J(m.SelectMany(x => x.Select(y => y + x.Count))) + m.Select(x => x.Select(y => m.SelectMany(q => q).Where(w => w > y).Count()).Sum()).Sum()); int[][] jag = { new[] { 1 }, new[] { 2, 3 } }; H.P(jag.SelectMany(x => x).Aggregate((a, b) => a * 10 + b) + " " + jag.Max(x => x.Length) + jag.OrderByDescending(x => x.Length).First()[0]); var dd = new Dictionary<string, Dictionary<string, List<int>>> { ["a"] = new() { ["x"] = [1, 2] } }; H.P(dd["a"]["x"].Sum() + dd.Values.SelectMany(v => v.Values).SelectMany(v => v).Count() + dd.SelectMany(p => p.Value.Select(q => p.Key + q.Key)).First()); var q = new Dictionary<int, string> { [1] = "a", [2] = "a", [3] = "b" }.GroupBy(kv => kv.Value, kv => kv.Key).ToDictionary(g => g.Key, g => g.ToList()); H.P(q["a"].Count + q["a"][1]); H.P(string.Join(";", Enumerable.Range(1, 3).Select(i => string.Join(",", Enumerable.Range(1, i).Select(k => k * i))))); var sb = new[] { "x", "y" }.Aggregate(new System.Text.StringBuilder(), (acc, x) => acc.Append(x).Append('.'), acc => acc.ToString()); H.P(sb); Enumerable.Range(0, 3).ToList().ForEach(Console.Write); H.P(""); H.P("abc".Select((ch, i) => i + ch.ToString()).Last() + "abc".Zip("xyz", (a, b) => a + "" + b).First() + H.J("banana".Distinct()) + H.J("hello world".Where(ch => "aeiou".Contains(ch))) + H.J("banana".GroupBy(ch => ch).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key + "" + g.Count())) + "abc".Reverse().First() + "b,a".Split(',').Order().First() + "abc".Contains('b') + "abc".Any(char.IsUpper) + new string("cab".OrderBy(x => x).ToArray()));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // coll2-f-nullable
+        public static void Run()
+        {
+var xs = new int?[] { 1, null, 3 }; H.P(xs.Max() + xs.Min() + " " + xs.Sum() + xs.Average() + xs.Count(x => x.HasValue) + H.J(xs.Where(x => x != null).Select(x => x.Value)) + H.J(xs.Select(x => x ?? 0)) + xs.Where(x => x > 1).First() + (xs.FirstOrDefault(x => x > 9) == null) + H.J(xs.OrderBy(x => x)) + H.J(xs.Distinct()) + xs.Contains(null) + H.J(xs.GroupBy(x => x.HasValue).Select(g => g.Count()))); var ds = new List<double?> { 1.5, null }; H.P(ds.Sum() + " " + ds.Max() + ds.Average()); string[] ss = { "a", null }; H.P(ss.Count(x => x == null) + " " + H.J(ss.Select(x => x?.Length ?? -1)) + ss.Max() + H.J(ss.Order().Select(x => x ?? "nil")) + ss.ToLookup(x => x)[null].Count() + ss.Distinct().Count()); var e = new int[0]; H.P(e.Max(x => (int?)x) == null); H.P((e.Select(x => (int?)x).Max() ?? -1) + " " + e.DefaultIfEmpty(5).Max() + e.Sum()); DateTime? dt = new DateTime?[] { null, new DateTime(2020, 1, 1) }.Max(); H.P(dt.Value.Year); int? none = null; var people = new[] { new { N = "a", Age = (int?)5 }, new { N = "b", Age = none } }; H.P(people.Max(p => p.Age) + " " + people.OrderBy(p => p.Age).First().N + people.Sum(p => p.Age) + people.MaxBy(p => p.Age).N);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // coll2-f-generic
+        public static void Run()
+        {
+H.P(Util.MaxOf(new[] { 3, 9, 2 }, Comparer<int>.Default) + Util.MaxOf(new[] { "b", "a" }, StringComparer.Ordinal)); H.P(H.J(Util.Uniq(new[] { "a", "A" }, StringComparer.OrdinalIgnoreCase)) + H.J(Util.Uniq(new[] { 1, 1 }, null)) + H.J(Util.Sorted(new List<int> { 3, 1 })) + H.J(Util.Sorted(new[] { "b", "a" }))); var r = new Repo<int, string>(); r.Add(1, "x"); r.Add(2, "y"); H.P(r.Find(2) + r.All().Count() + (r.Find(9) == null) + r.Where(v => v == "x").First()); var cache = new Cache<string>(StringComparer.OrdinalIgnoreCase); cache.Set("K", "v"); H.P(cache.Get("k")); H.P(Util.Group(new[] { 1, 2, 3 }, x => x % 2).Select(g => g.Key + ":" + g.Sum()).Aggregate((a, b) => a + " " + b)); H.P(Util.Index(new[] { "aa", "b" }, s => s.Length)[2]); var h = Util.Histogram("hello"); H.P(h['l'] + " " + h.Keys.Max());
+        }
+    }
+static class Util { public static T MaxOf<T>(IEnumerable<T> xs, IComparer<T> c) { T best = xs.First(); foreach (var x in xs) if (c.Compare(x, best) > 0) best = x; return best; } public static List<T> Uniq<T>(IEnumerable<T> xs, IEqualityComparer<T> c) => new HashSet<T>(xs, c).ToList(); public static IEnumerable<T> Sorted<T>(IEnumerable<T> xs) where T : IComparable<T> { var l = xs.ToList(); l.Sort((a, b) => a.CompareTo(b)); return l; } public static IEnumerable<IGrouping<K, T>> Group<K, T>(IEnumerable<T> xs, Func<T, K> f) => xs.GroupBy(f); public static Dictionary<K, T> Index<K, T>(IEnumerable<T> xs, Func<T, K> f) => xs.ToDictionary(f); public static SortedDictionary<char, int> Histogram(string s) { var d = new SortedDictionary<char, int>(); foreach (var c in s) { d.TryGetValue(c, out int n); d[c] = n + 1; } return d; } }
+class Repo<K, V> where V : class { readonly Dictionary<K, V> d = new(); public void Add(K k, V v) => d.Add(k, v); public V Find(K k) => d.TryGetValue(k, out var v) ? v : null; public IEnumerable<V> All() => d.Values; public IEnumerable<V> Where(Func<V, bool> f) => d.Values.Where(f); }
+class Cache<V> { readonly IDictionary<string, V> d; public Cache(IEqualityComparer<string> c) { d = new Dictionary<string, V>(c); } public void Set(string k, V v) => d[k] = v; public V Get(string k) => d.TryGetValue(k, out var v) ? v : default; }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // coll2-f-default
+        public static void Run()
+        {
+var d = new Dictionary<string, DateTime>(); H.P(d.TryGetValue("x", out var dt) + " " + dt.Year); var e = new Dictionary<string, Color>(); H.P(e.TryGetValue("x", out var c) + " " + c + e.GetValueOrDefault("q")); var s = new SortedDictionary<int, bool>(); H.P(s.TryGetValue(1, out var b) + " " + b); var l = new List<Color>(); H.P(l.FirstOrDefault() + " " + l.Find(x => x == Color.Red) + l.LastOrDefault()); var q = new Queue<DateTime>(); H.P(q.TryDequeue(out var w) + " " + w.Year); var pq = new PriorityQueue<Color, double>(); H.P(pq.TryDequeue(out var pe, out var pp) + " " + pe + pp); H.P(new SortedSet<Color>().Min + " " + new List<char>().FirstOrDefault().Equals('\0') + new HashSet<TimeSpan>().FirstOrDefault() + new Dictionary<int, Guid>().GetValueOrDefault(1)); IDictionary<string, int> id = new Dictionary<string, int>(); id.TryGetValue("z", out int z); H.P(z); H.P(new List<Color>().DefaultIfEmpty().First()); 
+        }
+    }
+enum Color { Blue, Red }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N77
+{
+    public static class Case
+    {
+        // coll2-f-interop
+        public static void Run()
+        {
+var sd = new SortedDictionary<string, int> { ["b"] = 1, ["a"] = 2 }; foreach (var k in sd.Keys) Console.Write(k); foreach (var v in sd.Values) Console.Write(v); H.P(""); H.P(string.Join(",", sd.Keys) + string.Join(",", new SortedSet<int> { 2, 1 }) + string.Join("-", new LinkedList<string>(new[] { "x", "y" })) + string.Concat(new Stack<int>(new[] { 1, 2 })) + string.Join(",", new Queue<int>(new[] { 4 })) + string.Join(",", sd)); var list = new List<int>(new SortedSet<int> { 3, 1 }); H.P(H.J(list)); list.AddRange(new LinkedList<int>(new[] { 7 })); list.AddRange(new HashSet<int> { 8 }); list.InsertRange(0, new Queue<int>(new[] { 0 })); H.P(H.J(list)); var hs = new HashSet<int>(new Stack<int>(new[] { 1, 2 })); H.P(hs.SetEquals(new SortedSet<int> { 1, 2 }) + " " + new SortedSet<int>(hs).IsSubsetOf(list)); int[] arr = [.. new SortedSet<int> { 5, 4 }, .. hs]; H.P(H.J(arr)); List<string> sl = [.. sd.Keys, "z"]; H.P(H.J(sl)); var ss = new SortedSet<string>(sd.Keys); H.P(ss.Max); IEnumerable<int> en = new LinkedList<int>(new[] { 1 }); H.P(en.Count()); object o = sd; H.P((o is IEnumerable<KeyValuePair<string, int>>) + " " + (o as IDictionary<string, int>)["a"]); var dict = new Dictionary<string, int>(sd); H.P(H.J(dict)); H.P(H.J(new SortedList<string, int>(dict)));
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N78
+{
+    public static class Case
+    {
+        // coll2-g-covariance
+        public static void Run()
+        {
+IEnumerable<object> os = new List<string> { "a" }; H.P(os.First()); IReadOnlyCollection<object> rc = new HashSet<string> { "x" }; H.P(rc.Count); IEnumerable<IEnumerable<int>> nested = new List<List<int>> { new() { 1 } }; H.P(nested.First().Sum()); IComparer<string> c = Comparer<object>.Create((a, b) => a.ToString().Length - b.ToString().Length); H.P(new[] { "bb", "a" }.Order(c).First()); IGrouping<int, object> g = new[] { "a" }.GroupBy(x => 1).First(); H.P(g.First()); IEnumerable<KeyValuePair<string, int>> kvs = new Dictionary<string, int> { ["a"] = 1 }; H.P(kvs.First().Value);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N79
+{
+    public static class Case
+    {
+        // coll2-g-null
+        public static void Run()
+        {
+IComparer<string> none = null; H.P(H.J(new SortedSet<string>(none) { "b", "a" }) + H.J(new[] { "b", "a" }.OrderBy(x => x, none)) + new Dictionary<string, int>((IEqualityComparer<string>)null).Count + new HashSet<string>(new[] { "a" }, null).Count + H.J(new[] { "b", "a" }.Distinct((IEqualityComparer<string>)null)) + H.J(new[] { "q" }.GroupBy(x => x, (IEqualityComparer<string>)null).Select(g => g.Key)) + new[] { "a" }.ToDictionary(x => x, (IEqualityComparer<string>)null).Count); var l = new List<string> { "b", null, "a" }; l.Sort(none); H.P(string.Join(",", l.Select(x => x ?? "-"))); H.P(l.Contains(null) + " " + l.IndexOf(null) + l.Remove(null) + l.Count);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N80
+{
+    public static class Case
+    {
+        // coll2-f-fullnames
+        public static void Run()
+        {
+H.P(System.Collections.Immutable.ImmutableList.ToImmutableList(new[] { 3, 1 }).Add(2).Count + " " + H.J(System.Collections.Immutable.ImmutableSortedSet.ToImmutableSortedSet(new[] { 2, 1, 2 })) + System.Collections.Frozen.FrozenSet.ToFrozenSet(new[] { 1, 2 }).Contains(2) + System.Collections.Immutable.ImmutableDictionary.ToImmutableDictionary(new[] { "a", "bb" }, x => x, x => x.Length)["bb"]);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+namespace N81
+{
+    public static class Case
+    {
+        // coll2-f-nestedtype
+        public static void Run()
+        {
+var d = new SortedDictionary<string, int> { ["a"] = 1 }; SortedDictionary<string, int>.ValueCollection v = d.Values; System.Collections.Immutable.ImmutableList<int>.Builder b = System.Collections.Immutable.ImmutableList.CreateBuilder<int>(); b.Add(3); Dictionary<string, int>.KeyCollection k = new Dictionary<string, int> { ["x"] = 2 }.Keys; H.P(v.Count + " " + b.Count + " " + k.First() + typeof(Dictionary<string, int>.KeyCollection).Name + " " + v.GetType().Name + " " + b.GetType().Name);
+        }
+    }
+static class H { public static void T(string n, Action a) { try { a(); Console.WriteLine(n + ": ok"); } catch (Exception e) { Console.WriteLine(n + ": " + e.GetType().Name + " | " + e.Message + (e.InnerException != null ? " | " + e.InnerException.GetType().Name + " " + e.InnerException.Message : "")); } } public static void P(object o) { Console.WriteLine(o ?? "null"); } public static string J<X>(IEnumerable<X> x) => string.Join(",", x); }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== coll2-l-search");
+        N0.Case.Run();
+        Console.WriteLine("== coll2-l-change");
+        N1.Case.Run();
+        Console.WriteLine("== coll2-l-sort");
+        N2.Case.Run();
+        Console.WriteLine("== coll2-l-sortunstable");
+        N3.Case.Run();
+        Console.WriteLine("== coll2-l-comparable");
+        N4.Case.Run();
+        Console.WriteLine("== coll2-l-errors");
+        N5.Case.Run();
+        Console.WriteLine("== coll2-l-modify");
+        N6.Case.Run();
+        Console.WriteLine("== coll2-l-structs");
+        N7.Case.Run();
+        Console.WriteLine("== coll2-l-ilist");
+        N8.Case.Run();
+        Console.WriteLine("== coll2-d-members");
+        N9.Case.Run();
+        Console.WriteLine("== coll2-d-comparer");
+        N10.Case.Run();
+        Console.WriteLine("== coll2-d-errors");
+        N11.Case.Run();
+        Console.WriteLine("== coll2-d-interfaces");
+        N12.Case.Run();
+        Console.WriteLine("== coll2-d-own");
+        N13.Case.Run();
+        Console.WriteLine("== coll2-d-kv");
+        N14.Case.Run();
+        Console.WriteLine("== coll2-h-sets");
+        N15.Case.Run();
+        Console.WriteLine("== coll2-h-errors");
+        N16.Case.Run();
+        Console.WriteLine("== coll2-qs-members");
+        N17.Case.Run();
+        Console.WriteLine("== coll2-qs-errors");
+        N18.Case.Run();
+        Console.WriteLine("== coll2-q-basic");
+        N19.Case.Run();
+        Console.WriteLine("== coll2-q-where");
+        N20.Case.Run();
+        Console.WriteLine("== coll2-q-group");
+        N21.Case.Run();
+        Console.WriteLine("== coll2-q-join");
+        N22.Case.Run();
+        Console.WriteLine("== coll2-q-lookup");
+        N23.Case.Run();
+        Console.WriteLine("== coll2-q-sets");
+        N24.Case.Run();
+        Console.WriteLine("== coll2-q-order");
+        N25.Case.Run();
+        Console.WriteLine("== coll2-q-agg");
+        N26.Case.Run();
+        Console.WriteLine("== coll2-q-dict");
+        N27.Case.Run();
+        Console.WriteLine("== coll2-q-chain");
+        N28.Case.Run();
+        Console.WriteLine("== coll2-q-errors");
+        N29.Case.Run();
+        Console.WriteLine("== coll2-q-deferred");
+        N30.Case.Run();
+        Console.WriteLine("== coll2-q-static");
+        N31.Case.Run();
+        Console.WriteLine("== coll2-q-typing");
+        N32.Case.Run();
+        Console.WriteLine("== coll2-q-userext");
+        N33.Case.Run();
+        Console.WriteLine("== coll2-cmp-basic");
+        N34.Case.Run();
+        Console.WriteLine("== coll2-cmp-own");
+        N35.Case.Run();
+        Console.WriteLine("== coll2-sd-basic");
+        N36.Case.Run();
+        Console.WriteLine("== coll2-sd-errors");
+        N37.Case.Run();
+        Console.WriteLine("== coll2-sl-basic");
+        N38.Case.Run();
+        Console.WriteLine("== coll2-sl-errors");
+        N39.Case.Run();
+        Console.WriteLine("== coll2-ss-basic");
+        N40.Case.Run();
+        Console.WriteLine("== coll2-ss-view");
+        N41.Case.Run();
+        Console.WriteLine("== coll2-ss-errors");
+        N42.Case.Run();
+        Console.WriteLine("== coll2-ll-basic");
+        N43.Case.Run();
+        Console.WriteLine("== coll2-ll-errors");
+        N44.Case.Run();
+        Console.WriteLine("== coll2-pq-basic");
+        N45.Case.Run();
+        Console.WriteLine("== coll2-pq-random");
+        N46.Case.Run();
+        Console.WriteLine("== coll2-pq-errors");
+        N47.Case.Run();
+        Console.WriteLine("== coll2-od-basic");
+        N48.Case.Run();
+        Console.WriteLine("== coll2-od-errors");
+        N49.Case.Run();
+        Console.WriteLine("== coll2-cd-basic");
+        N50.Case.Run();
+        Console.WriteLine("== coll2-cq-basic");
+        N51.Case.Run();
+        Console.WriteLine("== coll2-bc-basic");
+        N52.Case.Run();
+        Console.WriteLine("== coll2-co-basic");
+        N53.Case.Run();
+        Console.WriteLine("== coll2-ro-basic");
+        N54.Case.Run();
+        Console.WriteLine("== coll2-ob-basic");
+        N55.Case.Run();
+        Console.WriteLine("== coll2-kc-basic");
+        N56.Case.Run();
+        Console.WriteLine("== coll2-il-basic");
+        N57.Case.Run();
+        Console.WriteLine("== coll2-ia-basic");
+        N58.Case.Run();
+        Console.WriteLine("== coll2-id-basic");
+        N59.Case.Run();
+        Console.WriteLine("== coll2-ih-basic");
+        N60.Case.Run();
+        Console.WriteLine("== coll2-iq-basic");
+        N61.Case.Run();
+        Console.WriteLine("== coll2-is-basic");
+        N62.Case.Run();
+        Console.WriteLine("== coll2-ie-extensions");
+        N63.Case.Run();
+        Console.WriteLine("== coll2-fr-basic");
+        N64.Case.Run();
+        Console.WriteLine("== coll2-al-basic");
+        N65.Case.Run();
+        Console.WriteLine("== coll2-ht-basic");
+        N66.Case.Run();
+        Console.WriteLine("== coll2-ba-basic");
+        N67.Case.Run();
+        Console.WriteLine("== coll2-x-using");
+        N68.Case.Run();
+        Console.WriteLine("== coll2-z-generic");
+        N69.Case.Run();
+        Console.WriteLine("== coll2-f-blocklambda");
+        N70.Case.Run();
+        Console.WriteLine("== coll2-f-methodgroups");
+        N71.Case.Run();
+        Console.WriteLine("== coll2-f-inherit");
+        N72.Case.Run();
+        Console.WriteLine("== coll2-f-nested");
+        N73.Case.Run();
+        Console.WriteLine("== coll2-f-nullable");
+        N74.Case.Run();
+        Console.WriteLine("== coll2-f-generic");
+        N75.Case.Run();
+        Console.WriteLine("== coll2-f-default");
+        N76.Case.Run();
+        Console.WriteLine("== coll2-f-interop");
+        N77.Case.Run();
+        Console.WriteLine("== coll2-g-covariance");
+        N78.Case.Run();
+        Console.WriteLine("== coll2-g-null");
+        N79.Case.Run();
+        Console.WriteLine("== coll2-f-fullnames");
+        N80.Case.Run();
+        Console.WriteLine("== coll2-f-nestedtype");
+        N81.Case.Run();
+    }
+}

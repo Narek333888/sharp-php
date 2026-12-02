@@ -11,8 +11,15 @@ namespace SharpPhp\Runtime\System;
  */
 final class Range
 {
-    public function __construct(public private(set) Index $Start, public private(set) Index $End)
+    public private(set) Index $Start;
+
+    public private(set) Index $End;
+
+    /** start..end; new Range() is 0..0. */
+    public function __construct(?Index $start = null, ?Index $end = null)
     {
+        $this->Start = $start ?? new Index(0);
+        $this->End = $end ?? new Index(0);
     }
 
     /**
