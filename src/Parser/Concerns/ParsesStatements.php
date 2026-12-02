@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Parser\Concerns;
 
+use SharpPhp\Lexer\Token;
 use SharpPhp\Lexer\TokenType;
 use SharpPhp\Syntax\Block;
 use SharpPhp\Syntax\BreakStmt;
@@ -58,9 +59,9 @@ trait ParsesStatements
     }
 
     /**
-     * One statement: a block, an empty statement, a keyword statement (if, while, do, for, foreach, switch, return,
-     * break, continue, throw, try, const, using, lock), yield return or yield break, a local function, a local
-     * declaration, or else an expression statement. goto, checked, unchecked, unsafe and fixed statements are SP1010.
+     * One statement: a block, an empty statement, a statement a keyword starts (see parseKeywordStatement()), a labeled
+     * statement, yield return or yield break, await foreach or await using, a local function, a local declaration, or
+     * else an expression statement.
      */
     public function parseStatement(): Stmt
     {
@@ -78,82 +79,9 @@ trait ParsesStatements
         }
 
         if ($token->type === TokenType::Keyword) {
-            switch ($token->value) {
-                case 'if':
-                    return $this->parseIf();
-                case 'while':
-                    $this->advance();
-                    $this->expect('(');
-                    $condition = $this->parseExpression();
-                    $this->expect(')');
-
-                    return (new WhileStmt($condition, $this->parseEmbeddedStatement()))->at($token);
-                case 'do':
-                    $this->advance();
-                    $body = $this->parseEmbeddedStatement();
-                    $this->expect('while');
-                    $this->expect('(');
-                    $condition = $this->parseExpression();
-                    $this->expect(')');
-                    $this->expect(';');
-
-                    return (new DoStmt($body, $condition))->at($token);
-                case 'for':
-                    return $this->parseFor();
-                case 'foreach':
-                    return $this->parseForeach();
-                case 'switch':
-                    return $this->parseSwitchStatement();
-                case 'return':
-                    $this->advance();
-                    $value = $this->check(';') ? null : $this->parseExpression();
-                    $this->expect(';');
-
-                    return (new ReturnStmt($value))->at($token);
-                case 'break':
-                    $this->advance();
-                    $this->expect(';');
-
-                    return (new BreakStmt())->at($token);
-                case 'continue':
-                    $this->advance();
-                    $this->expect(';');
-
-                    return (new ContinueStmt())->at($token);
-                case 'throw':
-                    $this->advance();
-                    $value = $this->check(';') ? null : $this->parseExpression();
-                    $this->expect(';');
-
-                    return (new ThrowStmt($value))->at($token);
-                case 'try':
-                    return $this->parseTry();
-                case 'const':
-                    $this->advance();
-                    $type = $this->parseType();
-                    $declarators = $this->parseDeclarators();
-                    $this->expect(';');
-
-                    return (new LocalDecl($type, $declarators, true))->at($token);
-                case 'using':
-                    return $this->parseUsingStatement();
-                case 'lock':
-                    return $this->parseLock();
-                case 'goto':
-                    return $this->parseGoto();
-                case 'checked':
-                case 'unchecked':
-                    if (!$this->peek(1)->is('{')) {
-                        break;
-                    }
-                    $this->advance();
-
-                    return (new CheckedStmt($token->value === 'checked', $this->parseBlock()))->at($token);
-                case 'unsafe':
-                case 'fixed':
-                    throw $this->error("'{$token->text()}' statements are not supported", $token, 'SP1010');
-                case 'else':
-                    throw $this->error("Unexpected 'else' without matching 'if'", $token);
+            $statement = $this->parseKeywordStatement($token);
+            if ($statement !== null) {
+                return $statement;
             }
         }
 
@@ -164,27 +92,10 @@ trait ParsesStatements
             return (new LabelStmt($token->text(), $this->check('}') ? (new EmptyStmt())->at($token) : $this->parseStatement()))->at($token);
         }
         if ($token->isIdentifier('yield') && ($this->peek(1)->is('return') || $this->peek(1)->is('break'))) {
-            $this->advance();
-            if ($this->advance()->value === 'break') {
-                $this->expect(';');
-
-                return (new YieldStmt(null))->at($token);
-            }
-            $value = $this->parseExpression();
-            $this->expect(';');
-
-            return (new YieldStmt($value))->at($token);
+            return $this->parseYield();
         }
-
         if ($token->isIdentifier('await') && ($this->peek(1)->is('foreach') || $this->peek(1)->is('using'))) {
-            if (!$this->inAsync) {
-                throw $this->error("The 'await' operator can only be used within an async method. Consider marking this method with the 'async' modifier and changing its return type to 'Task'.", $token, 'SP4033');
-            }
-            $this->advance();
-            $statement = $this->check('foreach') ? $this->parseForeach() : $this->parseUsingStatement();
-            $statement->isAwait = true;
-
-            return $statement;
+            return $this->parseAwaitStatement();
         }
         $function = $this->tryParseLocalFunction();
         if ($function !== null) {
@@ -202,6 +113,141 @@ trait ParsesStatements
         $this->expect(';');
 
         return (new ExprStmt($expr))->at($token);
+    }
+
+    /**
+     * The statement the keyword $token starts (if, while, do, for, foreach, switch, return, break, continue, throw,
+     * try, const, using, lock, goto, checked and unchecked blocks), or null for a keyword that starts an expression
+     * statement or a declaration instead (new, this, int, checked(x) ...). unsafe and fixed statements are SP1010.
+     */
+    private function parseKeywordStatement(Token $token): ?Stmt
+    {
+        switch ($token->value) {
+            case 'if':
+                return $this->parseIf();
+            case 'while':
+                return $this->parseWhile();
+            case 'do':
+                return $this->parseDo();
+            case 'for':
+                return $this->parseFor();
+            case 'foreach':
+                return $this->parseForeach();
+            case 'switch':
+                return $this->parseSwitchStatement();
+            case 'return':
+                $this->advance();
+                $value = $this->check(';') ? null : $this->parseExpression();
+                $this->expect(';');
+
+                return (new ReturnStmt($value))->at($token);
+            case 'break':
+                $this->advance();
+                $this->expect(';');
+
+                return (new BreakStmt())->at($token);
+            case 'continue':
+                $this->advance();
+                $this->expect(';');
+
+                return (new ContinueStmt())->at($token);
+            case 'throw':
+                $this->advance();
+                $value = $this->check(';') ? null : $this->parseExpression();
+                $this->expect(';');
+
+                return (new ThrowStmt($value))->at($token);
+            case 'try':
+                return $this->parseTry();
+            case 'const':
+                return $this->parseLocalConstant();
+            case 'using':
+                return $this->parseUsingStatement();
+            case 'lock':
+                return $this->parseLock();
+            case 'goto':
+                return $this->parseGoto();
+            case 'checked':
+            case 'unchecked':
+                if (!$this->peek(1)->is('{')) {
+                    return null;
+                }
+                $this->advance();
+
+                return (new CheckedStmt($token->value === 'checked', $this->parseBlock()))->at($token);
+            case 'unsafe':
+            case 'fixed':
+                throw $this->error("'{$token->text()}' statements are not supported", $token, 'SP1010');
+            case 'else':
+                throw $this->error("Unexpected 'else' without matching 'if'", $token);
+        }
+
+        return null;
+    }
+
+    /** while (condition) body */
+    private function parseWhile(): WhileStmt
+    {
+        $token = $this->advance();
+        $this->expect('(');
+        $condition = $this->parseExpression();
+        $this->expect(')');
+
+        return (new WhileStmt($condition, $this->parseEmbeddedStatement()))->at($token);
+    }
+
+    /** do body while (condition); */
+    private function parseDo(): DoStmt
+    {
+        $token = $this->advance();
+        $body = $this->parseEmbeddedStatement();
+        $this->expect('while');
+        $this->expect('(');
+        $condition = $this->parseExpression();
+        $this->expect(')');
+        $this->expect(';');
+
+        return (new DoStmt($body, $condition))->at($token);
+    }
+
+    /** const int Max = 10, Min = 0;  local constants. */
+    private function parseLocalConstant(): LocalDecl
+    {
+        $token = $this->advance();
+        $type = $this->parseType();
+        $declarators = $this->parseDeclarators();
+        $this->expect(';');
+
+        return (new LocalDecl($type, $declarators, true))->at($token);
+    }
+
+    /** yield return value; or yield break; of an iterator. */
+    private function parseYield(): YieldStmt
+    {
+        $token = $this->advance();
+        if ($this->advance()->value === 'break') {
+            $this->expect(';');
+
+            return (new YieldStmt(null))->at($token);
+        }
+        $value = $this->parseExpression();
+        $this->expect(';');
+
+        return (new YieldStmt($value))->at($token);
+    }
+
+    /** await foreach (...) and await using ...: asynchronous iteration and disposal, only in async code (SP4033). */
+    private function parseAwaitStatement(): ForeachStmt|UsingStmt
+    {
+        $token = $this->current();
+        if (!$this->inAsync) {
+            throw $this->error("The 'await' operator can only be used within an async method. Consider marking this method with the 'async' modifier and changing its return type to 'Task'.", $token, 'SP4033');
+        }
+        $this->advance();
+        $statement = $this->check('foreach') ? $this->parseForeach() : $this->parseUsingStatement();
+        $statement->isAwait = true;
+
+        return $statement;
     }
 
     /** Statement used as a body of if/while/for; a bare declaration is not allowed there. */
