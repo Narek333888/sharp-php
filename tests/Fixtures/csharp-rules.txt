@@ -499,3 +499,46 @@ dec2-e-bad5	SP0266	double x = 2; decimal d = x;
 dec2-e-bad6	SP0019	decimal d = 1.5m; float f = 1f; var b = d > f;	
 dec2-e-bad7	SP0020	const decimal C = 1m / 0m;	
 culture-c-title	SP0117	Console.WriteLine(System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase("war AND peace") + new System.Globalization.CultureInfo("en-US").Name + "x".ToUpper(System.Globalization.CultureInfo.InvariantCulture) + System.Globalization.CultureInfo.GetSystem.Globalization.CultureInfo("en-US").TwoLetterISOLanguageName);	
+mem-arrays-a-bounds	SP0248	var g = new int[2, 3]; try { g[2, 0] = 1; } catch (IndexOutOfRangeException e) { Console.WriteLine("ioor " + e.Message); } try { var x = g[0, -1]; } catch (IndexOutOfRangeException) { Console.WriteLine("ioor2"); } try { g.GetLength(2); } catch (IndexOutOfRangeException e) { Console.WriteLine("gl " + e.Message); } try { var z = new int[-1, 2]; } catch (OverflowException e) { Console.WriteLine("ovf " + e.Message); }	
+mem-span2-s2-replace	SP1503	int[] a = { 1, 2, 3, 2, 1 }; var s = a.AsSpan(); s.ReplaceAny(System.Buffers.SearchValues.Create(new[] { 1, 3 }), 9); Console.WriteLine(string.Join(",", a)); s.ReplaceAnyExcept(System.Buffers.SearchValues.Create(new[] { 9 }), 0); Console.WriteLine("aeXbo".AsSpan().IndexOfAny(System.Buffers.SearchValues.Create("aeiou")) + " " + "xyz".AsSpan().ContainsAny(System.Buffers.SearchValues.Create("aeiou")) + " " + System.Buffers.SearchValues.Create("abc").Contains((char)98)); Console.WriteLine(string.Join(",", a)); int[] b = new int[5]; ((ReadOnlySpan<int>)new[] { 1, 2, 1, 4, 5 }).Replace(b.AsSpan(), 1, 7); Console.WriteLine(string.Join(",", b)); int[] keys = { 3, 1, 2 }; string[] items = { "c", "a", "b" }; keys.AsSpan().Sort(items.AsSpan()); Console.WriteLine(string.Join(",", keys) + " " + string.Join(",", items)); var cs = "hello".ToCharArray().AsSpan(); cs.Sort((p, q) => q.CompareTo(p)); Console.WriteLine(cs.ToString()); Console.WriteLine(((ReadOnlySpan<int>)new[] { 1, 3, 5, 7 }).BinarySearch(5) + " " + ((ReadOnlySpan<int>)new[] { 1, 3, 5, 7 }).BinarySearch(4));	
+access-a-private-field	SP0122	var p = new P(); Console.WriteLine(p.secret);	class P { private int secret = 1; }
+access-a-private-method	SP0122	new P().Hidden();	class P { private void Hidden() { } }
+access-a-protected-outside	SP0122	new B().Prot();	class B { protected void Prot() { } }
+access-a-protected-qualifier	SP1540	new D().Run(new B());	class B { protected int X = 5; } class D : B { public void Run(B other) { Console.WriteLine(other.X); } }
+access-a-private-protected-outside	SP0122	Console.WriteLine(new B().X);	class B { private protected int X = 7; }
+access-a-outer-not-nested	SP0122	Console.WriteLine(Outer.Peek());	class Outer { public static int Peek() => new Inner().hidden; public class Inner { private int hidden = 1; } }
+access-a-private-ctor	SP0122	var s = new Single();	class Single { private Single() { } public static Single Instance { get; } = new Single(); }
+access-a-private-setter	SP0272	var p = new P(); p.Name = "x";	class P { public string Name { get; private set; } = "a"; }
+access-a-init-later	SP8852	var p = new P { Name = "a" }; p.Name = "b";	class P { public string Name { get; init; } = ""; }
+access-a-override-access	SP0507	new D();	class B { public virtual void M() { } } class D : B { protected override void M() { } }
+access-a-private-static-outside	SP0122	Console.WriteLine(P.count);	class P { private static int count = 3; }
+access-a-interface-explicit	SP1061	var c = new C(); c.Run();	interface I { void Run(); } class C : I { void I.Run() { } }
+access-a-private-event	SP0122	var p = new P(); p.Changed += () => { };	class P { private event Action Changed; }
+access-a-default-member-private	SP0122	new P().M();	class P { void M() { } }
+access-a-struct-private	SP0122	var s = new S(); Console.WriteLine(s.v);	struct S { private int v; }
+access-a-record-private	SP0122	var r = new R(1); Console.WriteLine(r.Secret);	record R(int A) { private int Secret => A; }
+access2-a-inconsistent	SP0050	Console.WriteLine(1);	public class P { private class Hidden { } public Hidden Get() => new Hidden(); }
+access2-a-inconsistent-param	SP0051	Console.WriteLine(1);	class Hidden { } public class P { public void Take(Hidden h) { } }
+access4-b-protected-qualifier	SP1540	new D().Run(new B());	class B { protected int X = 5; } class D : B { public void Run(B other) { Console.WriteLine(other.X); } }
+access4-b-protected-qualifier-method	SP1540	new D().Run(new B());	class B { protected void M() { } } class D : B { public void Run(B other) { other.M(); } }
+access4-b-private-protected-qualifier	SP1540	new D().Run(new B());	class B { private protected int X = 5; } class D : B { public void Run(B other) => Console.WriteLine(other.X); }
+access4-b-nested-in-derived	SP1540	D.N.Run(new D(), new B());	class B { protected int X = 5; } class D : B { public class N { public static void Run(D d, B b) { Console.WriteLine(d.X); Console.WriteLine(b.X); } } }
+access4-b-override-access	SP0507	new D();	class B { public virtual void M() { } } class D : B { protected override void M() { } }
+access4-b-override-prop-access	SP0507	new D();	class B { public virtual int P => 1; } class D : B { protected override int P => 2; }
+access4-b-inconsistent-return	SP0050	Console.WriteLine(1);	public class P { private class Hidden { } public Hidden Get() => new Hidden(); }
+access4-b-inconsistent-param	SP0051	Console.WriteLine(1);	class Hidden { } public class P { public void Take(Hidden h) { } }
+access4-b-inconsistent-prop	SP0053	Console.WriteLine(1);	class Hidden { } public class P { public Hidden H { get; set; } }
+access4-b-inconsistent-field	SP0052	Console.WriteLine(1);	class Hidden { } public class P { public Hidden H; }
+access4-b-inconsistent-base	SP0060	Console.WriteLine(1);	class Hidden { } public class P : Hidden { }
+access4-b-inconsistent-generic	SP0050	Console.WriteLine(1);	class Hidden { } public class P { public List<Hidden> Get() => new List<Hidden>(); }
+access5-c-base-interface	SP0061	Console.WriteLine(1);	interface IHidden { } public interface IShown : IHidden { }
+access5-c-ctor-param	SP0051	Console.WriteLine(1);	class Hidden { } public class A { public A(Hidden h) { } }
+access5-c-protected-internal-type	SP0050	Console.WriteLine(1);	class Hidden { } public class A { protected Hidden Get() => new Hidden(); }
+access5-c-protected-nested-public	SP0050	Console.WriteLine(1);	public class A { protected class Inner { } public Inner Make() => new Inner(); }
+access5-c-array-param	SP0051	Console.WriteLine(1);	class Hidden { } public class A { public void Take(Hidden[] h) { } }
+access5-c-tuple-return	SP0050	Console.WriteLine(1);	class Hidden { } public class A { public (int, Hidden) Get() => (1, new Hidden()); }
+access5-c-func-field	SP0052	Console.WriteLine(1);	class Hidden { } public class A { public Func<Hidden>? F; }
+access5-c-struct-field	SP0052	Console.WriteLine(1);	struct Hidden { } public class A { public Hidden H; }
+access5-c-enum-param	SP0051	Console.WriteLine(1);	enum Hidden { X } public class A { public void Take(Hidden h) { } }
+access5-c-interface-member	SP0050	Console.WriteLine(1);	class Hidden { } public interface I { Hidden Get(); }
+access5-c-record-param	SP0051	Console.WriteLine(1);	class Hidden { } public record R(Hidden H);

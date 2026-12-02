@@ -1,0 +1,1316 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // mem-arrays-a-rect
+        public static void Run()
+        {
+int[,] g = new int[2, 3]; g[1, 2] = 5; g[0, 0] = 1; Console.WriteLine(g.Rank + " " + g.Length + " " + g.GetLength(0) + " " + g.GetLength(1) + " " + g.GetUpperBound(1) + " " + g.GetLowerBound(0) + " " + g[1, 2]); foreach (var x in g) Console.Write(x + ","); Console.WriteLine(); int[,] h = { { 1, 2, 3 }, { 4, 5, 6 } }; Console.WriteLine(h[1, 0] + " " + h.Length + " " + string.Join(",", h.Cast<int>())); var c = (int[,])h.Clone(); c[0, 0] = 99; Console.WriteLine(h[0, 0] + " " + c[0, 0]);
+        }
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // mem-arrays-a-3d
+        public static void Run()
+        {
+var a = new int[2, 3, 4]; a[1, 2, 3] = 7; int n = 0; for (int i = 0; i < a.GetLength(0); i++) for (int j = 0; j < a.GetLength(1); j++) for (int k = 0; k < a.GetLength(2); k++) n += a[i, j, k]; Console.WriteLine(a.Rank + " " + a.Length + " " + n + " " + a.GetLongLength(2)); var s = new string[2, 2]; Console.WriteLine(s[0, 1] == null); var d = new double[1, 1]; Console.WriteLine(d[0, 0]);
+        }
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // mem-arrays-a-jagged
+        public static void Run()
+        {
+int[][] j = new int[3][]; j[0] = new[] { 1 }; j[1] = new[] { 2, 3 }; j[2] = new int[0]; Console.WriteLine(j.Length + " " + j[1].Length + " " + j.Sum(r => r.Length) + " " + j[1][1]); int[][,] m = new int[2][,]; m[0] = new int[1, 2]; m[0][0, 1] = 4; Console.WriteLine(m[0][0, 1] + " " + m[0].Rank); var jj = new[] { new[] { 1, 2 }, new[] { 3 } }; Console.WriteLine(string.Join("|", jj.Select(r => string.Join(",", r))));
+        }
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // mem-arrays-a-methods
+        public static void Run()
+        {
+int[,] g = { { 3, 1 }, { 2, 4 } }; Array.Clear(g); Console.WriteLine(g[0, 0] + g[1, 1]); int[,] h = { { 1, 2 }, { 3, 4 } }; var copy = new int[2, 2]; Array.Copy(h, copy, 4); Console.WriteLine(copy[1, 1] + " " + copy[1, 0]); Array.Fill(new int[3], 1); var arr = (int[,])Array.CreateInstance(typeof(int), 2, 2); arr[1, 1] = 9; Console.WriteLine(arr[1, 1] + " " + arr.GetType() + " " + h.GetType().Name + " " + typeof(int[,]).Name + " " + typeof(int[][]).Name); Console.WriteLine(h.GetValue(1, 0) + " " + h.Rank); h.SetValue(7, 0, 1); Console.WriteLine(h[0, 1]); try { Array.Sort(h); } catch (RankException e) { Console.WriteLine("rank " + e.Message); } Console.WriteLine(Array.IndexOf(new[] { 1, 2 }, 2) + " " + h.IsFixedSize + " " + h.IsReadOnly);
+        }
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // mem-arrays-a-pass
+        public static void Run()
+        {
+int[,] g = new int[2, 2]; Set(g); Console.WriteLine(g[1, 1]); var b = g; b[0, 0] = 5; Console.WriteLine(g[0, 0]); static void Set(int[,] m) { m[1, 1] = 3; }
+        }
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // mem-arrays-a-linq
+        public static void Run()
+        {
+int[,] g = { { 1, 2 }, { 3, 4 } }; Console.WriteLine(g.Cast<int>().Sum() + " " + g.OfType<int>().Max() + " " + string.Join(",", g.Cast<int>().Where(x => x % 2 == 0)));
+        }
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // mem-arrays-a-struct
+        public static void Run()
+        {
+var ps = new P[2, 2]; ps[1, 1].X = 5; Console.WriteLine(ps[1, 1].X + " " + ps[0, 0].X); var q = ps[1, 1]; q.X = 9; Console.WriteLine(ps[1, 1].X);
+        }
+    }
+struct P { public int X; }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // mem-arrays-a-init
+        public static void Run()
+        {
+var grid = new char[3, 3]; for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) grid[r, c] = (r + c) % 2 == 0 ? 'X' : 'O'; for (int r = 0; r < 3; r++) { for (int c = 0; c < 3; c++) Console.Write(grid[r, c]); Console.WriteLine(); } var b = new bool[2, 2]; Console.WriteLine(b[1, 1]); string[,] names = new string[,] { { "a", "b" }, { "c", "d" } }; Console.WriteLine(names[1, 0] + names.Length); var e = new int[0, 3]; Console.WriteLine(e.Length + " " + e.GetLength(1));
+        }
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // mem-arrays-m-span
+        public static void Run()
+        {
+Span<int> s = stackalloc int[4]; s[0] = 1; s.Fill(7); s[1] = 2; Console.WriteLine(s.Length + " " + s[0] + " " + s[1] + " " + s.IsEmpty); var arr = new[] { 1, 2, 3, 4, 5 }; var sl = arr.AsSpan(1, 3); sl[0] = 20; Console.WriteLine(arr[1] + " " + sl.Length + " " + sl.ToArray().Sum()); ReadOnlySpan<char> t = "hello".AsSpan(1, 3); Console.WriteLine(t.ToString() + " " + t.Length + " " + t.IndexOf('l') + " " + t.StartsWith("el")); Span<byte> bytes = new byte[3]; bytes.Clear(); Console.WriteLine(bytes[2]); var copy = new int[5]; arr.AsSpan().CopyTo(copy); Console.WriteLine(copy[1] + " " + arr.AsSpan().SequenceEqual(copy)); Console.WriteLine(arr.AsSpan()[^1] + " " + arr.AsSpan()[1..3].Length);
+        }
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // mem-arrays-m-memory
+        public static void Run()
+        {
+var arr = new[] { 1, 2, 3, 4 }; Memory<int> m = arr; var part = m.Slice(1, 2); part.Span[0] = 9; Console.WriteLine(arr[1] + " " + part.Length + " " + m.IsEmpty + " " + part.ToArray().Length); ReadOnlyMemory<char> rm = "abc".AsMemory(); Console.WriteLine(rm.Length + " " + rm.Span[1] + " " + rm.Slice(1).ToString());
+        }
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // mem-arrays-m-pool
+        public static void Run()
+        {
+var pool = System.Buffers.ArrayPool<int>.Shared; var a = pool.Rent(10); Console.WriteLine(a.Length >= 10); a[0] = 5; pool.Return(a, clearArray: true); var p2 = System.Buffers.ArrayPool<byte>.Create(); var b = p2.Rent(3); Console.WriteLine(b.Length >= 3); p2.Return(b);
+        }
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // mem-arrays-m-buffer
+        public static void Run()
+        {
+var src = new byte[] { 1, 2, 3, 4 }; var dst = new byte[4]; Buffer.BlockCopy(src, 1, dst, 0, 3); Console.WriteLine(string.Join(",", dst) + " " + Buffer.ByteLength(src) + " " + Buffer.GetByte(src, 2)); Buffer.SetByte(dst, 3, 9); Console.WriteLine(dst[3]); var ints = new int[] { 1, 256 }; Console.WriteLine(Buffer.ByteLength(ints) + " " + Buffer.GetByte(ints, 4) + " " + Buffer.GetByte(ints, 5));
+        }
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // mem-arrays-m-dispose
+        public static async Task Run()
+        {
+using (var r = new R("a")) { } using var r2 = new R("b"); Console.WriteLine("mid"); await using (var ar = new AR()) { } Console.WriteLine("end");
+        }
+    }
+class R : IDisposable { string n; public R(string n) { this.n = n; } public void Dispose() => Console.WriteLine("dispose " + n); } class AR : IAsyncDisposable { public ValueTask DisposeAsync() { Console.WriteLine("async dispose"); return ValueTask.CompletedTask; } }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // mem-arrays-m-finalizer
+        public static void Run()
+        {
+Make(); GC.Collect(); GC.WaitForPendingFinalizers(); Console.WriteLine("after"); static void Make() { var f = new F(); }
+        }
+    }
+class F { ~F() { Console.WriteLine("finalized"); } }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // mem-arrays2-a-bounds2
+        public static void Run()
+        {
+var g = new int[2, 3]; int two = 2, minus = -1, three = 3; try { g[two, 0] = 1; } catch (IndexOutOfRangeException e) { Console.WriteLine("ioor " + e.Message); } try { var x = g[0, minus]; } catch (IndexOutOfRangeException) { Console.WriteLine("ioor2"); } try { g.GetLength(two); } catch (IndexOutOfRangeException e) { Console.WriteLine("gl " + e.Message); } try { var z = new int[minus, 2]; } catch (OverflowException e) { Console.WriteLine("ovf " + e.Message); } try { var y = g[0, three]; } catch (IndexOutOfRangeException e) { Console.WriteLine("ioor3 " + e.Message); }
+        }
+    }
+
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // mem-arrays2-a-tostring
+        public static void Run()
+        {
+int[,] g = new int[2, 2]; int[][] j = new int[1][]; Console.WriteLine(g.ToString() + " " + j.ToString() + " " + new string[0].ToString() + " " + g.GetType().FullName + " " + g.GetType().IsArray + " " + g.GetType().GetArrayRank() + " " + g.GetType().GetElementType());
+        }
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // mem-arrays2-a-equality
+        public static void Run()
+        {
+int[,] a = { { 1 } }; int[,] b = { { 1 } }; Console.WriteLine((a == b) + " " + a.Equals(b) + " " + ReferenceEquals(a, a) + " " + System.Collections.StructuralComparisons.StructuralEqualityComparer.Equals(a, b));
+        }
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // mem-arrays2-a-structural
+        public static void Run()
+        {
+int[] a = { 1, 2 }, b = { 1, 2 }, c = { 1, 3 }; var eq = System.Collections.StructuralComparisons.StructuralEqualityComparer; var cmp = System.Collections.StructuralComparisons.StructuralComparer; Console.WriteLine((a == b) + " " + a.Equals(b) + " " + eq.Equals(a, b) + " " + eq.Equals(a, c) + " " + (eq.GetHashCode(a) == eq.GetHashCode(b)) + " " + cmp.Compare(a, c) + " " + cmp.Compare(c, a) + " " + cmp.Compare(a, b) + " " + eq.Equals("x", "x"));
+        }
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // mem-span-s-search
+        public static void Run()
+        {
+ReadOnlySpan<char> t = "hello world".AsSpan(); Console.WriteLine(t.StartsWith("hel") + " " + t.EndsWith("rld") + " " + t.IndexOf("o w") + " " + t.IndexOf('o') + " " + t.LastIndexOf('o') + " " + t.LastIndexOf("o") + " " + t.IndexOfAny('w', 'z') + " " + t.LastIndexOfAny('l', 'h') + " " + t.Contains("lo w", StringComparison.Ordinal) + " " + t.ContainsAny('x', 'd') + " " + t.Count('l') + " " + t.IndexOfAnyExcept('h', 'e') + " " + t.CommonPrefixLength("help") + " " + t.SequenceCompareTo("hello") + " " + t.StartsWith("HEL", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // mem-span-s-trim
+        public static void Run()
+        {
+ReadOnlySpan<char> t = "  hi  ".AsSpan(); Console.WriteLine("[" + t.Trim().ToString() + "] [" + t.TrimStart().ToString() + "] [" + t.TrimEnd().ToString() + "] " + "   ".AsSpan().IsWhiteSpace() + " " + "xxhixx".AsSpan().Trim('x').ToString() + " " + "abcba".AsSpan().Trim("ab").ToString());
+        }
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // mem-span-s-ints
+        public static void Run()
+        {
+int[] a = { 5, 3, 9, 3, 1 }; Span<int> s = a; Console.WriteLine(s.IndexOf(3) + " " + s.LastIndexOf(3) + " " + s.Contains(9) + " " + s.Count(3) + " " + s.IndexOfAny(9, 1) + " " + s.SequenceEqual(new[] { 5, 3, 9, 3, 1 })); s.Sort(); Console.WriteLine(string.Join(",", a) + " " + s.BinarySearch(5)); s.Reverse(); Console.WriteLine(string.Join(",", a)); s.Replace(3, 7); Console.WriteLine(string.Join(",", a)); var dst = new int[3]; Console.WriteLine(s.TryCopyTo(dst) + " " + s.Slice(0, 3).TryCopyTo(dst) + " " + dst[2] + " " + Span<int>.Empty.Length + " " + ReadOnlySpan<int>.Empty.IsEmpty);
+        }
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // mem-span-s-memory
+        public static void Run()
+        {
+var arr = new[] { 1, 2, 3, 4 }; var m = arr.AsMemory(1, 2); m.Span[1] = 30; Console.WriteLine(arr[2] + " " + m.Length + " " + m.ToString() + " " + Memory<int>.Empty.IsEmpty); ReadOnlyMemory<int> r = m; Console.WriteLine(r.Span[0] + " " + r.Length); var target = new int[2]; m.CopyTo(target); Console.WriteLine(target[1] + " " + m.TryCopyTo(new int[1])); var text = "abcdef".AsMemory(2, 3); Console.WriteLine(text.ToString() + " " + text.Slice(1).ToString() + " " + text.Span.IndexOf('e')); var m2 = new Memory<int>(arr, 0, 2); Console.WriteLine(m2.Span[1] + " " + m2.Equals(arr.AsMemory(0, 2)));
+        }
+    }
+
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // mem-span-s-pool
+        public static void Run()
+        {
+var pool = System.Buffers.ArrayPool<int>.Shared; var a = pool.Rent(10); Console.WriteLine(a.Length + " " + a[3]); a[0] = 7; pool.Return(a); var b = pool.Rent(16); Console.WriteLine(b.Length >= 16); pool.Return(b, true); Console.WriteLine(pool.Rent(0).Length); try { pool.Rent(-1); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.GetType().Name); } var custom = System.Buffers.ArrayPool<string>.Create(); var s = custom.Rent(3); Console.WriteLine(s.Length + " " + (s[0] == null)); try { System.Buffers.ArrayPool<int>.Shared.Return(new int[5]); } catch (ArgumentException e) { Console.WriteLine(e.GetType().Name); }
+        }
+    }
+
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // mem-span-s-buffer
+        public static void Run()
+        {
+var ints = new int[] { 1, 256, -1 }; Console.WriteLine(Buffer.ByteLength(ints) + " " + Buffer.GetByte(ints, 0) + " " + Buffer.GetByte(ints, 5) + " " + Buffer.GetByte(ints, 8)); var bytes = new byte[12]; Buffer.BlockCopy(ints, 0, bytes, 0, 12); Console.WriteLine(string.Join(",", bytes)); var back = new int[3]; Buffer.BlockCopy(bytes, 0, back, 0, 12); Console.WriteLine(string.Join(",", back)); Buffer.SetByte(back, 0, 2); Console.WriteLine(back[0]); var d = new double[] { 1.5 }; var db = new byte[8]; Buffer.BlockCopy(d, 0, db, 0, 8); Console.WriteLine(string.Join(",", db)); var chars = new char[] { 'A', 'й' }; Console.WriteLine(Buffer.ByteLength(chars) + " " + Buffer.GetByte(chars, 2) + " " + Buffer.GetByte(chars, 3)); try { Buffer.ByteLength(new string[1]); } catch (ArgumentException e) { Console.WriteLine(e.GetType().Name); } try { Buffer.GetByte(ints, 12); } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.GetType().Name); } var longs = new long[] { -2 }; var lb = new short[4]; Buffer.BlockCopy(longs, 0, lb, 0, 8); Console.WriteLine(string.Join(",", lb));
+        }
+    }
+
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // mem-span-s-index
+        public static void Run()
+        {
+var arr = new[] { 1, 2, 3 }; Console.WriteLine(arr.AsSpan()[^1] + " " + Get()[^2] + " " + "abc".AsSpan()[^1] + " " + new List<int> { 4, 5 }.ToArray()[^1]); static int[] Get() => new[] { 7, 8, 9 };
+        }
+    }
+
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // mem-span-s-rank
+        public static void Run()
+        {
+int[,] g = new int[2, 2]; void T(string n, Action a) { try { a(); Console.WriteLine(n + " ok"); } catch (Exception e) { Console.WriteLine(n + " " + e.GetType().Name + " " + e.Message); } } T("sort", () => Array.Sort(g)); T("reverse", () => Array.Reverse(g)); T("indexof", () => Array.IndexOf(g, 1)); T("clear", () => Array.Clear(g)); T("copy", () => Array.Copy(g, new int[4], 4));
+        }
+    }
+
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // mem-span2-s2-search
+        public static void Run()
+        {
+ReadOnlySpan<int> s = new[] { 1, 5, 3, 9, 5, 2 }; Console.WriteLine(s.LastIndexOfAnyExcept(2, 5) + " " + s.ContainsAnyExcept(1, 5, 3) + " " + s.IndexOfAnyInRange(4, 8) + " " + s.IndexOfAnyExceptInRange(1, 5) + " " + s.LastIndexOfAnyInRange(4, 8) + " " + s.LastIndexOfAnyExceptInRange(1, 5) + " " + s.ContainsAnyInRange(10, 20) + " " + s.ContainsAnyExceptInRange(1, 9) + " " + s.Count(5) + " " + s.CountAny(5, 1)); ReadOnlySpan<char> t = "Hello World"; Console.WriteLine(t.IndexOfAnyInRange('a', 'z') + " " + t.LastIndexOfAnyExceptInRange('a', 'z') + " " + t.CompareTo("hello world", StringComparison.OrdinalIgnoreCase) + " " + t.CompareTo("Hello", StringComparison.Ordinal) + " " + MemoryExtensions.Equals(t, "HELLO WORLD", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // mem-span2-s2-static
+        public static void Run()
+        {
+int[] a = { 3, 1, 2 }; var sp = a.AsSpan(); Console.WriteLine(MemoryExtensions.IndexOf(sp, 2) + " " + MemoryExtensions.Contains(sp, 1) + " " + MemoryExtensions.SequenceEqual((ReadOnlySpan<int>)sp, new int[] { 3, 1, 2 }) + " " + MemoryExtensions.AsSpan("abc").Length + " " + MemoryExtensions.AsSpan(a, 1).Length + " " + MemoryExtensions.Trim("  x  ".AsSpan()).ToString() + "|" + MemoryExtensions.StartsWith("hello".AsSpan(), "he") + " " + MemoryExtensions.IsWhiteSpace("  ".AsSpan())); MemoryExtensions.Sort(sp); MemoryExtensions.Reverse(sp); Console.WriteLine(string.Join(",", a)); var mem = a.AsMemory(1); Console.WriteLine(mem.Length + " " + mem.Span[0]);
+        }
+    }
+
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // mem-span2-s2-overlap
+        public static void Run()
+        {
+int[] a = new int[10]; var x = a.AsSpan(0, 5); var y = a.AsSpan(3, 5); var z = a.AsSpan(6, 2); Console.WriteLine(x.Overlaps(y) + " " + x.Overlaps(z) + " " + ((ReadOnlySpan<int>)y).Overlaps(x, out int off) + " " + off + " " + x.Overlaps(y, out int off2) + " " + off2 + " " + x.Overlaps(new int[5]));
+        }
+    }
+
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // mem-span2-s2-split
+        public static void Run()
+        {
+ReadOnlySpan<char> t = "a,b,,c, d "; string str = t.ToString(); Span<Range> r = new Range[10]; int n = t.Split(r, ','); Console.WriteLine(n + ": " + string.Join("|", r[..n].ToArray().Select(x => "[" + str[x] + "]"))); n = t.Split(r, ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); Console.WriteLine(n + ": " + string.Join("|", r[..n].ToArray().Select(x => "[" + str[x] + "]"))); Span<Range> two = new Range[2]; n = t.Split(two, ','); Console.WriteLine(n + ": " + string.Join("|", two[..n].ToArray().Select(x => "[" + str[x] + "]"))); n = "a b;c".AsSpan().SplitAny(r, " ;"); Console.WriteLine(n + ": " + string.Join("|", r[..n].ToArray().Select(x => x.ToString()))); n = "a  b\tc".AsSpan().SplitAny(r, ""); Console.WriteLine(n); n = "a--b--c".AsSpan().Split(r, "--"); Console.WriteLine(n + " " + r[1]); n = "".AsSpan().Split(r, ','); Console.WriteLine(n + " " + r[0]); n = "".AsSpan().Split(r, ',', StringSplitOptions.RemoveEmptyEntries); Console.WriteLine(n); Span<Range> none = new Range[0]; Console.WriteLine("a,b".AsSpan().Split(none, ','));
+        }
+    }
+
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // mem-span2-s2-lines
+        public static void Run()
+        {
+foreach (var line in "one\r\ntwo\nthree\rfour\n".AsSpan().EnumerateLines()) Console.Write("[" + line.ToString() + "]"); Console.WriteLine(); Span<char> d = new char[5]; Console.WriteLine("HeLLo".AsSpan().ToLowerInvariant(d) + " " + d.ToString() + " " + "abc".AsSpan().ToUpper(d, System.Globalization.CultureInfo.InvariantCulture) + " " + d.ToString() + " " + "toolong".AsSpan().ToUpperInvariant(d));
+        }
+    }
+
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // mem-misc-x-throwif
+        public static void Run()
+        {
+void T(string n, Action a) { try { a(); Console.WriteLine(n + " ok"); } catch (Exception e) { Console.WriteLine(n + " " + e.GetType().Name + " | " + e.Message.Replace("\n", " / ")); } } int x = -1, zero = 0, five = 5; string? s = null, empty = "", blank = "  "; T("neg", () => ArgumentOutOfRangeException.ThrowIfNegative(x)); T("negzero", () => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(zero)); T("zero", () => ArgumentOutOfRangeException.ThrowIfZero(zero)); T("eq", () => ArgumentOutOfRangeException.ThrowIfEqual(five, 5)); T("neq", () => ArgumentOutOfRangeException.ThrowIfNotEqual(five, 6)); T("gt", () => ArgumentOutOfRangeException.ThrowIfGreaterThan(five, 4)); T("ge", () => ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(five, 5)); T("lt", () => ArgumentOutOfRangeException.ThrowIfLessThan(five, 6)); T("le", () => ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(five, 5)); T("ok", () => ArgumentOutOfRangeException.ThrowIfNegative(five)); T("null", () => ArgumentException.ThrowIfNullOrEmpty(s)); T("empty", () => ArgumentException.ThrowIfNullOrEmpty(empty)); T("blank", () => ArgumentException.ThrowIfNullOrWhiteSpace(blank)); T("anull", () => ArgumentNullException.ThrowIfNull(s));
+        }
+    }
+
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // mem-misc-x-enum
+        public static void Run()
+        {
+Console.WriteLine(Enum.Format(typeof(Color), Color.Green, "D") + " " + Enum.Format(typeof(Color), 5, "G") + " " + Enum.Format(typeof(Color), Color.Green, "X") + " " + Enum.GetUnderlyingType(typeof(Color)).Name + " " + string.Join(",", Enum.GetValuesAsUnderlyingType(typeof(Color)).Cast<int>()) + " " + Enum.ToObject(typeof(Color), 5) + " " + (Color)Enum.ToObject(typeof(Color), 0) + " " + Enum.Format(typeof(Access), Access.Read | Access.Write, "G") + " " + Enum.ToObject(typeof(Access), 3));
+        }
+    }
+public enum Color { Red, Green = 5 } [Flags] public enum Access { None = 0, Read = 1, Write = 2 }
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // mem-misc-x-deleg
+        public static void Run()
+        {
+var g = new Greeter(); Func<string, string> f = g.Hello; Console.WriteLine(f.Method.Name + " " + (f.Target == g) + " " + f.HasSingleTarget + " " + f.DynamicInvoke("Bob") + " " + f.Method.ReturnType.Name); Func<int, int> t = Greeter.Twice; Console.WriteLine(t.Method.Name + " " + (t.Target == null) + " " + t.Method.IsStatic + " " + t.DynamicInvoke(21) + " " + t.DynamicInvoke(new object[] { 5 })); Action a = () => Console.Write("a"); a += () => Console.Write("b"); Console.WriteLine(a.HasSingleTarget + " " + a.GetInvocationList().Length); try { t.DynamicInvoke(1, 2); } catch (System.Reflection.TargetParameterCountException e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } var c = (Func<int, int>)t.Clone(); Console.WriteLine(c(4)); Action x = Greeter.Noop; x += Greeter.Noop; x += Greeter.Other; x += Greeter.Noop; Console.WriteLine(x.GetInvocationList().Length + " " + Delegate.RemoveAll(x, (Action)Greeter.Noop)!.GetInvocationList().Length + " " + (Delegate.RemoveAll(x, (Action)Greeter.Noop)!.Method.Name));
+        }
+    }
+public class Greeter { public string Name = "g"; public string Hello(string who) => "Hello " + who + " from " + Name; public static int Twice(int x) => x * 2; public static void Noop() { } public static void Other() { } }
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // mem-refl-r-methods
+        public static void Run()
+        {
+var t = typeof(Calc); var add = t.GetMethod("Add"); Console.WriteLine(add.ReturnType.Name + " " + add.ReturnParameter.ParameterType.Name + " " + add.MemberType + " " + add + " " + add.IsStatic + " " + add.IsPublic); foreach (var p in add.GetParameters()) Console.WriteLine(p.Position + " " + p.Name + " " + p.ParameterType.Name + " " + p.HasDefaultValue + " " + (p.HasDefaultValue ? p.DefaultValue ?? "null" : "-") + " " + p.IsOptional + " " + p + " " + p.Member.Name); var names = t.GetMethod("Names").GetParameters(); Console.WriteLine(names[0].ParameterType.Name + " " + names[1].IsOut + " " + names[1].ParameterType.Name + " " + names[1]); var price = t.GetMethod("Price"); Console.WriteLine(price.IsStatic + " " + price.ReturnType.Name + " " + string.Join(",", price.GetParameters().Select(p => p.ParameterType.Name)) + " " + price.ReturnType.FullName);
+        }
+    }
+public class Calc { public long Add(int a, long b = 5, string? note = null) => a + b; public List<string> Names(byte[] data, out int count) { count = 0; return new List<string>(); } public static decimal Price(float x, char c, ref double d) => 1m; }
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // mem-refl-r-props
+        public static void Run()
+        {
+var t = typeof(P); var age = t.GetProperty("Age"); Console.WriteLine(age.GetGetMethod().Name + " " + age.SetMethod.Name + " " + (t.GetProperty("Name").SetMethod == null) + " " + age.MemberType + " " + age.GetAccessors().Length + " " + age + " " + age.GetIndexParameters().Length + " " + age.GetGetMethod().ReturnType.Name + " " + age.SetMethod.GetParameters()[0].ParameterType.Name); Console.WriteLine(age.GetGetMethod().Invoke(new P { Age = 7 }, null)); var p2 = new P(); age.SetMethod.Invoke(p2, new object[] { 9 }); Console.WriteLine(p2.Age + " " + t.GetMethod("get_Age").Name + " " + t.GetField("Count").MemberType + " " + t.GetField("Count").IsPrivate + " " + t.GetField("Count").IsLiteral);
+        }
+    }
+public class P { public int Age { get; set; } public string Name { get; } = "x"; public int Count; }
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // mem-refl-r-ctors
+        public static void Run()
+        {
+var t = typeof(Calc); var c = t.GetConstructor(Type.EmptyTypes); var made = (Calc)c.Invoke(new object[0]); Console.WriteLine(c.Name + " " + made.Name + " " + t.GetConstructors().Length + " " + c.MemberType + " " + c.IsConstructor + " " + Type.EmptyTypes.Length + " " + t.GetMember("Area").Length + " " + t.GetMember("Area")[0].MemberType); var w = typeof(With).GetConstructors()[0]; Console.WriteLine(w.GetParameters().Length + " " + w.GetParameters()[0].Name + " " + ((With)w.Invoke(new object[] { 4 })).N);
+        }
+    }
+public interface IShape { double Area(); } public class Calc : IShape { public string Name { get; } = "x"; public Calc() { } public double Area() => 1; } public class With { public int N; public With(int n) { N = n; } }
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // mem-refl-r-enums
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", typeof(Color).GetEnumNames()) + " " + typeof(Color).GetEnumName(5) + " " + typeof(Color).GetEnumUnderlyingType().Name + " " + typeof(Color).IsEnumDefined(5) + " " + typeof(Color).IsEnumDefined(3) + " " + typeof(Color).GetEnumValues().Length); try { typeof(int).GetEnumNames(); } catch (ArgumentException e) { Console.WriteLine(e.GetType().Name); }
+        }
+    }
+public enum Color { Red, Green = 5 }
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // mem-refl-r-generics
+        public static void Run()
+        {
+var lt = typeof(List<int>); Console.WriteLine(lt.IsGenericType + " " + lt.GetGenericArguments()[0].Name + " " + lt.GetGenericTypeDefinition().Name + " " + typeof(Dictionary<string, int>).GetGenericArguments().Length + " " + typeof(Dictionary<string, int>).GetGenericArguments()[1].Name + " " + lt.IsConstructedGenericType + " " + lt.Name + " " + typeof(int).IsGenericType + " " + (typeof(List<>).MakeGenericType(typeof(string)) == typeof(List<string>)));
+        }
+    }
+
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // mem-refl-r-gettype
+        public static void Run()
+        {
+Console.WriteLine(Type.GetType("System.Int32").Name + " " + (Type.GetType("No.Such") == null) + " " + typeof(Calc).IsAssignableTo(typeof(IShape)) + " " + (typeof(Calc).GetInterface("IShape") != null) + " " + typeof(int[,]).GetArrayRank() + " " + typeof(int[]).GetElementType().Name + " " + typeof(int).MakeArrayType().Name + " " + typeof(int).MakeArrayType(2).Name + " " + typeof(int[]).IsSZArray); try { Type.GetType("No.Such", true); } catch (TypeLoadException e) { Console.WriteLine(e.GetType().Name); }
+        }
+    }
+public interface IShape { } public class Calc : IShape { }
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // mem-refl-r-type-eq
+        public static void Run()
+        {
+var l = new List<int>(); Console.WriteLine((typeof(List<int>) == l.GetType()) + " " + typeof(List<int>) + " " + typeof(List<int>).IsArray + " " + l.GetType().Name + " " + typeof(Dictionary<string, int[]>).IsArray + " " + typeof(int[]).IsArray + " " + typeof(int[,]).IsArray); Console.WriteLine((typeof(Box<string>) == new Box<string>().GetType()) + " " + typeof(Box<string>) + " " + (typeof(Box<string>) == typeof(Box<int>)) + " " + (typeof(Box<>) == typeof(Box<int>)) + " " + (typeof(Box<>) != new Box<int>().GetType()) + " " + new Box<int>().GetType().IsConstructedGenericType + " " + new Box<int>().GetType().IsGenericTypeDefinition); object o = new List<string>(); Console.WriteLine(o.GetType() == typeof(List<string>)); Console.WriteLine(o.GetType().Equals(typeof(List<string>)) + " " + (o.GetType().GetHashCode() == typeof(List<string>).GetHashCode()) + " " + (typeof(int) == typeof(int)) + " " + (typeof(int) == typeof(long))); Type? n = null; Console.WriteLine((n == null) + " " + (n == typeof(int)));
+        }
+    }
+public class Box<T> { }
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // mem-refl-r-type-more
+        public static void Run()
+        {
+Console.WriteLine(typeof(Outer.Inner).IsNested + " " + typeof(Outer.Inner).DeclaringType!.Name + " " + typeof(Outer).IsNested + " " + (typeof(Outer).DeclaringType == null) + " " + typeof(Outer.Inner).IsNestedPublic + " " + typeof(Outer).IsVisible + " " + typeof(Outer).IsNotPublic + " " + typeof(Outer.Inner).MemberType + " " + typeof(Outer).MemberType); Console.WriteLine(typeof(int).MakeByRefType().Name + " " + typeof(int).MakeByRefType().IsByRef + " " + typeof(int).MakePointerType().Name + " " + typeof(int).MakePointerType().IsPointer + " " + typeof(Span<int>).IsByRefLike + " " + typeof(int).IsByRefLike + " " + typeof(int).IsTypeDefinition + " " + typeof(int[]).IsTypeDefinition + " " + typeof(List<int>).IsTypeDefinition + " " + typeof(List<>).IsTypeDefinition); Console.WriteLine(typeof(Outer).IsAutoLayout + " " + typeof(Pt).IsLayoutSequential + " " + typeof(int).IsLayoutSequential + " " + typeof(Outer).IsCOMObject + " " + typeof(int).IsSerializable + " " + typeof(string).IsSerializable + " " + typeof(Outer).IsSerializable + " " + typeof(int).IsGenericParameter + " " + (typeof(int).UnderlyingSystemType == typeof(int)) + " " + typeof(List<int>).GenericTypeArguments.Length + " " + typeof(List<>).GenericTypeArguments.Length + " " + typeof(Outer).IsAnsiClass); Console.WriteLine(Type.GetTypeCode(typeof(int)) + " " + Type.GetTypeCode(typeof(string)) + " " + Type.GetTypeCode(typeof(Outer)) + " " + Type.GetTypeCode(null) + " " + Type.GetTypeCode(typeof(Color)) + " " + Type.GetTypeCode(typeof(decimal)) + " " + Type.GetTypeCode(typeof(DateTime)) + " " + string.Join(",", Type.GetTypeArray(new object[] { 1, "a", 2.5 }).Select(t => t.Name)) + " " + string.Join(",", typeof(Color).GetEnumValuesAsUnderlyingType().Cast<int>()) + " " + string.Join(",", typeof(Outer).GetNestedTypes().Select(t => t.Name)) + " " + typeof(Outer).GetNestedType("Inner")!.Name + " " + Type.Delimiter + " " + typeof(int).IsEquivalentTo(typeof(int)) + " " + typeof(List<int>).FindInterfaces((t, c) => t.Name.StartsWith((string)c!), "ICollection").Length);
+        }
+    }
+public class Outer { public class Inner { } } public struct Pt { public int X; } public enum Color { Red, Green = 5 }
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // access-a-protected-derived
+        public static void Run()
+        {
+new D().Run();
+        }
+    }
+class B { protected int X = 5; protected void Prot() => Console.WriteLine("prot " + X); } class D : B { public void Run() { Prot(); Console.WriteLine(X + 1); } }
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // access-a-protected-qualifier-ok
+        public static void Run()
+        {
+new D().Run(new D());
+        }
+    }
+class B { protected int X = 5; } class D : B { public void Run(D other) { Console.WriteLine(other.X); } }
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // access-a-private-protected-derived
+        public static void Run()
+        {
+new D().Run();
+        }
+    }
+class B { private protected int X = 7; } class D : B { public void Run() => Console.WriteLine(X); }
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // access-a-protected-internal
+        public static void Run()
+        {
+Console.WriteLine(new B().X);
+        }
+    }
+class B { protected internal int X = 3; }
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // access-a-internal
+        public static void Run()
+        {
+Console.WriteLine(new B().X + B.Make().X);
+        }
+    }
+class B { internal int X = 3; internal static B Make() => new B(); }
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // access-a-nested-sees-outer
+        public static void Run()
+        {
+Outer.Inner.Show(new Outer());
+        }
+    }
+class Outer { private int secret = 42; private static string Tag() => "t"; public class Inner { public static void Show(Outer o) => Console.WriteLine(o.secret + Tag()); } }
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // access-a-private-ctor-ok
+        public static void Run()
+        {
+Console.WriteLine(Single.Instance != null);
+        }
+    }
+class Single { private Single() { } public static Single Instance { get; } = new Single(); }
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // access-a-private-setter-inside
+        public static void Run()
+        {
+var p = new P(); p.Rename("b"); Console.WriteLine(p.Name);
+        }
+    }
+class P { public string Name { get; private set; } = "a"; public void Rename(string n) => Name = n; }
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // access-a-private-same-class-other-instance
+        public static void Run()
+        {
+Console.WriteLine(new P(1).Same(new P(1)) + " " + new P(1).Same(new P(2)));
+        }
+    }
+class P { private int v; public P(int v) { this.v = v; } public bool Same(P o) => o.v == v; }
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // access-a-private-not-overridden
+        public static void Run()
+        {
+new D().Run(); new B().Run();
+        }
+    }
+class B { private void M() => Console.WriteLine("B.M"); public void Run() => M(); } class D : B { private void M() => Console.WriteLine("D.M"); }
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // access-a-private-not-overridden2
+        public static void Run()
+        {
+B b = new D(); b.Run(); ((D)b).Own();
+        }
+    }
+class B { private string M() => "B.M"; public void Run() => Console.WriteLine(M()); } class D : B { public string M() => "D.M"; public void Own() => Console.WriteLine(M()); }
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // access-a-private-field-shadow
+        public static void Run()
+        {
+var d = new D(); d.Show(); Console.WriteLine(d.x);
+        }
+    }
+class B { private int x = 1; public void Show() => Console.WriteLine(x); } class D : B { public int x = 2; }
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // access-a-private-field-nested-shadow
+        public static void Run()
+        {
+var d = new Outer.D(); d.Show(); Console.WriteLine(d.Get());
+        }
+    }
+class Outer { public class B { private int x = 1; public void Show() => Console.WriteLine(x); } public class D : B { private int x = 2; public int Get() => x; } }
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // access-a-nested-private-overridden
+        public static void Run()
+        {
+new Outer.D().Run();
+        }
+    }
+class Outer { private void Dummy() { } public class B { private string M() => "B.M"; public void Run() => Console.WriteLine(M() + " " + new Outer().Secret()); } public class D : B { private string M() => "D.M"; } private string Secret() => "s"; }
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // access-a-private-static
+        public static void Run()
+        {
+Console.WriteLine(P.Count());
+        }
+    }
+class P { private static int count = 3; public static int Count() => count; }
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // access-a-interface-explicit-ok
+        public static void Run()
+        {
+I c = new C(); c.Run();
+        }
+    }
+interface I { void Run(); } class C : I { void I.Run() => Console.WriteLine("ran"); }
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // access-a-protected-static
+        public static void Run()
+        {
+D.Show();
+        }
+    }
+class B { protected static int X = 9; } class D : B { public static void Show() => Console.WriteLine(X); }
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // access-a-reflection-public
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", typeof(P).GetProperties().Select(p => p.Name)) + " " + string.Join(",", typeof(P).GetMethods().Select(m => m.Name).Where(n => n.StartsWith("M"))));
+        }
+    }
+class P { public int A { get; set; } private int B { get; set; } protected int C { get; set; } internal int D { get; set; } public void M1() { } private void M2() { } protected void M3() { } }
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // access-a-default-class-internal
+        public static void Run()
+        {
+Console.WriteLine(new P().V);
+        }
+    }
+class P { public int V = 1; }
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // access2-a-reflection-public
+        public static void Run()
+        {
+var t = typeof(P); foreach (var p in t.GetProperties()) Console.Write(p.Name + ","); Console.WriteLine(); foreach (var m in t.GetMethods()) if (m.Name.StartsWith("M")) Console.Write(m.Name + ","); Console.WriteLine();
+        }
+    }
+class P { public int A { get; set; } private int B { get; set; } protected int C { get; set; } internal int D { get; set; } public void M1() { } private void M2() { } protected void M3() { } }
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // access2-a-reflection-linq
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", typeof(P).GetProperties().Select(p => p.Name)));
+        }
+    }
+class P { public int A { get; set; } }
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // access3-a-reflection-public
+        public static void Run()
+        {
+var t = typeof(P); foreach (var p in t.GetProperties()) Console.Write(p.Name + ","); Console.WriteLine(); foreach (var m in t.GetMethods()) if (m.Name.StartsWith("M")) Console.Write(m.Name + ","); Console.WriteLine(); foreach (var f in t.GetFields()) Console.Write(f.Name + ","); Console.WriteLine(); Console.WriteLine((t.GetProperty("D") == null) + " " + (t.GetMethod("M4") == null) + " " + typeof(Q).GetProperties().Length + " " + typeof(Q).GetMethods().Where(m => m.Name.StartsWith("M")).Count());
+        }
+    }
+class P { public int A { get; set; } private int B { get; set; } protected int C { get; set; } internal int D { get; set; } public int F1; internal int F2; public void M1() { } private void M2() { } protected void M3() { } internal void M4() { } } class Q : P { internal int E { get; set; } public int G { get; set; } internal void M5() { } public void M6() { } }
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // access3-a-reflection-linq
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", typeof(P).GetProperties().Select(p => p.Name)) + " " + typeof(P).GetMethods().Count(m => m.Name == "M") + " " + typeof(P).GetConstructors().Length);
+        }
+    }
+class P { public int A { get; set; } public void M() { } }
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // access3-a-json-internal
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new P()));
+        }
+    }
+class P { public int A { get; set; } = 1; internal int B { get; set; } = 2; protected internal int C { get; set; } = 3; private int D { get; set; } = 4; }
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // access3-a-internal-field-use
+        public static void Run()
+        {
+var p = new P(); p.F = 5; Console.WriteLine(p.F + P.S);
+        }
+    }
+class P { internal int F; internal static int S = 1; }
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // access3-a-json-internal-include
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new P())); var p = System.Text.Json.JsonSerializer.Deserialize<P>("{\"A\":5,\"B\":6}"); Console.WriteLine(p!.A + " " + p.B);
+        }
+    }
+class P { public int A { get; set; } = 1; [System.Text.Json.Serialization.JsonInclude] internal int B { get; set; } = 2; internal int C { get; set; } = 3; }
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // access4-b-protected-qualifier-ok
+        public static void Run()
+        {
+new D().Run(new D()); new D().Run2(new E());
+        }
+    }
+class B { protected int X = 5; protected void M() => Console.WriteLine("m"); } class D : B { public void Run(D other) { Console.WriteLine(other.X); other.M(); } public void Run2(E e) => Console.WriteLine(e.X); } class E : D { }
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // access4-b-protected-in-declaring
+        public static void Run()
+        {
+new B().Run(new D());
+        }
+    }
+class B { protected int X = 5; public void Run(B other) => Console.WriteLine(other.X); } class D : B { }
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // access4-b-protected-static-qualifier
+        public static void Run()
+        {
+D.Run();
+        }
+    }
+class B { protected static int X = 5; } class D : B { public static void Run() => Console.WriteLine(B.X); }
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // access4-b-protected-internal-qualifier
+        public static void Run()
+        {
+new D().Run(new B());
+        }
+    }
+class B { protected internal int X = 5; } class D : B { public void Run(B other) => Console.WriteLine(other.X); }
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // access4-b-nested-in-derived-ok
+        public static void Run()
+        {
+D.N.Run(new D());
+        }
+    }
+class B { protected int X = 5; } class D : B { public class N { public static void Run(D d) { Console.WriteLine(d.X); } } }
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // access4-b-override-access-ok
+        public static void Run()
+        {
+B b = new D(); b.M();
+        }
+    }
+class B { protected internal virtual void M() { } public void Call() => M(); } class D : B { protected internal override void M() => Console.WriteLine("D"); }
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // access4-b-override-prop-ok
+        public static void Run()
+        {
+Console.WriteLine(new D().Get());
+        }
+    }
+class B { protected virtual int P => 1; public int Get() => P; } class D : B { protected override int P => 2; }
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // access4-b-protected-override-from-base
+        public static void Run()
+        {
+Console.WriteLine(B.Show(new D()));
+        }
+    }
+class B { protected virtual int P => 1; protected virtual int M() => 1; public static string Show(D d) => d.P + " " + d.M(); } class D : B { protected override int P => 2; protected override int M() => 3; }
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // access4-b-private-shadow
+        public static void Run()
+        {
+Console.WriteLine(new D().Get() + " " + new D().GetB());
+        }
+    }
+class B { private int x = 1; public int GetB() => x; } class D : B { private int x = 2; public int Get() => x; }
+}
+
+namespace N77
+{
+    public static class Case
+    {
+        // access4-b-private-shadow-nested
+        public static void Run()
+        {
+var d = new Outer.D(); d.Show(); Console.WriteLine(d.Get());
+        }
+    }
+class Outer { public class B { private int x = 1; public void Show() => Console.WriteLine(x); } public class D : B { private int x = 2; public int Get() => x; } }
+}
+
+namespace N78
+{
+    public static class Case
+    {
+        // access4-b-private-method-shadow
+        public static void Run()
+        {
+Console.WriteLine(new D().Get());
+        }
+    }
+class B { private string M() => "B"; } class D : B { private string M() => "D"; public string Get() => M(); }
+}
+
+namespace N79
+{
+    public static class Case
+    {
+        // access4-b-consistent-internal
+        public static void Run()
+        {
+Console.WriteLine(new P().Get() != null);
+        }
+    }
+class Hidden { } class P { public Hidden Get() => new Hidden(); }
+}
+
+namespace N80
+{
+    public static class Case
+    {
+        // access4-b-consistent-private-member
+        public static void Run()
+        {
+Console.WriteLine(new P().Ok());
+        }
+    }
+public class P { private class Hidden { } private Hidden Get() => new Hidden(); public bool Ok() => Get() != null; }
+}
+
+namespace N81
+{
+    public static class Case
+    {
+        // access4-b-consistent-generic
+        public static void Run()
+        {
+Console.WriteLine(new P().Get().Count);
+        }
+    }
+class Hidden { } public class P { internal List<Hidden> Get() => new List<Hidden>(); }
+}
+
+namespace N82
+{
+    public static class Case
+    {
+        // access5-c-class-implements-internal
+        public static void Run()
+        {
+Console.WriteLine(new A() is IHidden);
+        }
+    }
+interface IHidden { } public class A : IHidden { }
+}
+
+namespace N83
+{
+    public static class Case
+    {
+        // access5-c-internal-class-public-member
+        public static void Run()
+        {
+Console.WriteLine(new A().Get() != null);
+        }
+    }
+class Hidden { } class A { public Hidden Get() => new Hidden(); }
+}
+
+namespace N84
+{
+    public static class Case
+    {
+        // access5-c-nested-public-in-internal
+        public static void Run()
+        {
+Console.WriteLine(new A.N().Get() != null);
+        }
+    }
+class Hidden { } class A { public class N { public Hidden Get() => new Hidden(); } }
+}
+
+namespace N85
+{
+    public static class Case
+    {
+        // access5-c-protected-nested
+        public static void Run()
+        {
+Console.WriteLine(1);
+        }
+    }
+public class A { protected class Inner { } protected Inner Make() => new Inner(); }
+}
+
+namespace N86
+{
+    public static class Case
+    {
+        // access5-c-private-protected-member
+        public static void Run()
+        {
+Console.WriteLine(1);
+        }
+    }
+class Hidden { } public class A { private protected Hidden Get() => new Hidden(); }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== mem-arrays-a-rect");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-3d");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-jagged");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-methods");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-pass");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-linq");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-struct");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-a-init");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-m-span");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-m-memory");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-m-pool");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-m-buffer");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-m-dispose");
+        try { await N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays-m-finalizer");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays2-a-bounds2");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays2-a-tostring");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays2-a-equality");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-arrays2-a-structural");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-search");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-trim");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-ints");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-memory");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-pool");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-buffer");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-index");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span-s-rank");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span2-s2-search");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span2-s2-static");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span2-s2-overlap");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span2-s2-split");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-span2-s2-lines");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-misc-x-throwif");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-misc-x-enum");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-misc-x-deleg");
+        try { N33.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-methods");
+        try { N34.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-props");
+        try { N35.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-ctors");
+        try { N36.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-enums");
+        try { N37.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-generics");
+        try { N38.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-gettype");
+        try { N39.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-type-eq");
+        try { N40.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== mem-refl-r-type-more");
+        try { N41.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-protected-derived");
+        try { N42.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-protected-qualifier-ok");
+        try { N43.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-protected-derived");
+        try { N44.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-protected-internal");
+        try { N45.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-internal");
+        try { N46.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-nested-sees-outer");
+        try { N47.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-ctor-ok");
+        try { N48.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-setter-inside");
+        try { N49.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-same-class-other-instance");
+        try { N50.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-not-overridden");
+        try { N51.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-not-overridden2");
+        try { N52.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-field-shadow");
+        try { N53.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-field-nested-shadow");
+        try { N54.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-nested-private-overridden");
+        try { N55.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-private-static");
+        try { N56.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-interface-explicit-ok");
+        try { N57.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-protected-static");
+        try { N58.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-reflection-public");
+        try { N59.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access-a-default-class-internal");
+        try { N60.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access2-a-reflection-public");
+        try { N61.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access2-a-reflection-linq");
+        try { N62.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access3-a-reflection-public");
+        try { N63.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access3-a-reflection-linq");
+        try { N64.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access3-a-json-internal");
+        try { N65.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access3-a-internal-field-use");
+        try { N66.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access3-a-json-internal-include");
+        try { N67.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-protected-qualifier-ok");
+        try { N68.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-protected-in-declaring");
+        try { N69.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-protected-static-qualifier");
+        try { N70.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-protected-internal-qualifier");
+        try { N71.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-nested-in-derived-ok");
+        try { N72.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-override-access-ok");
+        try { N73.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-override-prop-ok");
+        try { N74.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-protected-override-from-base");
+        try { N75.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-private-shadow");
+        try { N76.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-private-shadow-nested");
+        try { N77.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-private-method-shadow");
+        try { N78.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-consistent-internal");
+        try { N79.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-consistent-private-member");
+        try { N80.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access4-b-consistent-generic");
+        try { N81.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access5-c-class-implements-internal");
+        try { N82.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access5-c-internal-class-public-member");
+        try { N83.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access5-c-nested-public-in-internal");
+        try { N84.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access5-c-protected-nested");
+        try { N85.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== access5-c-private-protected-member");
+        try { N86.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

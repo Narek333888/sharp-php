@@ -1,0 +1,297 @@
+== mem-arrays-a-rect
+2 6 2 3 2 0 5
+1,0,0,0,0,5,
+4 6 1,2,3,4,5,6
+1 99
+== mem-arrays-a-3d
+3 24 7 4
+True
+0
+== mem-arrays-a-jagged
+3 2 3 3
+4 2
+1,2|3
+== mem-arrays-a-methods
+0
+4 3
+9 System.Int32[,] Int32[,] Int32[,] Int32[][]
+3 2
+7
+rank Only single dimension arrays are supported here.
+1 True False
+== mem-arrays-a-pass
+3
+5
+== mem-arrays-a-linq
+10 4 2,4
+== mem-arrays-a-struct
+5 0
+5
+== mem-arrays-a-init
+XOX
+OXO
+XOX
+False
+c4
+0 3
+== mem-arrays-m-span
+4 7 2 False
+20 3 27
+ell 3 1 True
+0
+20 True
+5 2
+== mem-arrays-m-memory
+9 2 False 2
+3 b bc
+== mem-arrays-m-pool
+True
+True
+== mem-arrays-m-buffer
+2,3,4,0 4 3
+9
+8 0 1
+== mem-arrays-m-dispose
+dispose a
+mid
+async dispose
+end
+dispose b
+== mem-arrays-m-finalizer
+finalized
+after
+== mem-arrays2-a-bounds2
+ioor Index was outside the bounds of the array.
+ioor2
+gl Array does not have that many dimensions.
+ovf Arithmetic operation resulted in an overflow.
+ioor3 Index was outside the bounds of the array.
+== mem-arrays2-a-tostring
+System.Int32[,] System.Int32[][] System.String[] System.Int32[,] True 2 System.Int32
+== mem-arrays2-a-equality
+! ArgumentException
+== mem-arrays2-a-structural
+False False True False True -1 1 0 True
+== mem-span-s-search
+True True 4 4 7 7 6 9 True True 3 2 3 6 True
+== mem-span-s-trim
+[hi] [hi  ] [  hi] True hi c
+== mem-span-s-ints
+1 3 True 2 2 True
+1,3,3,5,9 3
+9,5,3,3,1
+9,5,7,7,1
+False True 7 0 True
+== mem-span-s-memory
+30 2 System.Memory<Int32>[2] True
+2 2
+30 False
+cde de 2
+2 True
+== mem-span-s-pool
+16 0
+True
+0
+ArgumentOutOfRangeException
+16 True
+ArgumentException
+== mem-span-s-buffer
+12 1 1 255
+1,0,0,0,0,1,0,0,255,255,255,255
+1,256,-1
+2
+0,0,0,0,0,0,248,63
+4 57 4
+ArgumentException
+ArgumentOutOfRangeException
+-2,-1,-1,-1
+== mem-span-s-index
+3 8 c 5
+== mem-span-s-rank
+sort RankException Only single dimension arrays are supported here.
+reverse RankException Only single dimension arrays are supported here.
+indexof RankException Only single dimension arrays are supported here.
+clear ok
+copy RankException The specified arrays must have the same number of dimensions.
+== mem-span2-s2-search
+3 True 1 3 4 3 False False 2 3
+1 6 0 6 True
+== mem-span2-s2-static
+2 True True 3 2 x|True True
+3,2,1
+2 2
+== mem-span2-s2-overlap
+True False True -3 True 3 False
+== mem-span2-s2-split
+5: [a]|[b]|[]|[c]|[ d ]
+4: [a]|[b]|[c]|[d]
+2: [a]|[b,,c, d ]
+3: 0..1|2..3|4..5
+4
+3 3..4
+1 0..0
+0
+0
+== mem-span2-s2-lines
+[one][two][three][four][]
+5 hello 3 ABClo -1
+== mem-misc-x-throwif
+neg ArgumentOutOfRangeException | x ('-1') must be a non-negative value. (Parameter 'x') / Actual value was -1.
+negzero ArgumentOutOfRangeException | zero ('0') must be a non-negative and non-zero value. (Parameter 'zero') / Actual value was 0.
+zero ArgumentOutOfRangeException | zero ('0') must be a non-zero value. (Parameter 'zero') / Actual value was 0.
+eq ArgumentOutOfRangeException | five ('5') must not be equal to '5'. (Parameter 'five') / Actual value was 5.
+neq ArgumentOutOfRangeException | five ('5') must be equal to '6'. (Parameter 'five') / Actual value was 5.
+gt ArgumentOutOfRangeException | five ('5') must be less than or equal to '4'. (Parameter 'five') / Actual value was 5.
+ge ArgumentOutOfRangeException | five ('5') must be less than '5'. (Parameter 'five') / Actual value was 5.
+lt ArgumentOutOfRangeException | five ('5') must be greater than or equal to '6'. (Parameter 'five') / Actual value was 5.
+le ArgumentOutOfRangeException | five ('5') must be greater than '5'. (Parameter 'five') / Actual value was 5.
+ok ok
+null ArgumentNullException | Value cannot be null. (Parameter 's')
+empty ArgumentException | The value cannot be an empty string. (Parameter 'empty')
+blank ArgumentException | The value cannot be an empty string or composed entirely of whitespace. (Parameter 'blank')
+anull ArgumentNullException | Value cannot be null. (Parameter 's')
+== mem-misc-x-enum
+5 Green 00000005 Int32 0,5 Green Red Read, Write Read, Write
+== mem-misc-x-deleg
+Hello True True Hello Bob from g String
+Twice True True 42 10
+False 2
+TargetParameterCountException Parameter count mismatch.
+8
+4 1 Other
+== mem-refl-r-methods
+Int64 Int64 Method Int64 Add(Int32, Int64, System.String) False True
+0 a Int32 False - False Int32 a Add
+1 b Int64 True 5 True Int64 b Add
+2 note String True null True System.String note Add
+Byte[] True Int32& Int32& count
+True Decimal Single,Char,Double& System.Decimal
+== mem-refl-r-props
+get_Age set_Age True Property 2 Int32 Age 0 Int32 Int32
+7
+9 get_Age Field False False
+== mem-refl-r-ctors
+.ctor x 1 Constructor True 0 1 Method
+1 n 4
+== mem-refl-r-enums
+Red,Green Green Int32 True False 2
+ArgumentException
+== mem-refl-r-generics
+True Int32 List`1 2 Int32 True List`1 False True
+== mem-refl-r-gettype
+Int32 True True True 2 Int32 Int32[] Int32[,] True
+TypeLoadException
+== mem-refl-r-type-eq
+True System.Collections.Generic.List`1[System.Int32] False List`1 False True True
+True N40.Box`1[System.String] False False True True False
+True
+True True True False
+True False
+== mem-refl-r-type-more
+True Outer False True True True False NestedType TypeInfo
+Int32& True Int32* True True False True False False True
+True True True False True True False False True 1 0 True
+Int32 String Object Empty Int32 Decimal DateTime Int32,String,Double 0,5 Inner Inner . True 2
+== access-a-protected-derived
+prot 5
+6
+== access-a-protected-qualifier-ok
+5
+== access-a-private-protected-derived
+7
+== access-a-protected-internal
+3
+== access-a-internal
+6
+== access-a-nested-sees-outer
+42t
+== access-a-private-ctor-ok
+True
+== access-a-private-setter-inside
+b
+== access-a-private-same-class-other-instance
+True False
+== access-a-private-not-overridden
+B.M
+B.M
+== access-a-private-not-overridden2
+B.M
+D.M
+== access-a-private-field-shadow
+1
+2
+== access-a-private-field-nested-shadow
+1
+2
+== access-a-nested-private-overridden
+B.M s
+== access-a-private-static
+3
+== access-a-interface-explicit-ok
+ran
+== access-a-protected-static
+9
+== access-a-reflection-public
+A M1
+== access-a-default-class-internal
+1
+== access2-a-reflection-public
+A,
+M1,
+== access2-a-reflection-linq
+A
+== access3-a-reflection-public
+A,
+M1,
+F1,
+True True 2 2
+== access3-a-reflection-linq
+A 1 1
+== access3-a-json-internal
+{"A":1}
+== access3-a-internal-field-use
+6
+== access3-a-json-internal-include
+{"A":1,"B":2}
+5 6
+== access4-b-protected-qualifier-ok
+5
+m
+5
+== access4-b-protected-in-declaring
+5
+== access4-b-protected-static-qualifier
+5
+== access4-b-protected-internal-qualifier
+5
+== access4-b-nested-in-derived-ok
+5
+== access4-b-override-access-ok
+D
+== access4-b-override-prop-ok
+2
+== access4-b-protected-override-from-base
+2 3
+== access4-b-private-shadow
+2 1
+== access4-b-private-shadow-nested
+1
+2
+== access4-b-private-method-shadow
+D
+== access4-b-consistent-internal
+True
+== access4-b-consistent-private-member
+True
+== access4-b-consistent-generic
+0
+== access5-c-class-implements-internal
+True
+== access5-c-internal-class-public-member
+True
+== access5-c-nested-public-in-internal
+True
+== access5-c-protected-nested
+1
+== access5-c-private-protected-member
+1
