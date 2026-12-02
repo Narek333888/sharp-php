@@ -232,10 +232,6 @@ final class TypeResolver
         };
     }
 
-    /**
-     * Finds a class by C# name using C# lookup rules:
-     * enclosing namespaces first, then using directives, then the global namespace.
-     */
     /** A type nested in a base class of the class the code is in, or of the types around that. */
     private function inheritedNested(string $class, string $name): ?TypeSymbol
     {
@@ -251,6 +247,10 @@ final class TypeResolver
         return null;
     }
 
+    /**
+     * Finds a class by C# name using C# lookup rules:
+     * enclosing namespaces first, then using directives, then the global namespace.
+     */
     public function findClass(string $dotted, ResolutionContext $ctx, ?Node $at = null): ?TypeSymbol
     {
         $first = explode('.', $dotted, 2)[0];

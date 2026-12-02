@@ -46,8 +46,11 @@ final class ExpandoObject implements \ArrayAccess, \IteratorAggregate, \Countabl
         unset($this->members[$name]);
     }
 
-    /** person.Greet(), of a delegate member. */
-    /** @param list<mixed> $arguments */
+    /**
+     * person.Greet(), of a delegate member.
+     *
+     * @param list<mixed> $arguments
+     */
     public function __call(string $name, array $arguments): mixed
     {
         $member = $this->__get($name);

@@ -199,6 +199,7 @@ trait EmitsTuples
      * Assigning the parts of a value: a tuple's elements, a record's positional properties, a KeyValuePair's key and
      * value, or what Deconstruct() gives.
      *
+     * @param 'foreach'|null $kind
      * @return list<string> PHP assignments
      */
     private function deconstructed(TupleExpr $targets, Emitted $value, Node $at, ?string $kind = null): array

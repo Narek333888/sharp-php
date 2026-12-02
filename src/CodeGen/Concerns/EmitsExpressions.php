@@ -237,12 +237,6 @@ trait EmitsExpressions
         };
     }
 
-    /**
-     * An interpolated string as a concatenation:
-     * `$"Hi {name}: {n:F2}"` => `'Hi ' . $name . ': ' . Op::format($n, 'F2')`. Each hole is written as C# writes
-     * its value (asString()), with a format through Op::format() and an alignment through Op::align(). No parts
-     * give '', and a single part is returned as it is.
-     */
     /** FormattableString f = $"{a}": the format and the values. */
     private function formattable(InterpolatedStringExpr $e, ?Type $expected): ?Emitted
     {
@@ -264,6 +258,12 @@ trait EmitsExpressions
         return Emitted::value('new ' . $this->classRef($class) . '(' . self::phpString($format) . ', [' . implode(', ', $values) . '])', Type::class($class));
     }
 
+    /**
+     * An interpolated string as a concatenation:
+     * `$"Hi {name}: {n:F2}"` => `'Hi ' . $name . ': ' . Op::format($n, 'F2')`. Each hole is written as C# writes
+     * its value (asString()), with a format through Op::format() and an alignment through Op::align(). No parts
+     * give '', and a single part is returned as it is.
+     */
     private function interpolatedString(InterpolatedStringExpr $e): Emitted
     {
         $parts = [];
@@ -707,13 +707,6 @@ trait EmitsExpressions
         }
     }
 
-    /**
-     * Prefix and postfix operators. ++ and -- write the target as C# does: list[i]++ through Op::update(), an enum
-     * to its next case (`E::from($e->value + 1)`), a static property through its setter, a char by its code (PHP's
-     * 'z'++ is 'aa'), an int? stays null, a byte or short wraps (Op::narrow()); used as a value, a postfix gives the
-     * old value. -, +, ~ and ! are checked (SP0023), promoted as in C# (-x of a uint is a long), folded for constants
-     * and lifted for nullable operands; -x of a class calls its negation operator. SP1059 for ++ on a ?. chain.
-     */
     /** ^1 as a value: a System.Index. */
     private function indexValue(?Expr $e, bool $end = false): Emitted
     {
@@ -737,6 +730,13 @@ trait EmitsExpressions
         return Emitted::value('new ' . $this->classRef((string) $type->class) . '(' . $this->indexValue($e->start)->code . ', ' . $this->indexValue($e->end, true)->code . ')', $type);
     }
 
+    /**
+     * Prefix and postfix operators. ++ and -- write the target as C# does: list[i]++ through Op::update(), an enum
+     * to its next case (`E::from($e->value + 1)`), a static property through its setter, a char by its code (PHP's
+     * 'z'++ is 'aa'), an int? stays null, a byte or short wraps (Op::narrow()); used as a value, a postfix gives the
+     * old value. -, +, ~ and ! are checked (SP0023), promoted as in C# (-x of a uint is a long), folded for constants
+     * and lifted for nullable operands; -x of a class calls its negation operator. SP1059 for ++ on a ?. chain.
+     */
     private function unary(UnaryExpr $e): Emitted
     {
         $op = $e->operator;
@@ -974,13 +974,12 @@ trait EmitsExpressions
     }
 
     /**
-     * A binary operator with C#'s rules, on operands already emitted (also for compound assignments and lifted
-     * operators): chars as numbers, operators a class defines, delegate + and - (Delegate::combine() and remove()),
-     * enum arithmetic, lifted operators of nullable operands, numeric promotion; + with a string concatenates
-     * (asString()), / is \intdiv() for integers and \fdiv() otherwise, a float result is rounded to single precision,
-     * == is strict but for an int with a double and for records. SP0019 (not defined), SP0020 (division by zero).
+     * Integer arithmetic in checked (an overflow throws) or unchecked (it wraps) code.
+     *
+     * @template R
+     * @param callable(): R $emit
+     * @return R
      */
-    /** Integer arithmetic in checked (an overflow throws) or unchecked (it wraps) code. */
     private function withOverflow(bool $checked, callable $emit): mixed
     {
         $outer = $this->overflow;
@@ -992,6 +991,13 @@ trait EmitsExpressions
         }
     }
 
+    /**
+     * A binary operator with C#'s rules, on operands already emitted (also for compound assignments and lifted
+     * operators): chars as numbers, operators a class defines, delegate + and - (Delegate::combine() and remove()),
+     * enum arithmetic, lifted operators of nullable operands, numeric promotion; + with a string concatenates
+     * (asString()), / is \intdiv() for integers and \fdiv() otherwise, a float result is rounded to single precision,
+     * == is strict but for an int with a double and for records. SP0019 (not defined), SP0020 (division by zero).
+     */
     private function binaryOperation(string $op, Emitted $l, Emitted $r, \SharpPhp\Syntax\Node $at): Emitted
     {
         $result = $this->uncheckedOperation($op, $l, $r, $at);
@@ -1764,7 +1770,6 @@ trait EmitsExpressions
         return Emitted::value($code, $elementType);
     }
 
-    /** An expression used as an assignment target (variable, property, indexer). */
     /**
      * C#'s CS1612 and CS1654: a member of a struct is assigned through a variable; what a property, an indexer or a
      * method returns is a copy, and a foreach variable is read-only.
@@ -1789,7 +1794,11 @@ trait EmitsExpressions
         }
     }
 
-    /** @param bool $reference passed as ref or out (CS1657, CS1510) rather than assigned */
+    /**
+     * An expression used as an assignment target (variable, property, indexer).
+     *
+     * @param bool $reference passed as ref or out (CS1657, CS1510) rather than assigned
+     */
     private function place(Expr $e, bool $reference = false): Emitted
     {
         // A constant, a foreach variable and a using variable cannot be changed.

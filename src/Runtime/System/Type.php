@@ -118,11 +118,6 @@ final class Type
     }
 
     /**
-     * value.GetType()
-     *
-     * @internal
-     */
-    /**
      * typeof(T) of a type parameter, by what it stands for.
      *
      * @internal
@@ -136,6 +131,11 @@ final class Type
         return self::named(TypeName::ofSpec($type ?? 'mixed'));
     }
 
+    /**
+     * value.GetType()
+     *
+     * @internal
+     */
     public static function fromValue(mixed $value): self
     {
         if ($value === null) {

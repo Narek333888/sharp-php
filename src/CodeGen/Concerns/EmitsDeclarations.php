@@ -932,9 +932,8 @@ trait EmitsDeclarations
             ];
         };
         $exists = $call('get', '$offset', '$value = ', '');
-        $indent = static fn (array $lines): array => array_map(static fn (string $line): string => '    ' . $line, $lines);
         foreach ([
-            ['offsetExists(mixed $offset): bool', str_starts_with($exists[0], 'throw') ? ['return false;'] : ['try {', ...$indent($exists), '', '    return $value !== null;', '} catch (\\Throwable) {', '    return false;', '}']],
+            ['offsetExists(mixed $offset): bool', str_starts_with($exists[0], 'throw') ? ['return false;'] : ['try {', ...array_map(static fn (string $line): string => '    ' . $line, $exists), '', '    return $value !== null;', '} catch (\\Throwable) {', '    return false;', '}']],
             ['offsetGet(mixed $offset): mixed', $call('get', '$offset', 'return ', '')],
             ['offsetSet(mixed $offset, mixed $value): void', $call('set', '$offset, $value', '', '')],
             ['offsetUnset(mixed $offset): void', ['throw new ' . $this->runtime('System\\NotSupportedException') . '();']],
@@ -1012,7 +1011,10 @@ trait EmitsDeclarations
     {
         $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
         $code = '';
-        foreach ($base !== null && !$base->external ? $base->reified : [] as $param) {
+        if ($base === null || $base->external) {
+            return $code;
+        }
+        foreach ($base->reified as $param) {
             $index = (int) array_search($param, $base->typeParams, true);
             $argument = $symbol->supertypeArgs[strtolower($base->fqn)][$index] ?? null;
             $spec = $argument !== null ? $this->typeArgument($argument) : null;

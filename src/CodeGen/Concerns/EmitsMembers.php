@@ -331,8 +331,11 @@ trait EmitsMembers
         };
     }
 
-    /** A method used as a value (list.ForEach(Print)): a first-class callable. */
-    /** @param list<\SharpPhp\Syntax\TypeRef> $typeArgs */
+    /**
+     * A method used as a value (list.ForEach(Print)): a first-class callable.
+     *
+     * @param list<\SharpPhp\Syntax\TypeRef> $typeArgs
+     */
     private function methodGroup(Emitted $result, array $typeArgs = []): Emitted
     {
         $member = $this->overloadForDelegate($result->member ?? throw new \LogicException('A method group has a member'), str_starts_with($result->code, '$this') || $result->code === 'self::' ? $this->class : null);
@@ -640,12 +643,6 @@ trait EmitsMembers
         return $this->symbols->findMember($symbol, $magic) !== null;
     }
 
-    /**
-     * Type.Name: a static member of the type, or a static extension property of it (C# 14): `Color.Red` =>
-     * `Color::Red`, a static field `Config::$Count`, a property with accessors `Config::get_Count()`, a method
-     * `Config::` for the call to complete; the member's type with the type's arguments substituted. SP0117 when there
-     * is no such member, SP0120 for an instance member.
-     */
     /** A static member or a constant of a type around the one the code is in, named without a qualifier. */
     private function outerMember(string $name, NameExpr $e): ?Emitted
     {
@@ -769,6 +766,12 @@ trait EmitsMembers
         return null;
     }
 
+    /**
+     * Type.Name: a static member of the type, or a static extension property of it (C# 14): `Color.Red` =>
+     * `Color::Red`, a static field `Config::$Count`, a property with accessors `Config::get_Count()`, a method
+     * `Config::` for the call to complete; the member's type with the type's arguments substituted. SP0117 when there
+     * is no such member, SP0120 for an instance member.
+     */
     private function staticMember(Emitted $type, MemberAccessExpr $e): Emitted
     {
         $symbol = $type->symbol ?? throw new \LogicException('A type result has a symbol');
@@ -1184,12 +1187,6 @@ trait EmitsMembers
         return $this->callClosure($this->expr($callee), $e->args, $callee);
     }
 
-    /**
-     * Calls whose .NET result depends on the C# types of the arguments, which PHP values do not know: Math.Abs of an
-     * int, object.ReferenceEquals and object.Equals of value types, Convert of a char.
-     *
-     * @param array<int, Emitted> $values
-     */
     /** The type that JsonSerializer.Deserialize reads, with the type arguments of the method or class around the call put in. */
     private function jsonSpecCode(Type $type): string
     {
@@ -1206,6 +1203,12 @@ trait EmitsMembers
         return implode(' . ', $parts);
     }
 
+    /**
+     * Calls whose .NET result depends on the C# types of the arguments, which PHP values do not know: Math.Abs of an
+     * int, object.ReferenceEquals and object.Equals of value types, Convert of a char.
+     *
+     * @param array<int, Emitted> $values
+     */
     private function typedRuntimeCall(MemberSymbol $member, string $code, array $values): ?Emitted
     {
         $first = $values[0]->type ?? null;
@@ -2608,7 +2611,10 @@ trait EmitsMembers
     /** The property that says how many elements objects of the class have: an index from the end is counted with it. */
     private function lengthMember(?TypeSymbol $symbol): ?MemberSymbol
     {
-        foreach ($symbol !== null ? ['Length', 'Count'] : [] as $name) {
+        if ($symbol === null) {
+            return null;
+        }
+        foreach (['Length', 'Count'] as $name) {
             $member = $this->symbols->findMember($symbol, $name);
             if ($member !== null && !$member->isStatic && $member->kind !== 'method' && $member->type->isInt()) {
                 return $member;

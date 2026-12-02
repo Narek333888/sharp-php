@@ -25,7 +25,6 @@ use SharpPhp\Syntax\TypeDecl;
  */
 final class ImplementationVerifier
 {
-    /** Runtime interfaces that do not declare their method in PHP (see IComparable), with the method C# requires. */
     /** What C#'s collection interfaces ask for. */
     private const SEQUENCE_MEMBERS = [
         'IEnumerable' => ['GetEnumerator'],
@@ -35,6 +34,7 @@ final class ImplementationVerifier
         'IList' => ['GetEnumerator', 'Count', 'IsReadOnly', 'Add', 'Clear', 'Contains', 'CopyTo', 'Remove', 'IndexOf', 'Insert', 'RemoveAt', 'get_Item', 'set_Item'],
     ];
 
+    /** Runtime interfaces that do not declare their method in PHP (see IComparable), with the method C# requires. */
     private const IMPLIED_INTERFACE_METHODS = [
         Names::RUNTIME_NAMESPACE . '\\System\\IComparable' => 'CompareTo',
         Names::RUNTIME_NAMESPACE . '\\System\\IEquatable' => 'Equals',

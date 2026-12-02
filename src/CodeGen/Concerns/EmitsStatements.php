@@ -485,11 +485,6 @@ trait EmitsStatements
     }
 
     /**
-     * for (init; condition; iterators) as PHP's for, in a scope of its own; declared variables must be initialized
-     * (SP0818). The body goes to a writer of its own first, so that the iterators, which run after it, are analysed
-     * after it (definite assignment); without a condition or with a constant true one, only break leaves the loop.
-     */
-    /**
      * for (int i = 0; i < a.Length; i++): in its body, a[i] is inside the array, so that writing it needs no check.
      * "$a[$i]", or null when the loop is another one.
      */
@@ -522,6 +517,11 @@ trait EmitsStatements
         return "\$$array" . "[\$$index]";
     }
 
+    /**
+     * for (init; condition; iterators) as PHP's for, in a scope of its own; declared variables must be initialized
+     * (SP0818). The body goes to a writer of its own first, so that the iterators, which run after it, are analysed
+     * after it (definite assignment); without a condition or with a constant true one, only break leaves the loop.
+     */
     private function forStatement(ForStmt $s): void
     {
         $this->inScope(function () use ($s): void {
@@ -572,11 +572,6 @@ trait EmitsStatements
         });
     }
 
-    /**
-     * foreach as PHP's foreach over the collection's value, a string by its chars (`\mb_str_split()`). The variable
-     * has the declared type or the element type and cannot be assigned (SP1656); `var (k, v)` deconstructs into
-     * `[$k, $v]` with the element type's arguments. SP1579 when the type cannot be enumerated.
-     */
     /** await foreach: a generator that awaits the next element in this task. */
     private function asyncEnumerable(Emitted $collection, ForeachStmt $s): Emitted
     {
@@ -612,6 +607,11 @@ trait EmitsStatements
         return [Emitted::value($this->runtime('Enumerator') . '::iterate(' . $this->wrap($collection, \SharpPhp\CodeGen\Prec::ATOM) . '->' . $get->emittedName() . '())', Type::iterable($element)), $element];
     }
 
+    /**
+     * foreach as PHP's foreach over the collection's value, a string by its chars (`\mb_str_split()`). The variable
+     * has the declared type or the element type and cannot be assigned (SP1656); `var (k, v)` deconstructs into
+     * `[$k, $v]` with the element type's arguments. SP1579 when the type cannot be enumerated.
+     */
     private function foreachStatement(ForeachStmt $s): void
     {
         $collection = $this->expr($s->collection);

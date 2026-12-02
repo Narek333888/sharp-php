@@ -2588,10 +2588,6 @@ final class Parser
         return (new SwitchExpr($subject, $arms))->at($token);
     }
 
-    /**
-     * A unary expression: a prefix operator (+ - ! ~ ++ --), a cast ((int)x, when isCast() says so) or await, which is
-     * SP4033 outside async code; otherwise a primary expression with its postfix operators.
-     */
     /** A unary expression, or a range of them: 1..^1, ..2, 3.. */
     private function parseUnary(): Expr
     {
@@ -2606,6 +2602,10 @@ final class Parser
         return (new RangeExpr($start, $ends ? null : $this->parseOperand()))->at($token);
     }
 
+    /**
+     * A unary expression: a prefix operator (+ - ! ~ ++ --), a cast ((int)x, when isCast() says so) or await, which is
+     * SP4033 outside async code; otherwise a primary expression with its postfix operators.
+     */
     private function parseOperand(): Expr
     {
         $token = $this->current();
@@ -3535,7 +3535,6 @@ final class Parser
         return (new Pattern('constant', $constant, null, null, null, []))->at($token);
     }
 
-    /** "{ Name: pattern, Address.City: pattern } designation" after an optional type. */
     /** (pattern, name: pattern) { ... } designation; with one pattern and nothing else, a parenthesized pattern. */
     private function parsePositionalPattern(?TypeRef $type, Token $start): Pattern
     {
@@ -3614,6 +3613,7 @@ final class Parser
         return (new Pattern('positional', null, null, null, null, $patterns, array_fill(0, count($patterns), '')))->at($tuple);
     }
 
+    /** "{ Name: pattern, Address.City: pattern } designation" after an optional type. */
     private function parsePropertyPattern(?TypeRef $type, Token $start): Pattern
     {
         $this->expect('{');
