@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.5
 
 Two kinds of invalid C# that compiled are errors now, as in .NET 10 (38 cases checked against it in
 `tests/Fixtures/csharp-rules.txt`).
