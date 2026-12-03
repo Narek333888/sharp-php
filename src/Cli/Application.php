@@ -26,7 +26,7 @@ Usage:
                                            Serve a web app (WebApp) at http://localhost:8000
   sharp lsp                                Language server for editors (stdin/stdout)
   sharp vscode [--package=FILE]            Install the VS Code extension (or only write the .vsix)
-  sharp build [--project=DIR] [--force]    Compile all .sphp files to PHP
+  sharp build [--project=DIR] [--force]    Compile all .sphp and .cs files to PHP
   sharp check [--project=DIR]              Compile without writing anything (for CI)
   sharp compile <file.sphp>                Print the PHP generated for a single file
   sharp clean [--project=DIR]              Delete the build directory
@@ -141,7 +141,7 @@ TXT;
     private function checkCommand(array $args): int
     {
         $project = $this->project($args);
-        $result = (new Compiler())->compileDirectory($project->sourceDir);
+        $result = (new Compiler())->compile($project->sources());
 
         return $this->out('No errors in ' . count(array_unique(array_map(static fn(\SharpPhp\Compiler\GeneratedFile $f): string => $f->sourcePath, $result->files))) . ' file(s).');
     }

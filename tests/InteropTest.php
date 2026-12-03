@@ -183,6 +183,58 @@ final class InteropTest extends TestCase
         $this->assertStringContainsString('File::exists(\'/\')', $output, $output);
     }
 
+    /**
+     * PHP code may pass an int, a float or a numeric string where a public method, constructor or positional record of
+     * the program takes a decimal (a price from a database is a string); private methods, called by C# code only,
+     * keep their Decimal parameter. The results are .NET's (a double converts to decimal as in C#).
+     */
+    public function testPhpPassesNumbersAndStringsForDecimals(): void
+    {
+        $root = $this->tempDir();
+        $ns = 'InteropD' . bin2hex(random_bytes(4));
+        mkdir("$root/src");
+        file_put_contents("$root/src/Money.sphp", <<<CS
+            namespace $ns;
+
+            public record Line(string Sku, decimal Price, int Quantity);
+
+            public class Till
+            {
+                public Till(decimal vat = 0.20m) { Vat = vat; }
+                public decimal Vat { get; }
+                public decimal Total(Line line, decimal? tip = null) => Gross(line.Price * line.Quantity) + (tip ?? 0m);
+                private decimal Gross(decimal net) => net * (1 + Vat);
+            }
+            CS);
+        Project::fromDirectory($root)->autoload();
+
+        $line = "$ns\\Line";
+        $till = "$ns\\Till";
+        $this->assertSame('24.0000', (string) (new $till())->total(new $line('A', '10.00', 2)));
+        $this->assertSame('11.50', (string) (new $till('0.15'))->total(new $line('B', 10, 1)));
+        $this->assertSame('12.50', (string) (new $till(0.25))->total(new $line('C', 10.0, 1), '0.0'));
+        $this->assertSame('0.1', (string) (new $line('D', 0.1, 1))->Price, 'a float as .NET converts a double to decimal');
+        $method = new \ReflectionMethod($till, 'gross');
+        $this->assertSame('SharpPhp\\Runtime\\System\\Decimal', (string) $method->getParameters()[0]->getType());
+
+        $this->expectException(\SharpPhp\Runtime\System\FormatException::class);
+        new $line('E', 'ten', 1);
+    }
+
+    /** A public constructor takes PHP arrays whatever was compiled before it (a private method left it without). */
+    public function testPublicConstructorAfterAPrivateMethodTakesArrays(): void
+    {
+        $php = $this->compile(<<<'CS'
+            using System.Collections.Generic;
+            public class A { private void Hidden() { } }
+            public class B { public B(List<int> xs) { } }
+            public class C { public void Shown() { } private C(Dictionary<string, int> d) { } public static C Make() => new([]); }
+            CS);
+
+        $this->assertStringContainsString('function __construct(List_|array|null $xs)', $php);
+        $this->assertStringContainsString('function __construct(?Dictionary $d)', $php);
+    }
+
     public function testConversions(): void
     {
         $dictionary = Interop::toDictionary(['7' => 'x', 'a' => 'y'], ['string', 'string']);

@@ -38,3 +38,11 @@ desktop.ini
 /node_modules/
 *.vsix
 /.php-cs-fixer.cache
+
+# .NET build output of the examples
+/examples/**/bin/
+/examples/**/obj/
+# a Composer install and the build of an example
+/examples/**/vendor/
+/examples/**/var/
+/examples/**/composer.lock

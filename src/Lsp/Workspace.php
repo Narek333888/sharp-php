@@ -9,7 +9,7 @@ use SharpPhp\Compiler\SourceFile;
 use SharpPhp\Project;
 
 /**
- * The files the language server works on: the project's .sphp sources on disk, with the text of
+ * The files the language server works on: the project's .sphp and .cs sources on disk, with the text of
  * documents open in the editor (possibly unsaved) taking the place of the files on disk.
  */
 final class Workspace
@@ -67,7 +67,7 @@ final class Workspace
     {
         $texts = [];
         if ($this->project !== null) {
-            foreach (Compiler::findSources($this->project->sourceDir) as $file) {
+            foreach (Compiler::findSources($this->project->sourceDirs) as $file) {
                 $texts[self::normalize($file->path)] = $file->text;
             }
         }

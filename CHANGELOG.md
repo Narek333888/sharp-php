@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+Shared C# code: business logic written once in C#, built by .NET for a .NET app and compiled by SharpPHP for a PHP
+app, with the same results (the example `examples/shared-pricing`, whose PHP output the tests compare with .NET's).
+
+- `.cs` files are sources, as `.sphp` files are
+- `"source"` in `composer.json` may list several directories, relative to the project: `["src", "../Pricing"]`. In
+  the directory of a .NET project (one with a `.csproj` file), `bin/`, `obj/` and hidden directories are left out, as
+  .NET leaves them out; directories that are symbolic links are not entered. `sharp build`, `sharp run`, `sharp check`
+  and the language server read every directory, and a change in any of them rebuilds the project
+- `Project` has `sourceDirs` (every directory, `sourceDir` first) and `sources()`; `Compiler::compileDirectory()` and
+  `findSources()` take a list of directories too
+- PHP code may pass an int, a float or a numeric string where a public or protected method, constructor or positional
+  record of the program takes a `decimal`, as the README said: `new LineItem('BOOK-1', '12.50', 2)` failed with a
+  `TypeError`. The parameter's PHP type is `Decimal|int|float|string` and the value is converted on entry (a float as
+  C#'s `(decimal)` of a double, an invalid string is a `FormatException`); private methods keep `Decimal`
+- Breaking for a PHP class that extends a compiled class and overrides such a method: PHP requires its parameter to
+  take `Decimal|int|float|string` too (or no type)
+- A constructor takes PHP arrays for its `List`/`Dictionary`/`HashSet` parameters when PHP code can call it (public or
+  protected), and only then: before, that depended on the member compiled before it
+- The project's fingerprint names the sources relative to the project, so the first build after the update compiles
+  everything again
+
 ## 0.17.5
 
 Two kinds of invalid C# that compiled are errors now, as in .NET 10 (38 cases checked against it in

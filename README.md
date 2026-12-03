@@ -2,7 +2,48 @@
 
 [![tests](https://github.com/Narek333888/sharp-php/actions/workflows/tests.yml/badge.svg)](https://github.com/Narek333888/sharp-php/actions/workflows/tests.yml)
 
-SharpPHP is a C#-like language that compiles to modern PHP. You write `.sphp` files with C# syntax — classes, `static void Main`, properties, generics, LINQ, `switch` expressions, pattern matching — and the compiler turns them into clean, readable PHP 8.4 code.
+**Write business logic once in C#, and run it in .NET and in PHP with the same results.**
+
+SharpPHP compiles C# to readable PHP 8.4+. Point it at the `.cs` files of a .NET class library (prices, taxes,
+validation: the rules that a .NET back end and a PHP site must apply alike), and PHP code calls the compiled classes
+directly. There is no second implementation to keep in step, and no HTTP service between the two.
+
+```text
+Pricing/   a .NET class library: Pricing.csproj, PriceCalculator.cs, ...   (edited in Visual Studio or Rider)
+dotnet/    the back office, a .NET app that references Pricing.csproj      (dotnet run)
+php/       the shop, a PHP app whose composer.json has "source": ["../Pricing"]
+```
+
+```csharp
+// Pricing/PriceCalculator.cs (part of it): plain C#, built by .NET
+public Quote QuoteFor(IEnumerable<LineItem> items, CustomerTier tier, string? coupon = null)
+{
+    var lines = items.ToList();
+    decimal subtotal = lines.Sum(line => line.UnitPrice * line.Quantity);
+    decimal discount = Math.Round(subtotal * TierDiscount[tier], 2, MidpointRounding.ToEven);
+    // ...
+}
+```
+
+```php
+// php/index.php: plain PHP, calling the same code compiled by SharpPHP
+SharpPhp\Project::fromDirectory(__DIR__)->autoload();
+
+$cart = [new LineItem('BOOK-1', '12.50', 2), new LineItem('PEN-7', '1.15', 3), new LineItem('BAG-2', '0.1', 3)];
+echo (new PriceCalculator())->quoteFor($cart, CustomerTier::Gold, 'save10');
+// subtotal 28.75, discount 12.88, VAT 3.17, total 19.04: what the .NET app prints, to the cent
+```
+
+The whole example is in [`examples/shared-pricing`](examples/shared-pricing), and the test suite compares its PHP
+output with .NET's. Results match because SharpPHP implements C#'s semantics rather than PHP's: an exact 96-bit
+`decimal` with .NET's rounding and formatting, integer division and overflow, C#'s string comparisons and exceptions.
+The test suite checks 579 verdicts of the C# compiler and 12 programs (3,237 lines of output) against .NET 10; what
+still differs is listed in [Differences from C#](#differences-from-c). A shared library uses .NET's base library
+(most of it is implemented: see [Runtime library](#runtime-library)), not NuGet packages: see
+[Sharing C# code with .NET](#sharing-c-code-with-net).
+
+SharpPHP is also a language of its own for PHP projects: `.sphp` files with C# syntax (whole programs, web apps,
+Laravel controllers and services), compiled to clean PHP:
 
 ```csharp
 using System;
@@ -51,8 +92,10 @@ public record Person(string Name, int Age);
   `HttpClient`, `JsonSerializer` (both ways), reflection, `GC`: see [Runtime library](#runtime-library)
 - **Web apps** in the style of ASP.NET Core minimal APIs: `app.MapGet("/users/{id:int}", ...)`, see [Web apps](#web-apps)
 - **Async and await** on PHP fibers, with HTTP requests running at the same time: see [Async and await](#async-and-await)
-- **PHP both ways:** SharpPHP calls PHP classes, functions and Composer packages; PHP calls SharpPHP classes;
-  collections and PHP arrays are converted: see [Mixing PHP and SharpPHP](#mixing-php-and-sharpphp)
+- **Shared C# code:** the `.cs` files of a .NET class library compile too, so a .NET app and a PHP app run the same
+  business rules: see [Sharing C# code with .NET](#sharing-c-code-with-net)
+- **PHP both ways:** SharpPHP calls PHP classes, functions and Composer packages; PHP calls SharpPHP classes, passing
+  arrays for collections and numbers or numeric strings for decimals: see [Mixing PHP and SharpPHP](#mixing-php-and-sharpphp)
 - **Laravel:** controllers, services, models and jobs written in SharpPHP: see [Laravel](#laravel)
 - **Editors:** PhpStorm and VS Code get highlighting, completion, parameter info, errors while typing, hover and
   go to definition; PhpStorm (and any other LSP client) also Visual Studio's style of signatures with .NET's
@@ -67,7 +110,8 @@ public record Person(string Name, int Age);
 [Command line](#command-line) · [Web apps](#web-apps) · [PhpStorm setup](#phpstorm-setup) ·
 [VS Code setup](#vs-code-setup) · [Configuration](#configuration) · [Language guide](#language-guide) ·
 [Extension methods](#extension-methods) · [Runtime library](#runtime-library) · [Async and await](#async-and-await) ·
-[Mixing PHP and SharpPHP](#mixing-php-and-sharpphp) · [Laravel](#laravel) · [Errors](#errors) · [Memory](#memory) ·
+[Mixing PHP and SharpPHP](#mixing-php-and-sharpphp) · [Sharing C# code with .NET](#sharing-c-code-with-net) ·
+[Laravel](#laravel) · [Errors](#errors) · [Memory](#memory) ·
 [Differences from C#](#differences-from-c) · [Development](#development)
 
 ## Requirements
@@ -117,7 +161,7 @@ completes it.
 
 ## Quick start
 
-**1. Write a program** in `src/Program.sphp` (any number of `.sphp` files in any sub-directories of `src/`):
+**1. Write a program** in `src/Program.sphp` (any number of `.sphp` and `.cs` files in any sub-directories of `src/`):
 
 ```csharp
 using System;
@@ -155,7 +199,7 @@ $ php index.php
 Hello from SharpPHP!
 ```
 
-Builds are cached: sources are recompiled only when a `.sphp` file (or the compiler) changes.
+Builds are cached: sources are recompiled only when a source file (or the compiler) changes.
 
 **3. Ignore the build output** if the project uses git — add to `.gitignore`:
 
@@ -410,6 +454,10 @@ Optional, in the project's `composer.json`:
 }
 ```
 
+`source` is a directory or a list of them, relative to the project: `["src", "../Pricing"]` compiles the `.sphp` and
+`.cs` files of both (see [Sharing C# code with .NET](#sharing-c-code-with-net)). In the directory of a .NET project (one
+with a `.csproj` file), `bin/`, `obj/` and hidden directories are left out, as .NET leaves them out.
+
 The output directory contains the generated PHP (`classes/`) and `manifest.php` (class map, entry point, source map). Add it to `.gitignore`.
 
 ### The generated PHP follows the PSR standards
@@ -469,8 +517,9 @@ Console.WriteLine("compiled by .NET");
 - `decimal` is exact, as in .NET: a 96-bit integer and a scale of 0 to 28 decimal places. `0.1m + 0.2m == 0.3m`,
   `1.50m` prints `1.50`, `10m / 3` is `3.3333333333333333333333333333`, `decimal.MaxValue` is
   `79228162514264337593543950335`, and `OverflowException` beyond it. PHP code gets a `SharpPhp\Runtime\System\Decimal`
-  object (`(string) $d` is `"12.50"`), and may pass an int, a float or a numeric string where a method of the program
-  takes a decimal
+  object (`(string) $d` is `"12.50"`), and may pass an int, a float or a numeric string where a public or protected
+  method, constructor or positional record of the program takes a decimal (`new LineItem('BOOK-1', '12.50', 2)`; a
+  float converts as C#'s `(decimal)0.1d`, to `0.1`), and an invalid string is a `FormatException`
 - Delegate types: `delegate int Transform(int x);` (also generic, and declared inside a class), used like `Func<...>`:
   lambdas, method groups, `new Transform(Square)`, `t(5)`, `t.Invoke(5)`. Delegates are multicast:
   `handler += OnSave; handler -= OnSave;` (`Delegate.Combine`/`Remove`; a combined delegate calls each in turn and
@@ -801,6 +850,37 @@ echo App\Pricing::total([new App\Item('Book', 12.5, 2)], 'AM');
 A PHP array kept as it is (`var stock = Store.stock();`) can be indexed (`stock["apple"]`), iterated over
 its values and queried with LINQ. PHP turns the array key `"7"` into the integer `7`; collections of
 strings and dictionaries with string keys turn such keys back into strings.
+
+**Decimals:** PHP code may pass an int, a float or a numeric string (a price from a database is a string) where
+a method of the program takes a `decimal`, and gets a `SharpPhp\Runtime\System\Decimal` back (`(string) $total`
+is `"19.04"`; `Decimal::parse()` and the C# operators' methods work in PHP too).
+
+## Sharing C# code with .NET
+
+The `.cs` files of a .NET class library are SharpPHP sources too. Keep the library where .NET builds it, and list its
+directory in the PHP project's `composer.json`:
+
+```json
+"extra": {
+    "sharp": { "source": ["src", "../Pricing"] }
+}
+```
+
+`src` keeps the project's own `.sphp` files (it may be empty or missing). The library's `bin/` and `obj/` are left
+out, as .NET leaves them out. PHP code calls its classes as it calls any SharpPHP class
+([Mixing PHP and SharpPHP](#mixing-php-and-sharpphp)), and `sharp check` in CI tells when a change of the library
+does not compile for PHP. The PHP project rebuilds when a file of the library changes.
+
+What a shared library can use:
+
+- The C# that SharpPHP compiles (see the [Language guide](#language-guide)); the namespaces of .NET's `ImplicitUsings`
+  (`System`, `System.Linq`, `System.Collections.Generic`, `System.IO`, ...) need no `using`, as in the library
+- .NET's base library as far as SharpPHP's [runtime library](#runtime-library) implements it: collections, LINQ,
+  `decimal` and `Math`, strings and formatting, `DateTime`, `TimeSpan`, `Regex`, JSON, exceptions, ...
+- Not: NuGet packages, P/Invoke, `unsafe` code, and the APIs listed in [Differences from C#](#differences-from-c)
+
+[`examples/shared-pricing`](examples/shared-pricing) is a complete example: a library of pricing rules, a .NET app and
+a PHP app that print the same quotes, to the cent.
 
 ## Laravel
 

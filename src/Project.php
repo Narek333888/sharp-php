@@ -16,11 +16,14 @@ use SharpPhp\Runtime\Host;
 use SharpPhp\Runtime\Loader;
 
 /**
- * A SharpPHP project: .sphp sources compiled into a build directory.
+ * A SharpPHP project: .sphp and .cs sources compiled into a build directory.
  *
  * Configuration (optional) lives in the project's composer.json:
  *
  *   "extra": { "sharp": { "source": "src", "output": "var/sharp" } }
+ *
+ * "source" may list several directories, relative to the project: ["src", "../Shop.Pricing"] also compiles the
+ * .cs files of a C# library that a .NET project builds too (without its bin/ and obj/).
  *
  * Builds are cached: sources are recompiled only when a file (or the compiler) changes.
  */
@@ -32,11 +35,18 @@ final class Project
     public const DEFAULT_SOURCE = 'src';
     public const DEFAULT_OUTPUT = 'var/sharp';
 
+    /** @var list<string> every directory of sources, $sourceDir first */
+    public readonly array $sourceDirs;
+
+    /** @param list<string> $moreSourceDirs directories of sources after $sourceDir */
     public function __construct(
         public readonly string $root,
         public readonly string $sourceDir,
         public readonly string $buildDir,
-    ) {}
+        array $moreSourceDirs = [],
+    ) {
+        $this->sourceDirs = [$sourceDir, ...$moreSourceDirs];
+    }
 
     /** Defaults in a Laravel app: .sphp files next to the PHP classes, the build with Laravel's own caches. */
     public const LARAVEL_SOURCE = 'app';
@@ -60,10 +70,35 @@ final class Project
             $extra = is_array($json) && is_array($json['extra'] ?? null) ? $json['extra'] : [];
             $config = is_array($extra['sharp'] ?? null) ? $extra['sharp'] : [];
         }
-        $source = is_string($config['source'] ?? null) ? $config['source'] : $defaultSource;
+        $source = $config['source'] ?? null;
+        $sources = match (true) {
+            is_string($source) => [$source],
+            is_array($source) && $source !== [] && array_filter($source, is_string(...)) === $source => array_values($source),
+            default => [$defaultSource],
+        };
         $output = is_string($config['output'] ?? null) ? $config['output'] : $defaultOutput;
+        $dirs = array_map(static fn(string $dir): string => self::directory($root, $dir), $sources);
 
-        return new self($root, $root . '/' . trim($source, '/'), $root . '/' . trim($output, '/'));
+        return new self($root, $dirs[0], $root . '/' . trim($output, '/'), array_slice($dirs, 1));
+    }
+
+    /** A directory of the configuration, relative to the project ("../Shop.Pricing" resolved when it exists). */
+    private static function directory(string $root, string $dir): string
+    {
+        $path = $root . '/' . trim($dir, '/');
+        $real = realpath($path);
+
+        return Paths::normalize($real !== false ? $real : $path);
+    }
+
+    /**
+     * The sources of every source directory.
+     *
+     * @return list<SourceFile>
+     */
+    public function sources(): array
+    {
+        return Compiler::findSources($this->sourceDirs);
     }
 
     /**
@@ -74,7 +109,7 @@ final class Project
      */
     public function build(bool $force = false): array
     {
-        $sources = Compiler::findSources($this->sourceDir);
+        $sources = $this->sources();
         $fingerprint = $this->fingerprint(array_map(static fn(SourceFile $f): string => $f->path, $sources));
         $manifestFile = $this->buildDir . '/manifest.php';
 
@@ -195,7 +230,7 @@ final class Project
     {
         $parts = [Emitter::VERSION, self::compilerStamp()];
         foreach ($sourcePaths as $path) {
-            $parts[] = self::relativePath($path, $this->sourceDir) . ':' . sha1_file($path);
+            $parts[] = self::relativePath($path, $this->root) . ':' . sha1_file($path);
         }
 
         return sha1(implode("\n", $parts));
@@ -220,10 +255,10 @@ final class Project
         return $stamp;
     }
 
-    /** "Models/User.sphp" for a source in src/Models; just the file name for one outside $base. */
+    /** "src/Models/User.sphp" for a source in the project; the full path for one outside it. */
     private static function relativePath(string $path, string $base): string
     {
-        return Paths::relative($path, $base) ?? basename($path);
+        return Paths::relative($path, $base) ?? $path;
     }
 
     private static function write(string $path, string $contents): void

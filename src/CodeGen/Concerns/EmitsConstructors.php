@@ -96,25 +96,31 @@ trait EmitsConstructors
         $this->inFunction($context, function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
             $this->inScope(function () use ($constructor, $decl, $symbol, $instanceInits, $signature): void {
                 $visibility = $constructor !== null && !$symbol->phpPublicConstructor ? Declarator::visibility($constructor->modifiers) : 'public';
+                // PHP code may call it (its parameters take PHP arrays and numbers for collections and decimals).
+                $this->phpCallable = $visibility !== 'private';
                 $assignments = [];
 
                 if ($decl->recordParams !== [] && $constructor === null) {
                     // Positional record: promoted readonly properties.
                     $params = [];
+                    $this->paramConversions = [];
                     foreach ($decl->recordParams as $param) {
                         $own = $symbol->members[$param->name] ?? null;
                         $own = $own?->isPositional === true ? $own : null;
                         $type = $own !== null ? $own->type : $this->resolveType($param->type ?? throw new \LogicException('Record parameters are typed'));
                         $default = $param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '';
                         $property = $own !== null ? ($own->setter === 'public' ? 'public ' : 'public readonly ') : '';
-                        if ($signature !== null && $own !== null) {
+                        // A decimal that PHP code passes as a number or a string is converted first, so it is set, not promoted.
+                        $fromPhp = $this->phpCallable && $type->isDecimal();
+                        if (($signature !== null || $fromPhp) && $own !== null) {
                             // Several constructors: a property is declared, and this one sets it.
                             $this->w->line($property . $this->signatureTypeDecl($type) . ' $' . $param->name . ';');
                             $assignments[] = "\$this->{$param->name} = \${$param->name};";
                             $property = '';
                         }
+                        $paramDecl = $fromPhp ? $this->decimalFromPhp($param->name, $type) : $this->signatureTypeDecl($type);
                         $attributes = implode(' ', [...$this->attributes($param, 'param'), ...$this->attributes($param, 'property')]);
-                        $params[] = ($attributes !== '' ? $attributes . ' ' : '') . $property . $this->signatureTypeDecl($type) . ' $' . $param->name . $default;
+                        $params[] = ($attributes !== '' ? $attributes . ' ' : '') . $property . $paramDecl . ' $' . $param->name . $default;
                         $this->scope->declare($param->name, $type, 'parameter');
                     }
                     foreach ($signature === null ? $symbol->reified : [] as $param) {

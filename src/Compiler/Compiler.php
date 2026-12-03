@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace SharpPhp\Compiler;
 
-use FilesystemIterator;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use SharpPhp\CodeGen\Emitter;
 use SharpPhp\Parser\Parser;
 use SharpPhp\Paths;
@@ -24,7 +21,11 @@ final class Compiler
 {
     public const EXTENSION = 'sphp';
 
-    public function compileDirectory(string $directory): CompilationResult
+    /** The sources: SharpPHP's .sphp files and C#'s .cs files (a library shared with a .NET project). */
+    public const EXTENSIONS = ['sphp', 'cs'];
+
+    /** @param string|list<string> $directory one directory or several */
+    public function compileDirectory(string|array $directory): CompilationResult
     {
         return $this->compile(self::findSources($directory));
     }
@@ -174,21 +175,56 @@ final class Compiler
         return $ok;
     }
 
-    /** @return list<SourceFile> */
-    public static function findSources(string $directory): array
+    /**
+     * The .sphp and .cs files of the directories and their subdirectories, each once, sorted. In the directory of a
+     * .NET project (one with a *.csproj file), its build output (bin/, obj/) and hidden directories are left out, as
+     * .NET leaves them out; directories that are symbolic links are not entered.
+     *
+     * @param string|list<string> $directories
+     * @return list<SourceFile>
+     */
+    public static function findSources(string|array $directories): array
     {
-        if (!is_dir($directory)) {
-            return [];
-        }
         $paths = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
-        foreach ($iterator as $file) {
-            if ($file instanceof \SplFileInfo && $file->isFile() && strtolower($file->getExtension()) === self::EXTENSION) {
-                $paths[] = Paths::normalize($file->getPathname());
+        foreach ((array) $directories as $directory) {
+            foreach (self::sourcePaths($directory) as $path) {
+                $paths[$path] = true;
             }
         }
+        $paths = array_keys($paths);
         sort($paths, SORT_STRING);
 
         return array_map(static fn(string $p): SourceFile => SourceFile::fromPath($p), $paths);
+    }
+
+    /** @return list<string> */
+    private static function sourcePaths(string $directory): array
+    {
+        $entries = is_dir($directory) ? scandir($directory) : false;
+        if ($entries === false) {
+            return [];
+        }
+        $directory = rtrim($directory, '/\\');
+        $dotNetProject = false;
+        foreach ($entries as $entry) {
+            $dotNetProject = $dotNetProject || (str_ends_with(strtolower($entry), '.csproj') && is_file("$directory/$entry"));
+        }
+        $paths = [];
+        foreach ($entries as $entry) {
+            $path = $directory . '/' . $entry;
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            if (is_dir($path)) {
+                $skipped = $dotNetProject && (in_array(strtolower($entry), ['bin', 'obj'], true) || str_starts_with($entry, '.'));
+                if (!$skipped && !is_link($path)) {
+                    array_push($paths, ...self::sourcePaths($path));
+                }
+            } elseif (in_array(strtolower(pathinfo($entry, PATHINFO_EXTENSION)), self::EXTENSIONS, true)) {
+                $paths[] = Paths::normalize($path);
+            }
+        }
+
+        return $paths;
     }
 }

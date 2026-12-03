@@ -312,6 +312,10 @@ trait EmitsMethods
                 $conversion = $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false));
                 $this->paramConversions[] = "if (\\is_array(\${$param->name})) {\n    \${$param->name} = {$conversion->code};\n}";
             }
+            // PHP code may pass an int, a float or a numeric string where a decimal is expected (a price from a database).
+            if ($prefix === '' && $this->phpCallable && $type->isDecimal()) {
+                $decl = $this->decimalFromPhp($param->name, $type);
+            }
             $attributes = implode(' ', $this->attributes($param, 'param'));
             $parts[] = ($attributes !== '' ? $attributes . ' ' : '') . ($decl !== null ? $decl . ' ' : '') . $prefix . '$' . $param->name . $default;
             $this->declareLocal($param->name, $localType, $param, assigned: $param->modifier !== 'out', kind: 'parameter');
@@ -321,6 +325,17 @@ trait EmitsMethods
         }
 
         return implode(', ', $parts);
+    }
+
+    /**
+     * The PHP type of a decimal parameter that PHP code may call with an int, a float or a numeric string, which
+     * Decimal::from() turns into a decimal on entry: "Decimal|int|float|string $price".
+     */
+    private function decimalFromPhp(string $name, Type $type): string
+    {
+        $this->paramConversions[] = "\$$name = " . $this->runtime('System\\Decimal') . "::from(\$$name);";
+
+        return $this->typeDecl($type->withNullable(false)) . '|int|float|string' . ($type->nullable ? '|null' : '');
     }
 
     private function emitParamConversions(): void
