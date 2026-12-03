@@ -432,7 +432,12 @@ trait ParsesPrimaryExpressions
             }
             $this->expect(']');
             // new int[2][]: two arrays of int.
-            $element = $this->arrayOf($type, $this->parseRanks(), $token);
+            $ranks = $this->parseRanks();
+            // new int[3][0]: after the sizes, brackets are ranks only; C# reads no index there (CS0178).
+            if ($this->check('[')) {
+                throw $this->error("Invalid rank specifier: expected ',' or ']'", $this->peek(1), 'SP0178');
+            }
+            $element = $this->arrayOf($type, $ranks, $token);
             $elements = $this->check('{') ? $this->parseArrayInitializer() : null;
 
             return (new ArrayCreationExpr($element, $sizes, $elements, count($sizes)))->at($token);

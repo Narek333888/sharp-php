@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Two kinds of invalid C# that compiled are errors now, as in .NET 10 (38 cases checked against it in
+`tests/Fixtures/csharp-rules.txt`).
+
+- `new int[3][0]` is SP0178 ("Invalid rank specifier: expected ',' or ']'"), not the element 0 of a new array: after an
+  array's sizes C# takes only ranks (`new int[3][]`, `new int[3][,]`); `(new int[3])[0]` and `new int[] { 1 }[0]` are fine
+- `char c; c += 1` is SP0266 (and `c += "x"` SP0029): the value of a compound assignment must convert to `char`
+  implicitly, which no `int` does; `c += 'b'`, `c += (char)1`, `c <<= 1` and `c++` are fine
+- A compound assignment whose value does not convert (`i += 1.5`, `b += 1000`, `c += 1`) is reported at the start of the
+  assignment, where .NET reports it, not at the value
+- Breaking for code that relied on them: write `(new T[n])[i]` and `c += (char)n` (or `c = (char)(c + n)`)
+
 ## 0.17.4
 
 Assignments through a temporary object, as C# allows them (checked against .NET 10: the fixture `net_temporary_writes`).

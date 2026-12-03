@@ -174,7 +174,11 @@ class P { static void Main() { "x".Size = 2; } }', 'SP0200', 'Property or indexe
         yield 'byte plus byte is an int' => [$main('byte x = 1; byte y = 2; byte z = x + y;'), 'SP0266', "Cannot implicitly convert type 'int' to 'byte'. An explicit conversion exists (are you missing a cast?)", 6, 44];
         yield 'long to int' => [$main('long l = 5; int i = l;'), 'SP0266', "Cannot implicitly convert type 'long' to 'int'. An explicit conversion exists (are you missing a cast?)", 6, 29];
         yield 'constant cast out of range' => [$main('var s = (short)70000;'), 'SP0221', "Constant value '70000' cannot be converted to a 'short' (use 'unchecked' syntax to override)", 6, 17];
-        yield 'byte += an int' => [$main('byte b = 1; int i = 5; b += i;'), 'SP0266', "Cannot implicitly convert type 'int' to 'byte'. An explicit conversion exists (are you missing a cast?)", 6, 37];
+        yield 'byte += an int' => [$main('byte b = 1; int i = 5; b += i;'), 'SP0266', "Cannot implicitly convert type 'int' to 'byte'. An explicit conversion exists (are you missing a cast?)", 6, 32];
+        yield 'char += an int' => [$main("char c = 'a'; c += 1;"), 'SP0266', "Cannot implicitly convert type 'int' to 'char'. An explicit conversion exists (are you missing a cast?)", 6, 23];
+        yield 'int += a double' => [$main('int i = 0; i += 1.5;'), 'SP0266', "Cannot implicitly convert type 'double' to 'int'. An explicit conversion exists (are you missing a cast?)", 6, 20];
+        yield 'byte += a constant out of range' => [$main('byte b = 1; b += 1000;'), 'SP0031', "Constant value '1000' cannot be converted to a 'byte'", 6, 21];
+        yield 'size in a rank specifier' => [$main('var a = new int[3][0];'), 'SP0178', "Invalid rank specifier: expected ',' or ']'", 6, 28];
         yield 'default interface method of a class' => ["interface I { void Hi() { } }
 class C : I { static void Main() { new C().Hi(); } }", 'SP1061', "'C' does not contain a definition for 'Hi' and no accessible extension method 'Hi' accepting a first argument of type 'C' could be found", 2, 44];
     }

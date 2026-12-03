@@ -202,8 +202,13 @@ trait EmitsAssignments
         }
         $vt = $value->type;
 
+        // c += 1 is CS0266 in C#: the value of a compound assignment must convert to the target's type implicitly
+        // (no int constant does to char), except for a shift (c <<= 1); c += 'b' and c++ are fine.
+        if ($type->isChar() && !in_array($binaryOp, ['<<', '>>', '>>>'], true) && !$this->conversions->isImplicit($vt, $type)) {
+            throw $this->conversionError($value, $type, $e->target, null);
+        }
         if ($type->isChar() && !$vt->isString()) {
-            // c += 2 => $c = \mb_chr(\mb_ord($c) + 2)
+            // c += 'b' => $c = \mb_chr(\mb_ord($c) + \mb_ord('b'))
             $combined = $this->intToChar($this->binaryOperation($binaryOp, $target, $value, $e));
 
             return Emitted::value($target->code . ' = ' . $combined->code, $type, Prec::ASSIGN);
@@ -217,7 +222,8 @@ trait EmitsAssignments
         $narrow = $type->isInt() ? $type->withNullable(false)->integralName() : null;
         if ($narrow !== null && in_array($narrow, self::NARROW_INTEGRALS, true) && $vt->isInt()) {
             if (!in_array($binaryOp, ['<<', '>>', '>>>'], true)) {
-                $this->converted($value, $type->withNullable(false), $e->value);
+                // (C# reports what does not convert at the start of the assignment.)
+                $this->converted($value, $type->withNullable(false), $e->target);
             }
             $combined = $this->binaryOperation($binaryOp, $target, $value, $e);
 
@@ -235,7 +241,7 @@ trait EmitsAssignments
             [$min, $max] = $type->isInt() ? Type::INTEGRAL_RANGES[$type->withNullable(false)->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX] : [0, -1];
             $constantFits = $vt->isInt() && $value->intValue !== null && $type->isInt() && $value->intValue >= $min && $value->intValue <= $max;
             if (!$constantFits && !$this->conversions->isImplicit($vt, $type)) {
-                throw $this->conversionError($value, $type, $e->value, null);
+                throw $this->conversionError($value, $type, $e->target, null);
             }
         }
         // n += 5 of an int? that is null stays null (lifted); f += x of a float keeps single precision.

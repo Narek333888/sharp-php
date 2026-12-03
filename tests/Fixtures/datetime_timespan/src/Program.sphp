@@ -80,7 +80,7 @@ public class Program
         // default(T) of value types
         DateTime unset = default;
         var slots = new DateTime[2];
-        Console.WriteLine(unset.ToString("s") + " " + slots[1].Year + " " + new List<DateTime>().FirstOrDefault().Year + " " + default(Color) + " " + new Color[1][0] + " " + default(TimeSpan) + " " + (default(int?) == null));
+        Console.WriteLine(unset.ToString("s") + " " + slots[1].Year + " " + new List<DateTime>().FirstOrDefault().Year + " " + default(Color) + " " + (new Color[1])[0] + " " + default(TimeSpan) + " " + (default(int?) == null));
         try
         {
             Console.WriteLine(none.Value);

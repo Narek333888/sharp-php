@@ -25,7 +25,7 @@ public class Program
         Console.WriteLine(char.IsDigit(s[1]));
         char d = 'a';
         d++;
-        d += 2;
+        d += (char)2;
         Console.WriteLine(d);
         char e = 'z';
         var old = e++;
