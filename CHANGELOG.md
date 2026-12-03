@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.3
 
 Files and directories as .NET works with them (checked against .NET 10: the fixture `net_io_files`).
 
