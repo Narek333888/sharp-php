@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.4
 
 Assignments through a temporary object, as C# allows them (checked against .NET 10: the fixture `net_temporary_writes`).
 
