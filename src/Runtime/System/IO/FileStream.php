@@ -11,25 +11,35 @@ final class FileStream extends Stream
 {
     public readonly string $Name;
 
+    /**
+     * new FileStream(path, mode[, access]); Name is the full path. FileNotFoundException when Open or Truncate finds
+     * no file, IOException when CreateNew finds one, UnauthorizedAccessException for a directory or a file that may
+     * not be opened so, DirectoryNotFoundException when the directory is missing, as in .NET.
+     */
     public function __construct(string $path, FileMode $mode = FileMode::OpenOrCreate, ?FileAccess $access = null)
     {
+        $full = FileSystem::fullPath($path);
         $access ??= $mode === FileMode::Append ? FileAccess::Write : FileAccess::ReadWrite;
-        if (in_array($mode, [FileMode::Open, FileMode::Truncate], true) && !is_file($path)) {
-            throw new FileNotFoundException("Could not find file '$path'.");
+        clearstatcache(true, $full);
+        if (is_dir($full)) {
+            throw FileSystem::accessDenied($full);
         }
-        if ($mode === FileMode::CreateNew && file_exists($path)) {
-            throw new IOException("The file '$path' already exists.");
+        if (in_array($mode, [FileMode::Open, FileMode::Truncate], true) && !is_file($full)) {
+            throw FileSystem::notFound($full);
+        }
+        if ($mode === FileMode::CreateNew && file_exists($full)) {
+            throw new IOException("The file '$full' already exists.");
         }
         $php = match ($mode) {
             FileMode::Append => 'ab',
             FileMode::Create, FileMode::Truncate, FileMode::CreateNew => $access === FileAccess::Write ? 'wb' : 'w+b',
-            default => $access === FileAccess::Read ? 'rb' : (is_file($path) ? 'r+b' : 'w+b'),
+            default => $access === FileAccess::Read ? 'rb' : (is_file($full) ? 'r+b' : 'w+b'),
         };
-        $handle = @fopen($path, $php);
+        $handle = @fopen($full, $php);
         if ($handle === false) {
-            throw new IOException("Access to the path '$path' is denied.");
+            throw FileSystem::error($full);
         }
-        $this->Name = (string) realpath($path);
+        $this->Name = $full;
         parent::__construct($handle, $access !== FileAccess::Read);
     }
 }

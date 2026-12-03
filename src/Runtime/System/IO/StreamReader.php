@@ -7,7 +7,8 @@ namespace SharpPhp\Runtime\System\IO;
 use SharpPhp\Runtime\System\ObjectDisposedException;
 
 /**
- * System.IO.StreamReader: reads a text file (UTF-8; a byte order mark is skipped).
+ * System.IO.StreamReader: reads a text file. A byte order mark names its encoding (UTF-8, UTF-16, UTF-32) and is
+ * skipped, as in .NET; without one the text is UTF-8, or the given encoding. Invalid UTF-8 becomes U+FFFD.
  *
  *   using (var reader = new StreamReader("data.csv"))
  *   {
@@ -37,35 +38,52 @@ class StreamReader extends TextReader
         if ($bufferSize === 0 || $bufferSize < -1) {
             throw new \SharpPhp\Runtime\System\ArgumentOutOfRangeException('bufferSize', 'Positive number required.');
         }
+        // (path, bool detectEncodingFromByteOrderMarks), as .NET has it.
+        if (is_bool($encoding)) {
+            [$detectEncodingFromByteOrderMarks, $encoding] = [$encoding, null];
+        }
         if ($path instanceof Stream) {
             $this->stream = $path;
             $this->leaveOpen = $leaveOpen;
             $this->handle = $path->open();
-            $this->decode($encoding);
+            $this->begin($encoding, $detectEncodingFromByteOrderMarks);
 
             return;
         }
-        if (!is_file($path)) {
-            throw is_dir(dirname($path)) || dirname($path) === '.'
-                ? new FileNotFoundException("Could not find file '$path'.")
-                : new DirectoryNotFoundException("Could not find a part of the path '$path'.");
-        }
-        $handle = @fopen($path, 'rb');
+        $full = FileSystem::fullPath($path);
+        FileSystem::requireReadableFile($full);
+        $handle = @fopen($full, 'rb');
         if ($handle === false) {
-            throw new IOException("Access to the path '$path' is denied.");
+            throw FileSystem::error($full);
         }
         $this->handle = $handle;
-        if (!$detectEncodingFromByteOrderMarks || fread($handle, 3) !== "\u{FEFF}") {
-            rewind($handle);
-        }
-        $this->decode($encoding);
+        $this->begin($encoding, $detectEncodingFromByteOrderMarks);
     }
 
-    /** Text of another encoding than UTF-8 is read as UTF-8. */
-    private function decode(mixed $encoding): void
+    /**
+     * Skips a byte order mark, whose encoding then wins over the given one (as in .NET), and reads text of another
+     * encoding than UTF-8 as UTF-8. Without detection, only the mark of the reader's own encoding (UTF-8 when none is
+     * given) is skipped, as .NET does. A stream that cannot seek is not looked at for a mark.
+     */
+    private function begin(mixed $encoding, bool $detect): void
     {
-        $name = $encoding instanceof \SharpPhp\Runtime\System\Text\Encoding ? $encoding->phpName() : 'UTF-8';
-        if ($this->handle !== null && !in_array($name, ['UTF-8', 'ASCII'], true)) {
+        if ($this->handle === null) {
+            return;
+        }
+        $encoding = $encoding instanceof \SharpPhp\Runtime\System\Text\Encoding ? $encoding : null;
+        if (stream_get_meta_data($this->handle)['seekable']) {
+            $start = (int) ftell($this->handle);
+            $head = (string) fread($this->handle, 4);
+            $own = FileSystem::preamble($encoding ?? \SharpPhp\Runtime\System\Text\Encoding::$UTF8);
+            $found = $detect ? FileSystem::detectEncoding($head) : null;
+            $skip = $found[1] ?? ($own !== '' && str_starts_with($head, $own) ? strlen($own) : 0);
+            if ($found !== null) {
+                $encoding = $found[0];
+            }
+            fseek($this->handle, $start + $skip);
+        }
+        $name = $encoding?->phpName() ?? 'UTF-8';
+        if (!in_array($name, ['UTF-8', 'ASCII'], true)) {
             stream_filter_append($this->handle, "convert.iconv.$name/UTF-8", STREAM_FILTER_READ);
         }
     }
@@ -180,7 +198,7 @@ class StreamReader extends TextReader
             }
             $chunk .= $next;
         }
-        $this->buffer .= $chunk;
+        $this->buffer .= FileSystem::scrub($chunk);
 
         return true;
     }

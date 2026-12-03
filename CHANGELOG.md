@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+Files and directories as .NET works with them (checked against .NET 10: the fixture `net_io_files`).
+
+- `Directory.CreateDirectory(...)` and the other `Directory` members compile without `using System.IO;`: PHP's own
+  `\Directory` class no longer hides `System.IO.Directory` (it gave SP0117). A global class of the program or of a
+  package (Laravel's `File`) still comes before `System.IO` and `System.Threading`
+- Byte order marks: `File.WriteAllText`, `WriteAllLines`, `AppendAllText`, `AppendAllLines` and `StreamWriter` write the
+  preamble of `Encoding.UTF8`, `Unicode`, `BigEndianUnicode` and `UTF32` (appending: into a new or empty file only);
+  `File.ReadAllText`, `ReadAllLines`, `ReadLines` and `StreamReader` take the encoding from a byte order mark (UTF-8,
+  UTF-16, UTF-32) whatever encoding is given, and skip it. Invalid UTF-8 reads as U+FFFD (also
+  `Encoding.UTF8.GetString`; `Encoding.ASCII.GetString` gives "?" above 127), not PHP's "?"
+- `new StreamWriter(path, append, encoding)` (it did not compile), `new StreamReader(path, detectEncodingFromByteOrderMarks)`,
+  `File.ReadLines(path, encoding)`
+- Patterns of `Directory.GetFiles` and the like are matched as .NET matches them (its algorithm, ported): `*.*` matches
+  names without an extension too, `*.` names without one, `?.txt` also `.txt`; case-insensitive on macOS and Windows,
+  case-sensitive on Linux, as .NET
+- The exceptions .NET throws: `UnauthorizedAccessException` (new) for a directory used as a file and for a file that
+  may not be read or written (was `IOException`), `DirectoryNotFoundException` when a directory on the way is missing or
+  is a file (also from `File.Delete`, which ignored it), .NET's messages for `File.Move` and `Directory.CreateDirectory`
+  onto an existing file, `File.Copy` and `File.Move` onto a directory, `Directory.Move` to itself (a file can be moved
+  with `Directory.Move` too); messages name the full path (`Could not find file '/app/data.txt'.` for `data.txt`);
+  `FileNotFoundException.FileName`; `ArgumentException` for an empty path
+- `FileInfo.IsReadOnly` can be set (it did not compile); true for a missing file, as in .NET
+- `File.GetLastWriteTime` of a missing file is 1601-01-01 UTC, as `Directory.GetLastWriteTime`, not an exception;
+  `File.ReadLines` of a missing file throws when it is called, not in the loop; `FileStream.Name` is the full path,
+  without resolving symbolic links
+- Breaking for code that relied on the old behaviour: `catch (IOException)` no longer catches access errors, which are
+  `UnauthorizedAccessException` as in .NET
+
 ## 0.17.2
 
 Inside only: the same generated PHP and behaviour as 0.17.1 (checked byte for byte on 2,791 programs: the tests and

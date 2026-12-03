@@ -30,8 +30,30 @@ class FileInfo extends FileSystemInfo
         get => $this->DirectoryName === null ? null : new DirectoryInfo($this->DirectoryName);
     }
 
+    /**
+     * Whether the file may not be written to (true for a file that is not there, as in .NET). Setting it takes the
+     * write permission away from everyone, or gives it back to the owner; ArgumentException for a missing file.
+     */
     public bool $IsReadOnly {
-        get => is_file($this->originalPath) && !is_writable($this->originalPath);
+        get {
+            $full = FileSystem::fullPath($this->originalPath);
+            clearstatcache(true, $full);
+
+            return !is_file($full) || !is_writable($full);
+        }
+        set(bool $value) {
+            $full = FileSystem::fullPath($this->originalPath);
+            clearstatcache(true, $full);
+            if (!file_exists($full)) {
+                throw new \SharpPhp\Runtime\System\ArgumentException('Invalid File or Directory attributes value.', 'Attributes');
+            }
+            $mode = fileperms($full) & 07777;
+            $changed = $value ? $mode & ~0222 : ($mode & 0200 ? $mode : $mode | 0200);
+            if ($changed !== $mode && !@chmod($full, $changed)) {
+                throw FileSystem::error($full);
+            }
+            clearstatcache(true, $full);
+        }
     }
 
     /**

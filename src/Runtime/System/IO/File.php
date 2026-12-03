@@ -28,12 +28,14 @@ final class File
         return $path !== null && $path !== '' && is_file($path);
     }
 
-    /** FileNotFoundException when the file does not exist. */
+    /**
+     * File.ReadAllText(path[, encoding]): the text of the file. A byte order mark names its encoding (UTF-8, UTF-16,
+     * UTF-32) and is left out; otherwise it is read as UTF-8, or in the given encoding. FileNotFoundException when it
+     * does not exist, UnauthorizedAccessException for a directory or a file that may not be read.
+     */
     public static function readAllText(string $path, ?Encoding $encoding = null): string
     {
-        $text = self::decode(self::read($path), $encoding);
-
-        return str_starts_with($text, "\u{FEFF}") ? substr($text, 3) : $text;
+        return FileSystem::decodeText(self::read($path), $encoding);
     }
 
     /**
@@ -47,14 +49,20 @@ final class File
     }
 
     /**
-     * The lines one at a time, read while the loop goes on (for big files).
+     * The lines one at a time, read while the loop goes on (for big files). The file is opened at once, so a
+     * missing file throws here, as in .NET, not in the loop.
      *
      * @return \Generator<int, string>
      * @sharp-return IEnumerable<string>
      */
-    public static function readLines(string $path): \Generator
+    public static function readLines(string $path, ?Encoding $encoding = null): \Generator
     {
-        $reader = new StreamReader($path);
+        return self::linesOf(new StreamReader($path, $encoding));
+    }
+
+    /** @return \Generator<int, string> */
+    private static function linesOf(StreamReader $reader): \Generator
+    {
         try {
             while (($line = $reader->readLine()) !== null) {
                 yield $line;
@@ -73,37 +81,42 @@ final class File
         return Encoding::bytesOf(self::read($path));
     }
 
-    /** Creates or replaces the file. DirectoryNotFoundException when its directory does not exist. */
+    /**
+     * Creates or replaces the file: UTF-8 without a byte order mark, or the given encoding with its preamble (the
+     * byte order mark of Encoding.UTF8, Unicode, UTF32), as .NET writes it. DirectoryNotFoundException when its
+     * directory does not exist, UnauthorizedAccessException for a directory or a read-only file.
+     */
     public static function writeAllText(string $path, ?string $contents, ?Encoding $encoding = null): void
     {
-        self::write($path, self::encode($contents ?? '', $encoding), 0);
+        self::write($path, FileSystem::encode($contents ?? '', $encoding), false, FileSystem::preamble($encoding));
     }
 
     /** @param iterable<string> $contents each line is followed by a line break */
     public static function writeAllLines(string $path, iterable $contents, ?Encoding $encoding = null): void
     {
-        self::write($path, self::encode(self::joinLines($contents), $encoding), 0);
+        self::write($path, FileSystem::encode(self::joinLines($contents), $encoding), false, FileSystem::preamble($encoding));
     }
 
     /** @param array<int> $bytes */
     public static function writeAllBytes(string $path, array $bytes): void
     {
-        self::write($path, pack('C*', ...$bytes), 0);
+        self::write($path, pack('C*', ...$bytes), false);
     }
 
     /**
-     * File.AppendAllText(path, text): adds the text to the end of the file, creating it, in UTF-8
-     * unless an Encoding is given; DirectoryNotFoundException when its directory does not exist.
+     * File.AppendAllText(path, text): adds the text to the end of the file, creating it, in UTF-8 unless an Encoding
+     * is given (whose byte order mark starts a new or empty file only); DirectoryNotFoundException when its directory
+     * does not exist.
      */
     public static function appendAllText(string $path, ?string $contents, ?Encoding $encoding = null): void
     {
-        self::write($path, self::encode($contents ?? '', $encoding), FILE_APPEND);
+        self::write($path, FileSystem::encode($contents ?? '', $encoding), true, FileSystem::preamble($encoding));
     }
 
     /** @param iterable<string> $contents */
     public static function appendAllLines(string $path, iterable $contents, ?Encoding $encoding = null): void
     {
-        self::write($path, self::encode(self::joinLines($contents), $encoding), FILE_APPEND);
+        self::write($path, FileSystem::encode(self::joinLines($contents), $encoding), true, FileSystem::preamble($encoding));
     }
 
     /**
@@ -127,23 +140,47 @@ final class File
         return new StreamWriter($path, append: true);
     }
 
-    /** Deletes the file; nothing happens when it does not exist, as in .NET. */
+    /**
+     * Deletes the file (a read-only one too); nothing happens when it does not exist, as in .NET.
+     * DirectoryNotFoundException when its directory does not exist, UnauthorizedAccessException for a directory.
+     */
     public static function delete(string $path): void
     {
-        if (is_file($path) && !@unlink($path)) {
-            throw new IOException("Access to the path '$path' is denied.");
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (is_dir($full) && !is_link($full)) {
+            throw FileSystem::accessDenied($full);
+        }
+        if (!file_exists($full) && !is_link($full)) {
+            if (!is_dir((string) Path::getDirectoryName($full))) {
+                throw FileSystem::directoryNotFound($full);
+            }
+
+            return;
+        }
+        if (!@unlink($full)) {
+            throw FileSystem::error($full);
         }
     }
 
-    /** IOException when $destination exists and $overwrite is false. */
+    /**
+     * File.Copy(source, dest[, overwrite]): IOException when dest exists and overwrite is false (or is a directory),
+     * FileNotFoundException when source does not exist, DirectoryNotFoundException when a directory is missing.
+     */
     public static function copy(string $source, string $destination, bool $overwrite = false): void
     {
-        self::requireFile($source);
-        if (!$overwrite && file_exists($destination)) {
-            throw new IOException("The file '$destination' already exists.");
+        $from = FileSystem::fullPath($source, 'sourceFileName');
+        $to = FileSystem::fullPath($destination, 'destFileName');
+        FileSystem::requireReadableFile($from);
+        clearstatcache(true, $to);
+        if (is_dir($to)) {
+            throw $overwrite ? FileSystem::accessDenied($to) : new IOException("The target file '$to' is a directory, not a file.");
         }
-        if (!@copy($source, $destination)) {
-            throw new IOException("Could not copy '$source' to '$destination'.");
+        if (!$overwrite && file_exists($to)) {
+            throw new IOException("The file '$to' already exists.");
+        }
+        if (!@copy($from, $to)) {
+            throw FileSystem::error($to);
         }
     }
 
@@ -153,21 +190,39 @@ final class File
      */
     public static function move(string $source, string $destination, bool $overwrite = false): void
     {
-        self::requireFile($source);
-        if (!$overwrite && file_exists($destination)) {
-            throw new IOException('Cannot create a file when that file already exists.');
+        $from = FileSystem::fullPath($source, 'sourceFileName');
+        $to = FileSystem::fullPath($destination, 'destFileName');
+        clearstatcache();
+        if (!is_file($from) && !is_link($from)) {
+            throw is_dir($from) ? FileSystem::fileNotFound($from) : FileSystem::notFound($from);
         }
-        if (!@rename($source, $destination)) {
-            throw new IOException("Could not move '$source' to '$destination'.");
+        if (is_dir($to)) {
+            throw new IOException($overwrite ? "Is a directory : '$to'" : "The file '$to' already exists.");
+        }
+        if (!$overwrite && (file_exists($to) || is_link($to))) {
+            throw new IOException("The file '$to' already exists.");
+        }
+        if (!is_dir((string) Path::getDirectoryName($to))) {
+            throw FileSystem::directoryNotFound($to);
+        }
+        if (!@rename($from, $to)) {
+            throw FileSystem::error($to);
         }
     }
 
-    /** When the file was last changed (local time); FileNotFoundException when it does not exist. */
+    /**
+     * When the file was last changed (local time, whole seconds); 1601-01-01 UTC (in local time) when there is no
+     * file at the path, as in .NET.
+     */
     public static function getLastWriteTime(string $path): DateTime
     {
-        self::requireFile($path);
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (!file_exists($full)) {
+            return (new DateTime(1601, 1, 1, 0, 0, 0, \SharpPhp\Runtime\System\DateTimeKind::Utc))->toLocalTime();
+        }
 
-        return DateTime::$UnixEpoch->addSeconds((float) filemtime($path))->toLocalTime();
+        return DateTime::$UnixEpoch->addSeconds((float) filemtime($full))->toLocalTime();
     }
 
     /**
@@ -251,45 +306,36 @@ final class File
         }
     }
 
+    /** The bytes of the file, with the exceptions .NET throws when it cannot be read. */
     private static function read(string $path): string
     {
-        self::requireFile($path);
-        $text = @file_get_contents($path);
-        if ($text === false) {
-            throw new IOException("Access to the path '$path' is denied.");
+        $full = FileSystem::fullPath($path);
+        FileSystem::requireReadableFile($full);
+        $bytes = @file_get_contents($full);
+        if ($bytes === false) {
+            throw FileSystem::error($full);
         }
 
-        return $text;
+        return $bytes;
     }
 
-    private static function write(string $path, string $contents, int $flags): void
+    /**
+     * Writes (or appends) the bytes, after the preamble of their encoding when the file starts with them: always
+     * when writing, only into a new or empty file when appending.
+     */
+    private static function write(string $path, string $contents, bool $append, string $preamble = ''): void
     {
-        $directory = dirname($path);
-        if ($directory !== '' && !is_dir($directory)) {
-            throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (is_dir($full)) {
+            throw FileSystem::accessDenied($full);
         }
-        if (@file_put_contents($path, $contents, $flags) === false) {
-            throw new IOException("Access to the path '$path' is denied.");
+        if ($append && $preamble !== '' && is_file($full) && filesize($full) > 0) {
+            $preamble = '';
         }
-    }
-
-    private static function requireFile(string $path): void
-    {
-        if (!is_file($path)) {
-            throw is_dir(dirname($path)) || dirname($path) === '.'
-                ? new FileNotFoundException("Could not find file '$path'.")
-                : new DirectoryNotFoundException("Could not find a part of the path '$path'.");
+        if (@file_put_contents($full, $preamble . $contents, $append ? FILE_APPEND : 0) === false) {
+            throw FileSystem::error($full);
         }
-    }
-
-    private static function encode(string $text, ?Encoding $encoding): string
-    {
-        return $encoding === null || $encoding === Encoding::$UTF8 ? $text : pack('C*', ...$encoding->getBytes($text));
-    }
-
-    private static function decode(string $bytes, ?Encoding $encoding): string
-    {
-        return $encoding === null || $encoding === Encoding::$UTF8 ? $bytes : $encoding->getString(Encoding::bytesOf($bytes));
     }
 
     /** @return list<string> */

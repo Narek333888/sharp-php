@@ -329,10 +329,7 @@ final class TypeResolver
             }
         }
 
-        $found = $this->symbols->find(Names::phpClass($dotted));
-        foreach ($found === null && !str_contains($dotted, '.') ? ResolutionContext::FALLBACK_USINGS : [] as $using) {
-            $found ??= $this->symbols->find(Names::phpClass($using . '.' . $dotted));
-        }
+        $found = $this->globalOrFallback($dotted);
         // Dictionary<string, int>.KeyCollection: a type of the runtime library nested in one that is in scope.
         [$first, $rest] = explode('.', $dotted, 2) + [1 => ''];
         $container = $found === null && $rest !== '' ? $this->findClass($first, $ctx) : null;
@@ -347,5 +344,35 @@ final class TypeResolver
         $outer = $this->findClass(substr($dotted, 0, $dot), $ctx);
 
         return $outer !== null && !$outer->external ? $this->inheritedNested($outer->fqn, substr($dotted, $dot + 1)) : null;
+    }
+
+    /**
+     * A class of the global namespace, or else one of System.IO and System.Threading (imported implicitly,
+     * after everything else). A class built into PHP, such as \Directory, does not hide the .NET type of the
+     * same name: C# code means System.IO.Directory. A global class of the program or of a package (Laravel's
+     * File alias) still comes first.
+     */
+    private function globalOrFallback(string $dotted): ?TypeSymbol
+    {
+        $found = $this->symbols->find(Names::phpClass($dotted));
+        if (str_contains($dotted, '.') || ($found !== null && !self::isBuiltIntoPhp($found))) {
+            return $found;
+        }
+        foreach (ResolutionContext::FALLBACK_USINGS as $using) {
+            $fallback = $this->symbols->find(Names::phpClass($using . '.' . $dotted));
+            if ($fallback !== null) {
+                return $fallback;
+            }
+        }
+
+        return $found;
+    }
+
+    /** A class or interface of PHP itself or of one of its extensions (\Directory, \DateTime), not of PHP code. */
+    private static function isBuiltIntoPhp(TypeSymbol $symbol): bool
+    {
+        return $symbol->external
+            && (class_exists($symbol->fqn, false) || interface_exists($symbol->fqn, false))
+            && (new \ReflectionClass($symbol->fqn))->isInternal();
     }
 }

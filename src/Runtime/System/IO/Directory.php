@@ -24,19 +24,30 @@ final class Directory
         return $path !== null && $path !== '' && is_dir($path);
     }
 
-    /** Creates the directory and any missing parents; nothing happens when it exists. */
+    /**
+     * Creates the directory and any missing parents; nothing happens when it exists. IOException when a file is
+     * there, DirectoryNotFoundException when a part of the path is a file, as in .NET.
+     */
     public static function createDirectory(string $path): DirectoryInfo
     {
-        if (!is_dir($path) && !@mkdir($path, 0777, true) && !is_dir($path)) {
-            throw new IOException("Could not create the directory '$path'.");
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (!is_dir($full)) {
+            if (file_exists($full)) {
+                throw new IOException("The file '$full' already exists.");
+            }
+            if (!@mkdir($full, 0777, true) && !is_dir($full)) {
+                throw FileSystem::error($full, isDirectory: true);
+            }
         }
 
         return new DirectoryInfo($path);
     }
 
     /**
-     * The files of the directory (paths starting with $path, sorted by name), matching a pattern with *
-     * and ?; with SearchOption.AllDirectories also those of its subdirectories.
+     * The files of the directory (paths starting with $path, sorted by name), matching a pattern with * and ? as .NET
+     * matches it ("*.*" every name, "*." names without an extension; case-insensitive on macOS and Windows); with
+     * SearchOption.AllDirectories also those of its subdirectories.
      *
      * @return list<string>
      */
@@ -69,36 +80,55 @@ final class Directory
         return self::getDirectories($path, $searchPattern, $searchOption);
     }
 
-    /** IOException when the directory is not empty, unless $recursive. */
+    /** IOException when the directory is not empty, unless $recursive; DirectoryNotFoundException when it is not there. */
     public static function delete(string $path, bool $recursive = false): void
     {
-        if (!is_dir($path)) {
-            throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (!is_dir($full)) {
+            throw FileSystem::directoryNotFound($full);
         }
-        $entries = array_diff(scandir($path) ?: [], ['.', '..']);
+        self::deleteDirectory($full, $recursive);
+    }
+
+    private static function deleteDirectory(string $full, bool $recursive): void
+    {
+        $entries = array_diff(scandir($full) ?: [], ['.', '..']);
         if ($entries !== [] && !$recursive) {
-            throw new IOException("Directory not empty : '$path'");
+            throw new IOException("Directory not empty : '$full'");
         }
         foreach ($entries as $entry) {
-            $full = $path . DIRECTORY_SEPARATOR . $entry;
-            is_dir($full) && !is_link($full) ? self::delete($full, true) : @unlink($full);
+            $item = $full . DIRECTORY_SEPARATOR . $entry;
+            is_dir($item) && !is_link($item) ? self::deleteDirectory($item, true) : @unlink($item);
         }
-        if (!@rmdir($path)) {
-            throw new IOException("Could not delete the directory '$path'.");
+        if (!@rmdir($full)) {
+            throw FileSystem::error($full, isDirectory: true);
         }
     }
 
-    /** IOException when the destination exists. */
+    /**
+     * Directory.Move(source, dest): moves or renames a directory (or a file). IOException when dest exists or is the
+     * same path, DirectoryNotFoundException when source or dest's parent is not there (naming source, as .NET does).
+     */
     public static function move(string $sourceDirName, string $destDirName): void
     {
-        if (!is_dir($sourceDirName)) {
-            throw new DirectoryNotFoundException("Could not find a part of the path '$sourceDirName'.");
+        $from = FileSystem::fullPath($sourceDirName, 'sourceDirName');
+        $to = FileSystem::fullPath($destDirName, 'destDirName');
+        if (rtrim($from, '/') === rtrim($to, '/')) {
+            throw new IOException('Source and destination path must be different.');
         }
-        if (file_exists($destDirName)) {
-            throw new IOException("Cannot create '$destDirName' because a file or directory with the same name already exists.");
+        clearstatcache();
+        if (!file_exists($from)) {
+            throw FileSystem::directoryNotFound($from);
         }
-        if (!@rename($sourceDirName, $destDirName)) {
-            throw new IOException("Could not move '$sourceDirName' to '$destDirName'.");
+        if (file_exists($to) || is_link($to)) {
+            throw new IOException("Cannot create '$to' because a file or directory with the same name already exists.");
+        }
+        if (!is_dir((string) Path::getDirectoryName($to))) {
+            throw FileSystem::directoryNotFound($from);
+        }
+        if (!@rename($from, $to)) {
+            throw FileSystem::error($from, isDirectory: true);
         }
     }
 
@@ -141,18 +171,23 @@ final class Directory
      */
     public static function getLastWriteTime(string $path): DateTime
     {
-        if (!is_dir($path)) {
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (!is_dir($full)) {
             return (new DateTime(1601, 1, 1, 0, 0, 0, \SharpPhp\Runtime\System\DateTimeKind::Utc))->toLocalTime();
         }
 
-        return DateTime::$UnixEpoch->addSeconds((float) filemtime($path))->toLocalTime();
+        return DateTime::$UnixEpoch->addSeconds((float) filemtime($full))->toLocalTime();
     }
 
     /** @return list<string> */
     private static function entries(string $path, string $pattern, SearchOption $option, bool $files, bool $directories): array
     {
-        if (!is_dir($path)) {
-            throw new DirectoryNotFoundException("Could not find a part of the path '$path'.");
+        $full = FileSystem::fullPath($path);
+        clearstatcache(true, $full);
+        if (!is_dir($full)) {
+            // .NET names the directory without a trailing separator here (Directory.Delete keeps it).
+            throw FileSystem::directoryNotFound(rtrim($full, '/') === '' ? '/' : rtrim($full, '/'));
         }
         $result = [];
         $base = rtrim($path, '/' . DIRECTORY_SEPARATOR);
@@ -162,7 +197,7 @@ final class Directory
             }
             $full = $base . DIRECTORY_SEPARATOR . $entry;
             $isDir = is_dir($full);
-            if (($isDir ? $directories : $files) && fnmatch($pattern, $entry)) {
+            if (($isDir ? $directories : $files) && FileSystem::matches($pattern, $entry, win32: true)) {
                 $result[] = $full;
             }
             if ($isDir && !is_link($full) && $option === SearchOption::AllDirectories) {

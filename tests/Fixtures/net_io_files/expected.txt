@@ -1,0 +1,128 @@
+-- Directory without using System.IO (not PHP's \Directory)
+True 1
+-- writing: the preamble of the encoding
+w1 [EF-BB-BF]
+w2 [EF-BB-BF-61]
+w3 [FF-FE-61-00]
+w4 [FE-FF-00-61]
+w5 [FF-FE-00-00-61-00-00-00]
+w6 [61]
+w7 [E9]
+w8 [C3-A9]
+w9 [EF-BB-BF-61-0A]
+-- appending: the preamble starts a new or empty file only
+p1 [EF-BB-BF-61-62]
+p2 [78-62]
+p3 [EF-BB-BF-62]
+p4 [FF-FE-61-00-0A-00]
+-- StreamWriter
+s1 [EF-BB-BF-61]
+s2 [EF-BB-BF]
+s3 [EF-BB-BF-61-62]
+s4 [C3-A9]
+s5 [EF-BB-BF-61]
+s6 [61-62]
+s7 [FF-FE-68-00-E9-00]
+s8 [68-3F]
+memory FF-FE-E9-00
+memory without encoding C3-A9
+-- reading: a byte order mark names the encoding
+r1 1 97
+r2 2 97,233
+r3 2 97,233
+r4 1 97
+r5 1 97
+r7 0 
+r8 2 65533,97
+a|b / a|b
+reader aé
+Latin1 given, UTF-8 mark: 1 97
+UTF-8 given, UTF-16 mark: 2 97,233
+Latin1 without a mark: éa
+invalid UTF-8: 2 65533,97
+reader, UTF-8 given: aé
+reader without detection: 1 97
+stream hi
+GetString: 3 65533,97,65533 / 5 65533,65,65533,65533,65533 / a?
+-- patterns as .NET matches them
+*.txt => .txt,a.txt,ab.txt | .txt,a.txt,ab.txt,sub.txt | sub.txt
+*.* => .hidden,.txt,a.txt,a<b,ab.txt,b.txtx,back\slash,d,e.tar.gz,x.t,y.,z.. | .hidden,.txt,a.txt,a<b,ab.txt,b.txtx,back\slash,d,e.tar.gz,sub.txt,x.t,y.,z.. | sub.txt
+?.txt => .txt,a.txt | .txt,a.txt | 
+??.txt => .txt,a.txt,ab.txt | .txt,a.txt,ab.txt | 
+* => .hidden,.txt,a.txt,a<b,ab.txt,b.txtx,back\slash,d,e.tar.gz,x.t,y.,z.. | .hidden,.txt,a.txt,a<b,ab.txt,b.txtx,back\slash,d,e.tar.gz,sub.txt,x.t,y.,z.. | sub.txt
+*. => a<b,back\slash,d,y.,z.. | a<b,back\slash,d,y.,z.. | 
+e* => e.tar.gz | e.tar.gz | 
+*t => .txt,a.txt,ab.txt,x.t | .txt,a.txt,ab.txt,sub.txt,x.t | sub.txt
+a*.* => a.txt,a<b,ab.txt | a.txt,a<b,ab.txt | 
+*.t?t => .txt,a.txt,ab.txt | .txt,a.txt,ab.txt,sub.txt | sub.txt
+*.? => .hidden,.txt,a.txt,a<b,ab.txt,b.txtx,back\slash,d,e.tar.gz,x.t,y.,z.. | .hidden,.txt,a.txt,a<b,ab.txt,b.txtx,back\slash,d,e.tar.gz,sub.txt,x.t,y.,z.. | sub.txt
+? => d | d | 
+*.. => z.. | z.. | 
+.* => .hidden,.txt | .hidden,.txt | 
+*.tar.* => e.tar.gz | e.tar.gz | 
+[ab].txt =>  |  | 
+*.txt* => .txt,a.txt,ab.txt,b.txtx | .txt,a.txt,ab.txt,b.txtx,sub.txt | sub.txt
+a<b => a<b | a<b | 
+back\slash => back\slash | back\slash | 
+" =>  |  | 
+a<b,back\slash,d,y.,z..
+-- errors
+File.Move onto a file: IOException: The file 'ROOT/y' already exists.
+CreateDirectory over a file: IOException: The file 'ROOT/x' already exists.
+CreateDirectory under a file: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x/sub'.
+CreateDirectory(""): ArgumentException: The value cannot be an empty string. (Parameter 'path')
+File.Delete in a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+File.Delete under a file: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x/f'.
+File.Delete of a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+File.Delete of a missing file: ok
+File.Copy into a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+File.Copy of a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+File.Copy onto a directory: IOException: The target file 'ROOT/dir' is a directory, not a file.
+File.Copy onto a directory, overwrite: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+File.Copy from a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+File.Move into a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+File.Move of a missing file: FileNotFoundException: Could not find file 'ROOT/nope'.
+File.Move onto a directory: IOException: The file 'ROOT/dir' already exists.
+File.Move onto a directory, overwrite: IOException: Is a directory : 'ROOT/dir'
+File.Move of a directory: FileNotFoundException: Could not find file 'ROOT/dir'.
+Directory.Move onto a file: IOException: Cannot create 'ROOT/y' because a file or directory with the same name already exists.
+Directory.Move to itself: IOException: Source and destination path must be different.
+Directory.Move of a file: ok
+Directory.Delete of a file: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x'.
+Directory.Delete of a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/nope'.
+Directory.GetFiles of a file: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x'.
+WriteAllText to a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+ReadAllText of a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+ReadAllBytes of a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+WriteAllText under a file: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x/f'.
+ReadAllText under a file: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x/f'.
+ReadAllText in a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+AppendAllText in a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+File.Open of a missing file: FileNotFoundException: Could not find file 'ROOT/nope'.
+File.Open of a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+File.Create in a missing directory: DirectoryNotFoundException: Could not find a part of the path 'ROOT/missing/f'.
+StreamWriter on a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+StreamReader on a directory: UnauthorizedAccessException: Access to the path 'ROOT/dir' is denied.
+ReadAllText(""): ArgumentException: The value cannot be an empty string. (Parameter 'path')
+Length of a directory: FileNotFoundException: Could not find file 'ROOT/dir'.
+Length of a missing file: FileNotFoundException: Could not find file 'ROOT/nope'.
+ReadLines of a missing file, not iterated: FileNotFoundException: Could not find file 'ROOT/nope'.
+IsReadOnly set on a missing file: ArgumentException: Invalid File or Directory attributes value. (Parameter 'Attributes')
+IsReadOnly of a missing file: True
+Directory.Delete of a missing directory/: DirectoryNotFoundException: Could not find a part of the path 'ROOT/nope/'.
+Directory.GetFiles of a missing directory/: DirectoryNotFoundException: Could not find a part of the path 'ROOT/nope'.
+File.ReadAllText of a file/: DirectoryNotFoundException: Could not find a part of the path 'ROOT/x/'.
+GetLastWriteTime of a missing file: 1601 True
+-- relative paths: messages name the full path
+read: FileNotFoundException: Could not find file 'CWD/nope.txt'.
+read ./x/../: FileNotFoundException: Could not find file 'CWD/nope.txt'.
+copy onto a file: IOException: The file 'CWD/x' already exists.
+write into a missing directory: DirectoryNotFoundException: Could not find a part of the path 'CWD/nodir/f'.
+Directory.Delete: DirectoryNotFoundException: Could not find a part of the path 'CWD/nodir'.
+Directory.Delete, not empty: IOException: Directory not empty : 'CWD/a'
+GetFiles: DirectoryNotFoundException: Could not find a part of the path 'CWD/nodir'.
+StreamReader: FileNotFoundException: Could not find file 'CWD/nope'.
+FileName CWD/nope
+FileStream.Name is full: True
+GetFiles(".") keeps the path given: ./x
+done False

@@ -60,12 +60,49 @@ final class Encoding
         return array_values(array_map(static fn(mixed $b): int => is_int($b) ? $b : 0, unpack('C*', $bytes) ?: []));
     }
 
-    /** @param array<int> $bytes */
+    /**
+     * encoding.GetString(bytes[, index, count]): the text; as .NET decodes, an invalid UTF-8 sequence becomes U+FFFD
+     * and an ASCII byte above 127 "?".
+     *
+     * @param array<int> $bytes
+     */
     public function getString(array $bytes, int $index = 0, ?int $count = null): string
     {
-        $raw = pack('C*', ...array_slice($bytes, $index, $count));
+        return $this->decodeRaw(pack('C*', ...array_slice($bytes, $index, $count)));
+    }
 
-        return $this->php === 'UTF-8' || $this->php === 'ASCII' ? mb_scrub($raw, 'UTF-8') : (string) mb_convert_encoding($raw, 'UTF-8', $this->php);
+    /**
+     * Bytes of this encoding (a PHP string) as PHP's UTF-8 text, as .NET decodes them.
+     *
+     * @internal
+     */
+    public function decodeRaw(string $raw): string
+    {
+        return match ($this->php) {
+            'UTF-8' => self::scrub($raw),
+            'ASCII' => (string) preg_replace('/[\x80-\xFF]/', '?', $raw),
+            default => (string) mb_convert_encoding($raw, 'UTF-8', $this->php),
+        };
+    }
+
+    /**
+     * UTF-8 bytes with each invalid sequence replaced by U+FFFD, as .NET's UTF-8 decoder does (PHP's own
+     * replacement is "?").
+     *
+     * @internal
+     */
+    public static function scrub(string $bytes): string
+    {
+        if (mb_check_encoding($bytes, 'UTF-8')) {
+            return $bytes;
+        }
+        $previous = mb_substitute_character();
+        mb_substitute_character(0xFFFD);
+        try {
+            return mb_scrub($bytes, 'UTF-8');
+        } finally {
+            mb_substitute_character($previous);
+        }
     }
 
     /** encoding.GetByteCount(s): how many bytes GetBytes(s) gives (UTF-8: 3 for "€"), without a byte order mark. */

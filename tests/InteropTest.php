@@ -161,6 +161,28 @@ final class InteropTest extends TestCase
         $this->assertStringContainsString('protected $name = \'x\';', $code);
     }
 
+    /**
+     * System.IO and System.Threading are imported implicitly, after everything else: PHP's own \Directory
+     * class does not hide System.IO.Directory, but a global class of the program or of a package (Laravel's
+     * File alias) comes first. The second half runs in its own process, where a global File class can exist.
+     */
+    public function testSystemIoAgainstGlobalPhpClasses(): void
+    {
+        $code = $this->compile("class P { static void Main() { System.Console.WriteLine(Directory.Exists(\"/\")); } }");
+        $this->assertStringContainsString('use SharpPhp\Runtime\System\IO\Directory;', $code);
+        $this->assertStringContainsString('Directory::exists(\'/\')', $code);
+
+        $script = 'require ' . var_export(dirname(__DIR__) . '/vendor/autoload.php', true) . ';'
+            . ' final class File { public static function exists(string $path): string { return "global"; } }'
+            . ' echo (new SharpPhp\Compiler\Compiler())->compileString(\'class P { static void Main() { System.Console.WriteLine(File.exists("/")); } }\')->files[0]->code;';
+        $process = proc_open([PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+        proc_close($process);
+        $this->assertStringNotContainsString('System\IO\File', $output, $output);
+        $this->assertStringContainsString('File::exists(\'/\')', $output, $output);
+    }
+
     public function testConversions(): void
     {
         $dictionary = Interop::toDictionary(['7' => 'x', 'a' => 'y'], ['string', 'string']);

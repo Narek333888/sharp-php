@@ -1,0 +1,209 @@
+using System;
+using System.Linq;
+using System.Text;
+
+// Files and directories as .NET 10 works with them; expected.txt is what .NET prints for this program.
+// Without what depends on the system: case-insensitive names (macOS, Windows) and permissions (root may write anything).
+
+var root = Path.Combine(Path.GetTempPath(), "sharp-io-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+string P(params string[] parts) => Path.Combine(new[] { root }.Concat(parts).ToArray());
+string Bytes(string name) => "[" + BitConverter.ToString(File.ReadAllBytes(P(name))) + "]";
+string Codes(string text) => text.Length + " " + string.Join(",", text.Select(c => (int)c));
+void Try(string label, Action action)
+{
+    try
+    {
+        action();
+        Console.WriteLine(label + ": ok");
+    }
+    catch (Exception e)
+    {
+        Console.WriteLine(label + ": " + e.GetType().Name + ": " + e.Message.Replace(root, "ROOT"));
+    }
+}
+
+Console.WriteLine("-- Directory without using System.IO (not PHP's \\Directory)");
+Directory.CreateDirectory(P("a", "b"));
+Console.WriteLine(Directory.Exists(P("a", "b")) + " " + Directory.GetDirectories(P("a")).Length);
+
+Console.WriteLine("-- writing: the preamble of the encoding");
+File.WriteAllText(P("w1"), "", Encoding.UTF8);
+File.WriteAllText(P("w2"), "a", Encoding.UTF8);
+File.WriteAllText(P("w3"), "a", Encoding.Unicode);
+File.WriteAllText(P("w4"), "a", Encoding.BigEndianUnicode);
+File.WriteAllText(P("w5"), "a", Encoding.UTF32);
+File.WriteAllText(P("w6"), "a", Encoding.ASCII);
+File.WriteAllText(P("w7"), "é", Encoding.Latin1);
+File.WriteAllText(P("w8"), "é");
+File.WriteAllLines(P("w9"), new[] { "a" }, Encoding.UTF8);
+foreach (var name in new[] { "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9" })
+{
+    Console.WriteLine(name + " " + Bytes(name));
+}
+
+Console.WriteLine("-- appending: the preamble starts a new or empty file only");
+File.AppendAllText(P("p1"), "a", Encoding.UTF8);
+File.AppendAllText(P("p1"), "b", Encoding.UTF8);
+File.WriteAllText(P("p2"), "x");
+File.AppendAllText(P("p2"), "b", Encoding.UTF8);
+File.WriteAllText(P("p3"), "");
+File.AppendAllText(P("p3"), "b", Encoding.UTF8);
+File.AppendAllLines(P("p4"), new[] { "a" }, Encoding.Unicode);
+foreach (var name in new[] { "p1", "p2", "p3", "p4" })
+{
+    Console.WriteLine(name + " " + Bytes(name));
+}
+
+Console.WriteLine("-- StreamWriter");
+using (var w = new StreamWriter(P("s1"), false, Encoding.UTF8)) w.Write("a");
+using (var w = new StreamWriter(P("s2"), false, Encoding.UTF8)) { }
+using (var w = new StreamWriter(P("s3"), true, Encoding.UTF8)) w.Write("a");
+using (var w = new StreamWriter(P("s3"), true, Encoding.UTF8)) w.Write("b");
+using (var w = new StreamWriter(P("s4"))) w.Write("é");
+using (var fs = File.Create(P("s5")))
+using (var w = new StreamWriter(fs, Encoding.UTF8)) w.Write("a");
+using (var w = File.CreateText(P("s6"))) w.Write("a");
+using (var w = File.AppendText(P("s6"))) w.Write("b");
+using (var w = new StreamWriter(P("s7"), false, Encoding.Unicode)) w.Write("hé");
+using (var w = new StreamWriter(P("s8"), append: false, encoding: Encoding.ASCII)) w.Write("hé");
+foreach (var name in new[] { "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8" })
+{
+    Console.WriteLine(name + " " + Bytes(name));
+}
+var memory = new MemoryStream();
+using (var w = new StreamWriter(memory, Encoding.Unicode, 1024, true)) w.Write("é");
+Console.WriteLine("memory " + BitConverter.ToString(memory.ToArray()));
+var plain = new MemoryStream();
+using (var w = new StreamWriter(plain, leaveOpen: true)) w.Write("é");
+Console.WriteLine("memory without encoding " + BitConverter.ToString(plain.ToArray()));
+
+Console.WriteLine("-- reading: a byte order mark names the encoding");
+File.WriteAllBytes(P("r1"), new byte[] { 0xEF, 0xBB, 0xBF, 0x61 });
+File.WriteAllBytes(P("r2"), new byte[] { 0xFF, 0xFE, 0x61, 0x00, 0xE9, 0x00 });
+File.WriteAllBytes(P("r3"), new byte[] { 0xFE, 0xFF, 0x00, 0x61, 0x00, 0xE9 });
+File.WriteAllBytes(P("r4"), new byte[] { 0xFF, 0xFE, 0x00, 0x00, 0x61, 0x00, 0x00, 0x00 });
+File.WriteAllBytes(P("r5"), new byte[] { 0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00, 0x00, 0x61 });
+File.WriteAllBytes(P("r6"), new byte[] { 0xFF, 0xFE, 0x61, 0x00, 0x0A, 0x00, 0x62, 0x00 });
+File.WriteAllBytes(P("r7"), new byte[] { 0xEF, 0xBB, 0xBF });
+File.WriteAllBytes(P("r8"), new byte[] { 0xE9, 0x61 });
+foreach (var name in new[] { "r1", "r2", "r3", "r4", "r5", "r7", "r8" })
+{
+    Console.WriteLine(name + " " + Codes(File.ReadAllText(P(name))));
+}
+Console.WriteLine(string.Join("|", File.ReadAllLines(P("r6"))) + " / " + string.Join("|", File.ReadLines(P("r6"))));
+using (var r = new StreamReader(P("r2"))) Console.WriteLine("reader " + r.ReadToEnd());
+Console.WriteLine("Latin1 given, UTF-8 mark: " + Codes(File.ReadAllText(P("r1"), Encoding.Latin1)));
+Console.WriteLine("UTF-8 given, UTF-16 mark: " + Codes(File.ReadAllText(P("r2"), Encoding.UTF8)));
+Console.WriteLine("Latin1 without a mark: " + File.ReadAllText(P("r8"), Encoding.Latin1));
+using (var r = new StreamReader(P("r8"))) Console.WriteLine("invalid UTF-8: " + Codes(r.ReadToEnd()));
+using (var r = new StreamReader(P("r2"), Encoding.UTF8)) Console.WriteLine("reader, UTF-8 given: " + r.ReadLine());
+using (var r = new StreamReader(P("r1"), false)) Console.WriteLine("reader without detection: " + Codes(r.ReadToEnd()));
+using (var r = new StreamReader(new MemoryStream(new byte[] { 0xFF, 0xFE, 0x68, 0x00, 0x69, 0x00 }))) Console.WriteLine("stream " + r.ReadToEnd());
+Console.WriteLine("GetString: " + Codes(Encoding.UTF8.GetString(new byte[] { 0xE9, 0x61, 0xC3 })) + " / " + Codes(Encoding.UTF8.GetString(new byte[] { 0xF0, 0x9F, 0x98, 0x41, 0xED, 0xA0, 0x80 })) + " / " + Encoding.ASCII.GetString(new byte[] { 0x61, 0xE9 }));
+
+Console.WriteLine("-- patterns as .NET matches them");
+Directory.CreateDirectory(P("pat"));
+foreach (var name in new[] { "a.txt", "b.txtx", "d", "e.tar.gz", ".hidden", ".txt", "ab.txt", "x.t", "y.", "z..", "a<b", "back\\slash" })
+{
+    File.WriteAllText(P("pat", name), "");
+}
+Directory.CreateDirectory(P("pat", "sub.txt"));
+foreach (var pattern in new[] { "*.txt", "*.*", "?.txt", "??.txt", "*", "*.", "e*", "*t", "a*.*", "*.t?t", "*.?", "?", "*..", ".*", "*.tar.*", "[ab].txt", "*.txt*", "a<b", "back\\slash", "\"" })
+{
+    Console.WriteLine(pattern + " => " + string.Join(",", Directory.GetFiles(P("pat"), pattern).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal))
+        + " | " + string.Join(",", Directory.GetFileSystemEntries(P("pat"), pattern).Select(Path.GetFileName).OrderBy(x => x, StringComparer.Ordinal))
+        + " | " + string.Join(",", Directory.GetDirectories(P("pat"), pattern).Select(Path.GetFileName)));
+}
+Console.WriteLine(string.Join(",", new DirectoryInfo(P("pat")).GetFiles("*.").Select(f => f.Name).OrderBy(x => x, StringComparer.Ordinal)));
+
+Console.WriteLine("-- errors");
+File.WriteAllText(P("x"), "1");
+File.WriteAllText(P("y"), "2");
+Directory.CreateDirectory(P("dir"));
+Try("File.Move onto a file", () => File.Move(P("x"), P("y")));
+Try("CreateDirectory over a file", () => Directory.CreateDirectory(P("x")));
+Try("CreateDirectory under a file", () => Directory.CreateDirectory(P("x", "sub")));
+Try("CreateDirectory(\"\")", () => Directory.CreateDirectory(""));
+Try("File.Delete in a missing directory", () => File.Delete(P("missing", "f")));
+Try("File.Delete under a file", () => File.Delete(P("x", "f")));
+Try("File.Delete of a directory", () => File.Delete(P("dir")));
+Try("File.Delete of a missing file", () => File.Delete(P("nope")));
+Try("File.Copy into a missing directory", () => File.Copy(P("x"), P("missing", "f")));
+Try("File.Copy of a directory", () => File.Copy(P("dir"), P("c1")));
+Try("File.Copy onto a directory", () => File.Copy(P("x"), P("dir")));
+Try("File.Copy onto a directory, overwrite", () => File.Copy(P("x"), P("dir"), true));
+Try("File.Copy from a missing directory", () => File.Copy(P("missing", "f"), P("c2")));
+Try("File.Move into a missing directory", () => File.Move(P("x"), P("missing", "f")));
+Try("File.Move of a missing file", () => File.Move(P("nope"), P("z")));
+Try("File.Move onto a directory", () => File.Move(P("x"), P("dir")));
+Try("File.Move onto a directory, overwrite", () => File.Move(P("x"), P("dir"), true));
+Try("File.Move of a directory", () => File.Move(P("dir"), P("m1")));
+Try("Directory.Move onto a file", () => Directory.Move(P("dir"), P("y")));
+Try("Directory.Move to itself", () => Directory.Move(P("dir"), P("dir")));
+Try("Directory.Move of a file", () => Directory.Move(P("y"), P("m2")));
+Try("Directory.Delete of a file", () => Directory.Delete(P("x")));
+Try("Directory.Delete of a missing directory", () => Directory.Delete(P("nope")));
+Try("Directory.GetFiles of a file", () => Directory.GetFiles(P("x")));
+Try("WriteAllText to a directory", () => File.WriteAllText(P("dir"), "a"));
+Try("ReadAllText of a directory", () => File.ReadAllText(P("dir")));
+Try("ReadAllBytes of a directory", () => File.ReadAllBytes(P("dir")));
+Try("WriteAllText under a file", () => File.WriteAllText(P("x", "f"), "a"));
+Try("ReadAllText under a file", () => File.ReadAllText(P("x", "f")));
+Try("ReadAllText in a missing directory", () => File.ReadAllText(P("missing", "f")));
+Try("AppendAllText in a missing directory", () => File.AppendAllText(P("missing", "f"), "a"));
+Try("File.Open of a missing file", () => File.Open(P("nope"), FileMode.Open).Dispose());
+Try("File.Open of a directory", () => File.Open(P("dir"), FileMode.Open).Dispose());
+Try("File.Create in a missing directory", () => File.Create(P("missing", "f")).Dispose());
+Try("StreamWriter on a directory", () => new StreamWriter(P("dir")).Dispose());
+Try("StreamReader on a directory", () => new StreamReader(P("dir")).Dispose());
+Try("ReadAllText(\"\")", () => File.ReadAllText(""));
+Try("Length of a directory", () => Console.Write(new FileInfo(P("dir")).Length));
+Try("Length of a missing file", () => Console.Write(new FileInfo(P("nope")).Length));
+Try("ReadLines of a missing file, not iterated", () => File.ReadLines(P("nope")));
+var missing = new FileInfo(P("nope"));
+Try("IsReadOnly set on a missing file", () => missing.IsReadOnly = true);
+Console.WriteLine("IsReadOnly of a missing file: " + missing.IsReadOnly);
+Try("Directory.Delete of a missing directory/", () => Directory.Delete(P("nope") + "/"));
+Try("Directory.GetFiles of a missing directory/", () => Directory.GetFiles(P("nope") + "/"));
+Try("File.ReadAllText of a file/", () => File.ReadAllText(P("x") + "/"));
+Console.WriteLine("GetLastWriteTime of a missing file: " + File.GetLastWriteTime(P("nope")).ToUniversalTime().Year + " " + (File.GetLastWriteTime(P("nope")) == Directory.GetLastWriteTime(P("nope"))));
+
+Console.WriteLine("-- relative paths: messages name the full path");
+var old = Directory.GetCurrentDirectory();
+Directory.SetCurrentDirectory(root);
+var cwd = Directory.GetCurrentDirectory();
+void Relative(string label, Action action)
+{
+    try
+    {
+        action();
+        Console.WriteLine(label + ": ok");
+    }
+    catch (Exception e)
+    {
+        Console.WriteLine(label + ": " + e.GetType().Name + ": " + e.Message.Replace(cwd, "CWD"));
+    }
+}
+Relative("read", () => File.ReadAllText("nope.txt"));
+Relative("read ./x/../", () => File.ReadAllText("./x/../nope.txt"));
+Relative("copy onto a file", () => File.Copy("x", "a/b/../../x"));
+Relative("write into a missing directory", () => File.WriteAllText("nodir/f", "x"));
+Relative("Directory.Delete", () => Directory.Delete("nodir"));
+Relative("Directory.Delete, not empty", () => Directory.Delete("a"));
+Relative("GetFiles", () => Directory.GetFiles("nodir"));
+Relative("StreamReader", () => new StreamReader("nope").Dispose());
+try
+{
+    File.ReadAllText("nope");
+}
+catch (FileNotFoundException e)
+{
+    Console.WriteLine("FileName " + e.FileName.Replace(cwd, "CWD"));
+}
+using (var fs = new FileStream("f.bin", FileMode.Create)) Console.WriteLine("FileStream.Name is full: " + (fs.Name == Path.Combine(cwd, "f.bin")));
+Console.WriteLine("GetFiles(\".\") keeps the path given: " + Directory.GetFiles(".", "x")[0]);
+Directory.SetCurrentDirectory(old);
+
+Directory.Delete(root, true);
+Console.WriteLine("done " + Directory.Exists(root));
