@@ -7,12 +7,22 @@ namespace SharpPhp\CodeGen\Concerns;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\Type;
+use SharpPhp\Syntax\AnonymousObjectExpr;
+use SharpPhp\Syntax\ArrayCreationExpr;
+use SharpPhp\Syntax\AsExpr;
 use SharpPhp\Syntax\AssignExpr;
+use SharpPhp\Syntax\BinaryExpr;
+use SharpPhp\Syntax\CastExpr;
+use SharpPhp\Syntax\CollectionExpr;
+use SharpPhp\Syntax\ConditionalExpr;
 use SharpPhp\Syntax\ElementAccessExpr;
 use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\InvocationExpr;
 use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\NameExpr;
+use SharpPhp\Syntax\NewExpr;
+use SharpPhp\Syntax\Node;
+use SharpPhp\Syntax\SwitchExpr;
 use SharpPhp\Syntax\ThisExpr;
 use SharpPhp\Syntax\TupleExpr;
 
@@ -68,7 +78,27 @@ trait EmitsAssignments
             return Emitted::value($target->code . ' ??= ' . $this->wrap($value, Prec::ASSIGN), $type, Prec::ASSIGN);
         }
 
-        return $this->compoundAssignment($e, $target);
+        return $this->receiverEvaluatedOnce($target, $e, fn(Emitted $place): Emitted => $this->compoundAssignment($e, $place));
+    }
+
+    /**
+     * x op= v and x++ read x and write it: when x is a member of a call or of a temporary (Make().B += 10,
+     * new Box().Changed += h), the object is evaluated once, into a temporary, as C# evaluates it: $emit gets the
+     * target as $__t1->B, which may be read and written again, and the code becomes Op::then($__t1 = make(), ...).
+     *
+     * @param \Closure(Emitted): Emitted $emit
+     */
+    private function receiverEvaluatedOnce(Emitted $target, Node $at, \Closure $emit): Emitted
+    {
+        if ($target->isRepeatablePath() || $target->setter !== null || $this->readAgain($target) !== $target
+            || preg_match('/^(.+[^?])(->[A-Za-z_\x80-\xff][\w\x80-\xff]*)$/s', $target->code, $m) !== 1) {
+            return $emit($target);
+        }
+        $temp = $this->temp($at);
+        $place = new Emitted($temp . $m[2], $target->type, $target->prec, $target->kind, $target->symbol, $target->member, $target->namespace, null, $target->intValue);
+        $result = $emit($place);
+
+        return Emitted::value($this->runtime('Op') . "::then($temp = {$m[1]}, {$result->code})", $result->type);
     }
 
     /**
@@ -260,6 +290,36 @@ trait EmitsAssignments
      *
      * @param bool $reference passed as ref or out (CS1657, CS1510) rather than assigned
      */
+    /**
+     * The object at the start of an assigned member or element chain when PHP cannot write through it, as in
+     * new Holder().Inner.V = 3: a new object, array or collection, a ?: or ?? b, an assignment (x = y) or a switch
+     * expression, also under a cast. Null otherwise: a variable, a call and the like are written through as they are.
+     */
+    private static function temporaryReceiverOf(Expr $e): ?Expr
+    {
+        if (!$e instanceof MemberAccessExpr && !$e instanceof ElementAccessExpr) {
+            return null;
+        }
+        $root = $e->target;
+        while ($root instanceof MemberAccessExpr || $root instanceof ElementAccessExpr) {
+            $root = $root->target;
+        }
+
+        return self::isTemporary($root) ? $root : null;
+    }
+
+    /** An expression whose value PHP holds nowhere: "new Box()", "$a ?? $b", "match (...) { ... }", ... */
+    private static function isTemporary(Expr $e): bool
+    {
+        return match (true) {
+            $e instanceof NewExpr, $e instanceof AnonymousObjectExpr, $e instanceof ArrayCreationExpr, $e instanceof CollectionExpr,
+            $e instanceof ConditionalExpr, $e instanceof AssignExpr, $e instanceof SwitchExpr => true,
+            $e instanceof BinaryExpr => $e->operator === '??',
+            $e instanceof CastExpr, $e instanceof AsExpr => self::isTemporary($e->expr),
+            default => false,
+        };
+    }
+
     private function place(Expr $e, bool $reference = false): Emitted
     {
         // A constant, a foreach variable and a using variable cannot be changed.
@@ -284,12 +344,18 @@ trait EmitsAssignments
         if ($tuple !== null) {
             return $tuple;
         }
-        $result = match (true) {
-            $e instanceof NameExpr => $this->valueOf($this->name($e, 'assign'), $e),
-            $e instanceof MemberAccessExpr => $this->valueOf($this->memberAccess($e, 'assign'), $e),
-            $e instanceof ElementAccessExpr => $this->elementAccess($e, true),
-            default => null,
-        };
+        $outer = $this->temporaryReceiver;
+        $this->temporaryReceiver = self::temporaryReceiverOf($e);
+        try {
+            $result = match (true) {
+                $e instanceof NameExpr => $this->valueOf($this->name($e, 'assign'), $e),
+                $e instanceof MemberAccessExpr => $this->valueOf($this->memberAccess($e, 'assign'), $e),
+                $e instanceof ElementAccessExpr => $this->elementAccess($e, true),
+                default => null,
+            };
+        } finally {
+            $this->temporaryReceiver = $outer;
+        }
         if ($e instanceof MemberAccessExpr && $this->memberReceiver !== null) {
             $this->requireStructVariable($e, $this->memberReceiver);
         }

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Assignments through a temporary object, as C# allows them (checked against .NET 10: the fixture `net_temporary_writes`).
+
+- `new Box().V = 5` and its kin compile to PHP that runs: `+=`, `++`, `??=`, an event's `+=`, a chain
+  (`new Holder().Inner.V = 3`), `(a ?? b).V = 1`, `(x ? a : b).V = 1`, `(t = new Box()).V = 1`, `new[] { ... }[0].V = 1`,
+  `new List<int> { 1 }[0] = 5`; PHP stopped with "Cannot use temporary expression in write context" (it writes only
+  through a variable or a call, so the temporary goes through `Op::writable()`)
+- `(x switch { ... }).Member`, read or written, is no longer a PHP syntax error
+- A compound assignment or `++`/`--` of a member of a call or of a temporary evaluates the object once, as C# does:
+  `Make().B += 10`, `Make().C++`, `Make().Changed += h` called `Make()` twice (`new Box().Changed += h` made two
+  boxes); an int or long there now wraps on overflow too (`Get().Count += 1` could pass `int.MaxValue`)
+
 ## 0.17.3
 
 Files and directories as .NET works with them (checked against .NET 10: the fixture `net_io_files`).

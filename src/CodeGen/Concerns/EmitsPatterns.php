@@ -382,13 +382,13 @@ trait EmitsPatterns
 
         $body = " {\n    " . implode(",\n    ", $arms) . ",\n}";
         if ($simple) {
-            return Emitted::value("match ({$subject->code})" . $body, $type);
+            return Emitted::value("match ({$subject->code})" . $body, $type, Prec::MATCH);
         }
         if ($iife !== null) {
             // Not in a closure: an arm may assign the variables around it (1 => total += i).
             return Emitted::value("[$iife = {$original->code}, match (true)$body][1]", $type);
         }
 
-        return Emitted::value('match (true)' . $body, $type);
+        return Emitted::value('match (true)' . $body, $type, Prec::MATCH);
     }
 }

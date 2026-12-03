@@ -237,6 +237,28 @@ final class Op
     }
 
     /**
+     * The second value, after the first is evaluated: Op::then($__t1 = make(), $__t1->B += 10) evaluates the object of
+     * C#'s Make().B += 10 once.
+     *
+     * @internal
+     */
+    public static function then(mixed $first, mixed $value): mixed
+    {
+        return $value;
+    }
+
+    /**
+     * The value itself, as the result of a call: PHP writes a member or element only through a variable or a call,
+     * so the generated code assigns through a temporary as Op::writable(new Box())->V = 5 (C#'s new Box().V = 5).
+     *
+     * @internal
+     */
+    public static function writable(mixed $value): mixed
+    {
+        return $value;
+    }
+
+    /**
      * A copy of a struct that may be null (Point?).
      *
      * @internal

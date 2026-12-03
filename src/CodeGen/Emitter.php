@@ -21,6 +21,7 @@ use SharpPhp\Semantics\TypeResolver;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Semantics\Violation;
 use SharpPhp\Syntax\CompilationUnit;
+use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\Node;
 use SharpPhp\Syntax\TypeDecl;
 use SharpPhp\Syntax\TypeRef;
@@ -122,6 +123,12 @@ final class Emitter
 
     /** The receiver of the member access emitted last (struct members are only assigned through a variable). */
     private ?Emitted $memberReceiver = null;
+
+    /**
+     * The object a member or element is assigned through when it is a temporary (new Box().V = 5): PHP writes only
+     * through variables and calls, so expr() wraps it in Op::writable(). See place().
+     */
+    private ?Expr $temporaryReceiver = null;
 
     /** The type indexed by the element access emitted last. */
     private ?Type $elementReceiver = null;

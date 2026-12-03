@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+
+// Assignments through a temporary object (new Box().V = 5, (a ?? b).V = 8, ...): valid C#; PHP writes only through a
+// variable or a call, so the generated code wraps the temporary in Op::writable(). expected.txt is what .NET prints.
+
+new Box().V = 5; Console.WriteLine("new: " + Box.Last);
+new Box().V += 5; Console.WriteLine("compound: " + Box.Last);
+new Box().V++; Console.WriteLine("increment: " + Box.Last);
+new Box().S ??= "x"; Console.WriteLine("??=: " + Box.LastS);
+new Box().F = 7; Console.WriteLine("field of another object: " + new Box().F);
+new Holder().Inner.V = 3; Console.WriteLine("chain: " + Box.Last);
+new Holder().Boxes[0].V = 18; Console.WriteLine("element of a new object's array: " + Box.Last);
+Box b0 = null;
+(b0 ?? new()).V = 4; Console.WriteLine("?? new(): " + Box.Last);
+var a = new Box();
+var c = new Box();
+(true ? a : c).V = 6; Console.WriteLine("?: " + a.V);
+Box n = null;
+var d = new Box();
+(n ?? d).V = 8; Console.WriteLine("??: " + d.V);
+Box t;
+(t = new Box()).V = 9; Console.WriteLine("assignment: " + t.V);
+new[] { new Box() }[0].V = 10; Console.WriteLine("array literal: " + Box.Last);
+new List<Box> { new Box() }[0].V = 11; Console.WriteLine("list literal: " + Box.Last);
+new List<int> { 1 }[0] = 12; Console.WriteLine("indexer of a new list: ok");
+(new int[3])[0] = 13; Console.WriteLine("element of a new array: ok");
+Make().V = 14; Console.WriteLine("call: " + Box.Last);
+object o = new Box();
+((Box)o).V = 15; Console.WriteLine("cast: " + ((Box)o).V);
+var e = new Box();
+(1 switch { _ => e }).V = 16; Console.WriteLine("switch: " + e.V);
+e.V = 3; Console.WriteLine("switch, read: " + (1 switch { _ => e }).V + " " + ((true switch { true => 1, false => 2 }) + 1));
+new Box { V = 1 }.V = 17; Console.WriteLine("initializer: " + Box.Last);
+new Box().Changed += () => Console.WriteLine("never"); Console.WriteLine("event of a new object: ok");
+var b = new Box();
+(b ?? new Box()).Changed += () => Console.WriteLine("event through ??: fired");
+b.Fire();
+Bump(ref new Box().F); Console.WriteLine("ref of a new object's field: ok");
+Make().V += 2; Console.WriteLine("compound on a call: " + Box.Last);
+new Holder().Inner.V++; Console.WriteLine("increment in a chain: " + Box.Last);
+var x = new Box();
+(x.V, new Box().F) = (19, 20); Console.WriteLine("tuple: " + x.V + " " + Box.Last);
+(true ? e : null).F += 21; Console.WriteLine("compound through ?: " + e.F);
+
+// The object is evaluated once, as in C#, also where the generated code reads and writes the member again.
+Counted().B += 10; Console.WriteLine("byte += of a call: " + Counter.Calls);
+Counted().C += (char)1; Console.WriteLine("char += of a call: " + Counter.Calls);
+Counted().N += 1; Console.WriteLine("int? += of a call: " + Counter.Calls);
+Counted().Changed += () => { }; Console.WriteLine("event += of a call: " + Counter.Calls);
+Counted().C++; Console.WriteLine("char++ of a call: " + Counter.Calls);
+Counted().Big += 1; Console.WriteLine("int += of a call wraps: " + Counter.Calls + " " + Counter.Last.Big);
+new Counted2().B += 1; new Counted2().Changed += () => { }; new Counted2().C++; Console.WriteLine("constructors: " + Counted2.Made);
+var p = Counted(); var old = p.C; var got = Counted().C++; Console.WriteLine("old value of C++: " + got + " " + Counter.Calls);
+
+static Box Make() => new Box();
+static Counted Counted() { Counter.Calls++; return Counter.Last = new Counted(); }
+static void Bump(ref int x) { x++; }
+
+class Box
+{
+    public static int Last;
+    public static string LastS;
+    int v;
+    public int V { get => v; set { v = value; Last = value; } }
+    public string? S { get => null; set => LastS = value; }
+    public int F;
+    public event Action Changed;
+    public void Fire() => Changed?.Invoke();
+}
+
+class Holder
+{
+    public Box Inner { get; } = new Box();
+    public Box[] Boxes { get; } = { new Box() };
+}
+
+static class Counter
+{
+    public static int Calls;
+    public static Counted Last;
+}
+
+class Counted
+{
+    public byte B;
+    public char C = 'a';
+    public int? N = 1;
+    public int Big = int.MaxValue;
+    public event Action Changed;
+}
+
+class Counted2
+{
+    public static int Made;
+    public Counted2() { Made++; }
+    public byte B;
+    public char C = 'a';
+    public event Action Changed;
+}

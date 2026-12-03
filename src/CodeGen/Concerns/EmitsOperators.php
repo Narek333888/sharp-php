@@ -71,13 +71,15 @@ trait EmitsOperators
         if ($e->operand instanceof NameExpr) {
             $this->requireAssigned($e->operand->name, $e->operand);
         }
-        $stepped = $this->userStep($op, $target, $e);
-        if ($stepped !== null) {
-            return $stepped;
-        }
-        $this->checkUnaryOperand($op, $target, $e);
+        return $this->receiverEvaluatedOnce($target, $e, function (Emitted $place) use ($op, $e): Emitted {
+            $stepped = $this->userStep($op, $place, $e);
+            if ($stepped !== null) {
+                return $stepped;
+            }
+            $this->checkUnaryOperand($op, $place, $e);
 
-        return $this->incremented($e, $target);
+            return $this->incremented($e, $place);
+        });
     }
 
     /** x++ used as a value gives the old value of x; ++x, and x++ whose value is not used, the new one. */

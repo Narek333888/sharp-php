@@ -1,0 +1,35 @@
+new: 5
+compound: 5
+increment: 1
+??=: x
+field of another object: 0
+chain: 3
+element of a new object's array: 18
+?? new(): 4
+?: 6
+??: 8
+assignment: 9
+array literal: 10
+list literal: 11
+indexer of a new list: ok
+element of a new array: ok
+call: 14
+cast: 15
+switch: 16
+switch, read: 3 2
+initializer: 17
+event of a new object: ok
+event through ??: fired
+ref of a new object's field: ok
+compound on a call: 2
+increment in a chain: 1
+tuple: 19 19
+compound through ?: 21
+byte += of a call: 1
+char += of a call: 2
+int? += of a call: 3
+event += of a call: 4
+char++ of a call: 5
+int += of a call wraps: 6 -2147483648
+constructors: 3
+old value of C++: a 8

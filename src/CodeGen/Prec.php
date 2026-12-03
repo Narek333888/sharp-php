@@ -10,6 +10,9 @@ namespace SharpPhp\CodeGen;
 final class Prec
 {
     public const ATOM = 100;
+
+    /** match (...) { ... }: an operand anywhere, but ->, [ ] and ( ) need it in parentheses. */
+    public const MATCH = 99;
     public const POW = 95;
     public const UNARY = 90;
     public const INSTANCEOF = 85;

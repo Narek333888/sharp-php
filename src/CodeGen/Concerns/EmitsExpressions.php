@@ -53,6 +53,11 @@ trait EmitsExpressions
     private function expr(Expr $e, ?Type $expected = null): Emitted
     {
         $result = $this->exprOf($e, $expected);
+        if ($e === $this->temporaryReceiver) {
+            // new Box().V = 5: PHP cannot write through "new Box()", only through a variable or a call.
+            $this->temporaryReceiver = null;
+            $result = Emitted::value($this->runtime('Op') . '::writable(' . $result->code . ')', $result->type);
+        }
 
         // Implicit numeric conversion of char (int i = 'a'; Math.Max(c, 10)).
         if ($expected !== null && $expected->isNumeric() && $result->type->isChar() && !$result->type->nullable) {
