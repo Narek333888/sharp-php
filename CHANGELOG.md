@@ -23,7 +23,8 @@ Files and directories as .NET works with them (checked against .NET 10: the fixt
   onto an existing file, `File.Copy` and `File.Move` onto a directory, `Directory.Move` to itself (a file can be moved
   with `Directory.Move` too); messages name the full path (`Could not find file '/app/data.txt'.` for `data.txt`);
   `FileNotFoundException.FileName`; `ArgumentException` for an empty path
-- `FileInfo.IsReadOnly` can be set (it did not compile); true for a missing file, as in .NET
+- `FileInfo.IsReadOnly` can be set (it did not compile); read from the permission bits as .NET reads them (the owner's,
+  the group's or everyone's, whichever applies; root too), true for a missing file
 - `File.GetLastWriteTime` of a missing file is 1601-01-01 UTC, as `Directory.GetLastWriteTime`, not an exception;
   `File.ReadLines` of a missing file throws when it is called, not in the loop; `FileStream.Name` is the full path,
   without resolving symbolic links

@@ -31,15 +31,32 @@ class FileInfo extends FileSystemInfo
     }
 
     /**
-     * Whether the file may not be written to (true for a file that is not there, as in .NET). Setting it takes the
-     * write permission away from everyone, or gives it back to the owner; ArgumentException for a missing file.
+     * Whether the file is read-only as .NET on Linux and macOS sees it: the permission bits of the owner (when the
+     * process owns the file), else of the group, else of everyone, allow reading but not writing (root too); true for
+     * a file that is not there. Setting it takes the write permission away from everyone, or gives it back to the
+     * owner; ArgumentException for a missing file.
      */
     public bool $IsReadOnly {
         get {
             $full = FileSystem::fullPath($this->originalPath);
             clearstatcache(true, $full);
+            $status = @stat($full);
+            if ($status === false) {
+                error_clear_last();
 
-            return !is_file($full) || !is_writable($full);
+                return true;
+            }
+            if (!function_exists('posix_geteuid')) {
+                return !is_writable($full);
+            }
+            $shift = match (true) {
+                $status['uid'] === posix_geteuid() => 6,
+                $status['gid'] === posix_getegid() || in_array($status['gid'], posix_getgroups() ?: [], true) => 3,
+                default => 0,
+            };
+            $bits = ($status['mode'] >> $shift) & 07;
+
+            return ($bits & 04) !== 0 && ($bits & 02) === 0;
         }
         set(bool $value) {
             $full = FileSystem::fullPath($this->originalPath);
