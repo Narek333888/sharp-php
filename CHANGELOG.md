@@ -11,6 +11,10 @@
   `"\U0001F600"` is: it was left out (`"x\uD83D\uDE00y"` was `"xy"`). A surrogate escape without its other half is
   SP1010 (in a char literal, `'\uD83D'`, the compiler stopped with an internal error); a pair in a char literal is
   two characters, as in C#
+- Compiling a file that mentions a culture (`CultureInfo`, `NumberStyles`, ...) no longer takes exponential time:
+  every call with arguments emitted its receiver twice, so a chain of 21 calls (`sb.Append(1).Append(2)...`) took
+  over two minutes and nested calls (`Math.Max(1, Math.Max(2, ...))`) 14 deep three; the receiver is now looked at
+  only when an argument is a culture or styles, and each argument's type is found once
 
 ## 0.18.0
 

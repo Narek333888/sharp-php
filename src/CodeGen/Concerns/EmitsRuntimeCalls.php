@@ -7,17 +7,22 @@ namespace SharpPhp\CodeGen\Concerns;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
+use SharpPhp\Compiler\CompileError;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
+use SharpPhp\Syntax\BaseExpr;
 use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\InvocationExpr;
+use SharpPhp\Syntax\LiteralExpr;
 use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\NameExpr;
+use SharpPhp\Syntax\NewExpr;
 use SharpPhp\Syntax\RangeExpr;
+use SharpPhp\Syntax\ThisExpr;
 use SharpPhp\Syntax\TypeOfExpr;
 use SharpPhp\Syntax\UnaryExpr;
 
@@ -35,12 +40,12 @@ trait EmitsRuntimeCalls
     /** The classes of the number types. */
     private const array NUMBER_CLASSES = ['Byte', 'SByte', 'Int16', 'UInt16', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Double', 'Single', 'Decimal'];
 
-    private function isFormatProvider(Expr $e): bool
+    /** Whether an argument is a culture or a format provider: a name, member, call or new of CultureInfo, IFormatProvider, ... */
+    private static function isFormatProvider(Expr $e, Type $type): bool
     {
-        if (!$e instanceof NameExpr && !$e instanceof MemberAccessExpr && !$e instanceof InvocationExpr && !$e instanceof \SharpPhp\Syntax\NewExpr) {
+        if (!$e instanceof NameExpr && !$e instanceof MemberAccessExpr && !$e instanceof InvocationExpr && !$e instanceof NewExpr) {
             return false;
         }
-        $type = $this->trial(fn(): Emitted => $this->expr($e))->type;
 
         return $type->isClass() && (in_array($type->class, [self::GLOBALIZATION . 'CultureInfo', self::GLOBALIZATION . 'NumberFormatInfo', self::GLOBALIZATION . 'DateTimeFormatInfo'], true)
             || $type->class === Names::RUNTIME_NAMESPACE . '\\System\\IFormatProvider');
@@ -58,14 +63,43 @@ trait EmitsRuntimeCalls
         if (array_filter($e->args, static fn(Argument $a): bool => $a->name !== null) !== []) {
             return null;
         }
-        $receiver = $this->trial(fn(): Emitted => $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target));
+        // A receiver without calls (price, Math, this.Items) is cheap to look at, and most are no runtime type that
+        // takes a culture: then the arguments are not looked at. One with calls (a chain a.B(1).C(2)...) is looked at
+        // only when an argument is a culture or styles: looking at it always emitted a chain twice per call, 2^n.
+        $receiver = null;
+        if (self::withoutCalls($callee->target)) {
+            $receiver = $this->cultureReceiver($callee);
+            if ($receiver === null) {
+                return null;
+            }
+        }
+        // Each argument's type is found once in its function: a call in an argument is looked at again by every call
+        // that holds it (Math.Max(1, Math.Max(2, ...)) took 2^n).
+        $typeOf = function (int $i) use ($e): Type {
+            $value = $e->args[$i]->value;
+            if ($this->fn === null) {
+                return $this->trial(fn(): Emitted => $this->expr($value))->type;
+            }
+
+            return $this->fn->argumentTypes[spl_object_id($value)] ??= $this->trial(fn(): Emitted => $this->expr($value))->type;
+        };
+        try {
+            $candidates = array_filter(array_keys($e->args), fn(int $i): bool => $e->args[$i]->modifier === null && ($e->args[$i]->value instanceof LiteralExpr
+                ? $i > 0 && $e->args[$i]->value->kind === 'null'
+                : self::isFormatProvider($e->args[$i]->value, $typeOf($i)) || ($i > 0 && $typeOf($i)->class === self::GLOBALIZATION . 'NumberStyles')));
+        } catch (CompileError) {
+            return null; // the call itself reports it, in C#'s order
+        }
+        if ($candidates === []) {
+            return null;
+        }
+        $receiver ??= $this->cultureReceiver($callee);
+        if ($receiver === null) {
+            return null;
+        }
         $type = $receiver->type;
         $class = $receiver->kind === 'type' ? (string) $receiver->symbol?->fqn : (string) $type->class;
         $prefix = Names::RUNTIME_NAMESPACE . '\\System\\';
-        $simple = $type->isNumeric() || $type->isString() || $type->isChar() || $type->isBool();
-        if ($receiver->kind === 'namespace' || (!$simple && !(str_starts_with($class, $prefix) && !str_starts_with($class, self::GLOBALIZATION)))) {
-            return null;
-        }
         // A method that takes the culture itself (StringComparer.Create(culture, ignoreCase)) is called as it is.
         $owner = $receiver->kind === 'type' ? $receiver->symbol : $this->symbolForType($type);
         $method = $owner !== null ? $this->findMethod($owner, $callee->name) : null;
@@ -80,13 +114,14 @@ trait EmitsRuntimeCalls
         $args = [];
         $provider = $style = null;
         foreach ($e->args as $i => $argument) {
-            $isNull = $argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $argument->value->kind === 'null';
-            if ($provider === null && $argument->modifier === null && (($isNull && $i > 0 && $isNumber) || $this->isFormatProvider($argument->value))) {
+            $isLiteral = $argument->value instanceof LiteralExpr;
+            $isNull = $argument->value instanceof LiteralExpr && $argument->value->kind === 'null';
+            if ($provider === null && $argument->modifier === null && (($isNull && $i > 0 && $isNumber) || (!$isLiteral && self::isFormatProvider($argument->value, $typeOf($i))))) {
                 $provider = $argument->value;
-            } elseif ($i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr && $this->trial(fn(): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'DateTimeStyles') {
+            } elseif ($i > 0 && $argument->modifier === null && !$isLiteral && $typeOf($i)->class === self::GLOBALIZATION . 'DateTimeStyles') {
                 continue; // DateTimeStyles: dates are read one way
-            } elseif ($parses && $style === null && $i > 0 && $argument->modifier === null && !$argument->value instanceof \SharpPhp\Syntax\LiteralExpr
-                && $this->trial(fn(): Emitted => $this->expr($argument->value))->type->class === self::GLOBALIZATION . 'NumberStyles') {
+            } elseif ($parses && $style === null && $i > 0 && $argument->modifier === null && !$isLiteral
+                && $typeOf($i)->class === self::GLOBALIZATION . 'NumberStyles') {
                 $style = $argument;
             } else {
                 $args[] = $argument;
@@ -99,10 +134,10 @@ trait EmitsRuntimeCalls
         if ($receiver->kind === 'type' && $short === 'String_' && $name === 'Create' && count($args) === 1 && $provider !== null) {
             return $this->inCulture($provider, fn(): Emitted => $this->converted($this->expr($args[0]->value), Type::string(), $args[0]), false);
         }
-        $isInvariant = $provider === null || $provider instanceof \SharpPhp\Syntax\LiteralExpr
+        $isInvariant = $provider === null || $provider instanceof LiteralExpr
             || ($provider instanceof MemberAccessExpr && in_array($provider->name, ['InvariantCulture', 'InvariantInfo'], true));
         if ($isNumber && $name === 'ToString' && $args === [] && !$isInvariant && $type->isFloat()) {
-            $args = [(new Argument(null, null, (new \SharpPhp\Syntax\LiteralExpr('string', $type->floatingName() === 'decimal' ? 'G' : 'R'))->at($e)))->at($e)];
+            $args = [(new Argument(null, null, (new LiteralExpr('string', $type->floatingName() === 'decimal' ? 'G' : 'R'))->at($e)))->at($e)];
         }
         if ($parses && ($style !== null || !$isInvariant)) {
             // int.TryParse(text, styles, culture, out n): the styles come last in PHP.
@@ -118,7 +153,34 @@ trait EmitsRuntimeCalls
         }
         // (CultureInfo.InvariantCulture too: the current culture may be another one. TryParse and TryFormat assign
         // their out arguments, so they are not called in a closure.)
-        return $provider === null || $provider instanceof \SharpPhp\Syntax\LiteralExpr ? $call() : $this->inCulture($provider, $call, str_starts_with($name, 'Try'));
+        return $provider === null || $provider instanceof LiteralExpr ? $call() : $this->inCulture($provider, $call, str_starts_with($name, 'Try'));
+    }
+
+    /**
+     * The receiver of a call that callWithCulture() may call with a culture: a number, string, char or bool, or a
+     * type of the runtime library's System (not of System.Globalization); null for another one.
+     */
+    private function cultureReceiver(MemberAccessExpr $callee): ?Emitted
+    {
+        $receiver = $this->trial(fn(): Emitted => $this->colorColorType($callee->target, $callee->name) ?? $this->target($callee->target));
+        $type = $receiver->type;
+        $class = $receiver->kind === 'type' ? (string) $receiver->symbol?->fqn : (string) $type->class;
+        $simple = $type->isNumeric() || $type->isString() || $type->isChar() || $type->isBool();
+        if ($receiver->kind === 'namespace' || (!$simple && !(str_starts_with($class, Names::RUNTIME_NAMESPACE . '\\System\\') && !str_starts_with($class, self::GLOBALIZATION)))) {
+            return null;
+        }
+
+        return $receiver;
+    }
+
+    /** Whether an expression is a name, this, base or a literal, or members of one: no calls to emit. */
+    private static function withoutCalls(Expr $e): bool
+    {
+        while ($e instanceof MemberAccessExpr) {
+            $e = $e->target;
+        }
+
+        return $e instanceof NameExpr || $e instanceof ThisExpr || $e instanceof BaseExpr || $e instanceof LiteralExpr;
     }
 
     /** @param \Closure(): Emitted $call */

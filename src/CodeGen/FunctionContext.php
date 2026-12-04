@@ -75,6 +75,15 @@ final class FunctionContext
     public ?\SharpPhp\Syntax\MethodDecl $localFunction = null;
 
     /**
+     * The types of arguments that EmitsRuntimeCalls::callWithCulture() looked at, by spl_object_id() of the argument:
+     * a call in an argument is looked at again by each call that holds it. Kept here, a lambda's parameters keep
+     * their types for as long as the lambda's context lives (each delegate tried gets a new one).
+     *
+     * @var array<int, Type>
+     */
+    public array $argumentTypes = [];
+
+    /**
      * @param array<string, Type> $typeParams
      */
     public function __construct(

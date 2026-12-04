@@ -167,6 +167,28 @@ PHP, $code);
         $this->assertStringContainsString('public function first(IAnimal $a): IAnimal', $code);
     }
 
+    public function testLongCallChainsCompileInLinearTimeInAFileWithCultures(): void
+    {
+        // A file that mentions a culture made every call with arguments emit its receiver twice: 2^24 emissions here
+        // (minutes), now one each.
+        $chain = implode('', array_map(static fn(int $i): string => ".Append($i)", range(1, 24)));
+        $started = microtime(true);
+        $code = $this->compile("var tr = new System.Globalization.CultureInfo(\"tr-TR\");\nvar sb = new System.Text.StringBuilder();\nsb$chain;\nConsole.WriteLine(sb + 1.5.ToString(\"F2\", tr));");
+        $this->assertLessThan(5.0, microtime(true) - $started);
+        $this->assertStringContainsString('->append(23)->append(24)', $code);
+        $this->assertStringContainsString('CultureInfo::using($tr', $code);
+
+        // Calls in arguments, in a method and in a lambda: each call looked at its argument again, 2^24.
+        $nested = '0';
+        foreach (range(1, 24) as $i) {
+            $nested = "Math.Max($i, $nested)";
+        }
+        $started = microtime(true);
+        $code = $this->compile("System.Globalization.CultureInfo tr = null;\nConsole.WriteLine($nested);\nConsole.WriteLine(new[] { 1 }.Select(x => $nested + x).Sum());");
+        $this->assertLessThan(5.0, microtime(true) - $started);
+        $this->assertStringContainsString('Math::max(24, Math::max(23,', $code);
+    }
+
     public function testEnumsAreIntBacked(): void
     {
         $code = $this->compile('enum Level { Low, Mid = 5, High }');
