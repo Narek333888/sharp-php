@@ -127,12 +127,15 @@ trait EmitsObjectCreation
     {
         $string = $this->runtime('System\\String_');
         [$code, $values] = $this->arguments($e->args, [], runtime: true);
-        $shapes = array_map(static fn(Emitted $v): string => $v->type->isChar() || $v->type->isString() ? 'char' : ($v->type->kind === 'array' ? 'array' : ($v->type->isInt() ? 'int' : '?')), $values);
-        if (!in_array(implode(',', $shapes), ['char,int', 'array', 'array,int,int'], true)) {
+        // new string(span) too: a Span<char> or a ReadOnlySpan<char>.
+        $spans = [Names::RUNTIME_NAMESPACE . '\\System\\Span', Names::RUNTIME_NAMESPACE . '\\System\\ReadOnlySpan'];
+        $shapes = array_map(static fn(Emitted $v): string => $v->type->isChar() || $v->type->isString() ? 'char' : ($v->type->kind === 'array' ? 'array' : ($v->type->isInt() ? 'int' : (in_array($v->type->class, $spans, true) ? 'span' : '?'))), $values);
+        if (!in_array(implode(',', $shapes), ['char,int', 'array', 'array,int,int', 'span'], true)) {
             throw $this->error('SP1729', "'string' does not contain a constructor that takes these arguments (use new string(char c, int count) or new string(char[] value))", $e);
         }
 
-        $code = implode(', ', array_map(fn(Emitted $v): string => $this->itemsOf($v), $values));
+        // An array is passed as it is (the runtime reads a null one as .NET does).
+        $code = implode(', ', array_map(static fn(Emitted $v): string => $v->code, $values));
 
         return Emitted::value("$string::__new($code)", Type::string());
     }

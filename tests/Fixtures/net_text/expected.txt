@@ -1,0 +1,502 @@
+== text-string-st-ctor
+hello ell xxx||bc ||
+ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+ArgumentOutOfRangeException startIndex ('3') must be less than or equal to '2'. (Parameter 'startIndex')
+Actual value was 3.
+ArgumentOutOfRangeException startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+== text-string-st-ctor-span
+elloab|
+== text-string-st-clone
+abc True True String
+== text-string-st-copy
+abc True
+ArgumentNullException Value cannot be null. (Parameter 'str')
+== text-string-st-copyto
+..ell.
+abc.... False Truexyc....
+ArgumentOutOfRangeException sourceIndex ('3') must be less than or equal to '2'. (Parameter 'sourceIndex')
+Actual value was 3.
+ArgumentOutOfRangeException destinationIndex ('4') must be less than or equal to '3'. (Parameter 'destinationIndex')
+Actual value was 4.
+ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+ArgumentNullException Value cannot be null. (Parameter 'destination')
+ArgumentException Destination is too short. (Parameter 'destination')
+== text-string-st-create
+xyz{| |1.5 2 1,5
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'length')
+ArgumentNullException Value cannot be null. (Parameter 'action')
+== text-string-st-runes
+97:a:1 233:é:2 8364:€:3 2
+== text-string-st-hashcode
+True False True True True
+== text-string-st-indexofany
+4 6 -1 -1 -1 -1 7 4 6 -1 -1 -1 7
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+ArgumentNullException Value cannot be null. (Parameter 'anyOf')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+== text-string-st-intern
+qqq qqq null
+ArgumentNullException Value cannot be null. (Parameter 'str')
+== text-string-st-normalize
+1 False True 2 fi False True 2 5FormD
+== text-string-st-lastindexof
+4 1 -1 -1 4 1 1 4 4 4 1 -1 6 4 0 -1 -1
+== text-string-st-lastindexof-err
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'startIndex')
+4 6
+== text-string-st-indexof
+2 5 -1 5 2 2 -1 4 4 0 6 -1
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+ArgumentOutOfRangeException Count must be positive and count must refer to a location within the string/array/collection. (Parameter 'count')
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+== text-string-st-lineendings
+a|b|c|d|e|f|g|hi 10 True x<><>y |
+ArgumentNullException Value cannot be null. (Parameter 'replacementText')
+== text-string-st-tochararray
+ell305
+ArgumentOutOfRangeException startIndex ('3') must be less than or equal to '2'. (Parameter 'startIndex')
+Actual value was 3.
+ArgumentOutOfRangeException startIndex ('4294967295') must be less than or equal to '5'. (Parameter 'startIndex')
+Actual value was 4294967295.
+ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+== text-string-st-enumerator
+abc
+x
+== text-string-st-compare-index
+0 0 -1 32 0 -1 1 0 0 0 -1 -1 1 -1 0 -1
+ArgumentOutOfRangeException Offset and length must refer to a position in the string. (Parameter 'string1')
+ArgumentOutOfRangeException Offset and length must refer to a position in the string. (Parameter 'string2')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'indexA')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'indexB')
+ArgumentOutOfRangeException length ('-3') must be a non-negative value. (Parameter 'length')
+Actual value was -3.
+== text-string-st-compare-index-err
+ArgumentOutOfRangeException length1 ('-1') must be a non-negative value. (Parameter 'length1')
+Actual value was -1.
+ArgumentOutOfRangeException length1 ('-1') must be a non-negative value. (Parameter 'length1')
+Actual value was -1.
+ArgumentOutOfRangeException offset1 ('-1') must be a non-negative value. (Parameter 'offset1')
+Actual value was -1.
+ArgumentOutOfRangeException length2 ('-2') must be a non-negative value. (Parameter 'length2')
+Actual value was -2.
+== text-string-st-compare-culture
+-1 -1 0 31 0 -1 0 -1 1
+== text-string-st-compareordinal
+0 -1 -1 -1 -1 -32
+ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'indexA')
+== text-string-st-contains-char
+True False True TrueFalseTrueFalseFalse TrueFalseTrue TrueTrue
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentNullException Value cannot be null. (Parameter 'value')
+== text-string-st-replace
+HeLLo heLLo X X Y Y Hello Z Heo heo Hello helloba
+ArgumentNullException Value cannot be null. (Parameter 'oldValue')
+ArgumentException The value cannot be an empty string. (Parameter 'oldValue')
+== text-string-st-split
+a|b||c| d a|b,,c, d a|b|c| d a|b|c, d a|b||c||d a|b|,c, d a|b|c|d a,b|c, d a|b,,c, d a|b|c| d a|b,,c, d a|b|c abc 0 a|b
+== text-string-st-split-err
+ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+== text-string-st-trim
+hixy hi ixy hixyx xxhixy xxhi xxhixyx |a||xxhixyx|2
+== text-string-st-concat
+ababcabcd12.5x|1Truexyabcdabcabcd12pqTrue12123
+== text-string-st-equals
+True False False True True True True False 0 1 -1
+ArgumentException Object must be of type String.
+== text-string-st-format-provider
+1,5 1.234,50 2.5 abc     1|ab  |FF 1234
+== text-string-st-format-err
+{a} => FormatException Input string was not in a correct format. Failure to parse near offset 1. Expected an ASCII digit.
+a}b => FormatException Input string was not in a correct format. Failure to parse near offset 2. Unexpected closing brace without a corresponding opening brace.
+{0x} => FormatException Input string was not in a correct format. Failure to parse near offset 2. Format item ends prematurely.
+{0:{} => FormatException Input string was not in a correct format. Failure to parse near offset 3. Format item ends prematurely.
+{0,} => FormatException Input string was not in a correct format. Failure to parse near offset 3. Expected an ASCII digit.
+{0,-x} => FormatException Input string was not in a correct format. Failure to parse near offset 4. Expected an ASCII digit.
+{ 0} => FormatException Input string was not in a correct format. Failure to parse near offset 1. Expected an ASCII digit.
+{0 ,  -3 :D2}| => [255|]
+{0 } => [255]
+{0:}}} => [255}]
+{-1} => FormatException Input string was not in a correct format. Failure to parse near offset 1. Expected an ASCII digit.
+x{{y}}z{0} => [x{y}z255]
+{1000000} => FormatException Index (zero based) must be greater than or equal to zero and less than the size of the argument list.
+{0:{{} => FormatException Input string was not in a correct format. Failure to parse near offset 3. Format item ends prematurely.
+{0 => FormatException Input string was not in a correct format. Failure to parse near offset 2. Format item ends prematurely.
+} => FormatException Input string was not in a correct format. Failure to parse near offset 1. Format item ends prematurely.
+{ => FormatException Input string was not in a correct format. Failure to parse near offset 1. Format item ends prematurely.
+{0,5:x}|{0,-3}| => [   ff|255|]
+{0:X4} => [00FF]
+FormatException Index (zero based) must be greater than or equal to zero and less than the size of the argument list.
+FormatException Input string was not in a correct format. Failure to parse near offset 2. Format item ends prematurely.
+ArgumentNullException Value cannot be null. (Parameter 'format')
+FormatException Input string was not in a correct format. Failure to parse near offset 1. Format item ends prematurely.
+== text-string-st-misc
+5 e 0 Hello! Hlo Hel ello el **HelloHello  |HELLOhelloHELLOhello TrueTrue Hello HELLO tıtle I
+== text-string-st-misc-err
+ArgumentOutOfRangeException startIndex ('6') must be less than or equal to '5'. (Parameter 'startIndex')
+Actual value was 6.
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentOutOfRangeException startIndex cannot be larger than length of string. (Parameter 'startIndex')
+ArgumentOutOfRangeException startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+ArgumentOutOfRangeException Index and length must refer to a location within the string. (Parameter 'length')
+ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+ArgumentOutOfRangeException totalWidth ('-1') must be a non-negative value. (Parameter 'totalWidth')
+Actual value was -1.
+ArgumentOutOfRangeException StartIndex cannot be less than zero. (Parameter 'startIndex')
+ArgumentOutOfRangeException startIndex cannot be larger than length of string. (Parameter 'startIndex')
+ArgumentOutOfRangeException count ('4') must be less than or equal to '3'. (Parameter 'count')
+Actual value was 4.
+IndexOutOfRangeException Index was outside the bounds of the array.
+== text-char-ch-maxmin
+65535 0 True True False
+== text-char-ch-fromutf32
+A€1 1é
+ArgumentOutOfRangeException A valid UTF32 value is between 0x000000 and 0x10ffff, inclusive, and should not include surrogate codepoint values (0x00d800 ~ 0x00dfff). (Parameter 'utf32')
+ArgumentOutOfRangeException A valid UTF32 value is between 0x000000 and 0x10ffff, inclusive, and should not include surrogate codepoint values (0x00d800 ~ 0x00dfff). (Parameter 'utf32')
+ArgumentOutOfRangeException A valid UTF32 value is between 0x000000 and 0x10ffff, inclusive, and should not include surrogate codepoint values (0x00d800 ~ 0x00dfff). (Parameter 'utf32')
+ArgumentOutOfRangeException A valid UTF32 value is between 0x000000 and 0x10ffff, inclusive, and should not include surrogate codepoint values (0x00d800 ~ 0x00dfff). (Parameter 'utf32')
+== text-char-ch-fromutf32-astral
+True
+128512
+== text-char-ch-toutf32
+233 8364 128512 65
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+ArgumentNullException Value cannot be null. (Parameter 's')
+== text-char-ch-toutf32-pair
+ArgumentOutOfRangeException A valid high surrogate character is between 0xd800 and 0xdbff, inclusive. (Parameter 'highSurrogate')
+False False False
+== text-char-ch-surrogates
+False False False FalseFalseFalse
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentNullException Value cannot be null. (Parameter 's')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+== text-char-ch-category
+0:UppercaseLetter 1:LowercaseLetter 2:TitlecaseLetter 3:ModifierLetter 4:OtherLetter 5:NonSpacingMark 6:SpacingCombiningMark 7:EnclosingMark 8:DecimalDigitNumber 9:LetterNumber 10:OtherNumber 11:SpaceSeparator 12:LineSeparator 13:ParagraphSeparator 14:Control 15:Format 17:PrivateUse 18:ConnectorPunctuation 19:DashPunctuation 20:OpenPunctuation 21:ClosePunctuation 22:InitialQuotePunctuation 23:FinalQuotePunctuation 24:OtherPunctuation 25:MathSymbol 26:CurrencySymbol 27:ModifierSymbol 28:OtherSymbol 29:OtherNotAssigned 9:LetterNumber 11:SpaceSeparator 11:SpaceSeparator 15:Format 14:Control 15:Format 15:Format 27:ModifierSymbol 4:OtherLetter 
+== text-char-ch-category-index
+DecimalDigitNumber LowercaseLetter OtherNotAssigned 29 ModifierLetter
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentNullException Value cannot be null. (Parameter 's')
+== text-char-ch-category-enum
+0=UppercaseLetter 1=LowercaseLetter 2=TitlecaseLetter 3=ModifierLetter 4=OtherLetter 5=NonSpacingMark 6=SpacingCombiningMark 7=EnclosingMark 8=DecimalDigitNumber 9=LetterNumber 10=OtherNumber 11=SpaceSeparator 12=LineSeparator 13=ParagraphSeparator 14=Control 15=Format 16=Surrogate 17=PrivateUse 18=ConnectorPunctuation 19=DashPunctuation 20=OpenPunctuation 21=ClosePunctuation 22=InitialQuotePunctuation 23=FinalQuotePunctuation 24=OtherPunctuation 25=MathSymbol 26=CurrencySymbol 27=ModifierSymbol 28=OtherSymbol 29=OtherNotAssigned 
+Format LowercaseLetter
+== text-char-ch-hexlu
+a:TrueFalseTrue A:FalseTrueTrue f:TrueFalseTrue F:FalseTrueTrue g:FalseFalseFalse G:FalseFalseFalse 0:TrueTrueTrue 9:TrueTrueTrue /:FalseFalseFalse ::FalseFalseFalse `:FalseFalseFalse @:FalseFalseFalse 
+== text-char-ch-index
+0:FalseTrueFalseTrueFalseFalseFalseFalseFalseFalseTrue-1 1:TrueFalseFalseFalseFalseFalseTrueFalseFalseFalseTrue1 2:FalseFalseFalseFalseTrueFalseFalseFalseTrueFalseFalse-1 3:FalseTrueTrueFalseFalseFalseFalseFalseFalseFalseTrue-1 4:FalseFalseFalseFalseTrueTrueFalseFalseFalseFalseFalse-1 5:FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseFalse0.5 6:FalseFalseFalseFalseFalseFalseFalseTrueFalseFalseFalse-1 7:FalseFalseFalseFalseFalseFalseFalseFalseFalseTrueFalse-1 8:FalseFalseFalseFalseTrueFalseFalseFalseTrueFalseFalse-1 9:FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseFalse12 
+== text-char-ch-index-errors
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentNullException Value cannot be null. (Parameter 's')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
+ArgumentNullException Value cannot be null. (Parameter 's')
+== text-char-ch-culture
+İ ı IßσǄİ
+ArgumentNullException Value cannot be null. (Parameter 'culture')
+== text-char-ch-numeric
+5 -1 0.5 0.3333333333333333 12 2 3 10 0 -0.5 0.25 20 0.1 
+== text-char-ch-preds
+TrueFalseFalseFalseTrueFalseFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseFalseFalseFalseFalse FalseTrueFalseFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse TrueFalseFalseTrueFalseFalseFalseFalseFalseFalse TrueFalseFalseTrueFalseFalseFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseTrueFalseFalseFalse FalseFalseFalseFalseFalseFalseTrueFalseFalseFalse FalseFalseFalseFalseFalseTrueFalseFalseFalseFalse FalseFalseFalseFalseFalseTrueFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseTrueFalseFalseFalseFalseFalseFalseFalseFalse FalseTrueFalseFalseFalseFalseFalseFalseFalseFalse 
+== text-char-ch-misc
+-1 1 True 6357089 True xy qFalse0Truez ÉéTrueFalse
+FormatException String must be exactly one character long.
+ArgumentNullException Value cannot be null. (Parameter 's')
+== text-char-ch-upperlower
+Aa ßß Ǆǆ Ǆǆ Μµ Ÿÿ Iı İi ﬁﬁ Σσ Σς Ii 
+== text-sb-sb-ctor
+16 2147483647 100 hello16 hello5 world205 1050 40 016
+== text-sb-sb-ctor-err
+ArgumentOutOfRangeException capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+ArgumentOutOfRangeException Capacity exceeds maximum capacity. (Parameter 'capacity')
+ArgumentOutOfRangeException maxCapacity ('0') must be a non-negative and non-zero value. (Parameter 'maxCapacity')
+Actual value was 0.
+ArgumentOutOfRangeException Index and length must refer to a location within the string. (Parameter 'length')
+ArgumentOutOfRangeException startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+ArgumentOutOfRangeException length ('-2') must be a non-negative value. (Parameter 'length')
+Actual value was -2.
+ArgumentOutOfRangeException capacity ('-10') must be a non-negative value. (Parameter 'capacity')
+Actual value was -10.
+ArgumentOutOfRangeException capacity ('-5') must be a non-negative value. (Parameter 'capacity')
+Actual value was -5.
+== text-sb-sb-capacity-growth
+7/16 14/16 21/32 28/32 35/64 42/64 49/64 56/64 63/64 70/128 77/128 84/128 
+584/584
+30
+60
+60 32
+== text-sb-sb-ensure
+16 16 100 100 100 100
+5
+ArgumentOutOfRangeException capacity ('-1') must be a non-negative value. (Parameter 'capacity')
+Actual value was -1.
+ArgumentOutOfRangeException capacity was less than the current size. (Parameter 'value')
+ArgumentOutOfRangeException Capacity exceeds maximum capacity. (Parameter 'value')
+ArgumentOutOfRangeException Capacity exceeds maximum capacity. (Parameter 'value')
+== text-sb-sb-max
+abcde 5
+ArgumentOutOfRangeException capacity was less than the current size. (Parameter 'requiredLength')
+ArgumentOutOfRangeException The length cannot be greater than the capacity. (Parameter 'valueCount')
+ArgumentOutOfRangeException capacity was less than the current size. (Parameter 'requiredLength')
+ArgumentOutOfRangeException capacity was less than the current size. (Parameter 'value')
+5abcde
+== text-sb-sb-append-overloads
+---abcdbcellXYZWYZTrue71.52.53.25-45-6789ab
+== text-sb-sb-append-err
+ArgumentOutOfRangeException repeatCount ('-1') must be a non-negative value. (Parameter 'repeatCount')
+Actual value was -1.
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'charCount')
+ArgumentOutOfRangeException startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ab|
+== text-sb-sb-insert-overloads
+[-3s2.542c1.5Trueyzxyzababab]
+== text-sb-sb-insert-err
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'index')
+== text-sb-sb-copyto
+.world..
+hel.
+ArgumentException Source string was not long enough. Check sourceIndex and count.
+ArgumentException Either offset did not refer to a position in the string, or there is an insufficient length of destination character array.
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'sourceIndex')
+ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Parameter 'count')
+Actual value was -1.
+ArgumentNullException Value cannot be null. (Parameter 'destination')
+ArgumentException Destination is too short. (Parameter 'destination')
+ArgumentException Source string was not long enough. Check sourceIndex and count.
+ArgumentOutOfRangeException destinationIndex ('-1') must be a non-negative value. (Parameter 'destinationIndex')
+Actual value was -1.
+== text-sb-sb-chunks
+[0][abcdefghij][abcdefghijklmnop:16:16][qrstu:5:5]
+4,5,20,3
+== text-sb-sb-chars
+e Jello 5
+IndexOutOfRangeException Index was outside the bounds of the array.
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+== text-sb-sb-length
+he|16
+he..|4
+ArgumentOutOfRangeException value ('-1') must be a non-negative value. (Parameter 'value')
+Actual value was -1.
+0 16|
+== text-sb-sb-replace
+aXb-cXd
+aXb+cXd
+aXb<>cXd
+aXbcXd
+aXbcXd aXbcXd
+ArgumentException The value cannot be an empty string. (Parameter 'oldValue')
+ArgumentNullException Value cannot be null. (Parameter 'oldValue')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'count')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'startIndex')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'count')
+== text-sb-sb-remove-tostring
+world orl |
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than or equal to the size of the collection. (Parameter 'length')
+ArgumentOutOfRangeException startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+ArgumentOutOfRangeException Index and length must refer to a location within the string. (Parameter 'length')
+ArgumentOutOfRangeException startIndex ('-1') must be a non-negative value. (Parameter 'startIndex')
+Actual value was -1.
+ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+== text-sb-sb-equals
+True True False True False False False
+== text-sb-sb-format-join
+1-2|1.234,5|1234a,b1, 21;x;2.51//True!\n\n23\n
+== text-sb-sb-misc2
+abc abc xabc abc!
+== text-convert-cv-b64-chararray
+8 ..AgP6+/w=....
+2,3,250,251,252
+82 AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK+2vcTL0tng5+71/AMKERgfJi00O0JJUFdeZWxzeoGI<CRLF>j5ad
+1,2,3
+== text-convert-cv-b64-chararray-err
+ArgumentOutOfRangeException offsetOut ('1') must be less than or equal to '0'. (Parameter 'offsetOut')
+Actual value was 1.
+ArgumentOutOfRangeException offsetIn ('2') must be less than or equal to '1'. (Parameter 'offsetIn')
+Actual value was 2.
+ArgumentNullException Value cannot be null. (Parameter 'inArray')
+ArgumentOutOfRangeException offsetIn ('-1') must be a non-negative value. (Parameter 'offsetIn')
+Actual value was -1.
+ArgumentNullException Value cannot be null. (Parameter 'outArray')
+ArgumentOutOfRangeException offset ('1') must be less than or equal to '0'. (Parameter 'offset')
+Actual value was 1.
+FormatException The input is not a valid Base-64 string as it contains a non-base 64 character, more than two padding characters, or an illegal character among the padding characters.
+ArgumentNullException Value cannot be null. (Parameter 'inArray')
+ArgumentException Illegal enum value: 5. (Parameter 'options')
+== text-convert-cv-b64-string
+//79/Pv6+fj39vX08/Lx8O/u7ezr6uno5+bl5OPi4eDf3t3c29rZ2NfW1dTT0tHQz87NzMvKycjH|xsXEw8LBwL++vby7urm4t7a1tLOysbCvrq2sq6qpqKempaSjoqGgn56dnA==
+9fTz8vHw7+7t7Ovq6ejn5uXk4+I= //79/Pv6+fj39vX08/Lx8O/u7ezr6uno5+bl5OPi4eDf3t3c29rZ2NfW1dTT0tHQz87NzMvKycjH ||/v38+w== 76
+ArgumentOutOfRangeException offset ('90') must be less than or equal to '80'. (Parameter 'offset')
+Actual value was 90.
+ArgumentNullException Value cannot be null. (Parameter 'inArray')
+ArgumentOutOfRangeException offset ('-1') must be a non-negative value. (Parameter 'offset')
+Actual value was -1.
+ArgumentOutOfRangeException length ('-2') must be a non-negative value. (Parameter 'length')
+Actual value was -2.
+== text-convert-cv-b64-from
+[1,2,3] [1,2,3] [1,2] [1] FormatException FormatException FormatException FormatException [1,2,3] [] [] FormatException FormatException [1] [65,66,67] FormatException 
+ArgumentNullException Value cannot be null. (Parameter 's')
+FormatException The input is not a valid Base-64 string as it contains a non-base 64 character, more than two padding characters, or an illegal character among the padding characters.
+== text-convert-cv-b64-try
+True 4 1,2,3,4,0
+False 0 False 0 True 3 False0
+True 8 AQIDBA== False0 True4CQ==
+ArgumentNullException Value cannot be null. (Parameter 's')
+== text-convert-cv-hex
+000F10ABFF 0F10AB 000f10abff abff 000f 000F10ABFF |
+True 601ABFF True601abff False0
+True 4 48,65,48,66,0,0 True 48,97,48,98,0,0
+== text-convert-cv-hex-err
+ArgumentOutOfRangeException offset ('1') must be less than or equal to '0'. (Parameter 'offset')
+Actual value was 1.
+ArgumentNullException Value cannot be null. (Parameter 'inArray')
+ArgumentOutOfRangeException offset ('-1') must be a non-negative value. (Parameter 'offset')
+Actual value was -1.
+ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Parameter 'length')
+Actual value was -1.
+10,27
+FormatException The input is not a valid hex string as its length is not a multiple of 2.
+FormatException The input is not a valid hex string as it contains a non-hex character.
+
+FormatException The input is not a valid hex string as its length is not a multiple of 2.
+FormatException The input is not a valid hex string as it contains a non-hex character.
+ArgumentNullException Value cannot be null. (Parameter 's')
+== text-convert-cv-hex-span
+10,255
+DestinationTooSmall 6 3 1,2,3
+InvalidData 3 1
+NeedMoreData 2 1
+Done 4 2 170,187,3
+== text-convert-cv-changetype
+12 13 1 True 5 1.5 True 65 65 2 3 7 1.5 1 x 1,25 300
+== text-convert-cv-changetype-types
+True True True True True True
+== text-convert-cv-changetype-err
+InvalidCastException Null object cannot be converted to a value type.
+FormatException The input string 'x' was not in a correct format.
+InvalidCastException Object must implement IConvertible.
+ArgumentNullException Value cannot be null. (Parameter 'conversionType')
+OverflowException Value was either too large or too small for an unsigned byte.
+InvalidCastException Invalid cast from 'Double' to 'DateTime'.
+True
+== text-convert-cv-dbnull
+True False False True [] DBNull True
+True
+== text-convert-cv-tostring-base
+ffffffffffffffff 1111111111111111 11111111 37777777770 255 8000000000000000 8000 a
+ArgumentException Invalid Base.
+== text-convert-cv-frombase
+255 255 -1 65535 -32768 -1 4294967295 31 511 10 9223372036854775807 -2147483648
+FormatException ArgumentOutOfRangeException ArgumentException FormatException OverflowException 
+OverflowException Value was either too large or too small for an unsigned byte.
+ArgumentException Invalid Base.
+== text-convert-cv-misc
+12 2 4 0 True True 1234.5 1,5 A 65 12.50 True ||
+FormatException The input string '1e3' was not in a correct format.
+FormatException String must be exactly one character long.
+OverflowException Value was either too large or too small for a character.
+FormatException The input string '1e3' was not in a correct format.
+FormatException The input string '' was not in a correct format.
+FormatException String 'yes' was not recognized as a valid Boolean.
+OverflowException Value was either too large or too small for an unsigned byte.
+OverflowException Value was either too large or too small for an Int32.
+OverflowException Value was either too large or too small for an Int32.
+== text-rune-rn-ctor
+a 97 128512 é True 65533 0
+== text-rune-rn-ctor-err
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'value')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'value')
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'value')
+ArgumentOutOfRangeException A valid high surrogate character is between 0xd800 and 0xdbff, inclusive. (Parameter 'highSurrogate')
+== text-rune-rn-valid
+True False True False True9786 False0 Truez False0
+== text-rune-rn-props
+65 True True 0 1 1
+233 False True 0 2 1
+8364 False True 0 3 1
+128512 False False 1 4 2
+== text-rune-rn-preds
+65 TrueFalseTrueFalseTrueFalseFalseFalseFalseFalseFalse UppercaseLetter -1
+122 TrueFalseTrueFalseFalseTrueFalseFalseFalseFalseFalse LowercaseLetter -1
+53 FalseTrueTrueTrueFalseFalseFalseFalseFalseFalseFalse DecimalDigitNumber 5
+32 FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseTrue SpaceSeparator -1
+33 FalseFalseFalseFalseFalseFalseFalseFalseTrueFalseFalse OtherPunctuation -1
+36 FalseFalseFalseFalseFalseFalseFalseFalseFalseTrueFalse CurrencySymbol -1
+10 FalseFalseFalseFalseFalseFalseTrueTrueFalseFalseFalse Control -1
+1635 FalseTrueTrueTrueFalseFalseFalseFalseFalseFalseFalse DecimalDigitNumber 3
+189 FalseFalseFalseTrueFalseFalseFalseFalseFalseFalseFalse OtherNumber 0.5
+8232 FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseTrue LineSeparator -1
+== text-rune-rn-case
+É q 304 I 105
+== text-rune-rn-compare
+-1 128415  True False True TrueTrueFalseFalseTrue 97 128512
+== text-rune-rn-casts
+x 9786 A
+ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'value')
+== text-rune-rn-at
+b Truez True233
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+ArgumentNullException Value cannot be null. (Parameter 'input')
+ArgumentOutOfRangeException Index was out of range. Must be non-negative and less than the size of the collection. (Parameter 'index')
+== text-rune-rn-utf8
+Done:65:1 Done:233:2 Done:8364:3 Done:128512:4 InvalidData:65533:1 NeedMoreData:65533:1 
+Done 128512 4 NeedMoreData655330
+== text-rune-rn-utf16
+Done:65:1 Done:233:1 Done:8364:1 
+Done z 1 NeedMoreData655330
+== text-rune-rn-encode
+3 226,130,172,0,0,0 True4 240,159,152,128,0,0 False0
+1 8364 True1q False0
+ArgumentException Destination is too short. (Parameter 'destination')
+== text-rune-cv-uint64
+9223372036854775807 12 14 255 1 65 0 7
+OverflowException Value was either too large or too small for a UInt64.
+OverflowException Value was either too large or too small for a UInt64.
+FormatException The input string 'x' was not in a correct format.
+== text-rune-sur-pair-string
+True xy True
+== char-members-cm-compareto
+-2 -32 111 25 0
+== char-members-cm-equals
+True False a1 True
+== char-members-cm-sort
+A,Z,a,b,é AZab AZab bA Aab

@@ -15,6 +15,24 @@
   every call with arguments emitted its receiver twice, so a chain of 21 calls (`sb.Append(1).Append(2)...`) took
   over two minutes and nested calls (`Math.Max(1, Math.Max(2, ...))`) 14 deep three; the receiver is now looked at
   only when an argument is a culture or styles, and each argument's type is found once
+- `char`, `string` and `StringBuilder` as .NET has them: `char.MaxValue`/`MinValue` (typed `char`),
+  `ConvertFromUtf32`/`ConvertToUtf32`, `GetUnicodeCategory`, the `(string s, int index)` overloads, surrogate checks,
+  culture casing; `new string(span)`, `Clone`, `string.Copy`, `CopyTo`, `string.Create`, `EnumerateRunes`,
+  `IndexOfAny`/`LastIndexOfAny`, `string.Intern`, `Normalize`, `ReplaceLineEndings`, the ranged `Compare`/`IndexOf`/
+  `LastIndexOf` overloads, with .NET's argument checks and messages; `StringBuilder`'s chunks (`GetChunks`),
+  `Capacity`, `MaxCapacity`, `EnsureCapacity`, `CopyTo` and the other overloads; `System.Text.Rune`,
+  `UnicodeCategory`, `NormalizationForm`, `OperationStatus`
+- `Convert` as .NET has it: `ToBase64String`/`ToBase64CharArray` with `Base64FormattingOptions` (lines of 76),
+  `FromBase64CharArray`, `TryToBase64Chars`, `TryFromBase64String`/`TryFromBase64Chars`, `ToHexString`,
+  `ToHexStringLower` and their `Try` forms, `FromHexString` (also into a span, with an `OperationStatus`),
+  `ToString(value, toBase)`, `ToSByte`/`ToUInt16`/`ToUInt32`/`ToUInt64`, `ChangeType`, `DBNull` and `IsDBNull`
+- `c.CompareTo(d)` of two chars is the difference of their codes, as in .NET (`'a'.CompareTo('c')` is -2,
+  `'A'.CompareTo('a')` is -32): it was -1, 0 or 1 by culture; `c.GetHashCode()` is .NET's (`'a'` is 6357089),
+  `c.Equals(...)` is typed `bool`
+- `text.GetHashCode()` is an `int`: it could be above `int.MaxValue`
+- `string.Compare(strA, indexA, strB, indexB, length, comparisonType)` with a negative index throws .NET's
+  `ArgumentOutOfRangeException` message
+- `rune.CompareTo(other)` is the difference of the values, as .NET
 
 ## 0.18.0
 

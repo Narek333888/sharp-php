@@ -741,6 +741,10 @@ final class SymbolTable
                 continue; // a combination of a flags enum's cases (StringSplitOptions: A | B)
             }
             $type = $isCase ? Type::class($symbol->fqn) : $this->valueType($constant->getValue());
+            // "@sharp-var char": a C# type that the PHP value does not tell (char.MaxValue is a char, not a string).
+            if (!$isCase && $this->isRuntime($symbol)) {
+                $type = $this->docTag((string) $constant->getDocComment(), 'sharp-var', $symbol) ?? $type;
+            }
             // int.MaxValue is an int, long.MaxValue a long (PHP's integers have no size).
             $integral = self::INTEGRAL_CLASSES[$symbol->fqn] ?? null;
             if ($integral !== null && $type->isInt()) {

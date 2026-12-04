@@ -1,0 +1,1496 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // text-string-st-ctor
+        public static void Run()
+        {
+char[] a = { 'h', 'e', 'l', 'l', 'o' }; Console.WriteLine(new string(a) + " " + new string(a, 1, 3) + " " + new string('x', 3) + "|" + new string('x', 0) + "|" + new string("abcd".AsSpan(1, 2)) + " " + new string(new char[0]) + "|" + new string((char[])null) + "|"); try { new string('x', -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new string(a, 3, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new string(a, -1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // text-string-st-ctor-span
+        public static void Run()
+        {
+ReadOnlySpan<char> r = "hello"; Span<char> w = new char[] { 'a', 'b' }; Console.WriteLine(new string(r.Slice(1)) + new string(w) + new string(ReadOnlySpan<char>.Empty) + "|");
+        }
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // text-string-st-clone
+        public static void Run()
+        {
+string s = "abc"; object c = s.Clone(); Console.WriteLine(c + " " + (c is string) + " " + ((string)c == s) + " " + c.GetType().Name);
+        }
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // text-string-st-copy
+        public static void Run()
+        {
+string s = "abc"; string t = string.Copy(s); Console.WriteLine(t + " " + (t == s)); try { string.Copy(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // text-string-st-copyto
+        public static void Run()
+        {
+char[] d = new char[6]; "hello".CopyTo(1, d, 2, 3); Console.WriteLine(new string(d).Replace('\0', '.')); Span<char> sp = new char[7]; "abc".CopyTo(sp); Console.WriteLine(new string(sp).Replace('\0', '.') + " " + "abcdefgh".TryCopyTo(sp) + " " + "xy".TryCopyTo(sp) + new string(sp).Replace('\0', '.')); try { "hello".CopyTo(3, d, 0, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { "hello".CopyTo(0, d, 4, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { "hello".CopyTo(0, d, 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { "hello".CopyTo(0, null, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { "abcdefgh".CopyTo(sp); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // text-string-st-create
+        public static void Run()
+        {
+string s = string.Create(5, 'x', (span, state) => { for (int i = 0; i < span.Length; i++) span[i] = (char)(state + i); }); Console.WriteLine(s + " " + string.Create(0, 1, (span, n) => { }) + "|" + string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{1.5} {2}") + " " + string.Create(new System.Globalization.CultureInfo("de-DE"), $"{1.5}")); try { string.Create(-1, 0, (span, n) => { }); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Create<int>(1, 0, null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // text-string-st-runes
+        public static void Run()
+        {
+foreach (var r in "aé€".EnumerateRunes()) Console.Write(r.Value + ":" + r + ":" + r.Utf8SequenceLength + " "); Console.WriteLine("ab".EnumerateRunes().Count());
+        }
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // text-string-st-hashcode
+        public static void Run()
+        {
+Console.WriteLine(("abc".GetHashCode(StringComparison.OrdinalIgnoreCase) == "ABC".GetHashCode(StringComparison.OrdinalIgnoreCase)) + " " + ("abc".GetHashCode(StringComparison.Ordinal) == "ABC".GetHashCode(StringComparison.Ordinal)) + " " + (string.GetHashCode("abc".AsSpan()) == "abc".GetHashCode()) + " " + (string.GetHashCode("xYz".AsSpan(), StringComparison.OrdinalIgnoreCase) == "XyZ".GetHashCode(StringComparison.OrdinalIgnoreCase)) + " " + ("a".GetHashCode() == "a".GetHashCode()));
+        }
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // text-string-st-indexofany
+        public static void Run()
+        {
+string s = "hello world"; char[] v = { 'o', 'w' }; Console.WriteLine(s.IndexOfAny(v) + " " + s.IndexOfAny(v, 5) + " " + s.IndexOfAny(v, 5, 1) + " " + s.IndexOfAny(new[] { 'z' }) + " " + s.IndexOfAny(new char[0]) + " " + s.IndexOfAny(v, 11) + " " + s.LastIndexOfAny(v) + " " + s.LastIndexOfAny(v, 5) + " " + s.LastIndexOfAny(v, 6, 2) + " " + s.LastIndexOfAny(new[] { 'z' }) + " " + "".LastIndexOfAny(v) + " " + "".IndexOfAny(v) + " " + s.LastIndexOfAny(v, 10, 11)); try { s.IndexOfAny(v, 12); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOfAny(v, 5, 7); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOfAny(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOfAny(v, 11); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOfAny(v, 3, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOfAny(v, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // text-string-st-intern
+        public static void Run()
+        {
+string a = new string('q', 3); string i = string.Intern(a); Console.WriteLine(i + " " + (string.IsInterned(i) ?? "null") + " " + (string.IsInterned(new string('z', 5) + "qq") ?? "null")); try { string.Intern(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // text-string-st-normalize
+        public static void Run()
+        {
+string s = "e\u0301"; string c = s.Normalize(); Console.WriteLine(c.Length + " " + s.IsNormalized() + " " + c.IsNormalized() + " " + "é".Normalize(System.Text.NormalizationForm.FormD).Length + " " + "ﬁ".Normalize(System.Text.NormalizationForm.FormKC) + " " + "ﬁ".IsNormalized(System.Text.NormalizationForm.FormKD) + " " + "abc".IsNormalized(System.Text.NormalizationForm.FormD) + " " + "Å".Normalize(System.Text.NormalizationForm.FormKD).Length + " " + (int)System.Text.NormalizationForm.FormKC + System.Text.NormalizationForm.FormD);
+        }
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // text-string-st-lastindexof
+        public static void Run()
+        {
+string s = "abcabc"; Console.WriteLine(s.LastIndexOf('b') + " " + s.LastIndexOf('b', 3) + " " + s.LastIndexOf('b', 3, 2) + " " + s.LastIndexOf('b', 0) + " " + s.LastIndexOf("bc") + " " + s.LastIndexOf("bc", 3) + " " + s.LastIndexOf("bc", 4) + " " + s.LastIndexOf("bc", 5, 2) + " " + s.LastIndexOf("bc", 5, 3) + " " + s.LastIndexOf("BC", 5, 6, StringComparison.OrdinalIgnoreCase) + " " + s.LastIndexOf("BC", 3, StringComparison.OrdinalIgnoreCase) + " " + s.LastIndexOf("BC", StringComparison.Ordinal) + " " + s.LastIndexOf("") + " " + s.LastIndexOf("", 3) + " " + "".LastIndexOf("") + " " + "".LastIndexOf('a') + " " + s.LastIndexOf('c', 5, 0));
+        }
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // text-string-st-lastindexof-err
+        public static void Run()
+        {
+string s = "abcabc"; try { s.LastIndexOf('b', 6); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOf('b', 2, 4); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOf("b", 7); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOf("b", 2, 4); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOf((string)null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.LastIndexOf('b', -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } Console.WriteLine(s.LastIndexOf("b", 6) + " " + s.LastIndexOf("", 6));
+        }
+    }
+
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // text-string-st-indexof
+        public static void Run()
+        {
+string s = "abcabc"; Console.WriteLine(s.IndexOf('c') + " " + s.IndexOf('c', 3) + " " + s.IndexOf('c', 3, 2) + " " + s.IndexOf('c', 3, 3) + " " + s.IndexOf('C', StringComparison.OrdinalIgnoreCase) + " " + s.IndexOf("ca", 1, 3) + " " + s.IndexOf("ca", 1, 2) + " " + s.IndexOf("BC", 2, 4, StringComparison.OrdinalIgnoreCase) + " " + s.IndexOf("BC", 2, StringComparison.OrdinalIgnoreCase) + " " + s.IndexOf("") + " " + s.IndexOf("", 6) + " " + s.IndexOf('a', 6)); try { s.IndexOf('a', 7); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOf("a", 7); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOf('a', 2, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOf("a", 2, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOf((string)null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.IndexOf('a', -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // text-string-st-lineendings
+        public static void Run()
+        {
+string s = "a\r\nb\rc\nd\fe\u0085f\u2028g\u2029h\vi"; Console.WriteLine(s.ReplaceLineEndings("|") + " " + s.ReplaceLineEndings("").Length + " " + (s.ReplaceLineEndings() == s.ReplaceLineEndings(Environment.NewLine)) + " " + "x\r\n\r\ny".ReplaceLineEndings("<>") + " " + "".ReplaceLineEndings("#") + "|"); try { s.ReplaceLineEndings(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // text-string-st-tochararray
+        public static void Run()
+        {
+char[] a = "hello".ToCharArray(1, 3); Console.WriteLine(new string(a) + a.Length + "hello".ToCharArray(5, 0).Length + "hello".ToCharArray().Length); try { "hello".ToCharArray(3, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { "hello".ToCharArray(-1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { "hello".ToCharArray(0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // text-string-st-enumerator
+        public static void Run()
+        {
+var e = "abc".GetEnumerator(); while (e.MoveNext()) Console.Write(e.Current); Console.WriteLine(); var ce = "xy".GetEnumerator(); ce.MoveNext(); Console.WriteLine(ce.Current);
+        }
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // text-string-st-compare-index
+        public static void Run()
+        {
+var inv = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(string.Compare("abcde", 1, "xbcdz", 1, 3) + " " + string.Compare("abc", 0, "ABC", 0, 3, true) + " " + string.Compare("abc", 0, "ABD", 0, 3, StringComparison.OrdinalIgnoreCase) + " " + string.Compare("abc", 0, "ABD", 0, 3, StringComparison.Ordinal) + " " + string.Compare("abc", 1, "bc", 0, 10) + " " + string.Compare("abc", 1, "bcd", 0, 10) + " " + string.Compare("Apple", 0, "apple", 0, 5, false, inv) + " " + string.Compare("Apple", 0, "apple", 0, 5, inv, System.Globalization.CompareOptions.IgnoreCase) + " " + string.Compare("abc", 0, "abd", 0, 0) + " " + string.Compare(null, 0, null, 0, 0) + " " + string.Compare(null, 0, "a", 0, 0) + " " + string.Compare(null, 1, "a", 0, 1, StringComparison.Ordinal) + " " + string.Compare("b", 0, null, 0, 1, StringComparison.CurrentCulture) + " " + string.Compare("abc", 0, "abd", 0, 3, false, null) + " " + string.Compare("x", "X", true, null) + " " + string.Compare("a", 0, "b", 0, 1, null, System.Globalization.CompareOptions.None)); try { string.Compare(null, 0, "a", 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("a", 0, null, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", 2, "a", 0, 3, StringComparison.Ordinal); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", 4, "a", 0, 3, StringComparison.Ordinal); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", 0, "a", -1, 3, StringComparison.OrdinalIgnoreCase); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", 0, "a", 0, -3, StringComparison.Ordinal); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // text-string-st-compare-index-err
+        public static void Run()
+        {
+try { string.Compare("abc", 0, "abd", 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", 4, "abd", 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", -1, "abd", 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Compare("abc", 0, "abd", 5, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // text-string-st-compare-culture
+        public static void Run()
+        {
+var inv = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(string.Compare("a", "B", true, inv) + " " + string.Compare("a", "A", false, inv) + " " + string.Compare("a", "A", inv, System.Globalization.CompareOptions.IgnoreCase) + " " + string.Compare("a", "B", inv, System.Globalization.CompareOptions.Ordinal) + " " + string.Compare("a", "A", inv, System.Globalization.CompareOptions.OrdinalIgnoreCase) + " " + string.Compare("co-op", "coop", inv, System.Globalization.CompareOptions.None) + " " + string.Compare("abc", "ABC", StringComparison.InvariantCultureIgnoreCase) + " " + string.Compare("abc", "abd") + " " + string.Compare("b", "a", StringComparison.CurrentCulture));
+        }
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // text-string-st-compareordinal
+        public static void Run()
+        {
+Console.WriteLine(string.CompareOrdinal("abcde", 1, "xbcdz", 1, 3) + " " + string.CompareOrdinal("abc", 0, "abd", 0, 3) + " " + string.CompareOrdinal("abc", 1, "bcd", 0, 10) + " " + string.CompareOrdinal("a", "b") + " " + string.CompareOrdinal(null, "a") + " " + string.CompareOrdinal("A", "a")); try { string.CompareOrdinal("abc", 0, "abd", 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.CompareOrdinal("abc", 5, "abd", 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // text-string-st-contains-char
+        public static void Run()
+        {
+string s = "Hello"; Console.WriteLine(s.Contains('e') + " " + s.Contains('E') + " " + s.Contains('E', StringComparison.OrdinalIgnoreCase) + " " + s.StartsWith('H') + s.StartsWith('h') + s.EndsWith('o') + "".StartsWith('a') + "".EndsWith('a') + " " + s.StartsWith("he", true, null) + s.EndsWith("LO", false, System.Globalization.CultureInfo.InvariantCulture) + s.EndsWith("LO", true, System.Globalization.CultureInfo.InvariantCulture) + " " + s.Contains("ll", StringComparison.Ordinal) + s.StartsWith("HE", StringComparison.OrdinalIgnoreCase)); try { s.Contains((string)null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.StartsWith((string)null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // text-string-st-replace
+        public static void Run()
+        {
+string s = "Hello hello"; Console.WriteLine(s.Replace('l', 'L') + " " + s.Replace("hello", "X", true, null) + " " + s.Replace("HELLO", "Y", StringComparison.OrdinalIgnoreCase) + " " + s.Replace("hello", "Z", false, System.Globalization.CultureInfo.InvariantCulture) + " " + s.Replace("l", null) + " " + s.Replace("$", "x") + "aaa".Replace("aa", "b")); try { s.Replace(null, "x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Replace("", "x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // text-string-st-split
+        public static void Run()
+        {
+string s = "a,b,,c, d"; Console.WriteLine(string.Join("|", s.Split(',')) + " " + string.Join("|", s.Split(',', 2)) + " " + string.Join("|", s.Split(',', StringSplitOptions.RemoveEmptyEntries)) + " " + string.Join("|", s.Split(',', 3, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) + " " + string.Join("|", s.Split(new[] { ',', ' ' })) + " " + string.Join("|", s.Split(new[] { ',', ' ' }, 3)) + " " + string.Join("|", s.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)) + " " + string.Join("|", s.Split(",,", StringSplitOptions.None)) + " " + string.Join("|", s.Split(",", 2, StringSplitOptions.None)) + " " + string.Join("|", s.Split(new[] { ",,", "," }, StringSplitOptions.None)) + " " + string.Join("|", s.Split(new[] { ",", " " }, 2, StringSplitOptions.None)) + " " + string.Join("|", "a b\tc".Split()) + " " + string.Join("|", "abc".Split("")) + " " + s.Split(',', 0).Length + " " + string.Join("|", " a  b ".Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+        }
+    }
+
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // text-string-st-split-err
+        public static void Run()
+        {
+try { "a,b".Split(',', -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // text-string-st-trim
+        public static void Run()
+        {
+string s = "xxhixyx"; Console.WriteLine(s.Trim('x') + " " + s.Trim('x', 'y') + " " + s.Trim(new[] { 'x', 'h' }) + " " + s.TrimStart('x') + " " + s.TrimEnd('x') + " " + s.TrimEnd(new[] { 'x', 'y' }) + " " + s.TrimStart(new char[0]) + " " + "|" + "\u00A0a\u2003".Trim() + "|" + "aaa".Trim('a') + "|" + s.TrimStart() + "|" + "\u200Ba".Trim().Length);
+        }
+    }
+
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // text-string-st-concat
+        public static void Run()
+        {
+object o = null; Console.WriteLine(string.Concat("a", "b") + string.Concat("a", "b", "c") + string.Concat("a", "b", "c", "d") + string.Concat(1, 2.5, 'x') + string.Concat(o) + "|" + string.Concat(new object[] { 1, null, true }) + string.Concat(new[] { "x", null, "y" }) + string.Concat("ab".AsSpan(), "cd".AsSpan()) + string.Concat("a".AsSpan(), "b".AsSpan(), "c".AsSpan()) + string.Concat("a".AsSpan(), "b".AsSpan(), "c".AsSpan(), "d".AsSpan()) + string.Concat(new List<int> { 1, 2 }) + string.Concat(new List<string> { "p", "q" }) + string.Concat((object)true) + string.Concat(1, 2) + string.Concat(1, 2, 3));
+        }
+    }
+
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // text-string-st-equals
+        public static void Run()
+        {
+string s = "abc"; object o = "abc"; object n = 5; Console.WriteLine(s.Equals(o) + " " + s.Equals(n) + " " + s.Equals((object)null) + " " + s.Equals("ABC", StringComparison.OrdinalIgnoreCase) + " " + string.Equals("a", "A", StringComparison.CurrentCultureIgnoreCase) + " " + string.Equals(null, null) + " " + s.Equals("abc") + " " + string.Equals("a", null, StringComparison.OrdinalIgnoreCase) + " " + s.CompareTo(o) + " " + s.CompareTo((object)null) + " " + s.CompareTo("abd")); try { s.CompareTo(n); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // text-string-st-format-provider
+        public static void Run()
+        {
+var de = new System.Globalization.CultureInfo("de-DE"); Console.WriteLine(string.Format(de, "{0} {1:N2}", 1.5, 1234.5) + " " + string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}", 2.5) + " " + "abc".ToString(de) + " " + string.Format("{0,5}|{1,-4}|{2:X}", 1, "ab", 255) + " " + string.Format("{0}{1}{2}{3}", 1, 2, 3, 4));
+        }
+    }
+
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // text-string-st-format-err
+        public static void Run()
+        {
+foreach (var f in new[] { "{a}", "a}b", "{0x}", "{0:{}", "{0,}", "{0,-x}", "{ 0}", "{0 ,  -3 :D2}|", "{0 }", "{0:}}}" , "{-1}", "x{{y}}z{0}", "{1000000}", "{0:{{}", "{0", "}", "{", "{0,5:x}|{0,-3}|", "{0:X4}" }) { try { Console.WriteLine(f + " => [" + string.Format(f, 255) + "]"); } catch (Exception e) { Console.WriteLine(f + " => " + e.GetType().Name + " " + e.Message); } } try { string.Format("{1}", 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Format("{0", 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Format(null, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { string.Format("}", 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // text-string-st-misc
+        public static void Run()
+        {
+string s = "Hello"; Console.WriteLine(s.Length + " " + s[1] + " " + string.Empty.Length + " " + s.Insert(5, "!") + " " + s.Remove(1, 2) + " " + s.Remove(3) + " " + s.Substring(1) + " " + s.Substring(1, 2) + " " + s.PadLeft(7, '*') + s.PadRight(7) + "|" + s.ToUpper() + s.ToLower() + s.ToUpperInvariant() + s.ToLowerInvariant() + " " + string.IsNullOrEmpty("") + string.IsNullOrWhiteSpace(" \u00A0\t") + " " + s.ToString() + " " + s.ToUpper(new System.Globalization.CultureInfo("tr-TR")) + " " + "TITLE".ToLower(new System.Globalization.CultureInfo("tr-TR")) + " " + "i".ToUpper(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // text-string-st-misc-err
+        public static void Run()
+        {
+string s = "Hello"; try { s.Insert(6, "x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Insert(1, null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Substring(6); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Substring(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Substring(2, 4); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Substring(1, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.PadLeft(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Remove(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Remove(6); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { s.Remove(2, 4); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Console.WriteLine(s[5]); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // text-char-ch-maxmin
+        public static void Run()
+        {
+Console.WriteLine((int)char.MaxValue + " " + (int)char.MinValue + " " + (char.MinValue == '\0') + " " + (char.MaxValue == '\uFFFF') + " " + char.IsDigit(char.MaxValue));
+        }
+    }
+
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // text-char-ch-fromutf32
+        public static void Run()
+        {
+Console.WriteLine(char.ConvertFromUtf32(65) + char.ConvertFromUtf32(0x20AC) + char.ConvertFromUtf32(0) .Length + " " + char.ConvertFromUtf32(0xFFFF).Length + char.ConvertFromUtf32(0xE9)); foreach (var v in new[] { 0xD800, 0xDFFF, 0x110000, -1 }) { try { char.ConvertFromUtf32(v); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } }
+        }
+    }
+
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // text-char-ch-fromutf32-astral
+        public static void Run()
+        {
+string s = char.ConvertFromUtf32(0x1F600); Console.WriteLine(s == "😀"); Console.WriteLine(char.ConvertToUtf32(s, 0));
+        }
+    }
+
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // text-char-ch-toutf32
+        public static void Run()
+        {
+Console.WriteLine(char.ConvertToUtf32("aé€", 1) + " " + char.ConvertToUtf32("a€", 1) + " " + char.ConvertToUtf32("😀x", 0) + " " + char.ConvertToUtf32("A", 0)); try { char.ConvertToUtf32("ab", 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.ConvertToUtf32("ab", -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.ConvertToUtf32(null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // text-char-ch-toutf32-pair
+        public static void Run()
+        {
+try { char.ConvertToUtf32('a', 'b'); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } Console.WriteLine(char.IsSurrogatePair('a', 'b') + " " + char.IsSurrogatePair("ab", 0) + " " + char.IsSurrogatePair("ab", 1));
+        }
+    }
+
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // text-char-ch-surrogates
+        public static void Run()
+        {
+Console.WriteLine(char.IsHighSurrogate('a') + " " + char.IsLowSurrogate('\uE000') + " " + char.IsSurrogate('�') + " " + char.IsSurrogate("abc", 1) + char.IsHighSurrogate("abc", 2) + char.IsLowSurrogate("abc", 0)); try { char.IsSurrogate("ab", 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsHighSurrogate(null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsSurrogatePair("ab", 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsLowSurrogate("ab", -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // text-char-ch-category
+        public static void Run()
+        {
+foreach (char c in "Aaǅʰא\u0301\u0903\u20DD5Ⅻ½ \u2028\u2029\0\u00AD\uE000_-()«»!+$^©\u0378Ⅰ\u00A0\u3000\u200B\u0085\uFEFF\u2061˂ª") Console.Write((int)char.GetUnicodeCategory(c) + ":" + char.GetUnicodeCategory(c) + " "); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // text-char-ch-category-index
+        public static void Run()
+        {
+Console.WriteLine(char.GetUnicodeCategory("a1", 1) + " " + char.GetUnicodeCategory("a1", 0) + " " + System.Globalization.UnicodeCategory.OtherNotAssigned + " " + (int)System.Globalization.UnicodeCategory.OtherNotAssigned + " " + (System.Globalization.UnicodeCategory)3); try { char.GetUnicodeCategory("ab", 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.GetUnicodeCategory(null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // text-char-ch-category-enum
+        public static void Run()
+        {
+foreach (var v in Enum.GetValues<System.Globalization.UnicodeCategory>()) Console.Write((int)v + "=" + v + " "); Console.WriteLine(); Console.WriteLine(Enum.Parse<System.Globalization.UnicodeCategory>("Format") + " " + System.Globalization.UnicodeCategory.LowercaseLetter.ToString());
+        }
+    }
+
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // text-char-ch-hexlu
+        public static void Run()
+        {
+foreach (char c in "aAfFgG09/:`@") Console.Write(c + ":" + char.IsAsciiHexDigitLower(c) + char.IsAsciiHexDigitUpper(c) + char.IsAsciiHexDigit(c) + " "); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // text-char-ch-index
+        public static void Run()
+        {
+string s = "a1 B\t½_+\u00A0Ⅻ"; for (int i = 0; i < s.Length; i++) Console.Write(i + ":" + char.IsDigit(s, i) + char.IsLetter(s, i) + char.IsUpper(s, i) + char.IsLower(s, i) + char.IsWhiteSpace(s, i) + char.IsControl(s, i) + char.IsNumber(s, i) + char.IsPunctuation(s, i) + char.IsSeparator(s, i) + char.IsSymbol(s, i) + char.IsLetterOrDigit(s, i) + char.GetNumericValue(s, i) + " "); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // text-char-ch-index-errors
+        public static void Run()
+        {
+try { char.IsDigit("ab", 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsLetter(null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsWhiteSpace("", 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.GetNumericValue("x", 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsUpper("x", -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.IsSymbol(null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // text-char-ch-culture
+        public static void Run()
+        {
+var tr = new System.Globalization.CultureInfo("tr-TR"); Console.WriteLine(char.ToUpper('i', tr) + " " + char.ToLower('I', tr) + " " + char.ToUpper('i', System.Globalization.CultureInfo.InvariantCulture) + char.ToUpper('ß', System.Globalization.CultureInfo.GetCultureInfo("en-US")) + char.ToLower('Σ', System.Globalization.CultureInfo.InvariantCulture) + char.ToUpper('ǆ', tr) + char.ToLower('İ', System.Globalization.CultureInfo.InvariantCulture)); try { char.ToUpper('a', null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // text-char-ch-numeric
+        public static void Run()
+        {
+foreach (char c in "5a½⅓Ⅻ²٣௰〇༳¼⑳൜") Console.Write(char.GetNumericValue(c) + " "); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // text-char-ch-preds
+        public static void Run()
+        {
+foreach (char c in "\u0085\u200B_+\u00A0\u2028ǅª²½\u00AD\u0600$€^`;·") Console.Write(char.IsWhiteSpace(c) + "" + char.IsPunctuation(c) + char.IsSymbol(c) + char.IsSeparator(c) + char.IsControl(c) + char.IsNumber(c) + char.IsLetter(c) + char.IsUpper(c) + char.IsLower(c) + char.IsDigit(c) + " "); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // text-char-ch-misc
+        public static void Run()
+        {
+Console.WriteLine('a'.CompareTo('b') + " " + 'b'.CompareTo('a') + " " + 'a'.Equals('a') + " " + 'a'.GetHashCode() + " " + char.IsBetween('c', 'a', 'z') + " " + char.ToString('x') + 'y'.ToString() + " " + char.Parse("q") + char.TryParse("xy", out var c) + (int)c + char.TryParse("z", out var d) + d + " " + char.ToUpperInvariant('é') + char.ToLowerInvariant('É') + char.IsAscii('\u007F') + char.IsAscii('\u0080')); try { char.Parse("ab"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { char.Parse(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // text-char-ch-upperlower
+        public static void Run()
+        {
+foreach (char c in "aßǆǅµÿıİﬁΣςi") Console.Write(char.ToUpper(c) + "" + char.ToLower(c) + " "); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // text-sb-sb-ctor
+        public static void Run()
+        {
+var a = new System.Text.StringBuilder(); var b = new System.Text.StringBuilder(100); var c = new System.Text.StringBuilder("hello"); var d = new System.Text.StringBuilder("hello", 3); var e = new System.Text.StringBuilder("hello world", 6, 5, 20); var f = new System.Text.StringBuilder(10, 50); var g = new System.Text.StringBuilder(new string('x', 40)); Console.WriteLine(a.Capacity + " " + a.MaxCapacity + " " + b.Capacity + " " + c + c.Capacity + " " + d + d.Capacity + " " + e + e.Capacity + e.Length + " " + f.Capacity + f.MaxCapacity + " " + g.Capacity + " " + new System.Text.StringBuilder((string)null).Length + new System.Text.StringBuilder("", 0).Capacity);
+        }
+    }
+
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // text-sb-sb-ctor-err
+        public static void Run()
+        {
+try { new System.Text.StringBuilder(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder(10, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder(0, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder("abc", 2, 2, 10); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder("abc", -1, 2, 10); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder("abc", 0, -2, 10); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder("abc", 0, 2, -10); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.StringBuilder("abc", -5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // text-sb-sb-capacity-growth
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); for (int i = 0; i < 12; i++) { sb.Append("abcdefg"); Console.Write(sb.Length + "/" + sb.Capacity + " "); } Console.WriteLine(); sb.Append('x', 500); Console.WriteLine(sb.Length + "/" + sb.Capacity); var t = new System.Text.StringBuilder(4); t.Append("123456789012345678901234567890"); Console.WriteLine(t.Capacity); t.Append('z'); Console.WriteLine(t.Capacity); t.AppendLine(); Console.WriteLine(t.Capacity + " " + t.Length);
+        }
+    }
+
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // text-sb-sb-ensure
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("abc"); Console.WriteLine(sb.EnsureCapacity(10) + " " + sb.Capacity + " " + sb.EnsureCapacity(100) + " " + sb.Capacity + " " + sb.EnsureCapacity(50) + " " + sb.Capacity); sb.Capacity = 5; Console.WriteLine(sb.Capacity); try { sb.EnsureCapacity(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Capacity = 2; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } var m = new System.Text.StringBuilder(5, 8); try { m.Capacity = 9; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { m.EnsureCapacity(9); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // text-sb-sb-max
+        public static void Run()
+        {
+var m = new System.Text.StringBuilder(2, 5); m.Append("abcde"); Console.WriteLine(m + " " + m.Capacity); try { m.Append('x'); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { m.Append("xy"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { m.Insert(0, "q"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { m.Length = 6; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } Console.WriteLine(m.Length + m.ToString());
+        }
+    }
+
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // text-sb-sb-append-overloads
+        public static void Run()
+        {
+char[] cs = { 'a', 'b', 'c', 'd' }; var other = new System.Text.StringBuilder("XYZW"); var sb = new System.Text.StringBuilder(); sb.Append('-', 3).Append(cs).Append(cs, 1, 2).Append("hello", 1, 3).Append(other).Append(other, 1, 2).Append(true).Append((byte)7).Append(1.5).Append(2.5f).Append(3.25m).Append((short)-4).Append(5L).Append((sbyte)-6).Append((ushort)7).Append(8u).Append(9ul).Append((object)null).Append((string)null).Append("ab".AsSpan()).Append((char[])null); Console.WriteLine(sb);
+        }
+    }
+
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // text-sb-sb-append-err
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("ab"); char[] cs = { 'a', 'b' }; try { sb.Append('x', -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append(cs, 1, 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append(cs, -1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append("abc", 2, 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append("abc", 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append((string)null, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append(new System.Text.StringBuilder("q"), 0, 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Append((char[])null, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } Console.WriteLine(sb.Append((string)null, 0, 0).Append('z', 0) + "|");
+        }
+    }
+
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // text-sb-sb-insert-overloads
+        public static void Run()
+        {
+char[] cs = { 'x', 'y', 'z' }; var sb = new System.Text.StringBuilder("[]"); sb.Insert(1, "ab", 3).Insert(1, cs).Insert(1, cs, 1, 2).Insert(1, true).Insert(1, 1.5).Insert(1, 'c').Insert(1, 42).Insert(1, (object)null).Insert(1, (string)null).Insert(1, 2.5m).Insert(1, "s".AsSpan()).Insert(1, (long)-3).Insert(0, "x", 0); Console.WriteLine(sb);
+        }
+    }
+
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // text-sb-sb-insert-err
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("ab"); try { sb.Insert(3, "x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Insert(-1, 'x'); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Insert(0, "x", -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Insert(0, new[] { 'a' }, 0, 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Insert(0, (char[])null, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Insert(5, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // text-sb-sb-copyto
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("hello world"); char[] d = new char[8]; sb.CopyTo(6, d, 1, 5); Console.WriteLine(new string(d).Replace('\0', '.')); Span<char> sp = new char[4]; sb.CopyTo(0, sp, 3); Console.WriteLine(new string(sp).Replace('\0', '.')); try { sb.CopyTo(8, d, 0, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(0, d, 5, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(-1, d, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(0, d, 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(0, null, 0, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(0, sp, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(9, sp, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.CopyTo(0, d, -1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // text-sb-sb-chunks
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); foreach (var c in sb.GetChunks()) Console.Write("[" + c.Length + "]"); sb.Append("abcdefghij"); foreach (ReadOnlyMemory<char> c in sb.GetChunks()) Console.Write("[" + c + "]"); sb.Append("klmnopqrstu"); foreach (var c in sb.GetChunks()) Console.Write("[" + c.ToString() + ":" + c.Length + ":" + c.Span.Length + "]"); Console.WriteLine(); var s2 = new System.Text.StringBuilder(4); s2.Append("1234").Append("56789"); s2.Append(new string('x', 20)); int n = 0; foreach (var c in s2.GetChunks()) { n++; Console.Write(c.Length + ","); } Console.WriteLine(n);
+        }
+    }
+
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // text-sb-sb-chars
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("hello"); sb[0] = 'J'; Console.WriteLine(sb[1] + " " + sb + " " + sb.Length); try { Console.WriteLine(sb[5]); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb[-1] = 'x'; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb[5] = 'x'; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // text-sb-sb-length
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("hello"); sb.Length = 2; Console.WriteLine(sb + "|" + sb.Capacity); sb.Length = 4; Console.WriteLine(sb.ToString().Replace('\0', '.') + "|" + sb.Length); try { sb.Length = -1; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } sb.Clear(); Console.WriteLine(sb.Length + " " + sb.Capacity + "|" + sb);
+        }
+    }
+
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // text-sb-sb-replace
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("aXbXcXd"); sb.Replace('X', '-', 2, 3); Console.WriteLine(sb); sb.Replace('-', '+'); Console.WriteLine(sb); sb.Replace("+", "<>", 0, 4); Console.WriteLine(sb); sb.Replace("<>", null); Console.WriteLine(sb); sb.Replace("zz", "q"); sb.Replace("ab".AsSpan(), "AB".AsSpan()); Console.WriteLine(sb + " " + sb.Replace("c", "C", 6, 0)); try { sb.Replace("", "x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Replace(null, "x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Replace('a', 'b', 3, 10); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Replace("a", "b", -1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Replace('a', 'b', 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // text-sb-sb-remove-tostring
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("hello world"); Console.WriteLine(sb.Remove(0, 6) + " " + sb.ToString(1, 3) + " " + sb.ToString(5, 0) + "|"); try { sb.Remove(3, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Remove(-1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.Remove(0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.ToString(3, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.ToString(-1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { sb.ToString(0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // text-sb-sb-equals
+        public static void Run()
+        {
+var a = new System.Text.StringBuilder("abc"); var b = new System.Text.StringBuilder("abc"); var c = new System.Text.StringBuilder("abc", 100); Console.WriteLine(a.Equals(b) + " " + a.Equals(c) + " " + a.Equals((System.Text.StringBuilder)null) + " " + a.Equals("abc".AsSpan()) + " " + a.Equals("abd".AsSpan()) + " " + a.Equals((object)b) + " " + (a == b));
+        }
+    }
+
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // text-sb-sb-format-join
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.AppendFormat("{0}-{1}", 1, 2).AppendFormat(new System.Globalization.CultureInfo("de-DE"), "|{0:N1}", 1234.5).AppendFormat("|{0}{1}{2}{3}", 1, 2, 3, 4).AppendJoin(',', new[] { "a", "b" }).AppendJoin(", ", new List<int> { 1, 2 }).AppendJoin(";", 1, "x", 2.5).AppendJoin('/', new object[] { 1, null, true }).AppendLine("!").AppendLine().Append($"{1 + 1}").AppendLine($"{3}"); Console.Write(sb.ToString().Replace("\n", "\\n")); Console.WriteLine();
+        }
+    }
+
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // text-sb-sb-misc2
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("abc"); object o = sb; Console.WriteLine(o.ToString() + " " + $"{sb}" + " " + ("x" + sb) + " " + string.Concat(sb, "!"));
+        }
+    }
+
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // text-convert-cv-b64-chararray
+        public static void Run()
+        {
+byte[] b = { 1, 2, 3, 250, 251, 252, 0 }; char[] o = new char[14]; int n = Convert.ToBase64CharArray(b, 1, 5, o, 2); Console.WriteLine(n + " " + new string(o).Replace('\0', '.')); byte[] back = Convert.FromBase64CharArray(o, 2, n); Console.WriteLine(string.Join(",", back)); byte[] big = new byte[60]; for (int i = 0; i < 60; i++) big[i] = (byte)(i * 7); char[] o2 = new char[90]; int m = Convert.ToBase64CharArray(big, 0, 60, o2, 0, Base64FormattingOptions.InsertLineBreaks); Console.WriteLine(m + " " + new string(o2, 0, m).Replace("\r\n", "<CRLF>")); Console.WriteLine(string.Join(",", Convert.FromBase64CharArray(" AQ\tID\r\n".ToCharArray(), 0, 8)));
+        }
+    }
+
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // text-convert-cv-b64-chararray-err
+        public static void Run()
+        {
+byte[] b = { 1, 2, 3 }; char[] o = new char[4]; try { Convert.ToBase64CharArray(b, 0, 3, o, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64CharArray(b, 2, 2, o, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64CharArray(null, 0, 0, o, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64CharArray(b, -1, 1, o, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64CharArray(b, 0, 1, null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.FromBase64CharArray("AQID".ToCharArray(), 1, 4); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.FromBase64CharArray("AQI".ToCharArray(), 0, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.FromBase64CharArray(null, 0, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64CharArray(b, 0, 3, o, 0, (Base64FormattingOptions)5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // text-convert-cv-b64-string
+        public static void Run()
+        {
+byte[] b = new byte[100]; for (int i = 0; i < 100; i++) b[i] = (byte)(255 - i); Console.WriteLine(Convert.ToBase64String(b, Base64FormattingOptions.InsertLineBreaks).Replace("\r\n", "|")); Console.WriteLine(Convert.ToBase64String(b, 10, 20) + " " + Convert.ToBase64String(b, 0, 57, Base64FormattingOptions.InsertLineBreaks).Replace("\r\n", "|") + " " + Convert.ToBase64String(b, 0, 0) + "|" + Convert.ToBase64String(new byte[0], Base64FormattingOptions.InsertLineBreaks) + "|" + Convert.ToBase64String(new ReadOnlySpan<byte>(b, 1, 4), Base64FormattingOptions.None) + " " + Convert.ToBase64String(new byte[57], Base64FormattingOptions.InsertLineBreaks).Length); try { Convert.ToBase64String(b, 90, 20); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64String(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64String(b, -1, 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToBase64String(b, 0, -2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // text-convert-cv-b64-from
+        public static void Run()
+        {
+foreach (var s in new[] { "AQID", " AQ ID ", "AQI=", "AQ==", "AQ=", "A", "AQID====", "AQ=D", "AQ\r\nID", "", "    ", "AQ==AQ==", "AQ*D", "AQ= =", "QUJD\t", "=AQI" }) { try { Console.Write("[" + string.Join(",", Convert.FromBase64String(s)) + "] "); } catch (Exception e) { Console.Write(e.GetType().Name + " "); } } Console.WriteLine(); try { Convert.FromBase64String(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.FromBase64String("A"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // text-convert-cv-b64-try
+        public static void Run()
+        {
+Span<byte> buf = new byte[5]; bool ok = Convert.TryFromBase64String("AQIDBA==", buf, out int w); Console.WriteLine(ok + " " + w + " " + string.Join(",", buf.ToArray())); Console.WriteLine(Convert.TryFromBase64String("AQIDBAUG", buf, out int w2) + " " + w2 + " " + Convert.TryFromBase64String("AQ*", buf, out int w3) + " " + w3 + " " + Convert.TryFromBase64Chars("AQID".AsSpan(), buf, out int w4) + " " + w4 + " " + Convert.TryFromBase64Chars("AQI".AsSpan(), buf, out int w5) + w5); Span<char> cs = new char[8]; Console.WriteLine(Convert.TryToBase64Chars(new byte[] { 1, 2, 3, 4 }, cs, out int c1) + " " + c1 + " " + new string(cs) + " " + Convert.TryToBase64Chars(new byte[] { 1, 2, 3, 4, 5, 6, 7 }, cs, out int c2) + c2 + " " + Convert.TryToBase64Chars(new byte[] { 9 }, cs, out int c3, Base64FormattingOptions.InsertLineBreaks) + c3 + cs.Slice(0, c3).ToString()); try { Convert.TryFromBase64String(null, buf, out _); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // text-convert-cv-hex
+        public static void Run()
+        {
+byte[] b = { 0, 15, 16, 171, 255 }; Console.WriteLine(Convert.ToHexString(b) + " " + Convert.ToHexString(b, 1, 3) + " " + Convert.ToHexStringLower(b) + " " + Convert.ToHexStringLower(b, 3, 2) + " " + Convert.ToHexStringLower(new ReadOnlySpan<byte>(b, 0, 2)) + " " + Convert.ToHexString(new ReadOnlySpan<byte>(b)) + " " + Convert.ToHexString(new byte[0]) + "|"); Span<char> cs = new char[6]; Console.WriteLine(Convert.TryToHexString(new byte[] { 1, 171, 255 }, cs, out int n) + " " + n + new string(cs) + " " + Convert.TryToHexStringLower(new byte[] { 1, 171, 255 }, cs, out int n2) + n2 + new string(cs) + " " + Convert.TryToHexString(new byte[] { 1, 2, 3, 4 }, cs, out int n3) + n3); Span<byte> u = new byte[6]; Console.WriteLine(Convert.TryToHexString(new byte[] { 10, 11 }, u, out int n4) + " " + n4 + " " + string.Join(",", u.ToArray()) + " " + Convert.TryToHexStringLower(new byte[] { 10, 11 }, u, out int n5) + " " + string.Join(",", u.ToArray()));
+        }
+    }
+
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // text-convert-cv-hex-err
+        public static void Run()
+        {
+try { Convert.ToHexString(new byte[2], 1, 2); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToHexString(null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToHexStringLower(new byte[2], -1, 1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToHexString(new byte[2], 0, -1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } foreach (var s in new[] { "0A1b", "0A1", "0G", "", " 0A", "0x0A" }) { try { Console.WriteLine(string.Join(",", Convert.FromHexString(s))); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } } try { Convert.FromHexString((string)null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // text-convert-cv-hex-span
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", Convert.FromHexString("0aff".AsSpan()))); Span<byte> d = new byte[3]; var st = Convert.FromHexString("0102030405", d, out int read, out int written); Console.WriteLine(st + " " + read + " " + written + " " + string.Join(",", d.ToArray())); var st2 = Convert.FromHexString("01zz", d, out int r2, out int w2); Console.WriteLine(st2 + " " + r2 + " " + w2); var st3 = Convert.FromHexString("010", d, out int r3, out int w3); Console.WriteLine(st3 + " " + r3 + " " + w3); var st4 = Convert.FromHexString("AABB".AsSpan(), d, out int r4, out int w4); Console.WriteLine(st4 + " " + r4 + " " + w4 + " " + string.Join(",", d.ToArray()));
+        }
+    }
+
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // text-convert-cv-changetype
+        public static void Run()
+        {
+var inv = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(Convert.ChangeType("12", typeof(int)) + " " + Convert.ChangeType(12.7, typeof(int)) + " " + Convert.ChangeType(1, typeof(string)) + " " + Convert.ChangeType("true", typeof(bool)) + " " + Convert.ChangeType(5, typeof(double)) + " " + Convert.ChangeType("1.5", typeof(decimal), inv) + " " + (Convert.ChangeType(null, typeof(string)) == null) + " " + (int)(char)Convert.ChangeType(65, typeof(char)) + " " + Convert.ChangeType((object)(int)(char)65, typeof(int)) + " " + Convert.ChangeType(2.5, typeof(long)) + " " + Convert.ChangeType(3, typeof(float)) + " " + Convert.ChangeType("7", typeof(byte)) + " " + Convert.ChangeType(1.5, typeof(object)) + " " + Convert.ChangeType(true, typeof(int)) + " " + Convert.ChangeType("x", typeof(string)) + " " + Convert.ChangeType(1.25, typeof(string), new System.Globalization.CultureInfo("de-DE")) + " " + Convert.ChangeType(300, typeof(short)));
+        }
+    }
+
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // text-convert-cv-changetype-types
+        public static void Run()
+        {
+object a = Convert.ChangeType("5", typeof(int)); object b = Convert.ChangeType(5, typeof(long)); object c = Convert.ChangeType(5, typeof(decimal)); object d = Convert.ChangeType("2", typeof(double)); object e = Convert.ChangeType(1, typeof(bool)); Console.WriteLine((a is int) + " " + (b is long) + " " + (c is decimal) + " " + (d is double) + " " + (e is bool) + " " + (Convert.ChangeType(5, typeof(string)) is string));
+        }
+    }
+
+}
+
+namespace N77
+{
+    public static class Case
+    {
+        // text-convert-cv-changetype-err
+        public static void Run()
+        {
+try { Convert.ChangeType(null, typeof(int)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ChangeType("x", typeof(int)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ChangeType(new List<int>(), typeof(int)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ChangeType(5, null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ChangeType(300, typeof(byte)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ChangeType(1.5, typeof(DateTime)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } var l = new List<int>(); Console.WriteLine(Convert.ChangeType(l, typeof(List<int>)) == l);
+        }
+    }
+
+}
+
+namespace N78
+{
+    public static class Case
+    {
+        // text-convert-cv-dbnull
+        public static void Run()
+        {
+Console.WriteLine(Convert.IsDBNull(DBNull.Value) + " " + Convert.IsDBNull(null) + " " + Convert.IsDBNull(5) + " " + (Convert.DBNull == DBNull.Value) + " [" + DBNull.Value.ToString() + "] " + DBNull.Value.GetType().Name + " " + (DBNull.Value is DBNull)); object o = Convert.DBNull; Console.WriteLine(o == DBNull.Value);
+        }
+    }
+
+}
+
+namespace N79
+{
+    public static class Case
+    {
+        // text-convert-cv-tostring-base
+        public static void Run()
+        {
+Console.WriteLine(Convert.ToString(-1L, 16) + " " + Convert.ToString((short)-1, 2) + " " + Convert.ToString((byte)255, 2) + " " + Convert.ToString(-8, 8) + " " + Convert.ToString(255, 10) + " " + Convert.ToString(long.MinValue, 16) + " " + Convert.ToString((short)-32768, 16) + " " + Convert.ToString((byte)10, 16)); try { Convert.ToString(5, 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N80
+{
+    public static class Case
+    {
+        // text-convert-cv-frombase
+        public static void Run()
+        {
+Console.WriteLine(Convert.ToInt32("ff", 16) + " " + Convert.ToByte("ff", 16) + " " + Convert.ToSByte("ff", 16) + " " + Convert.ToUInt16("ffff", 16) + " " + Convert.ToInt16("8000", 16) + " " + Convert.ToInt64("-1", 10) + " " + Convert.ToUInt32("ffffffff", 16) + " " + Convert.ToInt32("0x1F", 16) + " " + Convert.ToInt32("777", 8) + " " + Convert.ToInt32("1010", 2) + " " + Convert.ToInt64("7fffffffffffffff", 16) + " " + Convert.ToInt32("80000000", 16)); foreach (var s in new[] { "1g", "", "-1", " 1", "100000000" }) { try { Console.Write(Convert.ToInt32(s, 16) + " "); } catch (Exception e) { Console.Write(e.GetType().Name + " "); } } Console.WriteLine(); try { Convert.ToByte("100", 16); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToInt32("1", 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N81
+{
+    public static class Case
+    {
+        // text-convert-cv-misc
+        public static void Run()
+        {
+Console.WriteLine(Convert.ToInt32(" 12 ") + " " + Convert.ToInt32(2.5) + " " + Convert.ToInt32(3.5) + " " + Convert.ToInt32((string)null) + " " + Convert.ToBoolean("TRUE") + " " + Convert.ToBoolean(" true ") + " " + Convert.ToDouble("1,234.5") + " " + Convert.ToString(1.5, new System.Globalization.CultureInfo("de-DE")) + " " + Convert.ToChar(65) + " " + Convert.ToInt32('A') + " " + Convert.ToDecimal("12.50") + " " + Convert.ToString(true) + " " + Convert.ToString((object)null) + "|" + Convert.ToString((string)null) + "|"); foreach (Func<object> f in new Func<object>[] { () => Convert.ToInt32("1e3"), () => Convert.ToChar("ab"), () => Convert.ToChar(65536), () => Convert.ToDecimal("1e3"), () => Convert.ToInt32(""), () => Convert.ToBoolean("yes"), () => Convert.ToByte(-1), () => Convert.ToInt32(double.NaN), () => Convert.ToInt32(2147483647.5) }) { try { Console.WriteLine(f()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } }
+        }
+    }
+
+}
+
+namespace N82
+{
+    public static class Case
+    {
+        // text-rune-rn-ctor
+        public static void Run()
+        {
+System.Text.Rune a = new System.Text.Rune('a'); System.Text.Rune b = new System.Text.Rune(0x1F600); System.Text.Rune c = new System.Text.Rune(0xE9); Console.WriteLine(a + " " + a.Value + " " + b.Value + " " + c + " " + (b == new System.Text.Rune(0x1F600)) + " " + System.Text.Rune.ReplacementChar.Value + " " + default(System.Text.Rune).Value);
+        }
+    }
+
+}
+
+namespace N83
+{
+    public static class Case
+    {
+        // text-rune-rn-ctor-err
+        public static void Run()
+        {
+try { new System.Text.Rune(0xD800); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.Rune(0x110000); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.Rune(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { new System.Text.Rune('a', 'b'); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N84
+{
+    public static class Case
+    {
+        // text-rune-rn-valid
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Rune.IsValid(0x41) + " " + System.Text.Rune.IsValid(0xDFFF) + " " + System.Text.Rune.IsValid(0x10FFFF) + " " + System.Text.Rune.IsValid(0x110000) + " " + System.Text.Rune.TryCreate(0x263A, out System.Text.Rune r) + r.Value + " " + System.Text.Rune.TryCreate(0xD900, out System.Text.Rune s) + s.Value + " " + System.Text.Rune.TryCreate('z', out System.Text.Rune t) + t + " " + System.Text.Rune.TryCreate('a', 'b', out System.Text.Rune w) + w.Value);
+        }
+    }
+
+}
+
+namespace N85
+{
+    public static class Case
+    {
+        // text-rune-rn-props
+        public static void Run()
+        {
+System.Text.Rune[] rs = { new System.Text.Rune('A'), new System.Text.Rune(0xE9), new System.Text.Rune(0x20AC), new System.Text.Rune(0x1F600) }; foreach (System.Text.Rune r in rs) Console.WriteLine(r.Value + " " + r.IsAscii + " " + r.IsBmp + " " + r.Plane + " " + r.Utf8SequenceLength + " " + r.Utf16SequenceLength);
+        }
+    }
+
+}
+
+namespace N86
+{
+    public static class Case
+    {
+        // text-rune-rn-preds
+        public static void Run()
+        {
+System.Text.Rune[] rs = { new System.Text.Rune('A'), new System.Text.Rune('z'), new System.Text.Rune('5'), new System.Text.Rune(' '), new System.Text.Rune('!'), new System.Text.Rune('$'), new System.Text.Rune('\n'), new System.Text.Rune(0x0663), new System.Text.Rune(0x00BD), new System.Text.Rune(0x2028) }; foreach (System.Text.Rune r in rs) Console.WriteLine(r.Value + " " + System.Text.Rune.IsLetter(r) + System.Text.Rune.IsDigit(r) + System.Text.Rune.IsLetterOrDigit(r) + System.Text.Rune.IsNumber(r) + System.Text.Rune.IsUpper(r) + System.Text.Rune.IsLower(r) + System.Text.Rune.IsWhiteSpace(r) + System.Text.Rune.IsControl(r) + System.Text.Rune.IsPunctuation(r) + System.Text.Rune.IsSymbol(r) + System.Text.Rune.IsSeparator(r) + " " + System.Text.Rune.GetUnicodeCategory(r) + " " + System.Text.Rune.GetNumericValue(r));
+        }
+    }
+
+}
+
+namespace N87
+{
+    public static class Case
+    {
+        // text-rune-rn-case
+        public static void Run()
+        {
+System.Text.Rune e = new System.Text.Rune(0xE9); System.Text.Rune i = new System.Text.Rune('i'); Console.WriteLine(System.Text.Rune.ToUpperInvariant(e) + " " + System.Text.Rune.ToLowerInvariant(new System.Text.Rune('Q')) + " " + System.Text.Rune.ToUpper(i, System.Globalization.CultureInfo.GetCultureInfo("tr-TR")).Value + " " + System.Text.Rune.ToUpper(i, System.Globalization.CultureInfo.InvariantCulture) + " " + System.Text.Rune.ToLower(new System.Text.Rune(0x130), System.Globalization.CultureInfo.GetCultureInfo("en-US")).Value);
+        }
+    }
+
+}
+
+namespace N88
+{
+    public static class Case
+    {
+        // text-rune-rn-compare
+        public static void Run()
+        {
+System.Text.Rune a = new System.Text.Rune('a'); System.Text.Rune b = new System.Text.Rune('b'); System.Text.Rune e = new System.Text.Rune(0x1F600); object o = new System.Text.Rune('a'); Console.WriteLine(a.CompareTo(b) + " " + e.CompareTo(a) + " " + " " + a.Equals(o) + " " + a.Equals((object)'a') + " " + a.Equals(new System.Text.Rune(97)) + " " + (a < b) + (a <= a) + (a > e) + (a >= b) + (a != b) + " " + a.GetHashCode() + " " + e.GetHashCode());
+        }
+    }
+
+}
+
+namespace N89
+{
+    public static class Case
+    {
+        // text-rune-rn-casts
+        public static void Run()
+        {
+System.Text.Rune a = (System.Text.Rune)'x'; System.Text.Rune b = (System.Text.Rune)0x263A; System.Text.Rune c = (System.Text.Rune)(uint)0x41; Console.WriteLine(a + " " + b.Value + " " + c); try { System.Text.Rune f = (System.Text.Rune)0x110000; } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N90
+{
+    public static class Case
+    {
+        // text-rune-rn-at
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Rune.GetRuneAt("abc", 1) + " " + System.Text.Rune.TryGetRuneAt("xyz", 2, out System.Text.Rune r) + r + " " + System.Text.Rune.TryGetRuneAt("é", 0, out System.Text.Rune s) + s.Value); try { System.Text.Rune.GetRuneAt("abc", 3); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { System.Text.Rune.GetRuneAt(null, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { System.Text.Rune.TryGetRuneAt("abc", -1, out _); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N91
+{
+    public static class Case
+    {
+        // text-rune-rn-utf8
+        public static void Run()
+        {
+byte[] b = { 0x41, 0xC3, 0xA9, 0xE2, 0x82, 0xAC, 0xF0, 0x9F, 0x98, 0x80, 0xFF, 0xC3 }; int i = 0; while (i < b.Length) { var st = System.Text.Rune.DecodeFromUtf8(new ReadOnlySpan<byte>(b, i, b.Length - i), out System.Text.Rune r, out int n); Console.Write(st + ":" + r.Value + ":" + n + " "); i += n; } Console.WriteLine(); var l = System.Text.Rune.DecodeLastFromUtf8(new ReadOnlySpan<byte>(b, 0, 10), out System.Text.Rune q, out int m); Console.WriteLine(l + " " + q.Value + " " + m + " " + System.Text.Rune.DecodeFromUtf8(ReadOnlySpan<byte>.Empty, out System.Text.Rune z, out int k) + z.Value + k);
+        }
+    }
+
+}
+
+namespace N92
+{
+    public static class Case
+    {
+        // text-rune-rn-utf16
+        public static void Run()
+        {
+string s = "Aé€"; int i = 0; while (i < s.Length) { var st = System.Text.Rune.DecodeFromUtf16(s.AsSpan(i), out System.Text.Rune r, out int n); Console.Write(st + ":" + r.Value + ":" + n + " "); i += n; } Console.WriteLine(); var l = System.Text.Rune.DecodeLastFromUtf16("xyz".AsSpan(), out System.Text.Rune q, out int m); Console.WriteLine(l + " " + q + " " + m + " " + System.Text.Rune.DecodeFromUtf16(ReadOnlySpan<char>.Empty, out System.Text.Rune z, out int k) + z.Value + k);
+        }
+    }
+
+}
+
+namespace N93
+{
+    public static class Case
+    {
+        // text-rune-rn-encode
+        public static void Run()
+        {
+System.Text.Rune e = new System.Text.Rune(0x20AC); System.Text.Rune g = new System.Text.Rune(0x1F600); byte[] buf = new byte[6]; int n = e.EncodeToUtf8(buf); Console.WriteLine(n + " " + string.Join(",", buf) + " " + g.TryEncodeToUtf8(buf, out int w) + w + " " + string.Join(",", buf) + " " + g.TryEncodeToUtf8(new byte[3], out int w2) + w2); char[] cs = new char[2]; Console.WriteLine(e.EncodeToUtf16(cs) + " " + (int)cs[0] + " " + new System.Text.Rune('q').TryEncodeToUtf16(cs, out int c2) + c2 + cs[0] + " " + e.TryEncodeToUtf16(new char[0], out int c3) + c3); try { g.EncodeToUtf8(new byte[2]); } catch (Exception x) { Console.WriteLine(x.GetType().Name + " " + x.Message); }
+        }
+    }
+
+}
+
+namespace N94
+{
+    public static class Case
+    {
+        // text-rune-cv-uint64
+        public static void Run()
+        {
+Console.WriteLine(Convert.ToUInt64("9223372036854775807") + " " + Convert.ToUInt64(12.5) + " " + Convert.ToUInt64(13.5) + " " + Convert.ToUInt64("ff", 16) + " " + Convert.ToUInt64(true) + " " + Convert.ToUInt64('A') + " " + Convert.ToUInt64(null) + " " + Convert.ToUInt64(7m)); try { Convert.ToUInt64(-1); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToUInt64("-1"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); } try { Convert.ToUInt64("x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + " " + e.Message); }
+        }
+    }
+
+}
+
+namespace N95
+{
+    public static class Case
+    {
+        // text-rune-sur-pair-string
+        public static void Run()
+        {
+string s = "x\uD83D\uDE00y"; Console.WriteLine((s == "x\U0001F600y") + " " + s.Substring(0, 1) + s.Substring(s.Length - 1) + " " + s.Contains("\U0001F600"));
+        }
+    }
+
+}
+
+namespace N96
+{
+    public static class Case
+    {
+        // char-members-cm-compareto
+        public static void Run()
+        {
+char x = 'A'; Console.WriteLine('a'.CompareTo('c') + " " + x.CompareTo('a') + " " + 'é'.CompareTo('z') + " " + 'z'.CompareTo('a') + " " + x.CompareTo(x));
+        }
+    }
+
+}
+
+namespace N97
+{
+    public static class Case
+    {
+        // char-members-cm-equals
+        public static void Run()
+        {
+char x = 'a'; Console.WriteLine(x.Equals('a') + " " + x.Equals('b') + " " + x.ToString() + x.ToString().Length + " " + Equals(x, 'a'));
+        }
+    }
+
+}
+
+namespace N98
+{
+    public static class Case
+    {
+        // char-members-cm-sort
+        public static void Run()
+        {
+var l = new List<char> { 'b', 'A', 'a', 'Z', 'é' }; l.Sort(); char[] a = { 'b', 'A', 'a', 'Z' }; Array.Sort(a); Console.WriteLine(string.Join(",", l) + " " + new string(a) + " " + string.Join("", "bAaZ".OrderBy(c => c)) + " " + "bAaZ".Max() + "bAaZ".Min() + " " + string.Join("", new SortedSet<char> { 'b', 'A', 'a' }));
+        }
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== text-string-st-ctor");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-ctor-span");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-clone");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-copy");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-copyto");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-create");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-runes");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-hashcode");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-indexofany");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-intern");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-normalize");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-lastindexof");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-lastindexof-err");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-indexof");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-lineendings");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-tochararray");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-enumerator");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-compare-index");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-compare-index-err");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-compare-culture");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-compareordinal");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-contains-char");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-replace");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-split");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-split-err");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-trim");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-concat");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-equals");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-format-provider");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-format-err");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-misc");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-string-st-misc-err");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-maxmin");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-fromutf32");
+        try { N33.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-fromutf32-astral");
+        try { N34.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-toutf32");
+        try { N35.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-toutf32-pair");
+        try { N36.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-surrogates");
+        try { N37.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-category");
+        try { N38.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-category-index");
+        try { N39.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-category-enum");
+        try { N40.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-hexlu");
+        try { N41.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-index");
+        try { N42.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-index-errors");
+        try { N43.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-culture");
+        try { N44.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-numeric");
+        try { N45.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-preds");
+        try { N46.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-misc");
+        try { N47.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-char-ch-upperlower");
+        try { N48.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-ctor");
+        try { N49.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-ctor-err");
+        try { N50.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-capacity-growth");
+        try { N51.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-ensure");
+        try { N52.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-max");
+        try { N53.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-append-overloads");
+        try { N54.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-append-err");
+        try { N55.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-insert-overloads");
+        try { N56.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-insert-err");
+        try { N57.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-copyto");
+        try { N58.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-chunks");
+        try { N59.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-chars");
+        try { N60.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-length");
+        try { N61.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-replace");
+        try { N62.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-remove-tostring");
+        try { N63.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-equals");
+        try { N64.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-format-join");
+        try { N65.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-sb-sb-misc2");
+        try { N66.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-b64-chararray");
+        try { N67.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-b64-chararray-err");
+        try { N68.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-b64-string");
+        try { N69.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-b64-from");
+        try { N70.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-b64-try");
+        try { N71.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-hex");
+        try { N72.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-hex-err");
+        try { N73.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-hex-span");
+        try { N74.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-changetype");
+        try { N75.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-changetype-types");
+        try { N76.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-changetype-err");
+        try { N77.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-dbnull");
+        try { N78.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-tostring-base");
+        try { N79.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-frombase");
+        try { N80.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-convert-cv-misc");
+        try { N81.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-ctor");
+        try { N82.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-ctor-err");
+        try { N83.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-valid");
+        try { N84.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-props");
+        try { N85.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-preds");
+        try { N86.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-case");
+        try { N87.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-compare");
+        try { N88.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-casts");
+        try { N89.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-at");
+        try { N90.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-utf8");
+        try { N91.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-utf16");
+        try { N92.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-rn-encode");
+        try { N93.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-cv-uint64");
+        try { N94.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== text-rune-sur-pair-string");
+        try { N95.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== char-members-cm-compareto");
+        try { N96.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== char-members-cm-equals");
+        try { N97.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== char-members-cm-sort");
+        try { N98.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}
