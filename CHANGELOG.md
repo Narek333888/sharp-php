@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.18.0
 
 Shared C# code: business logic written once in C#, built by .NET for a .NET app and compiled by SharpPHP for a PHP
 app, with the same results (the example `examples/shared-pricing`, whose PHP output the tests compare with .NET's).
