@@ -230,7 +230,7 @@ trait EmitsArrays
         // IList<int> and ICollection<int>: a List<int>, which can grow; the read-only ones, an array.
         if ($expected?->kind === 'iterable' && $expected->isCollection('ICollection')) {
             $list = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\List_');
-            $type = Type::class((string) $list?->fqn, [$elementType ?? Type::mixed()]);
+            $type = Type::class((string) $list?->fqn, [$elementType]); // known, as $expected is
             $of = $list !== null ? $this->collectionElementSpec($type, $list) : null;
 
             return Emitted::value('new ' . $this->classRef((string) $type->class) . "($array" . ($of !== null ? ", of: $of" : '') . ')', $type);
@@ -240,7 +240,7 @@ trait EmitsArrays
             throw $this->error('SP9174', "Cannot initialize type '{$expected->describe()}' with a collection expression because the type is not constructible.", $e);
         }
         if ($expected !== null && ($expected->kind === 'iterable' || $expected->isPhpArray())) {
-            return new Emitted($this->newArray($array, $elementType ?? Type::mixed())->code, $expected->isPhpArray() ? Type::array($elementType ?? Type::mixed()) : Type::array($elementType ?? Type::mixed()), items: $array);
+            return new Emitted($this->newArray($array, $elementType)->code, Type::array($elementType), items: $array);
         }
 
         return $this->newArray($array, $elementType ?? Type::mixed());

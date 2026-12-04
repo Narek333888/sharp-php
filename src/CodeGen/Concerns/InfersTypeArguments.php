@@ -69,7 +69,8 @@ trait InfersTypeArguments
             if (array_filter($types, static fn(Type $t): bool => !$t->isNumeric() || $t->nullable) === []) {
                 $ints = array_filter($types, static fn(Type $t): bool => $t->isInt());
                 if (count($ints) === count($types)) {
-                    return array_reduce($types, fn(?Type $carry, Type $t): Type => $carry === null ? $t->withNullable(false) : $this->unify($carry, $t->withNullable(false))) ?? Type::int();
+                    // $types is not empty ($values is not): the result is a type.
+                    return array_reduce($types, fn(?Type $carry, Type $t): Type => $carry === null ? $t->withNullable(false) : $this->unify($carry, $t->withNullable(false)));
                 }
 
                 return Type::float();

@@ -95,7 +95,7 @@ final class TypeText
         $name = $symbol?->shortName() ?? substr((string) strrchr('.' . Names::csharpName($fqn), '.'), 1);
         $namespace = $symbol?->csharpNamespace() ?? (string) substr(Names::csharpName($fqn), 0, max(0, strlen(Names::csharpName($fqn)) - strlen($name) - 1));
         for ($container = $symbol?->container; $container !== null;) {
-            $outer = $this->symbols?->find(str_replace('.', '\\', $container));
+            $outer = $this->symbols->find(str_replace('.', '\\', $container)); // a container: $symbol was found
             if ($outer === null) {
                 break;
             }

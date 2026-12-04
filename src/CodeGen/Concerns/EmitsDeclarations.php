@@ -312,7 +312,8 @@ trait EmitsDeclarations
             }
             foreach ($interface->allMembers() as $member) {
                 $decl = $member->default;
-                if ($decl === null || $member->defaultContext === null) {
+                $context = $member->defaultContext;
+                if ($decl === null || $context === null) {
                     continue;
                 }
                 $implemented = $member->kind === 'method' ? $this->signatures->implementation($symbol, $member) !== null : isset($symbol->members[$member->name]) || isset($symbol->members[$interface->fqn . '::' . $member->name]);
@@ -325,11 +326,11 @@ trait EmitsDeclarations
                 $added = !isset($symbol->members[$member->name]);
                 try {
                     if ($decl instanceof MethodDecl) {
-                        $this->tolerating(fn() => $this->inContext($member->defaultContext, fn() => $this->emitMethod($decl, false)));
+                        $this->tolerating(fn() => $this->inContext($context, fn() => $this->emitMethod($decl, false)));
                     } else {
                         $symbol->members[$member->name] ??= $member;
                         $none = [];
-                        $this->tolerating(fn() => $this->inContext($member->defaultContext, function () use ($decl, &$none): void {
+                        $this->tolerating(fn() => $this->inContext($context, function () use ($decl, &$none): void {
                             $this->emitProperty($decl, $none, $none);
                         }));
                     }

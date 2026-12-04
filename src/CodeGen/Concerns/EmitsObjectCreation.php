@@ -50,7 +50,7 @@ trait EmitsObjectCreation
         }
         $type = $e->type !== null ? $this->resolveType($e->type) : $expected?->withNullable(false);
         // new ValueTask<int>(5): a completed task.
-        if ($e->type !== null && preg_match('/(^|\.)ValueTask$/', $e->type->name) === 1 && $type?->class === self::TASK_CLASS) {
+        if ($e->type !== null && preg_match('/(^|\.)ValueTask$/', $e->type->name) === 1 && $type->class === self::TASK_CLASS) {
             $type = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\ValueTask', $type->args);
         }
         // new Transform(Twice), new Action(() => ...): a delegate made from a method or a lambda.

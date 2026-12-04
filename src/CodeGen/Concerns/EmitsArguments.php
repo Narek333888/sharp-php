@@ -56,9 +56,10 @@ trait EmitsArguments
             $expected = $param === null ? null : $param->type->substitute($param->type->kind === 'closure' ? $inferred : $subst);
             $declared = $param === null ? null : ($param->modifier === 'params' ? $param->type->element() : $param->type);
             $collection = $expected;
-            if ($param?->modifier === 'params' && $expected !== null && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null)) {
+            // A params parameter: $param, and so $expected, is known.
+            if ($param?->modifier === 'params' && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null)) {
                 $expected = $this->elementTypeOf($expected);
-            } elseif ($param?->modifier === 'params' && $expected?->kind === 'array') {
+            } elseif ($param?->modifier === 'params' && $expected->kind === 'array') {
                 $expected = $expected->element();
             }
             if ($arg->value instanceof LambdaExpr && $elementHint !== null && count($arg->value->params) === 1
@@ -80,13 +81,13 @@ trait EmitsArguments
                 $isParamsArray = $param?->modifier === 'params' && $arg->name === null && $value->type->kind === 'array'
                     && count($args) === count($params) && $i === count($params) - 1;
                 // Total(list) of Total(params List<int> xs).
-                $isParamsCollection = !$isParamsArray && !$runtime && $param?->modifier === 'params' && $arg->name === null && $collection !== null && !$collection->isArray()
+                $isParamsCollection = !$isParamsArray && !$runtime && $param?->modifier === 'params' && $arg->name === null && !$collection->isArray()
                     && count($args) === count($params) && $i === count($params) - 1 && $this->conversions->isStandardImplicit($value->type, $collection) && !$value->type->isNull();
                 if ($isParamsCollection) {
                     $value = Emitted::value('...' . $this->wrap($value, Prec::UNARY), Type::phpArray($expected));
                 } elseif ($isParamsArray) {
                     // text.Trim(chars): the runtime library takes chars as one-character strings.
-                    $element = $runtime && $expected?->isString() === true && $value->type->element()->isChar() ? Type::char() : ($expected ?? Type::mixed());
+                    $element = $runtime && $expected->isString() && $value->type->element()->isChar() ? Type::char() : $expected;
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
                     $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
                 } elseif ($expected !== null) {
