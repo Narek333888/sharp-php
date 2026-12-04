@@ -608,7 +608,7 @@ final class Lexer
         $line = $this->line;
         $column = $this->column - 1;
         if ($this->peekChar(0) === '\\') {
-            $value = $this->escape();
+            $value = $this->escape(inCharLiteral: true);
         } else {
             $value = mb_substr(substr($this->text, $this->pos, 4), 0, 1);
             if ($value === '' || $value === "'" || $value === "\n") {
@@ -627,8 +627,12 @@ final class Lexer
     /**
      * Decodes the escape sequence at a backslash, as UTF-8: the simple ones (\n, \t, \0, \", \e ...), \x with 1 to 4
      * hex digits, \u with exactly 4 and \U with up to 8. An unknown escape (\q) is SP1001.
+     *
+     * A char of SharpPHP is a Unicode code point, so a UTF-16 surrogate pair in a string ("😀") is the one
+     * character it encodes, as "\U0001F600" is; in a char literal the pair is two chars, as in C#. A surrogate without
+     * its other half has no UTF-8 form: SP1010.
      */
-    private function escape(): string
+    private function escape(bool $inCharLiteral = false): string
     {
         $line = $this->line;
         $column = $this->column;
@@ -655,7 +659,20 @@ final class Lexer
                 throw $this->error('Unrecognized escape sequence', $line, $column, 'SP1009');
             }
 
-            return mb_chr((int) hexdec($hex), 'UTF-8') ?: '';
+            $code = (int) hexdec($hex);
+            $low = $code >= 0xD800 && $code <= 0xDBFF ? $this->lowSurrogate() : null;
+            if ($low !== null && $inCharLiteral) {
+                throw $this->error('Too many characters in character literal', $line, $column - 1);
+            }
+            if ($low !== null) {
+                $this->advance(6);
+                $code = 0x10000 + (($code - 0xD800) << 10) + ($low - 0xDC00);
+            }
+            if ($code >= 0xD800 && $code <= 0xDFFF) {
+                throw $this->error("A lone surrogate (\\$c$hex) is not supported: a char of SharpPHP is a Unicode code point; write the pair in a string (\"\\uD83D\\uDE00\") or the code point (\"\\U0001F600\")", $line, $column, 'SP1010');
+            }
+
+            return (string) mb_chr($code, 'UTF-8');
         }
 
         throw $this->error('Unrecognized escape sequence', $line, $column, 'SP1009');
@@ -880,6 +897,18 @@ final class Lexer
     private function peekChar(int $ahead): string
     {
         return $this->text[$this->pos + $ahead] ?? '';
+    }
+
+    /** The low surrogate of a \uDC00 to \uDFFF escape that comes next (not read yet), or null. */
+    private function lowSurrogate(): ?int
+    {
+        $hex = substr($this->text, $this->pos + 2, 4);
+        if (substr($this->text, $this->pos, 2) !== '\\u' || strlen($hex) !== 4 || !ctype_xdigit($hex)) {
+            return null;
+        }
+        $code = (int) hexdec($hex);
+
+        return $code >= 0xDC00 && $code <= 0xDFFF ? $code : null;
     }
 
     private function advance(int $count): void

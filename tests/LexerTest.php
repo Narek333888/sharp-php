@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace SharpPhp\Tests;
 
+use PHPUnit\Framework\Attributes\DataProvider;
+use SharpPhp\Compiler\CompileError;
 use SharpPhp\Compiler\SourceFile;
 use SharpPhp\Lexer\Lexer;
 use SharpPhp\Lexer\Token;
@@ -39,6 +41,35 @@ final class LexerTest extends TestCase
             [['String', "a\tb\"c"], ['String', 'C:\path\"q"'], ['Char', "\n"], ['Char', 'é']],
             $this->lex('"a\tb\"c" @"C:\path\""q""" \'\n\' \'é\''),
         );
+    }
+
+    public function testSurrogatePairsInStringsAreOneCharacter(): void
+    {
+        // A char is a code point: "😀" is what "\U0001F600" is (it was "" before).
+        $this->assertSame(
+            [['String', "x\u{1F600}y"], ['String', "\u{1F600}"], ['String', "\u{1F600}"], ['String', '\uD83D']],
+            $this->lex('"x😀y" "😀" "\U0001F600" @"\uD83D"'),
+        );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function surrogateErrors(): iterable
+    {
+        yield 'lone high surrogate in a string' => ['"\uD83Dz"', 'SP1010'];
+        yield 'lone low surrogate in a string' => ['"a\uDE00"', 'SP1010'];
+        yield 'lone surrogate in a char literal' => ["'\\uD800'", 'SP1010'];
+        yield 'surrogate pair in a char literal' => ["'\\uD83D\\uDE00'", 'SP1001'];
+    }
+
+    #[DataProvider('surrogateErrors')]
+    public function testSurrogatesWithoutTheirOtherHalfAreErrors(string $code, string $error): void
+    {
+        try {
+            $this->lex($code);
+            $this->fail("no error for $code");
+        } catch (CompileError $e) {
+            $this->assertSame($error, $e->diagnostic->code);
+        }
     }
 
     public function testKeywordsAndVerbatimIdentifiers(): void

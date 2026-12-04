@@ -7,6 +7,10 @@
   the generated PHP, links that hold the program, and Stop for programs that do not end
 - `SharpPhp\Runtime\Host::useConsole()` (internal): programs write as on the command line under a SAPI that is not
   the command line's (the playground's PHP), not as a web response
+- A UTF-16 surrogate pair written as escapes in a string, `"\uD83D\uDE00"`, is the one character it encodes, as
+  `"\U0001F600"` is: it was left out (`"x\uD83D\uDE00y"` was `"xy"`). A surrogate escape without its other half is
+  SP1010 (in a char literal, `'\uD83D'`, the compiler stopped with an internal error); a pair in a char literal is
+  two characters, as in C#
 
 ## 0.18.0
 
