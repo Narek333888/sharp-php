@@ -4,6 +4,9 @@
 
 **Write business logic once in C#, and run it in .NET and in PHP with the same results.**
 
+**[Try it in your browser](https://narek333888.github.io/sharp-php/playground/)**: the playground compiles C# with
+SharpPHP and runs the PHP in the page (PHP 8.4 in WebAssembly); its examples print what .NET 10 prints.
+
 SharpPHP compiles C# to readable PHP 8.4+. Point it at the `.cs` files of a .NET class library (prices, taxes,
 validation: the rules that a .NET back end and a PHP site must apply alike), and PHP code calls the compiled classes
 directly. There is no second implementation to keep in step, and no HTTP service between the two.
