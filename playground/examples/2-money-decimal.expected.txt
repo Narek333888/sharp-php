@@ -1,0 +1,6 @@
+subtotal 28.75, discount 0.00, VAT 5.75, total 34.50
+subtotal 28.75, discount 1.44, VAT 5.46, total 32.77
+subtotal 28.75, discount 12.88, VAT 3.17, total 19.04
+True
+False
+3.3333333333333333333333333333

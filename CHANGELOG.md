@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- The browser playground (`playground/`): C# compiled by SharpPHP and run by PHP 8.4 in WebAssembly, in a worker,
+  with examples whose output is .NET 10's (`tests/PlaygroundExamplesTest.php`), compile errors marked in the editor,
+  the generated PHP, links that hold the program, and Stop for programs that do not end
+- `SharpPhp\Runtime\Host::useConsole()` (internal): programs write as on the command line under a SAPI that is not
+  the command line's (the playground's PHP), not as a web response
+
 ## 0.18.0
 
 Shared C# code: business logic written once in C#, built by .NET for a .NET app and compiled by SharpPHP for a PHP

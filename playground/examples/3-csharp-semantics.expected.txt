@@ -1,0 +1,12 @@
+3
+-1
+-2147483648
+checked: Arithmetic operation resulted in an overflow.
+2
+4
+3
+44
+False
+True
+Index was outside the bounds of the array.
+NullReferenceException

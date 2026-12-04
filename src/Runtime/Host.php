@@ -15,6 +15,8 @@ final class Host
 {
     private static ?string $projectRoot = null;
 
+    private static bool $console = false;
+
     /**
      * @param array{entry: ?string, classmap: array<string, string>, sourcemap: array<string, array{source: string, lines: array<int, int>, names?: array<string, string>, sources?: list<string>}>} $manifest
      * @param list<string> $args
@@ -87,7 +89,18 @@ final class Host
     /** True under a web server, false on the command line. */
     public static function isWebRequest(): bool
     {
-        return !in_array(PHP_SAPI, ['cli', 'phpdbg', 'embed'], true);
+        return !self::$console && !in_array(PHP_SAPI, ['cli', 'phpdbg', 'embed'], true);
+    }
+
+    /**
+     * Makes programs write as on the command line (output on stdout, errors on stderr, no HTTP headers or error
+     * pages) under a SAPI that is not the command line's: the PHP (WebAssembly) of the browser playground.
+     *
+     * @internal
+     */
+    public static function useConsole(bool $console = true): void
+    {
+        self::$console = $console;
     }
 
     /** Root directory of the running project, when it was started through SharpPhp\Project. */

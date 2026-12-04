@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace Shop.Pricing;
+
+// The same pricing rules can be compiled by .NET for a back office and by SharpPHP for a PHP shop:
+// decimal is exact in both, and rounds the same way.
+public record LineItem(string Sku, decimal UnitPrice, int Quantity);
+
+public enum CustomerTier { Regular, Silver, Gold }
+
+public record Quote(decimal Subtotal, decimal Discount, decimal Vat, decimal Total)
+{
+    public override string ToString() =>
+        $"subtotal {Amount(Subtotal)}, discount {Amount(Discount)}, VAT {Amount(Vat)}, total {Amount(Total)}";
+
+    private static string Amount(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+}
+
+public sealed class PriceCalculator(decimal vatRate = 0.20m)
+{
+    private static readonly Dictionary<CustomerTier, decimal> TierDiscount = new()
+    {
+        [CustomerTier.Regular] = 0m,
+        [CustomerTier.Silver] = 0.05m,
+        [CustomerTier.Gold] = 0.10m,
+    };
+
+    public Quote QuoteFor(IEnumerable<LineItem> items, CustomerTier tier, string? coupon = null)
+    {
+        var lines = items.ToList();
+        decimal subtotal = lines.Sum(line => line.UnitPrice * line.Quantity);
+        decimal discount = Math.Round(subtotal * TierDiscount[tier], 2, MidpointRounding.ToEven);
+        if (string.Equals(coupon, "SAVE10", StringComparison.OrdinalIgnoreCase))
+        {
+            discount += 10m;
+        }
+        discount = Math.Min(discount, subtotal);
+        decimal net = subtotal - discount;
+        decimal vat = Math.Round(net * vatRate, 2, MidpointRounding.AwayFromZero);
+
+        return new Quote(subtotal, discount, vat, net + vat);
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var calculator = new PriceCalculator();
+        var cart = new List<LineItem> { new("BOOK-1", 12.50m, 2), new("PEN-7", 1.15m, 3), new("BAG-2", 0.1m, 3) };
+
+        Console.WriteLine(calculator.QuoteFor(cart, CustomerTier.Regular));
+        Console.WriteLine(calculator.QuoteFor(cart, CustomerTier.Silver));
+        Console.WriteLine(calculator.QuoteFor(cart, CustomerTier.Gold, "save10"));
+
+        Console.WriteLine(0.1m + 0.2m == 0.3m); // exact
+        Console.WriteLine(0.1 + 0.2 == 0.3);    // a double is not
+        Console.WriteLine(10m / 3);
+    }
+}

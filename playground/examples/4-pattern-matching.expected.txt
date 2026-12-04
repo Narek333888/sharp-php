@@ -1,0 +1,13 @@
+Circle { Radius = 1 }: 3.14
+Rectangle { Width = 2, Height = 2 }: 4.00
+Rectangle { Width = 2, Height = 3 }: 6.00
+Triangle { Base = 4, Height = 5 }: 10.00
+empty
+one item: 7
+starts and ends with 1
+starts with 3, 4 items
+-5: freezing
+10: cold
+20: mild
+30: hot
+an int over 40: 42

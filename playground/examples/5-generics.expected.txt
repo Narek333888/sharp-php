@@ -1,0 +1,7 @@
+Product { Id = 2, Name = Mouse, Price = 19.90 }
+True
+Keyboard, Mouse
+3 products, 1 customer
+6
+0.75
+268.80

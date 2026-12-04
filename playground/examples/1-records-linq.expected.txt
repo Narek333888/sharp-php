@@ -1,0 +1,7 @@
+Ann is 31
+Carl is 45
+Dana is 22
+Yerevan: 2 people, average age 38.0
+Berlin: 2 people, average age 19.5
+True
+Person { Name = Bob, Age = 18, City = Berlin }

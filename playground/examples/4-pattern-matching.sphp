@@ -1,0 +1,61 @@
+using System;
+
+namespace App;
+
+public abstract record Shape;
+public record Circle(double Radius) : Shape;
+public record Rectangle(double Width, double Height) : Shape;
+public record Triangle(double Base, double Height) : Shape;
+
+public static class Program
+{
+    static double Area(Shape shape) => shape switch
+    {
+        Circle { Radius: var r } => Math.PI * r * r,
+        Rectangle(var w, var h) when w == h => w * w,
+        Rectangle(var w, var h) => w * h,
+        Triangle t => t.Base * t.Height / 2,
+        _ => throw new ArgumentException("Unknown shape"),
+    };
+
+    static string Describe(int[] values) => values switch
+    {
+        [] => "empty",
+        [var only] => $"one item: {only}",
+        [var first, .., var last] when first == last => $"starts and ends with {first}",
+        [var first, ..] => $"starts with {first}, {values.Length} items",
+    };
+
+    static string Classify(int temperature) => temperature switch
+    {
+        < 0 => "freezing",
+        >= 0 and < 15 => "cold",
+        >= 15 and < 25 => "mild",
+        _ => "hot",
+    };
+
+    public static void Main()
+    {
+        Shape[] shapes = [new Circle(1), new Rectangle(2, 2), new Rectangle(2, 3), new Triangle(4, 5)];
+        foreach (var shape in shapes)
+        {
+            Console.WriteLine($"{shape}: {Area(shape):F2}");
+        }
+
+        Console.WriteLine(Describe([]));
+        Console.WriteLine(Describe([7]));
+        Console.WriteLine(Describe([1, 2, 1]));
+        Console.WriteLine(Describe([3, 4, 5, 6]));
+
+        foreach (var t in new[] { -5, 10, 20, 30 })
+        {
+            Console.WriteLine($"{t}: {Classify(t)}");
+        }
+
+        object value = 42;
+        if (value is int n and > 40)
+        {
+            Console.WriteLine($"an int over 40: {n}");
+        }
+    }
+}

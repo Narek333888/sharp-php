@@ -1,0 +1,38 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace App;
+
+public record Person(string Name, int Age, string City);
+
+public static class Program
+{
+    public static void Main()
+    {
+        var people = new List<Person>
+        {
+            new("Ann", 31, "Yerevan"),
+            new("Bob", 17, "Berlin"),
+            new("Carl", 45, "Yerevan"),
+            new("Dana", 22, "Berlin"),
+        };
+
+        foreach (var adult in people.Where(p => p.Age >= 18).OrderBy(p => p.Name))
+        {
+            Console.WriteLine($"{adult.Name} is {adult.Age}");
+        }
+
+        var byCity = people
+            .GroupBy(p => p.City)
+            .Select(g => new { City = g.Key, Count = g.Count(), Average = g.Average(p => p.Age) });
+        foreach (var city in byCity)
+        {
+            Console.WriteLine($"{city.City}: {city.Count} people, average age {city.Average:0.0}");
+        }
+
+        // Records compare by value and print their properties.
+        Console.WriteLine(people[0] == new Person("Ann", 31, "Yerevan"));
+        Console.WriteLine(people[1] with { Age = 18 });
+    }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SharpPHP Playground</title>
+    <meta name="description" content="Write C#, run it as PHP, in your browser: the SharpPHP compiler and PHP 8.4 in WebAssembly, with the same results as .NET." />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <a class="name" href="https://github.com/Narek333888/sharp-php">SharpPHP</a>
+        <span class="divider">/</span>
+        <span>Playground</span>
+        <span id="version" class="version">loading…</span>
+      </div>
+      <nav class="links">
+        <a href="https://github.com/Narek333888/sharp-php#readme">Docs</a>
+        <a href="https://github.com/Narek333888/sharp-php/tree/main/examples/shared-pricing">Shared code example</a>
+        <a href="https://github.com/Narek333888/sharp-php">GitHub</a>
+      </nav>
+    </header>
+
+    <p class="lead">
+      Write C#, run it as PHP. The compiler and PHP 8.4 run in your browser; the examples print exactly what .NET 10 prints.
+    </p>
+
+    <main class="workspace">
+      <section class="pane" aria-label="C# program">
+        <div class="pane-head">
+          <span class="file-name">Program.cs</span>
+          <div class="actions">
+            <label class="visually-hidden" for="example">Example</label>
+            <select id="example"></select>
+            <button id="share" type="button" class="secondary">Share</button>
+            <button id="stop" type="button" class="secondary" hidden>Stop</button>
+            <button id="run" type="button" class="primary" title="Ctrl+Enter / ⌘+Enter">Run</button>
+          </div>
+        </div>
+        <div id="editor" class="editor"></div>
+      </section>
+
+      <section class="pane" aria-label="Result">
+        <div class="pane-head">
+          <div role="tablist" class="tabs">
+            <button role="tab" type="button" data-panel="output" aria-selected="true">Output</button>
+            <button role="tab" type="button" data-panel="generated" aria-selected="false">Generated PHP</button>
+          </div>
+          <label class="visually-hidden" for="file">Generated file</label>
+          <select id="file" hidden></select>
+        </div>
+        <div id="output-panel" role="tabpanel" class="panel">
+          <pre id="output" class="output" aria-live="polite"></pre>
+        </div>
+        <div id="generated-panel" role="tabpanel" class="panel" hidden>
+          <div id="generated" class="editor"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="bar status-bar">
+      <span id="status" data-kind="busy">Starting…</span>
+      <span class="hint">Ctrl+Enter runs · <a href="https://github.com/Narek333888/sharp-php#differences-from-c">Differences from C#</a></span>
+    </footer>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

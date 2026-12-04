@@ -46,3 +46,8 @@ desktop.ini
 /examples/**/vendor/
 /examples/**/var/
 /examples/**/composer.lock
+
+# The browser playground: its packages, the compiler bundle it builds and its build
+/playground/node_modules/
+/playground/public/sharp-php.json
+/playground/dist/
