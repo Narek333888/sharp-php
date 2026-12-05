@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.24.0
+
+Classes that implement the interfaces of the library as C# has them, each checked against .NET 10 (the fixture
+`net_implementations`, whose expected output is .NET's, and the positions and messages of Roslyn's errors): `T?` of
+a value type, the nullability .NET declares in the editor's "Implement interface", `IFormattable` implementations,
+and the errors of a class that does not implement its interfaces where C# reports them.
 
 - Editor: `class Banana : IEnumerable` without `using System.Collections;` is SP0305, as C#'s CS0305 (only
   `IEnumerable<T>` is imported); the quick fix adds `using System.Collections;`, as Visual Studio's (for SP0305 and
