@@ -16,6 +16,10 @@ use SharpPhp\Runtime\System\Collections\Immutable\ImmutableHashSet;
  * @sharp-element T
  *
  * @extends HashSet<T>
+ *
+ * A list or set of the library in PHP; what .NET's builder lacks is not its.
+ *
+ * @sharp-hidden Capacity, Comparer, CopyTo, CreateSetComparer, EnsureCapacity, IsReadOnly, RemoveWhere, TrimExcess
  */
 final class Builder extends HashSet
 {

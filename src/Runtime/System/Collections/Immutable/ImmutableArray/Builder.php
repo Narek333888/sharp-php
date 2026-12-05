@@ -18,6 +18,10 @@ use SharpPhp\Runtime\System\InvalidOperationException;
  * @sharp-element T
  *
  * @extends List_<T>
+ *
+ * A list or set of the library in PHP; what .NET's builder lacks is not its.
+ *
+ * @sharp-hidden BinarySearch, ConvertAll, EnsureCapacity, Exists, Find, FindAll, FindIndex, FindLast, FindLastIndex, ForEach, GetRange, Slice, TrimExcess, TrueForAll
  */
 final class Builder extends List_
 {

@@ -23,7 +23,13 @@ final class TaskCompletionSource
      */
     public readonly Task $Task;
 
-    /** What the creator passed: (state) or (state, options). */
+    /**
+     * What the creator passed: (state) or (state, options).
+     *
+     * Its Task has it in .NET.
+     *
+     * @sharp-hidden
+     */
     public readonly mixed $AsyncState;
 
     public function __construct(mixed $state = null, mixed $creationOptions = null)

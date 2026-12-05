@@ -9,6 +9,10 @@ namespace SharpPhp\Runtime\System\Threading\Tasks;
  *
  * @template TResult
  * @extends Task<TResult>
+ *
+ * A Task in PHP; what only .NET's Task has is not a ValueTask's.
+ *
+ * @sharp-hidden AsyncState, ContinueWith, CreationOptions, CurrentId, Delay, Dispose, Exception, Factory, Id, Run, RunSynchronously, Start, Status, Wait, WaitAll, WaitAny, WaitAsync, WhenAll, WhenAny, WhenEach, Yield
  */
 final class ValueTask extends Task
 {
@@ -16,7 +20,9 @@ final class ValueTask extends Task
      * new ValueTask<int>(5): completed with a result; new ValueTask(task): completes as the task does.
      *
      * @param TResult|Task<TResult> $result
+     * @sharp-overload fn()
      * @sharp-overload fn(TResult $result)
+     * @sharp-default TResult $result
      * @sharp-overload fn(Task $task)
      */
     public function __construct(mixed $result = null)

@@ -1,0 +1,18 @@
+== apiextra-ok-statics-settable
+True True [] 15 0
+en-US []
+3
+value
+/
+0 True
+== apiextra-ok-members-still-there
+2,1 True 2 2 2
+False
+True 1
+x InvalidOperationException
+7 InsertLineBreaks
+== apiextra-ok-expando-dictionary
+True 1 2 a,b x True False Truex False
+An element with the same key 'b' already exists in the ExpandoObject. (Parameter 'key') | key
+b=x 
+0

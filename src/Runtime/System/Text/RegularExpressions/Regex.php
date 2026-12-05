@@ -72,6 +72,28 @@ final class Regex
         return (new self($pattern, $options))->instanceSplit($input);
     }
 
+    /**
+     * How many patterns of the static methods .NET keeps compiled (15); PCRE keeps its own cache, so it changes nothing
+     * here. ArgumentOutOfRangeException for a negative number, as in .NET.
+     *
+     * @sharp-property
+     */
+    public static function getCacheSize(): int
+    {
+        return self::$cacheSize;
+    }
+
+    /** @sharp-property */
+    public static function setCacheSize(int $value): void
+    {
+        if ($value < 0) {
+            throw new \SharpPhp\Runtime\System\ArgumentOutOfRangeException('value', $value, 'Non-negative number required.');
+        }
+        self::$cacheSize = $value;
+    }
+
+    private static int $cacheSize = 15;
+
     /** Escapes \ * + ? | { [ ( ) ^ $ . # and white space, so the text matches itself. */
     public static function escape(string $str): string
     {

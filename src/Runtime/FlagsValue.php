@@ -21,24 +21,36 @@ abstract class FlagsValue implements FlagsEnum, \JsonSerializable
 
     final private function __construct(public readonly int $value) {}
 
+    /**
+     * For the compiled code: not a member in C#.
+     *
+     * @sharp-hidden
+     */
     public static function from(int $value): static
     {
         /** @var static */
         return self::$instances[static::class][$value] ??= new static($value);
     }
 
+    /** @sharp-hidden */
     public static function tryFrom(int $value): static
     {
         return static::from($value);
     }
 
-    /** @return list<static> the members */
+    /**
+     * @return list<static> the members
+     * @sharp-hidden
+     */
     public static function cases(): array
     {
         return array_map(static::from(...), array_values(array_unique(static::members())));
     }
 
-    /** @return array<string, int> the members' values by name */
+    /**
+     * @return array<string, int> the members' values by name
+     * @sharp-hidden
+     */
     public static function members(): array
     {
         /** @var array<string, int> */

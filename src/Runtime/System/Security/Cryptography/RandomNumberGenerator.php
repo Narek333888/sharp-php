@@ -83,7 +83,13 @@ final class RandomNumberGenerator implements IDisposable
         }
     }
 
-    /** Whether two byte arrays are equal, in a time that does not depend on where they differ. */
+    /**
+     * Whether two byte arrays are equal, in a time that does not depend on where they differ.
+     *
+     * CryptographicOperations.FixedTimeEquals in .NET.
+     *
+     * @sharp-hidden
+     */
     public static function fixedTimeEquals(mixed $left, mixed $right): bool
     {
         $text = static fn(mixed $bytes): string => $bytes instanceof Array_ ? HashAlgorithm::text($bytes) : '';

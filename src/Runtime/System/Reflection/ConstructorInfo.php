@@ -9,6 +9,10 @@ use SharpPhp\Runtime\System\Type;
 
 /**
  * System.Reflection.ConstructorInfo: a constructor of a type (Name ".ctor"); Invoke(args) makes an instance.
+ *
+ * A MethodInfo in PHP; .NET's ConstructorInfo is a MethodBase, without a MethodInfo's members.
+ *
+ * @sharp-hidden CreateDelegate, GetBaseDefinition, MakeGenericMethod, ReturnParameter, ReturnType
  */
 final class ConstructorInfo extends MethodInfo
 {

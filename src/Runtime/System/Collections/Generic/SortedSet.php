@@ -45,6 +45,11 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
         }
     }
 
+    /**
+     * ICollection<T>.IsReadOnly is explicit in .NET.
+     *
+     * @sharp-hidden
+     */
     public bool $IsReadOnly {
         get => false;
     }

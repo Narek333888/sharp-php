@@ -246,6 +246,7 @@ final class Console
         return self::$outputEncoding ?? Encoding::$UTF8;
     }
 
+    /** @sharp-property */
     public static function setOutputEncoding(Encoding $value): void
     {
         self::$outputEncoding = $value;
@@ -257,6 +258,7 @@ final class Console
         return self::$inputEncoding ?? Encoding::$UTF8;
     }
 
+    /** @sharp-property */
     public static function setInputEncoding(Encoding $value): void
     {
         self::$inputEncoding = $value;
@@ -274,6 +276,7 @@ final class Console
         return self::$foreground ?? ConsoleColor::Gray;
     }
 
+    /** @sharp-property */
     public static function setForegroundColor(ConsoleColor $value): void
     {
         self::$foreground = $value;
@@ -290,6 +293,7 @@ final class Console
         return self::$background ?? ConsoleColor::Black;
     }
 
+    /** @sharp-property */
     public static function setBackgroundColor(ConsoleColor $value): void
     {
         self::$background = $value;
@@ -353,6 +357,7 @@ final class Console
         return self::cursor()[0];
     }
 
+    /** @sharp-property */
     public static function setCursorLeft(int $value): void
     {
         self::setCursorPosition($value, self::cursor()[1]);
@@ -364,6 +369,7 @@ final class Console
         return self::cursor()[1];
     }
 
+    /** @sharp-property */
     public static function setCursorTop(int $value): void
     {
         self::setCursorPosition(self::cursor()[0], $value);
@@ -379,6 +385,7 @@ final class Console
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setCursorVisible(bool $value): void
     {
         self::terminal($value ? "\e[?25h" : "\e[?25l");
@@ -394,6 +401,7 @@ final class Console
         return 100;
     }
 
+    /** @sharp-property */
     public static function setCursorSize(int $value): void
     {
         throw new PlatformNotSupportedException();
@@ -409,6 +417,7 @@ final class Console
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setTitle(string $value): void
     {
         self::terminal("\e]0;$value\x07");
@@ -470,31 +479,37 @@ final class Console
         return 0;
     }
 
+    /** @sharp-property */
     public static function setWindowWidth(int $value): void
     {
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setWindowHeight(int $value): void
     {
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setBufferWidth(int $value): void
     {
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setBufferHeight(int $value): void
     {
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setWindowLeft(int $value): void
     {
         throw new PlatformNotSupportedException();
     }
 
+    /** @sharp-property */
     public static function setWindowTop(int $value): void
     {
         throw new PlatformNotSupportedException();

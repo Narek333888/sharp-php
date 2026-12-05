@@ -657,3 +657,38 @@ smallgaps-e-scope-arm-other	SP0103	object o = "a"; var r = o switch { string q w
 smallgaps-e-scope-arm-later	SP0136	object o = "a"; var r = o switch { string q => q, _ => "" }; string q = "b"; Console.WriteLine(q + r);	
 smallgaps-e-scope-while-leak	SP0103	object o = 1; while (o is int w && w < 3) { o = w + 1; } Console.WriteLine(w);	
 smallgaps-e-scope-do-leak	SP0103	object o = 1; do { o = 2; } while (o is int d && d < 1); Console.WriteLine(d);	
+apiextra-ok-e-x-hashset-isreadonly	SP1061	var h = new HashSet<int>(); Console.WriteLine(h.IsReadOnly);	
+apiextra-ok-e-x-sortedset-isreadonly	SP1061	var h = new SortedSet<int>(); Console.WriteLine(h.IsReadOnly);	
+apiextra-ok-e-x-immarray-builder-find	SP1061	var b = System.Collections.Immutable.ImmutableArray.CreateBuilder<int>(); b.Add(1); Console.WriteLine(b.Find(x => x > 0));	
+apiextra-ok-e-x-immarray-builder-slice	SP1061	var b = System.Collections.Immutable.ImmutableArray.CreateBuilder<int>(); var s = b.Slice(0, 0);	
+apiextra-ok-e-x-immhashset-builder-capacity	SP1061	var b = System.Collections.Immutable.ImmutableHashSet.CreateBuilder<int>(); Console.WriteLine(b.Capacity);	
+apiextra-ok-e-x-immhashset-builder-removewhere	SP1061	var b = System.Collections.Immutable.ImmutableHashSet.CreateBuilder<int>(); b.RemoveWhere(x => true);	
+apiextra-ok-e-x-immlist-builder-capacity	SP1061	var b = System.Collections.Immutable.ImmutableList.CreateBuilder<int>(); Console.WriteLine(b.Capacity);	
+apiextra-ok-e-x-immsorteddict-builder-comparer	SP1061	var b = System.Collections.Immutable.ImmutableSortedDictionary.CreateBuilder<int, int>(); Console.WriteLine(b.Comparer);	
+apiextra-ok-e-x-immsortedset-builder-view	SP1061	var b = System.Collections.Immutable.ImmutableSortedSet.CreateBuilder<int>(); var v = b.GetViewBetween(1, 2);	
+apiextra-ok-e-x-console-settitle	SP0117	Console.SetTitle("x");	
+apiextra-ok-e-x-console-setforeground	SP0117	Console.SetForegroundColor(ConsoleColor.Red);	
+apiextra-ok-e-x-expando-add	SP1061	var e = new System.Dynamic.ExpandoObject(); e.Add("a", 1);	
+apiextra-ok-e-x-expando-containskey	SP1061	var e = new System.Dynamic.ExpandoObject(); Console.WriteLine(e.ContainsKey("a"));	
+apiextra-ok-e-x-ctor-returntype	SP1061	var t = typeof(C).GetConstructors()[0].ReturnType;	class C { public C() { } }
+apiextra-ok-e-x-ctor-createdelegate	SP1061	var t = typeof(C).GetConstructors()[0].GetBaseDefinition();	class C { public C() { } }
+apiextra-ok-e-x-rng-fixedtimeequals	SP0117	Console.WriteLine(System.Security.Cryptography.RandomNumberGenerator.FixedTimeEquals(new byte[1], new byte[1]));	
+apiextra-ok-e-x-string-whitespace	SP0117	Console.WriteLine(string.WHITE_SPACE);	
+apiextra-ok-e-x-matchcollection-add	SP1061	var m = System.Text.RegularExpressions.Regex.Matches("a", "a"); m.Clear();	
+apiextra-ok-e-x-matchcollection-find	SP1061	var m = System.Text.RegularExpressions.Regex.Matches("a", "a"); Console.WriteLine(m.Find(x => true));	
+apiextra-ok-e-x-tcs-asyncstate	SP1061	var t = new TaskCompletionSource<int>(); Console.WriteLine(t.AsyncState);	
+apiextra-ok-e-x-valuetask-delay	SP0117	await ValueTask.Delay(1);	
+apiextra-ok-e-x-valuetask-wait	SP1061	var v = new ValueTask(); v.Wait();	
+apiextra-ok-e-x-valuetask-status	SP1061	var v = new ValueTask(); Console.WriteLine(v.Status);	
+apiextra-ok-e-x-type-getgenerictypeargs	SP1061	var a = typeof(List<int>).GetGenericTypeArguments();	
+apiextra-ok-e-x-valuetuple-count	SP1061	var t = (1, 2); Console.WriteLine(t.Count);	
+apiextra-ok-e-x-exception-getcode	SP1061	try { throw new Exception("x"); } catch (Exception e) { Console.WriteLine(e.GetCode()); }	
+apiextra-ok-e-x-exception-getmessage	SP1061	try { throw new Exception("x"); } catch (Exception e) { Console.WriteLine(e.GetMessage()); }	
+apiextra-ok-e-x-exception-gettraceasstring	SP1061	var e = new InvalidOperationException(); Console.WriteLine(e.GetTraceAsString());	
+apiextra-ok-e-x-enum-cases	SP0117	var c = Base64FormattingOptions.Cases();	
+apiextra-ok-e-x-enum-from	SP0117	var c = DayOfWeek.From(1);	
+apiextra-ok-e-x-user-enum-cases	SP0117	var c = Color.Cases();	enum Color { Red }
+apiextra-ok-e-x-console-out-readonly	SP0200	Console.Out = Console.Error;	
+apiextra-ok-e-x-console-in-readonly	SP0200	Console.In = null;	
+apiextra-ok-e-x-expando-remove	SP7036	var e = new System.Dynamic.ExpandoObject(); e.Remove("a");	
+apiextra-ok-e-x-expando-member	SP1061	var e = new System.Dynamic.ExpandoObject(); e.Name = "x";	

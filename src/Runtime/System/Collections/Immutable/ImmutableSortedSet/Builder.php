@@ -17,6 +17,10 @@ use SharpPhp\Runtime\System\NotSupportedException;
  *
  * @extends SortedSet<T>
  * @implements \ArrayAccess<int, T>
+ *
+ * A list or set of the library in PHP; what .NET's builder lacks is not its.
+ *
+ * @sharp-hidden Comparer, CopyTo, CreateSetComparer, GetViewBetween, IsReadOnly, RemoveWhere
  */
 final class Builder extends SortedSet implements \ArrayAccess
 {

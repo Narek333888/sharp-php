@@ -53,6 +53,22 @@ and the C# rules of `csharp-rules.txt`).
   culture's negative sign (sv-SE's `−`, U+2212), as a double's did
 - `encoding.ToString()` is the name of .NET's class (`System.Text.UTF8Encoding+UTF8EncodingSealed` for `Encoding.UTF8`;
   it was `System.Text.Unicode(UTF-8)Encoding`)
+- The runtime library's classes have only .NET's members (SP1061/SP0117 for the others, as C#'s CS1061/CS0117): not
+  PHP's own methods (an exception's `GetMessage()`, `GetCode()`, `GetTraceAsString()`; an enum's `Cases()`,
+  `From()`), not the members .NET implements explicitly (`HashSet<T>.IsReadOnly`, `ExpandoObject`'s `Add`,
+  `ContainsKey`, `Remove`, `TryGetValue` and `Count`), not those of a PHP base class that .NET's class lacks
+  (`MatchCollection.Add`, `Find`, `Sort`, ...; the immutable builders' `Capacity`, `TrimExcess`, ...;
+  `ConstructorInfo.ReturnType`; `ValueTask.Delay`), and not `Console.SetTitle(...)` and the other setters of
+  properties as methods, `RandomNumberGenerator.FixedTimeEquals` (it is `CryptographicOperations`'),
+  `Type.GetGenericTypeArguments()` (`GenericTypeArguments`), `string.WHITE_SPACE`; members by name of an
+  `ExpandoObject` need `dynamic`, as in C#
+- `ExpandoObject` is an `IDictionary<string, object>` (`Add` of a name it has is .NET's `ArgumentException`)
+- Static properties without a setter cannot be assigned (`Console.Out = writer` is SP0200; `Console.SetOut(writer)`
+  is the method); `Environment.CurrentDirectory` can (it compiled and failed when run), and so can the new
+  `Environment.ExitCode` (the program's exit code when `Main` returns no number), `Regex.CacheSize` and
+  `CultureInfo.DefaultThreadCurrentUICulture`; `CultureInfo.CurrentUICulture` keeps what is assigned (it ignored it),
+  and `DefaultThreadCurrentCulture` is null until set and does not change the program's `CurrentCulture`, as in .NET
+- `new ValueTask()` and `new ValueTask<int>()` (completed: `0` for the int)
 - New errors where C# has them: a cast or `as` from a sealed class or a struct of the program to an interface it does
   not implement, or back (SP0030, SP0039; collection interfaces too); a pattern variable named as a local of an
   enclosing scope (SP0136); an anonymous delegate with a params parameter given where a `Func` is expected (SP0029)
@@ -60,7 +76,8 @@ and the C# rules of `csharp-rules.txt`).
   `IComparable<T>` only if it implements it; `new Hashtable(d)` takes an `IDictionary` (a `Dictionary<TKey, TValue>`
   is one; an `IDictionary<TKey, TValue>` variable needs a cast, as in C#); the comparer of `ArrayList.Sort`, `ArrayList.BinarySearch` and `new
   Hashtable(...)` is the non-generic `IComparer` or `IEqualityComparer` (a class of the program implements that one);
-  and the errors above. The runtime library has the new interfaces `SharpPhp\Runtime\System\Collections\IComparer`
+  and the errors above, among them the members of the runtime library's classes that .NET's classes do not have
+  (above). The runtime library has the new interfaces `SharpPhp\Runtime\System\Collections\IComparer`
   and `IEqualityComparer`, and `Op::castSequence()`, `Op::cloneOf()` and `Op::memberwiseClone()` (internal) for
   compiled code; a class of the program that implements a collection interface has the tag `@sharp-interfaces` in its
   doc comment, which `GetInterfaces()` reads

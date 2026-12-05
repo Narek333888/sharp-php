@@ -18,6 +18,10 @@ use SharpPhp\Runtime\System\Collections\Immutable\ImmutableSortedDictionary;
  * @sharp-element KeyValuePair<TKey, TValue>
  *
  * @extends SortedDictionary<TKey, TValue>
+ *
+ * A list or set of the library in PHP; what .NET's builder lacks is not its.
+ *
+ * @sharp-hidden Comparer, CopyTo
  */
 final class Builder extends SortedDictionary
 {

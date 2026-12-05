@@ -137,10 +137,15 @@ trait EmitsTypeOperators
                 }
             }
 
-            // default(KeyValuePair<string, int>): of its type arguments.
+            // default(KeyValuePair<string, int>): of its type arguments; default(ValueTask<int>) as new ValueTask<int>().
             $args = array_filter($symbol->constructorParams ?? [], static fn(ParameterSymbol $p): bool => !$p->optional) !== []
                 ? implode(', ', array_map(fn(Type $arg): string => $this->defaultValue($arg)->code, $type->args))
                 : '';
+            foreach ($args === '' ? $symbol->constructors : [] as $constructor) {
+                if ($constructor->params === [] && $constructor->defaultOf !== null) {
+                    $args = $this->typeDefault($constructor, $symbol->substitutionFor($type), '');
+                }
+            }
 
             return Emitted::value('new ' . $this->classRef($symbol->fqn) . "($args)", $type);
         }

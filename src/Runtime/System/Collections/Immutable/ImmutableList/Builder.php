@@ -16,6 +16,10 @@ use SharpPhp\Runtime\System\Collections\Immutable\ImmutableList;
  * @sharp-element T
  *
  * @extends List_<T>
+ *
+ * A list or set of the library in PHP; what .NET's builder lacks is not its.
+ *
+ * @sharp-hidden Capacity, EnsureCapacity, Slice, TrimExcess
  */
 final class Builder extends List_
 {

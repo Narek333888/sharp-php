@@ -53,7 +53,7 @@ final class Host
                 $result = System\Threading\Tasks\Task::await($result);
             }
 
-            return is_int($result) ? $result : 0;
+            return is_int($result) ? $result : System\Environment::getExitCode();
         } catch (\Throwable $e) {
             self::fail((new StackTrace($sourceMap))->render($e));
 

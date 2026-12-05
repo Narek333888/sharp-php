@@ -86,6 +86,30 @@ final class Environment
         return (string) getcwd();
     }
 
+    /** @sharp-property */
+    public static function setCurrentDirectory(string $value): void
+    {
+        IO\Directory::setCurrentDirectory($value);
+    }
+
+    /**
+     * The code the program exits with when Main returns no number; 0 until set.
+     *
+     * @sharp-property
+     */
+    public static function getExitCode(): int
+    {
+        return self::$exitCode;
+    }
+
+    /** @sharp-property */
+    public static function setExitCode(int $value): void
+    {
+        self::$exitCode = $value;
+    }
+
+    private static int $exitCode = 0;
+
     /**
      * Milliseconds since an arbitrary start.
      *

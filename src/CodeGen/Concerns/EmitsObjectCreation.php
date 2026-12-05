@@ -173,6 +173,9 @@ trait EmitsObjectCreation
     private function constructorArguments(NewExpr $e, TypeSymbol $symbol, Type $type, array $ctorParams, ?array $overload): string
     {
         [$args] = $this->arguments($e->args, $ctorParams, $symbol->substitutionFor($type), runtime: $symbol->external, phpCode: self::isPhpCode($symbol));
+        if ($overload !== null && $overload[0]->owner->external) {
+            $args .= $this->typeDefault($overload[0], $symbol->substitutionFor($type), $args);
+        }
         if ($overload !== null && !$overload[0]->owner->external) {
             $args .= ($args !== '' ? ', ' : '') . "overload: {$overload[1]}";
         }

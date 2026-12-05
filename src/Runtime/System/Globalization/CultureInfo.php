@@ -133,32 +133,60 @@ final class CultureInfo implements IFormatProvider, \SharpPhp\Runtime\System\ICl
     }
 
     /**
-     * The same as CurrentCulture.
+     * The culture of the user interface (of resources); en-US until set. Setting CurrentCulture does not change it.
      *
      * @sharp-property
      */
     public static function getCurrentUICulture(): self
     {
-        return self::getCurrentCulture();
+        return self::$currentUI ?? (self::$userUI ??= new self('en-US'));
     }
 
     /** @sharp-property */
-    public static function setCurrentUICulture(self $value): void {}
+    public static function setCurrentUICulture(self $value): void
+    {
+        self::$currentUI = $value;
+    }
 
     /**
-     * The culture of new threads: the same as CurrentCulture.
+     * The user interface culture of threads started later whose culture is not set; null until set, as in .NET.
      *
      * @sharp-property
      */
-    public static function getDefaultThreadCurrentCulture(): self
+    public static function getDefaultThreadCurrentUICulture(): ?self
     {
-        return self::getCurrentCulture();
+        return self::$defaultThreadUI;
+    }
+
+    /** @sharp-property */
+    public static function setDefaultThreadCurrentUICulture(?self $value): void
+    {
+        self::$defaultThreadUI = $value;
+    }
+
+    private static ?self $currentUI = null;
+
+    private static ?self $defaultThreadUI = null;
+
+    private static ?self $userUI = null;
+
+    private static ?self $defaultThread = null;
+
+    /**
+     * The culture of threads started later whose culture is not set; null until set, as in .NET. The program's own
+     * CurrentCulture stays as it is.
+     *
+     * @sharp-property
+     */
+    public static function getDefaultThreadCurrentCulture(): ?self
+    {
+        return self::$defaultThread;
     }
 
     /** @sharp-property */
     public static function setDefaultThreadCurrentCulture(?self $value): void
     {
-        self::$current = $value;
+        self::$defaultThread = $value;
     }
 
     /** The culture of that name. */

@@ -261,6 +261,40 @@ final class SymbolTable
         return $result;
     }
 
+    /**
+     * "@sharp-hidden Add, Clear" on a runtime class and "@sharp-hidden" on its members: the C# names it has no member
+     * of (see TypeSymbol::$hidden). PHP's own methods (an exception's getMessage(), an enum's cases()) have none either.
+     *
+     * @param ReflectionClass<object> $class
+     */
+    private function hideMembers(ReflectionClass $class, TypeSymbol $symbol): void
+    {
+        if (!$this->isRuntime($symbol)) {
+            return;
+        }
+        if (preg_match('/@sharp-hidden\s+([^\r\n*]+)/', (string) $class->getDocComment(), $m) === 1) {
+            foreach (array_map(trim(...), explode(',', $m[1])) as $name) {
+                $symbol->hidden[$name] = true;
+            }
+        }
+        foreach ($class->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            // (Not those of PHP's interfaces: Countable's count() is where an IDictionary<K, V>'s Count comes from.)
+            if ($method->isInternal() && !$method->isConstructor() && !$method->getDeclaringClass()->isInterface()) {
+                $symbol->hidden[ucfirst($method->getName())] = true;
+            } elseif (str_contains((string) $method->getDocComment(), '@sharp-hidden')) {
+                $symbol->hidden[ucfirst($method->getName())] = true;
+            }
+        }
+        foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
+            if (str_contains((string) $property->getDocComment(), '@sharp-hidden')) {
+                $symbol->hidden[$property->getName()] = true;
+            }
+        }
+        foreach (array_keys($symbol->hidden) as $name) {
+            unset($symbol->members[$name], $symbol->members[$name . '()']);
+        }
+    }
+
     /** Finds a member on the type, its base classes and its interfaces. */
     public function findMember(TypeSymbol $type, string $name): ?MemberSymbol
     {
@@ -332,6 +366,9 @@ final class SymbolTable
 
     private function lookupMember(TypeSymbol $type, string $name): ?MemberSymbol
     {
+        if (isset($type->hidden[str_ends_with($name, '()') ? substr($name, 0, -2) : $name])) {
+            return null;
+        }
         $seen = [];
         $queue = [$type];
         while ($queue !== []) {
@@ -650,6 +687,7 @@ final class SymbolTable
         $protected = $this->isRuntime($symbol) && !$class->isFinal() && str_contains((string) $class->getDocComment(), '@sharp-inheritable');
         $this->loadProperties($class, $symbol, $protected);
         $this->loadMethods($class, $symbol, $protected);
+        $this->hideMembers($class, $symbol);
         $this->addStaticAccessorProperties($symbol);
         $this->docFile = $class->getFileName() ?: null;
         $this->addMagicMembers($symbol, (string) $class->getDocComment(), $class);
@@ -741,8 +779,12 @@ final class SymbolTable
                 $symbol->takesTypeArguments = true;
                 array_pop($symbol->constructorParams);
             }
+            // "@sharp-default TResult $result": new ValueTask<int>() and default(ValueTask<int>) complete with 0.
+            $defaultOf = preg_match('/@sharp-default\s+(\w+)\s+\$(\w+)/', (string) $class->getConstructor()->getDocComment(), $dm) === 1 ? [$dm[1], $dm[2]] : null;
             foreach ($this->isRuntime($symbol) ? $this->docOverloads($class->getConstructor(), $symbol) : [] as [$params]) {
-                $symbol->constructors[] = new MemberSymbol('constructor', $symbol->shortName(), false, Type::void(), $symbol, $params);
+                $constructor = new MemberSymbol('constructor', $symbol->shortName(), false, Type::void(), $symbol, $params);
+                $constructor->defaultOf = $defaultOf;
+                $symbol->constructors[] = $constructor;
                 $symbol->constructorParams = $params;
             }
             $this->methodTemplates = [];
@@ -763,8 +805,8 @@ final class SymbolTable
             }
             $isFlag = $symbol->isFlags && is_int($constant->getValue());
             $isCase = $constant->isEnumCase() || $isFlag;
-            if ($isCase && str_contains((string) $constant->getDocComment(), '@internal')) {
-                continue; // a combination of a flags enum's cases (StringSplitOptions: A | B)
+            if (($isCase || $this->isRuntime($symbol)) && str_contains((string) $constant->getDocComment(), '@internal')) {
+                continue; // a combination of a flags enum's cases (StringSplitOptions: A | B), or the runtime's own
             }
             $type = $isCase ? Type::class($symbol->fqn) : $this->valueType($constant->getValue());
             // "@sharp-var char": a C# type that the PHP value does not tell (char.MaxValue is a char, not a string).
@@ -948,6 +990,8 @@ final class SymbolTable
                     $property = new MemberSymbol('property', $name, true, $member->type, $symbol);
                     $property->isStaticAccessor = true;
                     $property->setter = isset($symbol->members['set_' . $name]) ? 'public' : null;
+                    // Console.Out has no setter (Console.SetOut(writer) is a method): SP0200, as C#'s.
+                    $property->isGetOnly = $this->isRuntime($symbol) && $property->setter === null;
                     $property->location = $member->location;
                     $symbol->members[$name] = $property;
                 }

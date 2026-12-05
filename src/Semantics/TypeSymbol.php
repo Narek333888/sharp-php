@@ -13,6 +13,15 @@ final class TypeSymbol
     /** @var array<string, MemberSymbol> */
     public array $members = [];
 
+    /**
+     * C# names that the type has no member of, though its PHP class has one: a runtime class's explicit interface
+     * implementations (HashSet<T>'s IsReadOnly), and members of its PHP base class that .NET's class lacks
+     * (MatchCollection is a List<Match> in PHP). "@sharp-hidden" says so; a call through the interface still finds it.
+     *
+     * @var array<string, true>
+     */
+    public array $hidden = [];
+
     public ?string $baseClass = null;
 
     /** @var list<string> */

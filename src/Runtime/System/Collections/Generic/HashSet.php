@@ -36,6 +36,11 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
         get => count($this->items);
     }
 
+    /**
+     * ICollection<T>.IsReadOnly is explicit in .NET.
+     *
+     * @sharp-hidden
+     */
     public bool $IsReadOnly {
         get => false;
     }

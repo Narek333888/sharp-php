@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // apiextra-ok-statics-settable
+        public static async Task Run()
+        {
+System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine((System.Globalization.CultureInfo.DefaultThreadCurrentCulture == null) + " " + (System.Globalization.CultureInfo.DefaultThreadCurrentUICulture == null) + " [" + System.Globalization.CultureInfo.CurrentUICulture.Name + "] " + System.Text.RegularExpressions.Regex.CacheSize + " " + Environment.ExitCode); System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(System.Globalization.CultureInfo.CurrentCulture.Name + " [" + System.Globalization.CultureInfo.DefaultThreadCurrentCulture.Name + "]"); System.Text.RegularExpressions.Regex.CacheSize = 3; Console.WriteLine(System.Text.RegularExpressions.Regex.CacheSize); try { System.Text.RegularExpressions.Regex.CacheSize = -1; } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.ParamName); } var cwd = Environment.CurrentDirectory; Environment.CurrentDirectory = "/"; Console.WriteLine(Environment.CurrentDirectory); Environment.CurrentDirectory = cwd; var v = new ValueTask(); await v; Console.WriteLine(await new ValueTask<int>() + " " + v.IsCompletedSuccessfully);
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // apiextra-ok-members-still-there
+        public static void Run()
+        {
+var m = System.Text.RegularExpressions.Regex.Matches("a1b2", "[0-9]"); Console.WriteLine(string.Join(",", m.Reverse().Select(x => x.Value)) + " " + m.Contains(m[0]) + " " + m.Count + " " + m.ToArray().Length + " " + m.AsReadOnly().Count); ICollection<int> c = new HashSet<int> { 1 }; Console.WriteLine(c.IsReadOnly); IDictionary<string, object?> e = new System.Dynamic.ExpandoObject(); e.Add("a", 1); dynamic d = e; Console.WriteLine(e.ContainsKey("a") + " " + d.a); try { throw new InvalidOperationException("x"); } catch (Exception ex) { Console.WriteLine(ex.Message + " " + ex.GetType().Name); } Console.WriteLine(Enum.GetValues<DayOfWeek>().Length + " " + (Base64FormattingOptions)1);
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // apiextra-ok-expando-dictionary
+        public static void Run()
+        {
+IDictionary<string, object?> e = new System.Dynamic.ExpandoObject(); e.Add("a", 1); dynamic d = e; d.b = "x"; Console.WriteLine(e.ContainsKey("a") + " " + d.a + " " + e.Count + " " + string.Join(",", e.Keys) + " " + e["b"] + " " + e.Remove("a") + " " + e.Remove("zz") + " " + e.TryGetValue("b", out var v) + v + " " + e.IsReadOnly); try { e.Add("b", 2); } catch (ArgumentException ex) { Console.WriteLine(ex.Message + " | " + ex.ParamName); } foreach (var kv in e) Console.Write(kv.Key + "=" + kv.Value + " "); Console.WriteLine(); e.Clear(); Console.WriteLine(e.Count);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== apiextra-ok-statics-settable");
+        try { await N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== apiextra-ok-members-still-there");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== apiextra-ok-expando-dictionary");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

@@ -20,7 +20,11 @@ use SharpPhp\Runtime\System\Text\Rune;
  */
 final class String_
 {
-    /** .NET's white space (char.IsWhiteSpace) as a PCRE class. */
+    /**
+     * .NET's white space (char.IsWhiteSpace) as a PCRE class.
+     *
+     * @internal
+     */
     public const string WHITE_SPACE = '[\x09-\x0D\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}]';
 
     public const string Empty = '';

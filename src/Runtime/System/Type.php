@@ -616,6 +616,9 @@ final class Type
      *
      * @return Array_<Type>
      * @sharp-return Type[]
+     * GenericTypeArguments is the property.
+     *
+     * @sharp-hidden
      */
     public function getGenericTypeArguments(): Array_
     {
