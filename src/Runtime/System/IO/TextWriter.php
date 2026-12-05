@@ -26,6 +26,7 @@ abstract class TextWriter implements IDisposable
      *
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
+     * @sharp-null-params arg
      */
     public function write(mixed $value = '', mixed ...$args): void
     {
@@ -35,6 +36,7 @@ abstract class TextWriter implements IDisposable
     /**
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
+     * @sharp-null-params arg
      */
     public function writeLine(mixed $value = '', mixed ...$args): void
     {

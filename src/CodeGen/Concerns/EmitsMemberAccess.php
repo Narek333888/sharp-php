@@ -289,7 +289,7 @@ trait EmitsMemberAccess
             $this->requireQualifier($method, $target, $symbol, $e);
             $this->model?->reference($this->file, $e, $name, 'method', $method->type, $method);
 
-            return Emitted::value($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', Type::closure());
+            return Emitted::value($this->paramsDelegate($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', $method), Type::closure());
         }
         if ($member !== null) {
             throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);

@@ -991,6 +991,27 @@ final class SymbolTable
     }
 
     /**
+     * "@sharp-null-array $name": the method takes a null C# array for the parameter as null and does with it what .NET's
+     * method does (text.Split((char[])null) splits at white space); see ParameterSymbol::$rawArray.
+     */
+    private static function takesNullArray(\ReflectionFunctionAbstract $method, string $name): bool
+    {
+        return preg_match('/@sharp-null-array\s+\$' . $name . '\b/', (string) $method->getDocComment()) === 1;
+    }
+
+    /**
+     * "@sharp-null-params [string[]] value", "@sharp-null-params [null, null]": see ParameterSymbol::$ifNullArray.
+     *
+     * @return list<array{0: ?string, 1: string}>
+     */
+    private static function nullParamsRules(\ReflectionFunctionAbstract $method): array
+    {
+        preg_match_all('/@sharp-null-params\s+(?:(\S+\[\])\s+)?(\w+|\[[^\]\r\n]*\])/', (string) $method->getDocComment(), $rules, PREG_SET_ORDER);
+
+        return array_map(static fn(array $rule): array => [$rule[1] !== '' ? $rule[1] : null, $rule[2]], $rules);
+    }
+
+    /**
      * The overloads that a docblock declares, parameters and result: "@sharp-overload fn(int $index, T $item): bool". The
      * parameters stand for those of the PHP method in the same order.
      *
@@ -1002,12 +1023,15 @@ final class SymbolTable
             return [];
         }
         $names = array_map(static fn(\ReflectionParameter $p): string => $p->getName(), $method->getParameters());
-        $arrays = array_map(static fn(\ReflectionParameter $p): bool => !$p->isVariadic() && preg_match('/\barray\b/', (string) $p->getType()) === 1, $method->getParameters());
+        $arrays = array_map(static fn(\ReflectionParameter $p): bool|string => !$p->isVariadic() && preg_match('/\barray\b/', (string) $p->getType()) === 1 ? (self::takesNullArray($method, $p->getName()) ? 'null' : true) : false, $method->getParameters());
         $overloads = [];
         foreach ($m as $match) {
             $params = [];
             foreach ($this->docParams($match['params'], $self) as $i => $param) {
                 $params[] = new ParameterSymbol($param->name, $param->type, $param->modifier, $param->optional, rawArray: $arrays[$i] ?? false, phpName: $names[$i] ?? null);
+                if ($param->modifier === 'params') {
+                    end($params)->ifNullArray = self::nullParamsRules($method);
+                }
             }
             $type = trim($match['type'] ?? '');
             $overloads[] = [$params, $type !== '' ? $this->docType($type, $self) : null];
@@ -1063,8 +1087,11 @@ final class SymbolTable
                 preg_match('/@sharp-caller-argument-expression\s+\$' . $name . '\s+(\w+)/', (string) $method->getDocComment(), $cae) === 1 ? ['ArgumentExpression', $cae[1]] : null,
                 // "@sharp-typed-numbers $name [elements]": see ParameterSymbol::$typedNumbers.
                 preg_match('/@sharp-typed-numbers\s+\$' . $name . '\b(\s+elements)?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') !== '' ? 'elements' : 'value') : null,
-                $this->isRuntime($symbol) && !$parameter->isVariadic() && preg_match('/\barray\b/', (string) $parameter->getType()) === 1,
+                $this->isRuntime($symbol) && !$parameter->isVariadic() && preg_match('/\barray\b/', (string) $parameter->getType()) === 1 ? (self::takesNullArray($method, $name) ? 'null' : true) : false,
             );
+            if ($parameter->isVariadic()) {
+                end($params)->ifNullArray = self::nullParamsRules($method);
+            }
             if ($parameter->isDefaultValueAvailable()) {
                 end($params)->defaultText = self::defaultText($parameter);
             }

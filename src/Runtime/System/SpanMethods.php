@@ -88,6 +88,7 @@ trait SpanMethods
      * The index of the first element equal to any of the values, or -1.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function indexOfAny(mixed ...$values): int
     {
@@ -107,6 +108,7 @@ trait SpanMethods
      * The index of the last element equal to any of the values, or -1.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function lastIndexOfAny(mixed ...$values): int
     {
@@ -127,6 +129,7 @@ trait SpanMethods
      * The index of the first element that is none of the values, or -1.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function indexOfAnyExcept(mixed ...$values): int
     {
@@ -144,6 +147,7 @@ trait SpanMethods
      * Whether an element equals any of the values.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function containsAny(mixed ...$values): bool
     {
@@ -154,6 +158,7 @@ trait SpanMethods
      * The index of the last element that is none of the values, or -1.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function lastIndexOfAnyExcept(mixed ...$values): int
     {
@@ -173,6 +178,7 @@ trait SpanMethods
      * Whether an element is none of the values.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function containsAnyExcept(mixed ...$values): bool
     {
@@ -245,6 +251,7 @@ trait SpanMethods
      * The number of elements equal to any of the values.
      *
      * @sharp-param object $values
+     * @sharp-null-params []
      */
     public function countAny(mixed ...$values): int
     {
@@ -489,6 +496,7 @@ trait SpanMethods
      *
      * @sharp-param object $trimElements
      * @return static
+     * @sharp-null-params []
      */
     public function trim(mixed ...$trimElements): static
     {
@@ -498,6 +506,7 @@ trait SpanMethods
     /**
      * @sharp-param object $trimElements
      * @return static
+     * @sharp-null-params []
      */
     public function trimStart(mixed ...$trimElements): static
     {
@@ -513,6 +522,7 @@ trait SpanMethods
     /**
      * @sharp-param object $trimElements
      * @return static
+     * @sharp-null-params []
      */
     public function trimEnd(mixed ...$trimElements): static
     {

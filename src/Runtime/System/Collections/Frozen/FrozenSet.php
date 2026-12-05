@@ -82,6 +82,7 @@ final class FrozenSet implements IReadOnlySet, \JsonSerializable
      * @sharp-overload fn(TItem ...$items): FrozenSet<TItem>
      * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): FrozenSet<TItem>
      * @return FrozenSet<mixed>
+     * @sharp-null-params []
      */
     public static function create(mixed ...$items): self
     {

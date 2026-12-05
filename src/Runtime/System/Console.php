@@ -61,6 +61,7 @@ final class Console
      *
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
+     * @sharp-null-params [null, null]
      */
     public static function writeLine(mixed $value = '', mixed ...$args): void
     {
@@ -75,6 +76,7 @@ final class Console
     /**
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
+     * @sharp-null-params [null, null]
      */
     public static function write(mixed $value, mixed ...$args): void
     {

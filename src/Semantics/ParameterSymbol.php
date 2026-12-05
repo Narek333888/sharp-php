@@ -27,14 +27,24 @@ final class ParameterSymbol
          * @var 'value'|'elements'|null
          */
         public readonly ?string $typedNumbers = null,
-        /** A runtime method's parameter that takes the PHP array in a C# array. */
-        public readonly bool $rawArray = false,
+        /** A runtime method's parameter that takes the PHP array in a C# array ('null': null for a null array, "@sharp-null-array"). */
+        public readonly bool|string $rawArray = false,
         /** The PHP name of a runtime method's parameter, where the C# overload calls it otherwise. */
         public readonly ?string $phpName = null,
     ) {}
 
     /** The default value as C# writes it ("null", "1", "\" \""), for editors; null when it is not known. */
     public ?string $defaultText = null;
+
+    /**
+     * A runtime method's params parameter: what .NET's method does with a null array ("@sharp-null-params"), by the
+     * C# type of the array ("string[]") or for any (null): the name of the parameter of its ArgumentNullException
+     * ("value"), or the PHP array of the elements it takes instead ("[]", "[null, null]"). None: an
+     * ArgumentNullException of the parameter's name.
+     *
+     * @var list<array{0: ?string, 1: string}>
+     */
+    public array $ifNullArray = [];
 
     /**
      * "int, string" for a parameter list, as in C# signatures.

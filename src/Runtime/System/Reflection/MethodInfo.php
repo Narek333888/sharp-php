@@ -140,6 +140,7 @@ class MethodInfo extends MemberInfo
 
     /**
      * @param Type ...$typeArguments
+     * @sharp-null-params methodInstantiation
      */
     public function makeGenericMethod(Type ...$typeArguments): self
     {

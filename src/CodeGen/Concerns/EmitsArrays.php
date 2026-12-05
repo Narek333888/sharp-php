@@ -164,6 +164,14 @@ trait EmitsArrays
         return new Emitted('new ' . $this->classRef(Type::ARRAY_CLASS) . "($items" . ($spec !== null ? ", $spec" : '') . ')', Type::array($element), items: $items);
     }
 
+    /** The params array of a method from its variadic parameter's elements: Array_::params(). */
+    private function paramsArray(string $elements, Type $element): string
+    {
+        $spec = $this->arraySpec($element);
+
+        return $this->classRef(Type::ARRAY_CLASS) . "::params($elements" . ($spec !== null ? ", $spec" : '') . ')';
+    }
+
     /** A Span<T> (or ReadOnlySpan<T>) over an array, a string or another span. */
     private function spanOf(Emitted $value, string $class): Emitted
     {

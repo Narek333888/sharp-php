@@ -61,6 +61,7 @@ final class ImmutableQueue implements \IteratorAggregate, \Countable, \JsonSeria
      * @template TItem
      * @param TItem ...$items
      * @return ImmutableQueue<TItem>
+     * @sharp-null-params items
      */
     public static function create(mixed ...$items): self
     {

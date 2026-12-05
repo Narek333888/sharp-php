@@ -98,6 +98,7 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      * @template TItem
      * @param TItem ...$items
      * @return ImmutableArray<TItem>
+     * @sharp-null-params []
      */
     public static function create(mixed ...$items): self
     {
@@ -169,6 +170,7 @@ final class ImmutableArray implements \ArrayAccess, \IteratorAggregate, \Countab
      * @sharp-overload fn(iterable<T> $items)
      * @sharp-overload fn(T ...$items)
      * @return ImmutableArray<T>
+     * @sharp-null-params items
      */
     public function addRange(mixed ...$items): self
     {

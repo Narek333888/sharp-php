@@ -59,6 +59,7 @@ final class ImmutableStack implements \IteratorAggregate, \Countable, \JsonSeria
      * @template TItem
      * @param TItem ...$items
      * @return ImmutableStack<TItem>
+     * @sharp-null-params items
      */
     public static function create(mixed ...$items): self
     {

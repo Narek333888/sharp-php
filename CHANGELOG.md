@@ -33,6 +33,21 @@
 - `string.Compare(strA, indexA, strB, indexB, length, comparisonType)` with a negative index throws .NET's
   `ArgumentOutOfRangeException` message
 - `rune.CompareTo(other)` is the difference of the values, as .NET
+- A params array passed as it is, `Sum(numbers)` of `Sum(params int[] xs)`, is the caller's array, as in C#: the
+  method got a copy, so what it changed (`xs[0] = 9`) the caller did not see, and an object that kept it did not see
+  the caller's changes. `Sum(null)` passes a null array: it was SP1503 ("cannot convert from 'null' to 'int'")
+- An array that does not convert to the params array is one element: `Show(new[] { 1, 2 })` of
+  `Show(params object[] xs)` is one `int[]`, as in C#; it was two elements
+- `Func<int[], int> f = Sum` of a params method passes the array: calling it threw `InvalidCastException`
+- A null params array to the runtime library does what .NET's method does: `text.Split((char[])null)`,
+  `text.Trim(null)` and `span.Trim(null)` split or trim at white space, `Console.WriteLine("{0}", null)` writes the
+  format with null arguments, `Activator.CreateInstance(type, null)` uses the parameterless constructor,
+  `ImmutableArray.Create(null)` and `FrozenSet.Create(null)` are empty, `span.IndexOfAny(null)` finds nothing;
+  `string.Join`, `Concat`, `Format`, `StringBuilder.AppendFormat`/`AppendJoin`, `Path.Combine`/`Join`,
+  `Task.WhenAll` and the others throw `ArgumentNullException` with .NET's parameter name (it was a
+  `NullReferenceException`). A lone `null` is that array as in C# (`string.Format("{0}", null)` throws), where
+  `string.Compare(a, null)` and the other runtime methods that only stand for overloads keep it one argument
+- `text.IndexOfAny((char[])null)` and `LastIndexOfAny` throw `ArgumentNullException` ("anyOf"), as .NET
 
 ## 0.18.0
 

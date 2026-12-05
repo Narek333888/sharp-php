@@ -281,7 +281,8 @@ trait EmitsMethods
                 }
                 // The method's array (list, sequence) of the arguments.
                 $element = $this->elementTypeOf($type);
-                $this->paramConversions[] = "\${$param->name} = " . ($type->isArray() || $type->kind === 'iterable' ? $this->newArray('$' . $param->name, $element)->code : $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false))->code) . ';';
+                // The caller's array when it passed one (Array_::spread()), as C# passes it.
+                $this->paramConversions[] = "\${$param->name} = " . ($type->isArray() || $type->kind === 'iterable' ? $this->paramsArray('$' . $param->name, $element) : $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false))->code) . ';';
                 $type = $element;
                 $prefix = '...';
             } elseif ($param->modifier === 'ref') {

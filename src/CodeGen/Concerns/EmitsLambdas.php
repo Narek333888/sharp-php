@@ -10,6 +10,7 @@ use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\CodeGen\LambdaContext;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Semantics\Names;
+use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\Argument;
@@ -178,7 +179,24 @@ trait EmitsLambdas
             );
         }
 
-        return Emitted::value($result->code . $member->emittedName() . '(...)', Type::closure([...$types, $member->type]));
+        return Emitted::value($this->paramsDelegate($result->code . $member->emittedName() . '(...)', $member), Type::closure([...$types, $member->type]));
+    }
+
+    /**
+     * Func<int[], int> f = Sum of Sum(params int[] xs): the delegate passes the array, which the method takes as it
+     * is (Array_::delegate()); a delegate that keeps params (var f = Sum) passes the elements.
+     */
+    private function paramsDelegate(string $callable, MemberSymbol $member): string
+    {
+        $last = $member->params !== [] ? $member->params[array_key_last($member->params)] : null;
+        $wanted = $this->delegateHint->args ?? [];
+        $array = $wanted[count($member->params) - 1] ?? null;
+        if ($last?->modifier !== 'params' || count($wanted) - 1 !== count($member->params) || $array?->kind !== 'array') {
+            return $callable;
+        }
+        $runtime = self::isRuntimeLibrary($member->owner);
+
+        return $this->classRef(Type::ARRAY_CLASS) . "::delegate($callable" . ($runtime ? ', ' . $this->nullArrayRule($last, $array) : '') . ')';
     }
 
     /** @param list<Argument> $args */

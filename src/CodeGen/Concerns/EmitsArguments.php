@@ -77,19 +77,28 @@ trait EmitsArguments
                 if ($runtime && $param?->typedNumbers !== null) {
                     $value = $this->typedNumbers($value, $param->typedNumbers === 'elements', $param->modifier === 'params');
                 }
-                // Sum(numbers) for Sum(params int[] xs): an array passed alone is the params array itself.
-                $isParamsArray = $param?->modifier === 'params' && $arg->name === null && $value->type->kind === 'array'
-                    && count($args) === count($params) && $i === count($params) - 1;
+                // Sum(numbers) for Sum(params int[] xs): an array passed alone is the params array itself (C#'s normal
+                // form), when it converts to the array type (an int[] is one element of params object[]), and so is null.
+                $alone = $param?->modifier === 'params' && $arg->name === null && count($args) === count($params) && $i === count($params) - 1;
+                // A runtime method's variadic parameter may stand for C# overloads (string.Compare(a, null)): null is
+                // its array only where it is C#'s params (an "@sharp-null-params" checked against .NET's method).
+                $isNullArray = $alone && !$phpCode && $value->type->isNull() && ($runtime ? $param->ifNullArray !== [] : in_array($collection->kind, ['array', 'iterable'], true));
+                $isParamsArray = $alone && $value->type->kind === 'array'
+                    && ($runtime || $phpCode || $value->type->isPhpArray() || ($this->conversions->isStandardImplicit($value->type, $collection)
+                        && !($collection->element()->kind === 'mixed' && $this->isValueType($value->type->element()))));
                 // Total(list) of Total(params List<int> xs).
                 $isParamsCollection = !$isParamsArray && !$runtime && $param?->modifier === 'params' && $arg->name === null && !$collection->isArray()
                     && count($args) === count($params) && $i === count($params) - 1 && $this->conversions->isStandardImplicit($value->type, $collection) && !$value->type->isNull();
                 if ($isParamsCollection) {
                     $value = Emitted::value('...' . $this->wrap($value, Prec::UNARY), Type::phpArray($expected));
+                } elseif ($isNullArray) {
+                    // text.Trim(null): no elements, no argument.
+                    $value = Emitted::value('...' . ($this->paramsArrayElements(null, $param, $runtime) ?? '[]'), Type::phpArray($expected));
                 } elseif ($isParamsArray) {
                     // text.Trim(chars): the runtime library takes chars as one-character strings.
                     $element = $runtime && $expected->isString() && $value->type->element()->isChar() ? Type::char() : $expected;
                     $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
-                    $value = Emitted::value('...' . $this->itemsOf($array), Type::phpArray($element));
+                    $value = Emitted::value('...' . ($phpCode ? $this->itemsOf($array) : $this->paramsArrayElements($array, $param, $runtime, $value->type)), Type::phpArray($element));
                 } elseif ($expected !== null) {
                     [$value, $expected] = $this->convertedArgument($value, $arg, $i + 1, $expected, $declared, $runtime, $subst, $infer);
                 }
@@ -110,12 +119,16 @@ trait EmitsArguments
             // A method of the runtime library takes the PHP array in a C# array, or any sequence.
             $code = match (true) {
                 !$runtime || !$value->type->isArray() || $arg->modifier !== null => $value->code,
-                $param?->rawArray === true => $this->itemsOf($value),
+                // text.Split(separators) of null separators: a parameter that takes null gets it.
+                $param?->rawArray === 'null' && $value->items === null => $value->code === 'null' ? 'null' : $this->wrap($value, Prec::ATOM) . '?->items',
+                $param !== null && $param->rawArray !== false => $this->itemsOf($value),
                 $value->items !== null && $expected?->kind === 'iterable' => $value->items,
                 default => $value->code,
             };
             $values[$i] = $value;
-            $codes[] = ($arg->name !== null ? ($param->phpName ?? $arg->name) . ': ' : '') . $code;
+            if ($code !== '...[]') {
+                $codes[] = ($arg->name !== null ? ($param->phpName ?? $arg->name) . ': ' : '') . $code;
+            }
             if ($infer !== [] && $param !== null) {
                 $this->inferTypeArguments($param->modifier === 'params' && $value->type->kind !== 'array' ? $param->type->element() : $param->type, $value->type, $infer, $inferred);
             }
@@ -124,6 +137,46 @@ trait EmitsArguments
         $this->lastOutDefaults = $outDefaults;
 
         return [implode(', ', $codes), $values];
+    }
+
+    /**
+     * What Sum(numbers) spreads into the variadic parameter for an array passed to params as it is, or for null:
+     * a method compiled from C# takes the array itself back (Array_::spread() and Array_::params()); a method of
+     * the runtime library gets the elements, or does what .NET's method does with a null array (an
+     * ArgumentNullException, or the elements of ParameterSymbol::$ifNullArray). Null: no elements.
+     */
+    private function paramsArrayElements(?Emitted $array, ParameterSymbol $param, bool $runtime, ?Type $type = null): ?string
+    {
+        $arrays = $this->classRef(Type::ARRAY_CLASS);
+        // new[] { 1, 2 }: elements nothing else has.
+        if ($array !== null && ($array->items !== null || $array->type->isPhpArray())) {
+            return $this->itemsOf($array);
+        }
+        $code = $array === null ? 'null' : $array->code;
+        if (!$runtime) {
+            return "$arrays::spread($code)";
+        }
+        $ifNull = $this->nullArrayRule($param, $type);
+        if ($array === null && str_starts_with($ifNull, '[')) {
+            return $ifNull === '[]' ? null : $ifNull;
+        }
+
+        return "$arrays::elements($code, $ifNull)";
+    }
+
+    /**
+     * What a runtime method does with a null params array of the type, for Array_::elements(): the name of the
+     * parameter of its ArgumentNullException, as a PHP string, or the PHP array of the elements it takes instead.
+     */
+    private function nullArrayRule(ParameterSymbol $param, ?Type $type): string
+    {
+        foreach ($param->ifNullArray as [$of, $ifNull]) {
+            if ($of === null || $type === null || $type->withNullable(false)->describe() === $of) {
+                return str_starts_with($ifNull, '[') ? $ifNull : PhpLiteral::string($ifNull);
+            }
+        }
+
+        return PhpLiteral::string($param->phpName ?? $param->name);
     }
 
     /**

@@ -98,7 +98,11 @@ class CancellationTokenSource implements IDisposable
         });
     }
 
-    /** A source canceled when any of the tokens is. */
+    /**
+     * A source canceled when any of the tokens is.
+     *
+     * @sharp-null-params tokens
+     */
     public static function createLinkedTokenSource(CancellationToken ...$tokens): self
     {
         $linked = new self();

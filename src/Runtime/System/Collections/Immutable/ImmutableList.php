@@ -79,6 +79,7 @@ final class ImmutableList implements \ArrayAccess, \IteratorAggregate, \Countabl
      * @template TItem
      * @param TItem ...$items
      * @return ImmutableList<TItem>
+     * @sharp-null-params items
      */
     public static function create(mixed ...$items): self
     {

@@ -626,7 +626,11 @@ final class Type
         return $type;
     }
 
-    /** The generic type made of this definition and these type arguments: typeof(List<>).MakeGenericType(typeof(int)). */
+    /**
+     * The generic type made of this definition and these type arguments: typeof(List<>).MakeGenericType(typeof(int)).
+     *
+     * @sharp-null-params typeArguments
+     */
     public function makeGenericType(Type ...$typeArguments): self
     {
         $definition = $this->IsGenericType ? $this->getGenericTypeDefinition()->FullName : $this->FullName;

@@ -674,6 +674,7 @@ only methods and properties can be declared in a block.
 | `n.HasValue`, `n.Value` (`int? n`) | `$n !== null`, `$n ?? throw new InvalidOperationException(...)` |
 | changing a `List<T>` in a `foreach` over it | `InvalidOperationException` ("Collection was modified") at the next step of the loop |
 | `list.Foo()`, `list.Lenght` (not a member) | a compile error (SP1061), also for the runtime library's types |
+| `Sum(numbers)`, `Sum(null)` for `Sum(params int[] xs)` | `self::sum(...Array_::spread($numbers))`: the method gets the caller's array (what it changes, the caller sees) or null; `Show(ints)` for `params object[]` is one element (an `int[]` is not an `object[]`); PHP code calls `Sum::sum(1, 2, 3)` |
 
 ## Runtime library
 

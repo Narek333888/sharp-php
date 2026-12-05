@@ -14,6 +14,7 @@ final class Activator
      *
      * @sharp-template T
      * @sharp-reified T $class
+     * @sharp-null-params []
      */
     public static function createInstance(Type|null $type = null, mixed ...$args): mixed
     {

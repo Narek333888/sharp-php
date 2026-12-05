@@ -16,7 +16,11 @@ final class Path
 
     public const string PathSeparator = PATH_SEPARATOR;
 
-    /** Joins the parts with the directory separator; a rooted part ("/etc") starts over from it. */
+    /**
+     * Joins the parts with the directory separator; a rooted part ("/etc") starts over from it.
+     *
+     * @sharp-null-params paths
+     */
     public static function combine(string ...$paths): string
     {
         $result = '';
@@ -36,7 +40,11 @@ final class Path
         return $result;
     }
 
-    /** Joins the parts with a separator between them (unlike Combine, a rooted part does not start over). */
+    /**
+     * Joins the parts with a separator between them (unlike Combine, a rooted part does not start over).
+     *
+     * @sharp-null-params paths
+     */
     public static function join(?string ...$paths): string
     {
         $result = '';

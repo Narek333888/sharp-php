@@ -41,6 +41,8 @@ final class String_
      * sequence or the arguments (params). A null separator is "", a null value "".
      *
      * @sharp-typed-numbers $values elements
+     * @sharp-null-params string[] value
+     * @sharp-null-params values
      */
     public static function join(?string $separator, mixed ...$values): string
     {
@@ -112,6 +114,8 @@ final class String_
      * elements are concatenated (C#'s Concat(IEnumerable<string>) and Concat<T>(IEnumerable<T>)).
      *
      * @sharp-typed-numbers $values elements
+     * @sharp-null-params string[] values
+     * @sharp-null-params args
      */
     public static function concat(mixed ...$values): string
     {
@@ -195,6 +199,7 @@ final class String_
      * "{{" and "}}" for braces; FormatException for a malformed format, as .NET reports it.
      *
      * @sharp-typed-numbers $args
+     * @sharp-null-params args
      */
     public static function format(?string $format, mixed ...$args): string
     {
@@ -609,6 +614,7 @@ final class String_
      * text.Trim() removes white space (char.IsWhiteSpace) from both ends; text.Trim('a', 'b') the characters given.
      *
      * @param string ...$chars single characters
+     * @sharp-null-params []
      */
     public static function trim(string $s, string ...$chars): string
     {
@@ -619,6 +625,7 @@ final class String_
      * text.TrimStart() / text.TrimStart(c): as Trim(), at the start only.
      *
      * @param string ...$chars single characters
+     * @sharp-null-params []
      */
     public static function trimStart(string $s, string ...$chars): string
     {
@@ -640,6 +647,7 @@ final class String_
      * text.TrimEnd() / text.TrimEnd(c): as Trim(), at the end only.
      *
      * @param string ...$chars single characters
+     * @sharp-null-params []
      */
     public static function trimEnd(string $s, string ...$chars): string
     {
@@ -781,6 +789,7 @@ final class String_
      * @sharp-overload fn(string $s, char[]|null $anyOf)
      * @sharp-overload fn(string $s, char[]|null $anyOf, int $startIndex)
      * @sharp-overload fn(string $s, char[]|null $anyOf, int $startIndex, int $count)
+     * @sharp-null-array $anyOf
      */
     public static function indexOfAny(string $s, Array_|array|null $anyOf, int $startIndex = 0, ?int $count = null): int
     {
@@ -812,6 +821,7 @@ final class String_
      * @sharp-overload fn(string $s, char[]|null $anyOf)
      * @sharp-overload fn(string $s, char[]|null $anyOf, int $startIndex)
      * @sharp-overload fn(string $s, char[]|null $anyOf, int $startIndex, int $count)
+     * @sharp-null-array $anyOf
      */
     public static function lastIndexOfAny(string $s, Array_|array|null $anyOf, ?int $startIndex = null, ?int $count = null): int
     {
@@ -1017,6 +1027,7 @@ final class String_
      *
      * @param string|list<string>|null $separator
      * @return string[]
+     * @sharp-null-array $separator
      */
     public static function split(string $s, string|array|null $separator = null, StringSplitOptions|int $countOrOptions = PHP_INT_MAX, ?StringSplitOptions $options = null): array
     {

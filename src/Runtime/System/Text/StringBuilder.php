@@ -243,6 +243,7 @@ final class StringBuilder implements \ArrayAccess
      * sb.AppendFormat("{0} costs {1:F2}", name, price), as string.Format.
      *
      * @sharp-typed-numbers $args
+     * @sharp-null-params args
      */
     public function appendFormat(?string $format, mixed ...$args): self
     {
@@ -253,6 +254,7 @@ final class StringBuilder implements \ArrayAccess
      * sb.AppendJoin(", ", names), as string.Join.
      *
      * @sharp-typed-numbers $values elements
+     * @sharp-null-params values
      */
     public function appendJoin(?string $separator, mixed ...$values): self
     {

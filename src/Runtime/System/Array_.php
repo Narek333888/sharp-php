@@ -118,6 +118,97 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
     }
 
     /**
+     * The array a call of compiled code passed to params as it is (Sum(numbers), Sum(null)), for the method's
+     * params(); see spread().
+     *
+     * @var self<mixed>|null
+     */
+    private static ?self $spread = null;
+
+    private static bool $spreading = false;
+
+    /**
+     * Sum(numbers) of Sum(params int[] xs): the elements, which PHP passes to the variadic parameter, and the
+     * array itself (or null) kept for the method's params(), which takes it back: the method gets the caller's
+     * array, as in C#. A method of PHP code gets the elements.
+     *
+     * @internal compiled code passes params arrays
+     * @param self<mixed>|null $array
+     * @return array<int, mixed>
+     */
+    public static function spread(?self $array): array
+    {
+        self::$spread = $array;
+        self::$spreading = true;
+
+        return $array === null ? [] : $array->items;
+    }
+
+    /**
+     * The params array of a method compiled from C#, its first statement: the array the call passed as it is
+     * (spread()), when the elements are its elements, or a new array of the elements.
+     *
+     * @internal compiled code takes params arrays
+     * @param array<int, mixed> $elements
+     * @param string|null $of the C# type of the elements
+     * @return self<mixed>|null
+     */
+    public static function params(array $elements, ?string $of = null): ?self
+    {
+        if (self::$spreading) {
+            $array = self::$spread;
+            self::$spreading = false;
+            self::$spread = null;
+            if ($array === null ? $elements === [] : $elements === $array->items) {
+                return $array;
+            }
+        }
+
+        return new self($elements, $of);
+    }
+
+    /**
+     * Func<int[], int> f = Sum of Sum(params int[] xs): the method as a delegate that passes its last argument, the
+     * params array, as it is (spread()), or, for a method of the runtime library, as its elements (elements()).
+     *
+     * @internal compiled code makes delegates
+     * @param string|array<int, mixed>|null $ifNull see elements(); null for a method compiled from C#
+     */
+    public static function delegate(\Closure $method, string|array|null $ifNull = null): \Closure
+    {
+        return static function (mixed ...$args) use ($method, $ifNull): mixed {
+            $array = array_pop($args);
+            if ($array !== null && !$array instanceof self) {
+                throw new InvalidCastException('Unable to cast object of type \'' . get_debug_type($array) . '\' to an array.');
+            }
+
+            return $method(...$args, ...($ifNull === null ? self::spread($array) : self::elements($array, $ifNull)));
+        };
+    }
+
+    /**
+     * string.Join(",", values) of a values array, which a method of the runtime library takes as its variadic
+     * elements: what .NET's method does with a null array, an ArgumentNullException of the parameter named
+     * $ifNull or the elements $ifNull ([] where null is no elements, as text.Trim(null) has it).
+     *
+     * @internal compiled code passes params arrays
+     * @param self<mixed>|null $array
+     * @param string|array<int, mixed> $ifNull
+     * @return array<int, mixed>
+     */
+    public static function elements(?self $array, string|array $ifNull): array
+    {
+        if ($array !== null) {
+            return $array->items;
+        }
+        if (is_string($ifNull)) {
+            throw new ArgumentNullException($ifNull);
+        }
+
+        return $ifNull;
+    }
+
+    /**
      * A byte[] of the bytes of a PHP string.
      *
      * @internal
@@ -208,13 +299,21 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
         return 0;
     }
 
-    /** The element at an index (one for each dimension). */
+    /**
+     * The element at an index (one for each dimension).
+     *
+     * @sharp-null-params indices
+     */
     public function getValue(int ...$indices): mixed
     {
         return $this->items[$this->at(...$indices)];
     }
 
-    /** Sets the element at an index (one for each dimension). */
+    /**
+     * Sets the element at an index (one for each dimension).
+     *
+     * @sharp-null-params indices
+     */
     public function setValue(mixed $value, int ...$indices): void
     {
         $this->items[$this->at(...$indices)] = $value;
@@ -777,6 +876,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * An array of a type given at run time: Array.CreateInstance(typeof(int), 3).
      *
      * @return self<mixed>
+     * @sharp-null-params lengths
      */
     public static function createInstance(Type $elementType, int ...$lengths): self
     {

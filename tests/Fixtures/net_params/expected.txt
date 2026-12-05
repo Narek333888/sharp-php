@@ -1,0 +1,195 @@
+== params-identity-pi-mutate
+99
+y
+== params-identity-pi-same
+True
+False
+== params-identity-pi-ctor
+5
+== params-identity-pi-objects
+2 a
+2 1
+2 System.String[]
+== params-identity-pn-split
+a|b|c
+a|b
+[a][a ][ a]
+== params-identity-pn-console
+[]
+[]
+<>
+== params-identity-pn-user-null
+-1 -1 -1 1 2 -1 1
+== params-identity-pn-sb
+ArgumentNullException Value cannot be null. (Parameter 'args')
+ArgumentNullException Value cannot be null. (Parameter 'values')
+0
+== params-identity-pn-path
+ArgumentNullException Value cannot be null. (Parameter 'paths')
+== params-more-np-out-wl
+ArgumentNullException arg
+ArgumentNullException arg
+== params-more-np-wait-all
+ArgumentNullException tasks
+== params-more-pi-covariance
+1 System.Int32[]
+2 a
+1 System.Int32[]
+1 System.String[]
+2 
+== params-more-pi-group
+2
+-1
+True
+== params-more-pi-forward
+9-x
+9
+null
+== params-more-pi-group2
+1-a
+args
+10
+== params-null-runtime-np-join-s
+ArgumentNullException value
+== params-null-runtime-np-join-o
+ArgumentNullException values
+== params-null-runtime-np-concat-s
+ArgumentNullException values
+== params-null-runtime-np-concat-o
+ArgumentNullException args
+== params-null-runtime-np-format
+ArgumentNullException args
+== params-null-runtime-np-format-p
+ArgumentNullException args
+== params-null-runtime-np-sb-join-o
+ArgumentNullException values
+== params-null-runtime-np-sb-join-c
+ArgumentNullException values
+== params-null-runtime-np-path-join
+ArgumentNullException paths
+== params-null-runtime-np-path-combine
+ArgumentNullException paths
+== params-null-runtime-np-activator
+
+== params-null-runtime-np-make-generic
+ArgumentNullException typeArguments
+== params-null-runtime-np-make-method
+ArgumentNullException methodInstantiation
+== params-null-runtime-np-arr-get
+ArgumentNullException indices
+== params-null-runtime-np-arr-set
+ArgumentNullException indices
+== params-null-runtime-np-arr-create
+ArgumentNullException lengths
+== params-null-runtime-np-aggr-m
+ArgumentNullException innerExceptions
+== params-null-runtime-np-cts
+ArgumentNullException tokens
+== params-null-runtime-np-wait-any
+ArgumentNullException tasks
+== params-null-runtime-np-when-all
+ArgumentNullException tasks
+== params-null-runtime-np-when-any
+ArgumentNullException tasks
+== params-null-runtime-np-when-all-t
+ArgumentNullException tasks
+== params-null-runtime-np-when-each
+ArgumentNullException tasks
+== params-null-runtime-np-parallel
+ArgumentNullException actions
+== params-null-runtime-np-imm-array
+0
+== params-null-runtime-np-imm-list
+ArgumentNullException items
+== params-null-runtime-np-imm-stack
+ArgumentNullException items
+== params-null-runtime-np-imm-queue
+ArgumentNullException items
+== params-null-runtime-np-imm-sorted
+ArgumentNullException items
+== params-null-runtime-np-imm-hash
+ArgumentNullException items
+== params-null-runtime-np-imm-addrange
+ArgumentNullException items
+== params-null-runtime-np-frozen
+0
+== params-null-runtime-np-span-any
+-1
+== params-null-runtime-np-span-last
+-1
+== params-null-runtime-np-span-contains
+False
+== params-null-runtime-np-span-except
+0
+== params-null-runtime-np-span-trim
+[xax]
+== params-null-runtime-np-span-trims
+[a ]
+== params-null-runtime-np-str-anyof
+ArgumentNullException anyOf
+== params-null-pn-join-elem
+[][]
+== params-null-pn-join-literal
+ArgumentNullException Value cannot be null. (Parameter 'value')
+== params-null-pn-join-var
+ArgumentNullException Value cannot be null. (Parameter 'value')
+ArgumentNullException Value cannot be null. (Parameter 'values')
+== params-null-pn-user
+-1 -1 0 2 1
+== params-null-pn-concat
+ArgumentNullException Value cannot be null. (Parameter 'values')
+== params-null-pn-trim
+[a][a ][y]
+== params-null-pn-format
+ArgumentNullException Value cannot be null. (Parameter 'args')
+== params-null-literal-nl-join
+ArgumentNullException value
+== params-null-literal-nl-concat
+ArgumentNullException values
+== params-null-literal-nl-format
+ArgumentNullException args
+== params-null-literal-nl-format2
+ArgumentNullException args
+== params-null-literal-nl-trim
+[a]
+== params-null-literal-nl-trims
+[a ]
+== params-null-literal-nl-trime
+[ a]
+== params-null-literal-nl-path-combine
+ArgumentNullException paths
+== params-null-literal-nl-path-join
+ArgumentNullException paths
+== params-null-literal-nl-activator
+
+== params-null-literal-nl-sb-format
+ArgumentNullException args
+== params-null-literal-nl-sb-format2
+ArgumentNullException args
+== params-null-literal-nl-sb-join
+ArgumentNullException values
+== params-null-literal-nl-when-all
+ArgumentNullException tasks
+== params-null-literal-nl-when-any
+ArgumentNullException tasks
+== params-null-literal-nl-cts
+ArgumentNullException tokens
+== params-null-literal-nl-make-generic
+ArgumentNullException typeArguments
+== params-null-literal-nl-imm-list
+ArgumentNullException items
+== params-null-literal-nl-span-trim
+[a]
+== params-null-literal-nl-console
+[]
+ok
+== params-null-literal-nl-console2
+[]
+ok
+== params-null-literal-nl-write2
+[]
+ok
+== params-null-literal-nl-out2
+ArgumentNullException arg
+== params-null-literal-nl-wait-all
+ArgumentNullException tasks

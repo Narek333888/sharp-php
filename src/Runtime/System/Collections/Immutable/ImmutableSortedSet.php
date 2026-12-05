@@ -106,6 +106,7 @@ final class ImmutableSortedSet implements IReadOnlySet, \ArrayAccess, \JsonSeria
      * @sharp-overload fn(TItem ...$items): ImmutableSortedSet<TItem>
      * @sharp-overload fn(IComparer<TItem>|null $comparer, TItem ...$items): ImmutableSortedSet<TItem>
      * @return ImmutableSortedSet<mixed>
+     * @sharp-null-params items
      */
     public static function create(mixed ...$items): self
     {

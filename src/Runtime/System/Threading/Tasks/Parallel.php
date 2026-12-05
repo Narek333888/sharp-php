@@ -39,7 +39,10 @@ final class Parallel
         return new ParallelLoopResult();
     }
 
-    /** @param \Closure(): mixed ...$actions */
+    /**
+     * @param \Closure(): mixed ...$actions
+     * @sharp-null-params actions
+     */
     public static function invoke(\Closure ...$actions): void
     {
         foreach ($actions as $action) {

@@ -6,6 +6,8 @@ namespace SharpPhp\Tests;
 
 use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\System\ArgumentException;
+use SharpPhp\Runtime\System\ArgumentNullException;
+use SharpPhp\Runtime\System\Array_;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
 use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
 use SharpPhp\Runtime\System\Collections\Generic\KeyNotFoundException;
@@ -105,5 +107,34 @@ final class RuntimeTest extends TestCase
         $this->expectOutputString('1 + 2 = 3' . PHP_EOL . 'True' . PHP_EOL);
         Console::WriteLine('{0} + {1} = {2}', 1, 2, 3);
         Console::WriteLine(true);
+    }
+
+    public function testParamsArraysPassedAsTheyAre(): void
+    {
+        // Sum(numbers): the method compiled from C# gets the caller's array (or null) back.
+        $numbers = new Array_([1, 2], 'int');
+        $this->assertSame($numbers, Array_::params(Array_::spread($numbers), 'int'));
+        $this->assertNull(Array_::params(Array_::spread(null), 'int'));
+
+        // A method of PHP code took the elements and left the array: the next method gets its own elements.
+        Array_::spread($numbers);
+        $other = Array_::params([3], 'int');
+        $this->assertNotSame($numbers, $other);
+        $this->assertSame([3], $other?->items);
+        $this->assertSame([1, 2], Array_::params([1, 2], 'int')?->items);
+        $this->assertNotSame($numbers, Array_::params([1, 2], 'int'));
+
+        // Func<int[], int> of Sum(params int[] xs).
+        $same = Array_::delegate(static fn(int ...$xs): ?Array_ => Array_::params($xs, 'int'));
+        $this->assertSame($numbers, $same($numbers));
+
+        // A runtime method: .NET's ArgumentNullException, or the elements it takes for null.
+        $this->assertSame([], Array_::elements(null, []));
+        try {
+            Array_::elements(null, 'value');
+            $this->fail('no exception');
+        } catch (ArgumentNullException $e) {
+            $this->assertSame('value', $e->ParamName);
+        }
     }
 }

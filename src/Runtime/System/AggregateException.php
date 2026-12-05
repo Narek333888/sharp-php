@@ -33,6 +33,12 @@ class AggregateException extends Exception
         get => new List_($this->inner);
     }
 
+    /**
+     * new AggregateException(exceptions), (message) or (message, exceptions); the exceptions are the arguments or a
+     * sequence.
+     *
+     * @sharp-null-params innerExceptions
+     */
     public function __construct(mixed $messageOrExceptions = null, mixed ...$exceptions)
     {
         $message = is_string($messageOrExceptions) ? $messageOrExceptions : null;

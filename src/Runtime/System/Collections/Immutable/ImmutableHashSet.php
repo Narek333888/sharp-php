@@ -84,6 +84,7 @@ final class ImmutableHashSet implements IReadOnlySet, \JsonSerializable
      * @sharp-overload fn(TItem ...$items): ImmutableHashSet<TItem>
      * @sharp-overload fn(IEqualityComparer<TItem>|null $equalityComparer, TItem ...$items): ImmutableHashSet<TItem>
      * @return ImmutableHashSet<mixed>
+     * @sharp-null-params items
      */
     public static function create(mixed ...$items): self
     {
