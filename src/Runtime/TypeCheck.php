@@ -140,7 +140,8 @@ final class TypeCheck
             'bool' => is_bool($value),
             'array' => is_array($value),
             'Closure' => $value instanceof \Closure,
-            default => $value instanceof $spec,
+            // (IComparable)o of a number or a string: the interfaces .NET's strings and numbers implement.
+            default => $value instanceof $spec || (!is_object($value) && in_array($spec, self::PRIMITIVE_INTERFACES, true) && self::isInterface($value, $spec)),
         };
     }
 

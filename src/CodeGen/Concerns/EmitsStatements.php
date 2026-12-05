@@ -818,7 +818,7 @@ trait EmitsStatements
      */
     private function requireEnumerable(Emitted $collection, \SharpPhp\Syntax\Node $at): void
     {
-        $kind = $this->operandKind($collection->type);
+        $kind = $this->hasObjectMembersOnly($collection->type) ? 'object' : $this->operandKind($collection->type);
         if ($collection->type->isAsyncSequence()) {
             throw $this->error('SP8414', "foreach statement cannot operate on variables of type '{$collection->type->describe()}' because '{$collection->type->describe()}' does not contain a public instance or extension definition for 'GetEnumerator'. Did you mean 'await foreach' rather than 'foreach'?", $at);
         }

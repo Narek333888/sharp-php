@@ -1369,6 +1369,27 @@ final class Op
     }
 
     /**
+     * (IComparable<string>)o, (IEquatable<int>)o: o when "o is" that interface of that type argument (a string, a
+     * number or a bool of that type, or an object that implements it), else InvalidCastException.
+     *
+     * @internal
+     * @param class-string $interface
+     */
+    public static function castInterface(mixed $value, string $interface, string $argument): mixed
+    {
+        if ($value === null || TypeCheck::isInterface($value, $interface, $argument)) {
+            return $value;
+        }
+
+        throw new InvalidCastException(sprintf(
+            "Unable to cast object of type '%s' to type '%s[%s]'.",
+            TypeName::of($value),
+            TypeName::ofSpec($interface),
+            TypeName::ofSpec(ltrim($argument, '?')),
+        ));
+    }
+
+    /**
      * ICloneable's Clone(): a string's is the string itself.
      *
      * @internal

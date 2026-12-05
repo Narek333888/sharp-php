@@ -57,6 +57,7 @@ trait ChecksTypes
             $suffix = $target->isDecimal() ? 'M' : 'F';
             throw $this->error('SP0664', "Literal of type double cannot be implicitly converted to type '{$target->withNullable(false)->describe()}'; use an '$suffix' suffix to create a literal of this type", $at);
         }
+        $this->requireParamConversion($value, $target, $at, $argument);
         if (!$this->conversions->isStandardImplicit($value->type, $target, $isZero, $runtimeParameter)) {
             $operator = $this->conversions->userConversion($value->type, $target);
             if ($operator !== null) {
@@ -184,6 +185,36 @@ trait ChecksTypes
     private function holdsNoArrays(Type $element): bool
     {
         return in_array($element->kind, ['int', 'float', 'string', 'bool', 'char'], true);
+    }
+
+    /**
+     * A T of the program without constraints converts implicitly to object, dynamic and T only: CS0029 (CS0266 to an
+     * interface, CS1503 for an argument). Null converts to it only with the class constraint (T? of struct T too):
+     * CS0403, default(T) is the value.
+     */
+    private function requireParamConversion(Emitted $value, Type $target, Node $at, ?int $argument): void
+    {
+        if ($value->type->isNull() && $this->isUnconstrainedParam($target)) {
+            $constraints = $this->constraintsOfParam((string) $target->param);
+            if (!in_array('class', $constraints, true) && !in_array('class?', $constraints, true) && !($target->nullable && in_array('struct', $constraints, true))) {
+                throw $this->error('SP0403', "Cannot convert null to type parameter '{$target->param}' because it could be a non-nullable value type. Consider using 'default({$target->param})' instead.", $at);
+            }
+
+            return;
+        }
+        if (!$this->isUnconstrainedParam($value->type) || $target->kind === 'mixed'
+            || ($target->kind === 'typeparam' && ($target->param === $value->type->param || !isset($this->typeParamsInScope()[(string) $target->param])))) {
+            return;
+        }
+        $from = $value->type->describe();
+        $to = $target->describe();
+        if ($argument !== null) {
+            throw $this->error('SP1503', "Argument $argument: cannot convert from '$from' to '$to'", $at);
+        }
+        if ($target->isClass() && $this->symbolForType($target)?->isInterface() === true) {
+            throw $this->error('SP0266', "Cannot implicitly convert type '$from' to '$to'. An explicit conversion exists (are you missing a cast?)", $at);
+        }
+        throw $this->error('SP0029', "Cannot implicitly convert type '$from' to '$to'", $at);
     }
 
     private function conversionError(Emitted $value, Type $target, Node $at, ?int $argument): \SharpPhp\Compiler\CompileError

@@ -749,3 +749,34 @@ objstrict-e-r-array-getvalue	SP0019	Array a = new[] { 1 }; Console.WriteLine(a.G
 objstrict-e-r-clone	SP1061	var c = new System.Collections.ArrayList().Clone(); Console.WriteLine(c.Count);	
 objstrict-e-r-asyncstate	SP1061	var t = Task.Factory.StartNew(s => 1, "st"); Console.WriteLine(t.AsyncState.Length);	
 objstrict-e-r-fmt-arg	SP0019	FormattableString f = $"{1}"; Console.WriteLine(f.GetArgument(0) + 1);	
+typeparams-e-t-member	SP1061	_ = 0;	static class G { public static int M<T>(T t) => t.Length; }
+typeparams-e-t-method	SP1061	_ = 0;	static class G { public static string M<T>(T t) => t.Frobnicate(); }
+typeparams-e-t-count	SP1061	_ = 0;	static class G { public static int M<T>(T t) => t.Count(); }
+typeparams-e-t-to-int	SP0029	_ = 0;	static class G { public static int M<T>(T t) => t; }
+typeparams-e-t-to-string	SP0029	_ = 0;	static class G { public static string M<T>(T t) => t; }
+typeparams-e-t-cast-int	SP0030	_ = 0;	static class G { public static int M<T>(T t) => (int)t; }
+typeparams-e-t-plus-obj	SP0019	_ = 0;	static class G { public static object M<T>(T t, object o) => t + o; }
+typeparams-e-t-plus-int	SP0019	_ = 0;	static class G { public static object M<T>(T t) => t + 1; }
+typeparams-e-t-eq	SP0019	_ = 0;	static class G { public static bool M<T>(T a, T b) => a == b; }
+typeparams-e-t-foreach	SP1579	_ = 0;	static class G { public static void M<T>(T t) { foreach (var x in t) { } } }
+typeparams-e-t-index	SP0021	_ = 0;	static class G { public static object M<T>(T t) => t[0]; }
+typeparams-e-t-invoke	SP0149	_ = 0;	static class G { public static object M<T>(T t) => t(); }
+typeparams-e-t-null	SP0403	_ = 0;	static class G { public static T M<T>() => null; }
+typeparams-e-t-iface-member	SP1061	_ = 0;	static class G { public static int M<T>(T t) where T : IComparable<T> => t.Length; }
+typeparams-e-t-class-member	SP1061	_ = 0;	class B { public int X; } static class G { public static int M<T>(T t) where T : B => t.Y; }
+typeparams-e-t-tostring-arg	SP1501	_ = 0;	static class G { public static string M<T>(T t) => t.ToString("N2"); }
+typeparams-e-t-arg	SP1503	_ = 0;	static class G { public static int M<T>(T t) => N(t); static int N(string s) => s.Length; }
+typeparams-e-t-generic-class	SP1061	_ = 0;	class Box<T> { public T V; public int L => V.Length; }
+typeparams-e-t-to-u	SP0029	_ = 0;	static class G { public static U M<T, U>(T t) => t; }
+typeparams-e-t-as	SP0413	_ = 0;	static class G { public static T M<T>(object o) => o as T; }
+typeparams-e-t-nullable-null	SP0403	_ = 0;	static class G { public static T? M<T>() => null; }
+typeparams-e-t-to-iface	SP0266	_ = 0;	static class G { public static IComparable M<T>(T t) => t; }
+typeparams-e-t-from-int	SP0030	_ = 0;	static class G { public static T M<T>() => (T)5; }
+typeparams-e-t-u-cast	SP0030	_ = 0;	static class G { public static U M<T, U>(T t) => (U)t; }
+typeparams-e-t-lambda	SP1061	_ = 0;	static class G { public static Func<T, int> M<T>() => t => t.Length; }
+typeparams-e-t-local	SP1061	_ = 0;	static class G { public static int M<T>(T t) { int L(T x) => x.Length; return L(t); } }
+typeparams-e-t-notnull-member	SP1061	_ = 0;	static class G { public static int M<T>(T t) where T : notnull => t.Length; }
+typeparams-e-t-struct-plus	SP0019	_ = 0;	static class G { public static T M<T>(T a, T b) where T : struct => a + b; }
+typeparams-e-as-int	SP0077	object o = 1; var x = o as int;	
+typeparams-e-as-struct	SP0077	object o = 1; var x = o as DateTime;	
+typeparams-e-t-as-iface	SP0413	_ = 0;	static class G { public static T M<T>(object o) where T : IComparable => o as T; }

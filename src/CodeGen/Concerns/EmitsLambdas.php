@@ -244,7 +244,7 @@ trait EmitsLambdas
     private function callClosure(Emitted $value, array $args, Node $at): Emitted
     {
         $t = $value->type;
-        if ((!$t->isUnknown() || $t->isObject()) && $t->kind !== 'closure' && !($t->isClass() && strcasecmp((string) $t->class, 'Closure') === 0)) {
+        if ((!$t->isUnknown() || $this->hasObjectMembersOnly($t)) && $t->kind !== 'closure' && !($t->isClass() && strcasecmp((string) $t->class, 'Closure') === 0)) {
             throw $this->error('SP0149', "'{$t->describe()}' is not invocable (method name expected)", $at);
         }
         $params = [];

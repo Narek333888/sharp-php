@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-`object` as C# has it, checked against .NET 10 (the fixture `net_object`, whose expected output is .NET's, and the C#
-rules of `csharp-rules.txt`). It was `dynamic`: its members and operators were bound when the program ran.
+`object` and type parameters as C# has them, checked against .NET 10 (the fixtures `net_object` and `net_typeparams`,
+whose expected output is .NET's, and the C# rules of `csharp-rules.txt`). `object` was `dynamic`: its members and
+operators were bound when the program ran.
 
 - A value of type `object` (`object?`, `System.Object`) has `object`'s members: `ToString()`, `Equals(x)`,
   `GetHashCode()` and `GetType()`, and the extension methods of `object`. Other members are SP1061 (`o.Length`,
@@ -22,10 +23,22 @@ rules of `csharp-rules.txt`). It was `dynamic`: its members and operators were b
   `Task.AsyncState`, `FormattableString.GetArgument()`, `ArgumentOutOfRangeException.ActualValue`, ...
 - `Parallel.ForEach`, `Parallel.ForEachAsync` and `AggregateAsync` with a seed give their lambdas the element's type
   (and the seed's), as .NET's generic methods do
+- A type parameter without a class or interface constraint (`T`, `where T : notnull`, `struct`, `class`, `new()`) has
+  `object`'s members and operators too (`t.Length` is SP1061, `foreach (var x in t)` SP1579, `t[0]` SP0021), and
+  converts implicitly only to `object`, `dynamic` and itself: `int i = t` and `U u = t` are SP0029 (SP0266 to an
+  interface, SP1503 for an argument), `(int)t` and `(T)5` SP0030 (`(int)(object)t` is the way, as in C#), `return
+  null` SP0403 without the `class` constraint (`T?` of `struct` T takes it), and `o as T` SP0413 without a class
+  constraint; `o as int` is SP0077
+- A number, a string or a bool given to a parameter (or returned, or stored in a field) of type `IComparable`,
+  `IComparable<T>`, `IEquatable<T>`, `ICloneable` or `IFormattable` was a PHP `TypeError`, and `(IComparable)o` of
+  one an `InvalidCastException`: they work, and `(IComparable<string>)o` of an int throws .NET's
+  `InvalidCastException`, as in .NET; a `List<IComparable>` takes them
 - `dynamic`, and the results of untyped PHP code (a Laravel model's magic calls), are bound when the program runs, as
   before
-- Breaking for code that relied on the old behaviour: what C# rejects with an `object` above is now an error (casts
-  fix it, as in C#: `((string)o).Length`, `(int)list[0] + 1`); `dynamic` keeps the old behaviour
+- Breaking for code that relied on the old behaviour: what C# rejects with an `object` or a `T` above is now an error
+  (casts fix it, as in C#: `((string)o).Length`, `(int)list[0] + 1`); `dynamic` keeps the old behaviour. A parameter,
+  result or field of type `IComparable`, `IComparable<T>`, `IEquatable<T>`, `ICloneable` or `IFormattable` is
+  declared `mixed` in the PHP code; the runtime library has `Op::castInterface()` (internal) for compiled code
 
 ## 0.22.0
 

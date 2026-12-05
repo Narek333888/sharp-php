@@ -37,6 +37,21 @@ trait EmitsCasts
     }
 
     /** $value converted to $target by C#'s explicit conversion: a cast, or the elements of foreach (T x in xs). */
+    /**
+     * A cast from or to a T of the program without constraints: to and from object, dynamic, an interface and T itself
+     * only, as in C# (SP0030: (int)t, (T)5; (int)(object)t is the way).
+     */
+    private function requireParamCast(Type $source, Type $target, Node $e): void
+    {
+        $open = fn(Type $t): bool => $t->kind === 'mixed' || $t->isNull() || ($t->isClass() && $this->symbolForType($t)?->isInterface() === true)
+            || ($t->kind === 'typeparam' && !isset($this->typeParamsInScope()[(string) $t->param]));
+        foreach ([[$source, $target], [$target, $source]] as [$param, $other]) {
+            if ($this->isUnconstrainedParam($param) && !$open($other) && !($other->kind === 'typeparam' && $other->param === $param->param)) {
+                throw $this->error('SP0030', "Cannot convert type '{$source->describe()}' to '{$target->describe()}'", $e);
+            }
+        }
+    }
+
     private function castValue(Emitted $value, Type $target, Node $e): Emitted
     {
         $source = $value->type;
@@ -47,6 +62,7 @@ trait EmitsCasts
         if ($source->isNull() && $target->kind !== 'typeparam' && !$target->isUnknown()) {
             throw $this->error('SP0037', "Cannot convert null to '{$target->describe()}' because it is a non-nullable value type", $e);
         }
+        $this->requireParamCast($source, $target, $e);
         $sourceSymbol = $this->symbolForType($source);
         // (int)decimal.MaxValue: a constant that the type does not hold, C#'s CS0031.
         if ($source->isDecimal() && $target->kind === 'int' && $e instanceof \SharpPhp\Syntax\CastExpr && ($decimal = $this->decimalConstant($e->expr, false)) !== null) {
@@ -116,6 +132,10 @@ trait EmitsCasts
                     return Emitted::value($value->code, $target, $value->prec);
                 }
                 $this->requireReferenceConvertible($source, $target, 'SP0030', $e);
+                // (IComparable<string>)o: a number is no IComparable<string>, though it is an IComparable.
+                if (isset($target->args[0]) && in_array($target->class, \SharpPhp\Runtime\TypeCheck::PRIMITIVE_INTERFACES, true)) {
+                    return Emitted::value($this->runtime('Op') . '::castInterface(' . $value->code . ', ' . $this->classRef((string) $target->class) . '::class, ' . PhpLiteral::string($target->args[0]->runtimeSpec()) . ')', $target);
+                }
 
                 return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . $this->typeTestOperand($target) . ')', $target);
             case 'iterable':
@@ -227,6 +247,17 @@ trait EmitsCasts
     {
         $value = $this->expr($e->expr);
         $type = $this->resolveType($e->type);
+        // as gives null for a value of another type: the type must hold null (CS0077), a T needs a class constraint.
+        if ($type->kind === 'typeparam' && isset($this->typeParamsInScope()[(string) $type->param])) {
+            $constraints = $this->constraintsOfParam((string) $type->param);
+            $isClass = in_array('class', $constraints, true) || in_array('class?', $constraints, true)
+                || array_filter($constraints, fn(string|Type $c): bool => $c instanceof Type && $c->isClass() && $this->symbolForType($c)?->isInterface() === false) !== [];
+            if (!$isClass) {
+                throw $this->error('SP0413', "The type parameter '{$type->param}' cannot be used with the 'as' operator because it does not have a class type constraint nor a 'class' constraint", $e);
+            }
+        } elseif (!$type->nullable && $this->isValueType($type)) {
+            throw $this->error('SP0077', "The as operator must be used with a reference type or nullable type ('{$type->describe()}' is a non-nullable value type)", $e);
+        }
         $this->requireReferenceConvertible($value->type, $type, 'SP0039', $e);
 
         $reified = $type->kind === 'typeparam' ? $this->reifiedParam((string) $type->param) : null;

@@ -122,6 +122,31 @@ trait EmitsUserDefinedOperators
         return $constraints;
     }
 
+    /**
+     * A type parameter of the program that only special constraints restrict (class, struct, notnull, unmanaged,
+     * new()): its values have object's members, as in C#, and convert implicitly to object and itself only. A type
+     * parameter of the runtime library that the compiler could not bind is not one (it stands for anything).
+     */
+    private function isUnconstrainedParam(Type $type): bool
+    {
+        if ($type->kind !== 'typeparam' || $type->class !== null || !isset($this->typeParamsInScope()[(string) $type->param])) {
+            return false;
+        }
+        foreach ($this->constraintsOfParam((string) $type->param) as $constraint) {
+            if ($constraint instanceof Type) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** object, or a type parameter without a class or interface constraint: what has object's members only. */
+    private function hasObjectMembersOnly(Type $type): bool
+    {
+        return $type->isObject() || $this->isUnconstrainedParam($type);
+    }
+
     /** a + b of a type parameter: what its constraints allow (INumber<T>), CS0019 for anything else. */
     private function typeParamOperation(string $op, Emitted $l, Emitted $r, Node $at): ?Emitted
     {
@@ -135,7 +160,7 @@ trait EmitsUserDefinedOperators
         if (!isset($this->typeParamsInScope()[(string) $param->param])) {
             return null;
         }
-        if ($other->isNull() || ($other->isUnknown() && $other->kind !== 'typeparam') || ($op === '+' && $other->isString())) {
+        if ($other->isNull() || ($other->isUnknown() && !$other->isObject() && $other->kind !== 'typeparam') || ($op === '+' && $other->isString())) {
             return null;
         }
         $constraints = $this->constraintsOfParam((string) $param->param);

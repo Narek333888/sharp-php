@@ -1,0 +1,18 @@
+== typeparams-tparam-ok
+5Int32TrueTrue aStringTrueTrue True 7 4 2.5 True 9 -1 0 qInt32True
+== typeparams-tparam-ok2
+||5|x|3|s|7||True
+== typeparams-as-ok
+1 True B s
+== typeparams-scalar-iface-params
+1 0 1 0 True ab
+== typeparams-scalar-iface-casts
+-1 1 0 True False
+-1 x True
+ice
+== typeparams-scalar-iface-list
+3 1 -1
+1,2,3
+1
+== typeparams-scalar-iface-field
+1 5

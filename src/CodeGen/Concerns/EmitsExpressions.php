@@ -376,7 +376,7 @@ trait EmitsExpressions
         $task = $this->expr($e->operand);
         $type = $task->type;
         $result = match (true) {
-            $type->isObject() => throw $this->error('SP1061', "'object' does not contain a definition for 'GetAwaiter' and no accessible extension method 'GetAwaiter' accepting a first argument of type 'object' could be found", $e),
+            $this->hasObjectMembersOnly($type) => throw $this->error('SP1061', "'{$type->withNullable(false)->describe()}' does not contain a definition for 'GetAwaiter' and no accessible extension method 'GetAwaiter' accepting a first argument of type '{$type->withNullable(false)->describe()}' could be found", $e),
             $type->isUnknown() => Type::mixed(),
             $type->kind === 'class' && (strcasecmp((string) $type->class, self::TASK_CLASS) === 0 || $this->symbols->isSubtypeOf((string) $type->class, self::TASK_CLASS)) => $type->args[0] ?? Type::void(),
             $type->kind === 'void' => throw $this->error('SP4008', "Cannot await 'void'", $e),

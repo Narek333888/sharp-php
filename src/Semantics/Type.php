@@ -23,6 +23,13 @@ final class Type
         'SharpPhp\\Runtime\\System\\IEquatable',
     ];
 
+    /** Interfaces that strings or numbers implement in .NET: a PHP declaration of one of them is mixed. */
+    private const PRIMITIVE_INTERFACES = [
+        ...self::SCALAR_INTERFACES,
+        'SharpPhp\\Runtime\\System\\ICloneable',
+        'SharpPhp\\Runtime\\System\\IFormattable',
+    ];
+
     /** Marks the array type of PHP code (see phpArray()). */
     public const PHP_ARRAY = 'php';
 
@@ -526,8 +533,9 @@ final class Type
             'char' => 'string',
             'mixed', 'null' => 'mixed',
             'closure' => '\\Closure',
-            'class' => $classRef((string) $this->class),
-            'typeparam' => $this->class !== null && !in_array($this->class, self::SCALAR_INTERFACES, true) ? $classRef($this->class) : 'mixed',
+            // IComparable c = 5: a number or a string, which PHP's declaration of the interface would reject.
+            'class' => in_array($this->class, self::PRIMITIVE_INTERFACES, true) ? 'mixed' : $classRef((string) $this->class),
+            'typeparam' => $this->class !== null && !in_array($this->class, self::PRIMITIVE_INTERFACES, true) ? $classRef($this->class) : 'mixed',
             default => null,
         };
         if ($base === null) {

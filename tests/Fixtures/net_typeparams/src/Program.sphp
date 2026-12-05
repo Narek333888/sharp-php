@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // typeparams-tparam-ok
+        public static void Run()
+        {
+Console.WriteLine(G.M(5) + " " + G.M("a") + " " + G.Eq(1, 1) + " " + G.Max(3, 7) + " " + G.Name(new B { X = 4 }) + " " + G.Obj(2.5) + " " + G.IsNull<string>(null) + " " + G.Cast<int>(9) + " " + G.Iface("abc", "abd") + " " + G.Def<int>() + " " + new Box<string> { V = "q" }.Show());
+        }
+
+    }
+class B { public int X; public override string ToString() => "B" + X; } class Box<T> { public T? V; public string Show() => V?.ToString() + V?.GetHashCode().GetType().Name + V?.Equals(V); } static class G { public static string M<T>(T t) => t!.ToString() + t.GetType().Name + t.Equals(t) + (t.GetHashCode() == t.GetHashCode()); public static bool Eq<T>(T a, T b) => EqualityComparer<T>.Default.Equals(a, b) && a!.Equals(b); public static T Max<T>(T a, T b) where T : IComparable<T> => a.CompareTo(b) > 0 ? a : b; public static int Name<T>(T t) where T : B => t.X; public static object Obj<T>(T t) => t!; public static bool IsNull<T>(T t) where T : class => t == null; public static T Cast<T>(object o) => (T)o; public static int Iface<T>(T a, T b) where T : IComparable<T> => a.CompareTo(b); public static T Def<T>() => default!; }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // typeparams-tparam-ok2
+        public static void Run()
+        {
+Console.WriteLine(G.A<string>(null) + "|" + G.B<int>(null) + "|" + G.C(5) + "|" + G.D("x") + "|" + G.E<int>(3) + "|" + G.F<string>("s") + "|" + G.H(7) + "|" + G.K<string>() + "|" + G.L(2));
+        }
+
+    }
+static class G { public static T? A<T>(T? t) where T : class => null; public static T? B<T>(T? t) where T : struct => null; public static object C<T>(T t) => (object)t!; public static IComparable D<T>(T t) => (IComparable)t!; public static T E<T>(int i) => (T)(object)i; public static T? F<T>(object o) where T : class => o as T; public static string H<T>(T t) { string L(T x) => x!.ToString()!; return L(t); } public static T? K<T>() => default; public static bool L<T>(T t) { Func<T, bool> f = x => x!.Equals(t); return f(t); } }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // typeparams-as-ok
+        public static void Run()
+        {
+object o = 1; Console.WriteLine((o as int?) + " " + (o as string == null) + " " + G.M<B>(new B())?.GetType().Name + " " + G.N<string>("s"));
+        }
+
+    }
+class B { } static class G { public static T? M<T>(object o) where T : B => o as T; public static T? N<T>(object o) where T : class => o as T; }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // typeparams-scalar-iface-params
+        public static void Run()
+        {
+Console.WriteLine(C(5) + " " + D(7).CompareTo(7) + " " + E("b").CompareTo("a") + " " + F(4) + " " + Q("z") + " " + (Cl("ab") as string)); static int C(IComparable c) => c.CompareTo(3); static IComparable D(int x) => x; static IComparable<string> E(string s) => s; static int F(IComparable<int> c) => c.CompareTo(4); static bool Q(IEquatable<string> e) => e.Equals("z"); static object Cl(ICloneable c) => c.Clone();
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // typeparams-scalar-iface-casts
+        public static void Run()
+        {
+object o = 5; Console.WriteLine(((IComparable)o).CompareTo(6) + " " + (o as IComparable)?.CompareTo(4) + " " + ((IComparable<int>)o).CompareTo(5) + " " + (o is IComparable<int>) + " " + (o is IComparable<string>)); object s = "x"; Console.WriteLine(((IComparable<string>)s).CompareTo("y") + " " + ((ICloneable)s).Clone() + " " + ((IEquatable<string>)s).Equals("x")); try { var bad = (IComparable<string>)o; } catch (InvalidCastException) { Console.WriteLine("ice"); }
+        }
+
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // typeparams-scalar-iface-list
+        public static void Run()
+        {
+var l = new List<IComparable> { 1, "a", 2.5 }; Console.WriteLine(l.Count + " " + l[0].CompareTo(0) + " " + l[1].CompareTo("b")); IComparable[] arr = { 3, 1, 2 }; Array.Sort(arr); Console.WriteLine(string.Join(",", arr)); var d = new Dictionary<string, IComparable> { ["k"] = 9 }; Console.WriteLine(d["k"].CompareTo(8));
+        }
+
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // typeparams-scalar-iface-field
+        public static void Run()
+        {
+var h = new Holder { V = 3 }; Console.WriteLine(h.V.CompareTo(2) + " " + h.Max(1, 5));
+        }
+
+    }
+class Holder { public IComparable V = 0; public IComparable Max(IComparable a, IComparable b) => a.CompareTo(b) > 0 ? a : b; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== typeparams-tparam-ok");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== typeparams-tparam-ok2");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== typeparams-as-ok");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== typeparams-scalar-iface-params");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== typeparams-scalar-iface-casts");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== typeparams-scalar-iface-list");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== typeparams-scalar-iface-field");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

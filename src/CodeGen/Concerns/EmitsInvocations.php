@@ -462,7 +462,10 @@ trait EmitsInvocations
         if ($t->kind === 'closure') {
             return $this->callOnDelegate($target, $callee, $call);
         }
-        if ($t->kind === 'typeparam' && in_array($name, self::DYNAMIC_METHODS, true)) {
+        if ($this->isUnconstrainedParam($t) && in_array($name, ['ToString', 'Equals', 'GetHashCode', 'ReferenceEquals'], true)) {
+            $this->requireObjectMethod($target, $callee, $args);
+        }
+        if ($t->kind === 'typeparam' && in_array($name, self::DYNAMIC_METHODS, true) && (!$this->isUnconstrainedParam($t) || in_array($name, self::OBJECT_METHODS, true))) {
             return $this->callDynamically($target, $callee, $args);
         }
 
@@ -482,19 +485,8 @@ trait EmitsInvocations
             return $extension;
         }
         // object's methods are ToString(), Equals(x), GetHashCode() and GetType() (above); dynamic binds any name.
-        if ($t->isObject()) {
-            // object.Equals(a, b) and object.ReferenceEquals(a, b) are static.
-            if (($name === 'Equals' && count($args) === 2) || $name === 'ReferenceEquals') {
-                throw $this->error('SP0176', "Member 'object.$name(object?, object?)' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
-            }
-            $arity = ['ToString' => 0, 'Equals' => 1, 'GetHashCode' => 0][$name] ?? null;
-            if ($arity === null) {
-                throw $this->rejectingExtension($target, $callee, 'object')
-                    ?? $this->error('SP1061', "'object' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type 'object' could be found", $callee);
-            }
-            if (count($args) !== $arity) {
-                throw $this->error('SP1501', "No overload for method '$name' takes " . count($args) . ' arguments', $callee);
-            }
+        if ($this->hasObjectMembersOnly($t)) {
+            $this->requireObjectMethod($target, $callee, $args);
         }
         if (in_array($name, self::DYNAMIC_METHODS, true)) {
             return $this->callDynamically($target, $callee, $args);
@@ -503,6 +495,30 @@ trait EmitsInvocations
         $code = $this->untypedPhpArguments($args);
 
         return Emitted::value($this->wrap($target, Prec::ATOM) . ($nc ? '?->' : '->') . "$name($code)", Type::mixed());
+    }
+
+    /**
+     * A call on an object (or a T without constraints): ToString(), Equals(x) and GetHashCode() (GetType() is any
+     * value's), else SP1061 (SP1929 for an extension method of another type), SP0176 for the static Equals(a, b) and
+     * ReferenceEquals(a, b), SP1501 for other numbers of arguments.
+     *
+     * @param list<Argument> $args
+     */
+    private function requireObjectMethod(Emitted $target, MemberAccessExpr $callee, array $args): void
+    {
+        $name = $callee->name;
+        $what = $target->type->withNullable(false)->describe();
+        if (($name === 'Equals' && count($args) === 2) || $name === 'ReferenceEquals') {
+            throw $this->error('SP0176', "Member 'object.$name(object?, object?)' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
+        }
+        $arity = ['ToString' => 0, 'Equals' => 1, 'GetHashCode' => 0][$name] ?? null;
+        if ($arity === null) {
+            throw $this->rejectingExtension($target, $callee, $what)
+                ?? $this->error('SP1061', "'$what' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '$what' could be found", $callee);
+        }
+        if (count($args) !== $arity) {
+            throw $this->error('SP1501', "No overload for method '$name' takes " . count($args) . ' arguments', $callee);
+        }
     }
 
     /** value.GetType() of any value: of a value type known here (5L is an Int64), else what the value is at run time. */

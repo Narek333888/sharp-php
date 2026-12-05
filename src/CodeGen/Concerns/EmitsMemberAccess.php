@@ -185,10 +185,13 @@ trait EmitsMemberAccess
         if ($symbol !== null) {
             return $this->memberOfClass($target, $e, $symbol);
         }
-        // object has no properties: an extension property of it, or SP1061 (dynamic binds any name when it runs).
-        if ($t->isObject()) {
+        // object (and T without constraints) has no properties: an extension property of it, or SP1061 (dynamic binds any
+        // name when it runs).
+        if ($this->hasObjectMembersOnly($t)) {
+            $what = $t->withNullable(false)->describe();
+
             return $this->extensionPropertyAccess($target, $e)
-                ?? throw $this->error('SP1061', "'object' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type 'object' could be found", $e);
+                ?? throw $this->error('SP1061', "'$what' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '$what' could be found", $e);
         }
 
         if (in_array($name, self::DYNAMIC_MEMBERS, true)) {
