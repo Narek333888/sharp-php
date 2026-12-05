@@ -25,6 +25,9 @@ final class Char
     public const string MinValue = "\0";
 
     /** .NET's UnicodeCategory in its order: the categories as PCRE groups (no group matching is OtherNotAssigned). */
+    /** IntlChar::NO_NUMERIC_VALUE, a float (PHP stubs without intl declare an int). */
+    private const float NO_NUMERIC_VALUE = -123456789.0;
+
     private const string CATEGORIES = '/^(?:(\p{Lu})|(\p{Ll})|(\p{Lt})|(\p{Lm})|(\p{Lo})|(\p{Mn})|(\p{Mc})|(\p{Me})|(\p{Nd})|(\p{Nl})|(\p{No})|(\p{Zs})|(\p{Zl})|(\p{Zp})|(\p{Cc})|(\p{Cf})|(\p{Cs})|(\p{Co})|(\p{Pc})|(\p{Pd})|(\p{Ps})|(\p{Pe})|(\p{Pi})|(\p{Pf})|(\p{Po})|(\p{Sm})|(\p{Sc})|(\p{Sk})|(\p{So}))$/Du';
 
     /**
@@ -209,7 +212,7 @@ final class Char
         }
         $value = \IntlChar::getNumericValue($code);
 
-        return $value === \IntlChar::NO_NUMERIC_VALUE ? -1.0 : (float) $value;
+        return $value === self::NO_NUMERIC_VALUE ? -1.0 : (float) $value;
     }
 
     /**

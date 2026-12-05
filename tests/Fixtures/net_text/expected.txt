@@ -24,10 +24,6 @@ ArgumentOutOfRangeException count ('-1') must be a non-negative value. (Paramete
 Actual value was -1.
 ArgumentNullException Value cannot be null. (Parameter 'destination')
 ArgumentException Destination is too short. (Parameter 'destination')
-== text-string-st-create
-xyz{| |1.5 2 1,5
-ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'length')
-ArgumentNullException Value cannot be null. (Parameter 'action')
 == text-string-st-runes
 97:a:1 233:é:2 8364:€:3 2
 == text-string-st-hashcode
@@ -43,8 +39,6 @@ ArgumentOutOfRangeException Index was out of range. Must be non-negative and les
 == text-string-st-intern
 qqq qqq null
 ArgumentNullException Value cannot be null. (Parameter 'str')
-== text-string-st-normalize
-1 False True 2 fi False True 2 5FormD
 == text-string-st-lastindexof
 4 1 -1 -1 4 1 1 4 4 4 1 -1 6 4 0 -1 -1
 == text-string-st-lastindexof-err
@@ -121,8 +115,6 @@ ababcabcd12.5x|1Truexyabcdabcabcd12pqTrue12123
 == text-string-st-equals
 True False False True True True True False 0 1 -1
 ArgumentException Object must be of type String.
-== text-string-st-format-provider
-1,5 1.234,50 2.5 abc     1|ab  |FF 1234
 == text-string-st-format-err
 {a} => FormatException Input string was not in a correct format. Failure to parse near offset 1. Expected an ASCII digit.
 a}b => FormatException Input string was not in a correct format. Failure to parse near offset 2. Unexpected closing brace without a corresponding opening brace.
@@ -147,8 +139,6 @@ FormatException Index (zero based) must be greater than or equal to zero and les
 FormatException Input string was not in a correct format. Failure to parse near offset 2. Format item ends prematurely.
 ArgumentNullException Value cannot be null. (Parameter 'format')
 FormatException Input string was not in a correct format. Failure to parse near offset 1. Format item ends prematurely.
-== text-string-st-misc
-5 e 0 Hello! Hlo Hel ello el **HelloHello  |HELLOhelloHELLOhello TrueTrue Hello HELLO tıtle I
 == text-string-st-misc-err
 ArgumentOutOfRangeException startIndex ('6') must be less than or equal to '5'. (Parameter 'startIndex')
 Actual value was 6.
@@ -202,8 +192,6 @@ ArgumentNullException Value cannot be null. (Parameter 's')
 Format LowercaseLetter
 == text-char-ch-hexlu
 a:TrueFalseTrue A:FalseTrueTrue f:TrueFalseTrue F:FalseTrueTrue g:FalseFalseFalse G:FalseFalseFalse 0:TrueTrueTrue 9:TrueTrueTrue /:FalseFalseFalse ::FalseFalseFalse `:FalseFalseFalse @:FalseFalseFalse 
-== text-char-ch-index
-0:FalseTrueFalseTrueFalseFalseFalseFalseFalseFalseTrue-1 1:TrueFalseFalseFalseFalseFalseTrueFalseFalseFalseTrue1 2:FalseFalseFalseFalseTrueFalseFalseFalseTrueFalseFalse-1 3:FalseTrueTrueFalseFalseFalseFalseFalseFalseFalseTrue-1 4:FalseFalseFalseFalseTrueTrueFalseFalseFalseFalseFalse-1 5:FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseFalse0.5 6:FalseFalseFalseFalseFalseFalseFalseTrueFalseFalseFalse-1 7:FalseFalseFalseFalseFalseFalseFalseFalseFalseTrueFalse-1 8:FalseFalseFalseFalseTrueFalseFalseFalseTrueFalseFalse-1 9:FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseFalse12 
 == text-char-ch-index-errors
 ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
 ArgumentNullException Value cannot be null. (Parameter 's')
@@ -211,11 +199,6 @@ ArgumentOutOfRangeException Specified argument was out of the range of valid val
 ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
 ArgumentOutOfRangeException Specified argument was out of the range of valid values. (Parameter 'index')
 ArgumentNullException Value cannot be null. (Parameter 's')
-== text-char-ch-culture
-İ ı IßσǄİ
-ArgumentNullException Value cannot be null. (Parameter 'culture')
-== text-char-ch-numeric
-5 -1 0.5 0.3333333333333333 12 2 3 10 0 -0.5 0.25 20 0.1 
 == text-char-ch-preds
 TrueFalseFalseFalseTrueFalseFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseFalseFalseFalseFalse FalseTrueFalseFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse TrueFalseFalseTrueFalseFalseFalseFalseFalseFalse TrueFalseFalseTrueFalseFalseFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseTrueFalseFalseFalse FalseFalseFalseFalseFalseFalseTrueFalseFalseFalse FalseFalseFalseFalseFalseTrueFalseFalseFalseFalse FalseFalseFalseFalseFalseTrueFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseFalseFalseFalseFalse FalseFalseFalseFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseFalseTrueFalseFalseFalseFalseFalseFalseFalse FalseTrueFalseFalseFalseFalseFalseFalseFalseFalse FalseTrueFalseFalseFalseFalseFalseFalseFalseFalse 
 == text-char-ch-misc
@@ -339,8 +322,6 @@ ArgumentOutOfRangeException length ('-1') must be a non-negative value. (Paramet
 Actual value was -1.
 == text-sb-sb-equals
 True True False True False False False
-== text-sb-sb-format-join
-1-2|1.234,5|1234a,b1, 21;x;2.51//True!\n\n23\n
 == text-sb-sb-misc2
 abc abc xabc abc!
 == text-convert-cv-b64-chararray
@@ -406,8 +387,6 @@ DestinationTooSmall 6 3 1,2,3
 InvalidData 3 1
 NeedMoreData 2 1
 Done 4 2 170,187,3
-== text-convert-cv-changetype
-12 13 1 True 5 1.5 True 65 65 2 3 7 1.5 1 x 1,25 300
 == text-convert-cv-changetype-types
 True True True True True True
 == text-convert-cv-changetype-err
@@ -429,17 +408,6 @@ ArgumentException Invalid Base.
 FormatException ArgumentOutOfRangeException ArgumentException FormatException OverflowException 
 OverflowException Value was either too large or too small for an unsigned byte.
 ArgumentException Invalid Base.
-== text-convert-cv-misc
-12 2 4 0 True True 1234.5 1,5 A 65 12.50 True ||
-FormatException The input string '1e3' was not in a correct format.
-FormatException String must be exactly one character long.
-OverflowException Value was either too large or too small for a character.
-FormatException The input string '1e3' was not in a correct format.
-FormatException The input string '' was not in a correct format.
-FormatException String 'yes' was not recognized as a valid Boolean.
-OverflowException Value was either too large or too small for an unsigned byte.
-OverflowException Value was either too large or too small for an Int32.
-OverflowException Value was either too large or too small for an Int32.
 == text-rune-rn-ctor
 a 97 128512 é True 65533 0
 == text-rune-rn-ctor-err
@@ -454,19 +422,6 @@ True False True False True9786 False0 Truez False0
 233 False True 0 2 1
 8364 False True 0 3 1
 128512 False False 1 4 2
-== text-rune-rn-preds
-65 TrueFalseTrueFalseTrueFalseFalseFalseFalseFalseFalse UppercaseLetter -1
-122 TrueFalseTrueFalseFalseTrueFalseFalseFalseFalseFalse LowercaseLetter -1
-53 FalseTrueTrueTrueFalseFalseFalseFalseFalseFalseFalse DecimalDigitNumber 5
-32 FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseTrue SpaceSeparator -1
-33 FalseFalseFalseFalseFalseFalseFalseFalseTrueFalseFalse OtherPunctuation -1
-36 FalseFalseFalseFalseFalseFalseFalseFalseFalseTrueFalse CurrencySymbol -1
-10 FalseFalseFalseFalseFalseFalseTrueTrueFalseFalseFalse Control -1
-1635 FalseTrueTrueTrueFalseFalseFalseFalseFalseFalseFalse DecimalDigitNumber 3
-189 FalseFalseFalseTrueFalseFalseFalseFalseFalseFalseFalse OtherNumber 0.5
-8232 FalseFalseFalseFalseFalseFalseTrueFalseFalseFalseTrue LineSeparator -1
-== text-rune-rn-case
-É q 304 I 105
 == text-rune-rn-compare
 -1 128415  True False True TrueTrueFalseFalseTrue 97 128512
 == text-rune-rn-casts

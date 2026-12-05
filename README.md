@@ -122,7 +122,9 @@ public record Person(string Name, int Age);
 - PHP 8.4 or newer, tested on 8.4 and 8.5 (the generated code uses property hooks and asymmetric visibility)
 - `ext-mbstring` and `ext-ctype` (enabled in almost every PHP build)
 - `ext-curl`, only for `HttpClient`
-- `ext-intl`, only for cultures other than the invariant culture and en-US, and for sorting strings in .NET's order
+- `ext-intl`, only for cultures other than the invariant culture and en-US, for sorting strings in .NET's order, for
+  `text.Normalize()` (`PlatformNotSupportedException` without it) and for `char.GetNumericValue` of characters
+  other than ASCII digits (`'½'` is 0.5 with it, -1 without)
 - `ext-bcmath` is used for large decimals when it is there (the runtime has its own arithmetic otherwise)
 
 ## Installation

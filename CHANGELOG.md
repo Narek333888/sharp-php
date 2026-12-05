@@ -21,7 +21,8 @@
   `IndexOfAny`/`LastIndexOfAny`, `string.Intern`, `Normalize`, `ReplaceLineEndings`, the ranged `Compare`/`IndexOf`/
   `LastIndexOf` overloads, with .NET's argument checks and messages; `StringBuilder`'s chunks (`GetChunks`),
   `Capacity`, `MaxCapacity`, `EnsureCapacity`, `CopyTo` and the other overloads; `System.Text.Rune`,
-  `UnicodeCategory`, `NormalizationForm`, `OperationStatus`
+  `UnicodeCategory`, `NormalizationForm`, `OperationStatus` (`Normalize` and `GetNumericValue` of characters other
+  than ASCII digits need `ext-intl`, as the README's requirements say)
 - `Convert` as .NET has it: `ToBase64String`/`ToBase64CharArray` with `Base64FormattingOptions` (lines of 76),
   `FromBase64CharArray`, `TryToBase64Chars`, `TryFromBase64String`/`TryFromBase64Chars`, `ToHexString`,
   `ToHexStringLower` and their `Try` forms, `FromHexString` (also into a span, with an `OperationStatus`),
