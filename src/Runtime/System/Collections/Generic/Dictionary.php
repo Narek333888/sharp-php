@@ -105,6 +105,7 @@ class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
      * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IEqualityComparer<TKey>|null $comparer)
      * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection)
      * @sharp-overload fn(iterable<KeyValuePair<TKey, TValue>> $collection, IEqualityComparer<TKey>|null $comparer)
+     * @sharp-not-null dictionary collection
      */
     public function __construct(iterable|IEqualityComparer|int|null $collection = [], IEqualityComparer|array|null $comparer = null, ?array $of = null)
     {

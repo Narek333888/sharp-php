@@ -92,6 +92,7 @@ class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
      * @sharp-overload fn(IComparer<T>|null $comparer)
      * @sharp-overload fn(iterable<T> $collection)
      * @sharp-overload fn(iterable<T> $collection, IComparer<T>|null $comparer)
+     * @sharp-not-null collection
      */
     public function __construct(iterable|IComparer|null $collection = null, ?IComparer $comparer = null, private readonly ?string $of = null)
     {

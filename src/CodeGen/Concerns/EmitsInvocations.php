@@ -16,6 +16,7 @@ use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
 use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\InvocationExpr;
+use SharpPhp\Syntax\LiteralExpr;
 use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\NameExpr;
 use SharpPhp\Syntax\Node;
@@ -401,7 +402,7 @@ trait EmitsInvocations
             return new Emitted($result->code, $result->type, $result->prec, member: $member);
         }
 
-        return $this->valueTypeDefault($member->name, $result, $elementHint);
+        return $this->notNullResult($this->valueTypeDefault($member->name, $result, $elementHint), $member, self::isRuntimeLibrary($member->owner));
     }
 
     /**
@@ -544,6 +545,15 @@ trait EmitsInvocations
             };
         }
         if ($t->kind === 'array' || $t->kind === 'iterable') {
+            // C# 14: an array's Contains, and its SequenceEqual of another array, are MemoryExtensions' methods over
+            // spans, for which a null array is empty (Enumerable's throw ArgumentNullException).
+            $span = $t->kind === 'array' && !$t->isPhpArray() ? $this->spanMethod($callee->name, $call) : null;
+            $enumerable = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable');
+            $member = $span !== null && $enumerable !== null ? $this->findMethod($enumerable, $span) : null;
+            if ($member !== null) {
+                return $this->callWithReceiver($this->runtime('System\\Linq\\Enumerable'), $member, $target, $callee, $call, $t->describe(), runtime: true);
+            }
+
             return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
         }
 
@@ -878,5 +888,31 @@ trait EmitsInvocations
     private function signature(string $name, array $params): string
     {
         return $name . '(' . ParameterSymbol::describeTypes($params) . ')';
+    }
+
+    /**
+     * The runtime method for array.Contains(value) and array.SequenceEqual(otherArray), which C# 14 binds to
+     * MemoryExtensions' span methods: Enumerable::spanContains(), Enumerable::spanSequenceEqual(). Null for others
+     * (SequenceEqual of a list is Enumerable's).
+     */
+    private function spanMethod(string $name, InvocationExpr $call): ?string
+    {
+        $args = $call->args;
+        if (!in_array(count($args), [1, 2], true) || array_filter($args, static fn(Argument $a): bool => $a->name !== null || $a->modifier !== null) !== []) {
+            return null;
+        }
+        if ($name === 'Contains') {
+            return 'spanContains';
+        }
+        if ($name !== 'SequenceEqual') {
+            return null;
+        }
+        $first = $args[0]->value;
+        if ($first instanceof LiteralExpr) {
+            return $first->kind === 'null' ? 'spanSequenceEqual' : null;
+        }
+        $other = $this->trial(fn(): Emitted => $this->expr($first))->type;
+
+        return $other->kind === 'array' && !$other->isPhpArray() ? 'spanSequenceEqual' : null;
     }
 }

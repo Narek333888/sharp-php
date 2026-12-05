@@ -263,6 +263,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @sharp-overload fn(Task[] $tasks, int $millisecondsTimeout)
      * @sharp-overload fn(Task[] $tasks, \SharpPhp\Runtime\System\TimeSpan $timeout)
      * @sharp-overload fn(Task[] $tasks, CancellationToken $cancellationToken)
+     * @sharp-null-params IEnumerable tasks
      * @sharp-null-params tasks
      */
     public static function waitAll(mixed ...$tasks): bool
@@ -344,6 +345,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      *
      * @return \SharpPhp\Runtime\AsyncSequence<Task<mixed>>
      * @sharp-return \SharpPhp\Runtime\System\Collections\Generic\IAsyncEnumerable<Task>
+     * @sharp-null-params IEnumerable tasks
      * @sharp-null-params tasks
      */
     public static function whenEach(mixed ...$tasks): \SharpPhp\Runtime\AsyncSequence
@@ -486,6 +488,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @param mixed ...$tasks
      * @return Task<mixed>
      * @sharp-return Task<object[]>
+     * @sharp-null-params IEnumerable tasks
      * @sharp-null-params tasks
      */
     public static function whenAll(mixed ...$tasks): self
@@ -535,6 +538,7 @@ class Task implements \SharpPhp\Runtime\System\IDisposable
      * @param mixed ...$tasks
      * @return Task<mixed>
      * @sharp-return Task<Task>
+     * @sharp-null-params IEnumerable tasks
      * @sharp-null-params tasks
      */
     public static function whenAny(mixed ...$tasks): self

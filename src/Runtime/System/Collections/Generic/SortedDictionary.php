@@ -87,6 +87,7 @@ class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSeriali
      * @sharp-overload fn(IComparer<TKey>|null $comparer)
      * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary)
      * @sharp-overload fn(IDictionary<TKey, TValue> $dictionary, IComparer<TKey>|null $comparer)
+     * @sharp-not-null dictionary
      */
     public function __construct(iterable|IComparer|null $dictionary = null, ?IComparer $comparer = null, private readonly ?array $of = null)
     {

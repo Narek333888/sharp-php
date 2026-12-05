@@ -991,6 +991,17 @@ final class SymbolTable
     }
 
     /**
+     * "@sharp-not-null collection dictionary": the C# parameters (of the method or of its overloads) that .NET's method
+     * throws ArgumentNullException for, see ParameterSymbol::$notNull.
+     *
+     * @return list<string>
+     */
+    private static function notNullNames(\ReflectionFunctionAbstract $method): array
+    {
+        return preg_match('/@sharp-not-null\s+([\w ]+)/', (string) $method->getDocComment(), $m) === 1 ? preg_split('/\s+/', trim($m[1])) ?: [] : [];
+    }
+
+    /**
      * "@sharp-null-array $name": the method takes a null C# array for the parameter as null and does with it what .NET's
      * method does (text.Split((char[])null) splits at white space); see ParameterSymbol::$rawArray.
      */
@@ -1000,13 +1011,14 @@ final class SymbolTable
     }
 
     /**
-     * "@sharp-null-params [string[]] value", "@sharp-null-params [null, null]": see ParameterSymbol::$ifNullArray.
+     * "@sharp-null-params [string[]] value", "@sharp-null-params IEnumerable values" (a sequence passed alone),
+     * "@sharp-null-params [null, null]": see ParameterSymbol::$ifNullArray.
      *
      * @return list<array{0: ?string, 1: string}>
      */
     private static function nullParamsRules(\ReflectionFunctionAbstract $method): array
     {
-        preg_match_all('/@sharp-null-params\s+(?:(\S+\[\])\s+)?(\w+|\[[^\]\r\n]*\])/', (string) $method->getDocComment(), $rules, PREG_SET_ORDER);
+        preg_match_all('/@sharp-null-params\s+(?:(\S+\[\]|IEnumerable)\s+)?(\w+|\[[^\]\r\n]*\])/', (string) $method->getDocComment(), $rules, PREG_SET_ORDER);
 
         return array_map(static fn(array $rule): array => [$rule[1] !== '' ? $rule[1] : null, $rule[2]], $rules);
     }
@@ -1032,6 +1044,7 @@ final class SymbolTable
                 if ($param->modifier === 'params') {
                     end($params)->ifNullArray = self::nullParamsRules($method);
                 }
+                end($params)->notNull = in_array($param->name, self::notNullNames($method), true);
             }
             $type = trim($match['type'] ?? '');
             $overloads[] = [$params, $type !== '' ? $this->docType($type, $self) : null];
@@ -1092,6 +1105,7 @@ final class SymbolTable
             if ($parameter->isVariadic()) {
                 end($params)->ifNullArray = self::nullParamsRules($method);
             }
+            end($params)->notNull = in_array($name, self::notNullNames($method), true);
             if ($parameter->isDefaultValueAvailable()) {
                 end($params)->defaultText = self::defaultText($parameter);
             }

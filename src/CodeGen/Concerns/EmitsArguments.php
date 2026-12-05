@@ -11,11 +11,16 @@ use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
+use SharpPhp\Syntax\ArrayCreationExpr;
+use SharpPhp\Syntax\CollectionExpr;
 use SharpPhp\Syntax\DeclarationExpr;
 use SharpPhp\Syntax\Expr;
+use SharpPhp\Syntax\InterpolatedStringExpr;
 use SharpPhp\Syntax\LambdaExpr;
+use SharpPhp\Syntax\LiteralExpr;
 use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\NameExpr;
+use SharpPhp\Syntax\NewExpr;
 use SharpPhp\Syntax\Node;
 
 /**
@@ -49,6 +54,7 @@ trait EmitsArguments
         $inferred = $subst;
 
         foreach ($args as $i => $arg) {
+            $alone = $isParamsArray = $isNullArray = false;
             $param = $this->parameterOf($arg, $i, $params);
             if ($param !== null && !$phpCode) {
                 $this->requireDeclaredModifier($arg, $param, $i + 1);
@@ -125,6 +131,16 @@ trait EmitsArguments
                 $value->items !== null && $expected?->kind === 'iterable' => $value->items,
                 default => $value->code,
             };
+            // new HashSet<int>(items) of null items, string.Join(",", sequence) of a null sequence: .NET's
+            // ArgumentNullException, where the runtime method reads null as no argument.
+            $notNull = $runtime && $param !== null && $arg->modifier === null && $this->mayBeNull($value, $arg->value)
+                ? ($param->notNull ? $param->name : ($alone && !$isParamsArray && !$isNullArray ? $this->sequenceRule($param, $value->type) : null))
+                : null;
+            if ($notNull !== null) {
+                $code = $param->rawArray !== false && $value->type->isArray() && !$value->type->isPhpArray()
+                    ? $this->classRef(Type::ARRAY_CLASS) . '::elements(' . $value->code . ', ' . PhpLiteral::string($notNull) . ')'
+                    : $this->runtime('Op') . "::notNull($code, " . PhpLiteral::string($notNull) . ')';
+            }
             $values[$i] = $value;
             if ($code !== '...[]') {
                 $codes[] = ($arg->name !== null ? ($param->phpName ?? $arg->name) . ': ' : '') . $code;
@@ -162,6 +178,34 @@ trait EmitsArguments
         }
 
         return "$arrays::elements($code, $ifNull)";
+    }
+
+    /**
+     * The parameter name of a params method's ArgumentNullException for a sequence passed alone (string.Join(",",
+     * names) of Join(string, IEnumerable<string> values)): "@sharp-null-params IEnumerable values". Null where the
+     * method has no sequence overload (string.Format("{0}", list) formats the list).
+     */
+    private function sequenceRule(ParameterSymbol $param, Type $type): ?string
+    {
+        if ($type->kind === 'array' || $type->isString() || ($type->kind !== 'iterable' && $this->symbols->elementType($type) === null)) {
+            return null;
+        }
+        foreach ($param->ifNullArray as [$of, $ifNull]) {
+            if ($of === 'IEnumerable' && !str_starts_with($ifNull, '[')) {
+                return $ifNull;
+            }
+        }
+
+        return null;
+    }
+
+    /** Whether an argument may be null: not a new object, a literal, a value type or what a runtime method returns non-null. */
+    private function mayBeNull(Emitted $value, Expr $expr): bool
+    {
+        return $value->items === null && !$value->notNull && !($value->member !== null && self::neverNull($value->member, $value))
+            && !$this->isValueType($value->type) && !$value->type->isPhpArray()
+            && !($expr instanceof NewExpr || $expr instanceof CollectionExpr || $expr instanceof ArrayCreationExpr || $expr instanceof InterpolatedStringExpr
+                || ($expr instanceof LiteralExpr && $expr->kind !== 'null'));
     }
 
     /**

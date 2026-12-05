@@ -59,6 +59,12 @@ final class Emitted
      */
     public ?array $lazy = null;
 
+    /**
+     * A value that is never null: the result of a runtime method that does not return null (list.Select(...),
+     * dictionary.Keys), which a check of a method's argument for null leaves out (EmitsArguments::mayBeNull()).
+     */
+    public bool $notNull = false;
+
     public static function value(string $code, Type $type, int $prec = Prec::ATOM, ?string $local = null): self
     {
         return new self($code, $type, $prec, 'value', null, null, null, $local);

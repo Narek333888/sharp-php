@@ -69,6 +69,7 @@ class List_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerial
      * @sharp-overload fn()
      * @sharp-overload fn(int $capacity)
      * @sharp-overload fn(iterable<T> $collection)
+     * @sharp-not-null collection
      */
     public function __construct(iterable|int|string|null $collection = [], private readonly ?string $of = null)
     {

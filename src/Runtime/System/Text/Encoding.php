@@ -36,11 +36,18 @@ final class Encoding
     public function __construct(private readonly string $php, public readonly string $WebName, public readonly string $EncodingName) {}
 
     /**
+     * encoding.GetBytes(s) of a string or of a char array.
+     *
+     * @param string|list<string> $s
      * @return list<int>
      * @sharp-return byte[]
+     * @sharp-overload fn(string $s): byte[]
+     * @sharp-overload fn(char[] $chars): byte[]
+     * @sharp-not-null s chars
      */
-    public function getBytes(string $s): array
+    public function getBytes(string|array $s): array
     {
+        $s = is_array($s) ? implode('', $s) : $s;
         if ($this->php === 'ASCII') {
             $s = (string) preg_replace('/[^\x00-\x7F]/u', '?', $s);
         }
@@ -65,6 +72,7 @@ final class Encoding
      * and an ASCII byte above 127 "?".
      *
      * @param array<int> $bytes
+     * @sharp-not-null bytes
      */
     public function getString(array $bytes, int $index = 0, ?int $count = null): string
     {

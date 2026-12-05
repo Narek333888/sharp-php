@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime;
 
+use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
 use SharpPhp\Runtime\System\DivideByZeroException;
 use SharpPhp\Runtime\System\InvalidCastException;
@@ -109,6 +110,20 @@ final class Op
             TypeName::of($value),
             TypeName::of($other),
         ));
+    }
+
+    /**
+     * An argument that .NET's method does not take null for (new HashSet<int>(items), string.Join(",", sequence)):
+     * the value, or ArgumentNullException of the parameter, where the runtime method reads null as no argument.
+     *
+     * @internal compiled code checks arguments
+     * @template T
+     * @param T|null $value
+     * @return T
+     */
+    public static function notNull(mixed $value, string $param): mixed
+    {
+        return $value ?? throw new ArgumentNullException($param);
     }
 
     /** Converts any value to a string the way C# does (ToString()). */

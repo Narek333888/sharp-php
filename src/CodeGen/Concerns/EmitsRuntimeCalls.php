@@ -388,7 +388,7 @@ trait EmitsRuntimeCalls
             ? fn(string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$phpName($code)"
             : static fn(string $c): string => "$classRef::$phpName(" . ($c === $target->code ? $receiver : $c) . ($code !== '' ? ", $code" : '') . ')';
         if ($member->rawArray && $type->isArray() && !$callee->nullConditional) {
-            return $this->arrayResult($member, Emitted::value($emit($target->code), $type));
+            return $this->notNullResult($this->arrayResult($member, Emitted::value($emit($target->code), $type)), $member, $runtime);
         }
         if (in_array($name, ['Min', 'Max', 'MinBy', 'MaxBy', 'Average', 'Sum'], true) && !$callee->nullConditional) {
             return $this->linqAggregate($member, Emitted::value($emit($target->code), $type), $elementType, $values);
@@ -396,13 +396,35 @@ trait EmitsRuntimeCalls
         if ($this->lastOutDefaults !== []) {
             return $this->withOutDefaults(Emitted::value($emit($target->code), $type));
         }
-
-        return $this->valueTypeDefault($name, $this->nullSafe(
+        $result = $this->valueTypeDefault($name, $this->nullSafe(
             $target,
             $callee->nullConditional,
             fn(string $c): string => $this->arrayResult($member, Emitted::value($emit($c), $type))->code,
             $type,
         ), $callee->nullConditional ? null : $elementType);
+
+        return $callee->nullConditional ? $result : $this->notNullResult($result, $member, $runtime);
+    }
+
+    /**
+     * The result of a call, marked as never null (Emitted::$notNull) when the method belongs to the runtime library and
+     * its PHP return type does not take null: list.Select(...), text.Split(',').
+     */
+    private function notNullResult(Emitted $result, MemberSymbol $member, bool $runtime): Emitted
+    {
+        $result->notNull = $runtime && self::neverNull($member, $result);
+
+        return $result;
+    }
+
+    /**
+     * Whether a value of a runtime library's member (the result of its method, its property: dictionary.Keys) is never
+     * null: the member's PHP type does not take null, and no ?. gives null instead.
+     */
+    private static function neverNull(MemberSymbol $member, Emitted $value): bool
+    {
+        return self::isRuntimeLibrary($member->owner) && !$member->type->nullable && !$member->type->isUnknown() && $member->type->kind !== 'typeparam'
+            && !$value->type->nullable && !str_contains($value->code, '?->');
     }
 
     /** The overload as a call shows it: without the receiver. */

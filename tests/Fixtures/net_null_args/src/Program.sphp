@@ -1,0 +1,1659 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // null-args-na-list-ctor-arr
+        public static void Run()
+        {
+try { object r = new List<int>((int[])null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // null-args-na-list-ctor-seq
+        public static void Run()
+        {
+try { object r = new List<int>((IEnumerable<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // null-args-na-list-addrange
+        public static void Run()
+        {
+try { new List<int>().AddRange(null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // null-args-na-list-insertrange
+        public static void Run()
+        {
+try { new List<int>().InsertRange(0, null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // null-args-na-hashset-ctor
+        public static void Run()
+        {
+try { object r = new HashSet<int>((IEnumerable<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // null-args-na-hashset-union
+        public static void Run()
+        {
+try { new HashSet<int>().UnionWith(null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // null-args-na-dict-ctor
+        public static void Run()
+        {
+try { object r = new Dictionary<string, int>((IDictionary<string, int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // null-args-na-queue-ctor
+        public static void Run()
+        {
+try { object r = new Queue<int>((IEnumerable<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // null-args-na-stack-ctor
+        public static void Run()
+        {
+try { object r = new Stack<int>((IEnumerable<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // null-args-na-arr-sort
+        public static void Run()
+        {
+try { Array.Sort((int[])null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // null-args-na-arr-reverse
+        public static void Run()
+        {
+try { Array.Reverse((int[])null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // null-args-na-arr-indexof
+        public static void Run()
+        {
+try { object r = Array.IndexOf((int[])null, 1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // null-args-na-arr-copy
+        public static void Run()
+        {
+try { Array.Copy(null, new int[1], 1); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // null-args-na-arr-fill
+        public static void Run()
+        {
+try { Array.Fill((int[])null, 1); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // null-args-na-arr-exists
+        public static void Run()
+        {
+try { object r = Array.Exists((int[])null, x => x > 0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // null-args-na-arr-resize
+        public static void Run()
+        {
+try { int[] a = null; Array.Resize(ref a, 2); Console.WriteLine(a.Length); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // null-args-na-arr-clear
+        public static void Run()
+        {
+try { Array.Clear((int[])null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // null-args-na-join-seq
+        public static void Run()
+        {
+try { object r = string.Join(",", (IEnumerable<string>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // null-args-na-join-list
+        public static void Run()
+        {
+try { object r = string.Join(",", (List<int>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // null-args-na-concat-seq
+        public static void Run()
+        {
+try { object r = string.Concat((IEnumerable<string>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // null-args-na-new-string
+        public static void Run()
+        {
+try { object r = "[" + new string((char[])null) + "]"; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // null-args-na-sb-append-chars
+        public static void Run()
+        {
+try { object r = new System.Text.StringBuilder("x").Append((char[])null).ToString(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // null-args-na-split-strings
+        public static void Run()
+        {
+try { object r = string.Join("|", "a b".Split((string[])null, StringSplitOptions.None)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // null-args-na-linq-sum
+        public static void Run()
+        {
+try { object r = ((int[])null).Sum(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // null-args-na-linq-where
+        public static void Run()
+        {
+try { object r = ((int[])null).Where(x => x > 0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // null-args-na-linq-tolist
+        public static void Run()
+        {
+try { object r = ((int[])null).ToList(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // null-args-na-linq-count
+        public static void Run()
+        {
+try { object r = ((int[])null).Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // null-args-na-linq-first
+        public static void Run()
+        {
+try { object r = ((int[])null).First(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // null-args-na-linq-any
+        public static void Run()
+        {
+try { object r = ((int[])null).Any(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // null-args-na-linq-orderby
+        public static void Run()
+        {
+try { object r = ((int[])null).OrderBy(x => x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // null-args-na-linq-concat
+        public static void Run()
+        {
+try { object r = new[] { 1 }.Concat(null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // null-args-na-linq-seqeq
+        public static void Run()
+        {
+try { object r = new[] { 1 }.SequenceEqual(null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // null-args-na-linq-contains
+        public static void Run()
+        {
+try { object r = ((int[])null).Contains(1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // null-args-na-base64
+        public static void Run()
+        {
+try { object r = Convert.ToBase64String(null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // null-args-na-utf8
+        public static void Run()
+        {
+try { object r = System.Text.Encoding.UTF8.GetString((byte[])null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // null-args-na-whenall-seq
+        public static void Run()
+        {
+try { object r = System.Threading.Tasks.Task.WhenAll((IEnumerable<System.Threading.Tasks.Task>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // null-args-na-imm-range
+        public static void Run()
+        {
+try { object r = System.Collections.Immutable.ImmutableList.CreateRange((IEnumerable<int>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // null-args2-nb-sortedset-ctor
+        public static void Run()
+        {
+try { object r = new SortedSet<int>((IEnumerable<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // null-args2-nb-sorteddict-ctor
+        public static void Run()
+        {
+try { object r = new SortedDictionary<string, int>((IDictionary<string, int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // null-args2-nb-linkedlist-ctor
+        public static void Run()
+        {
+try { object r = new LinkedList<int>((IEnumerable<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // null-args2-nb-roc-ctor
+        public static void Run()
+        {
+try { object r = new System.Collections.ObjectModel.ReadOnlyCollection<int>((IList<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // null-args2-nb-hashset-except
+        public static void Run()
+        {
+try { new HashSet<int>().ExceptWith(null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // null-args2-nb-hashset-intersect
+        public static void Run()
+        {
+try { new HashSet<int>().IntersectWith(null); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // null-args2-nb-hashset-subset
+        public static void Run()
+        {
+try { object r = new HashSet<int>().IsSubsetOf(null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // null-args2-nb-dict-seq-ctor
+        public static void Run()
+        {
+try { object r = new Dictionary<string, int>((IEnumerable<KeyValuePair<string, int>>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // null-args2-nb-list-ctor-list
+        public static void Run()
+        {
+try { object r = new List<int>((List<int>)null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // null-args2-nb-tohashset
+        public static void Run()
+        {
+try { object r = ((IEnumerable<int>)null).ToHashSet().Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // null-args2-nb-todict
+        public static void Run()
+        {
+try { object r = ((IEnumerable<int>)null).ToDictionary(x => x).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // null-args2-nb-zip
+        public static void Run()
+        {
+try { object r = new[] { 1 }.Zip((int[])null).Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // null-args2-nb-union
+        public static void Run()
+        {
+try { object r = new[] { 1 }.Union(null).Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // null-args2-nb-except
+        public static void Run()
+        {
+try { object r = new[] { 1 }.Except(null).Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // null-args2-nb-intersect
+        public static void Run()
+        {
+try { object r = new[] { 1 }.Intersect(null).Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // null-args2-nb-join-generic
+        public static void Run()
+        {
+try { object r = string.Join(",", (IEnumerable<int>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // null-args2-nb-concat-generic
+        public static void Run()
+        {
+try { object r = string.Concat((IEnumerable<int>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // null-args2-nb-getbytes-s
+        public static void Run()
+        {
+try { object r = System.Text.Encoding.UTF8.GetBytes((string)null).Length; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // null-args2-nb-getbytes-c
+        public static void Run()
+        {
+try { object r = System.Text.Encoding.UTF8.GetBytes((char[])null).Length; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // null-args2-nb-frombase64
+        public static void Run()
+        {
+try { object r = Convert.FromBase64String(null).Length; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // null-args2-nb-convertall
+        public static void Run()
+        {
+try { object r = Array.ConvertAll((int[])null, x => x).Length; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // null-args2-nb-arr-find
+        public static void Run()
+        {
+try { object r = Array.Find((int[])null, x => x > 0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // null-args2-nb-arr-foreach
+        public static void Run()
+        {
+try { Array.ForEach((int[])null, x => { }); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // null-args2-nb-arr-asreadonly
+        public static void Run()
+        {
+try { object r = Array.AsReadOnly((int[])null).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // null-args2-nb-list-ctor-seq-var
+        public static void Run()
+        {
+try { IEnumerable<int> s = null; Console.WriteLine(new List<int>(s).Count); Console.WriteLine("ok"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // null-args2-nb-contains-list
+        public static void Run()
+        {
+try { object r = ((List<int>)null).Contains(1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // null-args2-nb-contains-seq
+        public static void Run()
+        {
+try { object r = ((IEnumerable<int>)null).Contains(1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // null-args2-nb-seqeq-both
+        public static void Run()
+        {
+try { object r = ((int[])null).SequenceEqual((int[])null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // null-args2-nb-seqeq-list
+        public static void Run()
+        {
+try { object r = new[] { 1 }.SequenceEqual((List<int>)null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // null-args2-nb-contains-objarr
+        public static void Run()
+        {
+try { object r = ((object[])null).Contains(1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // null-args2-nb-contains-strarr
+        public static void Run()
+        {
+try { object r = ((string[])null).Contains("a"); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // null-args2-nb-select-arr
+        public static void Run()
+        {
+try { object r = ((int[])null).Select(x => x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // null-args2-nb-string-ctor-span
+        public static void Run()
+        {
+try { object r = new string((char[])null, 0, 0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // null-span-ns-contains-cmp-int
+        public static void Run()
+        {
+int[] x = null; object r0 = 0; try { object r = x.Contains(1, EqualityComparer<int>.Default); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // null-span-ns-contains-cmp-str
+        public static void Run()
+        {
+string[] x = null; try { object r = x.Contains("a", StringComparer.OrdinalIgnoreCase); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // null-span-ns-contains-cmp-str-hit
+        public static void Run()
+        {
+string[] x = { "A", "b" }; try { object r = x.Contains("a", StringComparer.OrdinalIgnoreCase); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // null-span-ns-contains-cmp-nullcmp
+        public static void Run()
+        {
+string[] x = null; try { object r = x.Contains("a", null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // null-span-ns-seqeq-cmp
+        public static void Run()
+        {
+string[] x = null; string[] y = null; try { object r = x.SequenceEqual(y, StringComparer.Ordinal); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // null-span-ns-seqeq-cmp-hit
+        public static void Run()
+        {
+string[] x = { "A" }; string[] y = { "a" }; try { object r = x.SequenceEqual(y, StringComparer.OrdinalIgnoreCase); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // null-span-ns-seqeq-list
+        public static void Run()
+        {
+int[] x = null; List<int> y = new List<int>(); try { object r = x.SequenceEqual(y); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N77
+{
+    public static class Case
+    {
+        // null-span-ns-seqeq-seq-null
+        public static void Run()
+        {
+int[] x = new int[0]; IEnumerable<int> y = null; try { object r = x.SequenceEqual(y); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N78
+{
+    public static class Case
+    {
+        // null-span-ns-contains-person
+        public static void Run()
+        {
+P[] x = null; try { object r = x.Contains(new P()); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N79
+{
+    public static class Case
+    {
+        // null-span-ns-contains-person-hit
+        public static void Run()
+        {
+var p = new P(); P[] x = { p }; try { object r = x.Contains(p); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N80
+{
+    public static class Case
+    {
+        // null-span-ns-contains-record
+        public static void Run()
+        {
+R[] x = { new R(1) }; try { object r = x.Contains(new R(1)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N81
+{
+    public static class Case
+    {
+        // null-span-ns-contains-jagged
+        public static void Run()
+        {
+int[][] x = null; try { object r = x.Contains(new int[0]); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N82
+{
+    public static class Case
+    {
+        // null-span-ns-contains-seq
+        public static void Run()
+        {
+IEnumerable<int> x = null; try { object r = x.Contains(1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N83
+{
+    public static class Case
+    {
+        // null-span-ns-contains-list
+        public static void Run()
+        {
+List<int> x = null; try { object r = x.Contains(1); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N84
+{
+    public static class Case
+    {
+        // null-span-ns-contains-ilist
+        public static void Run()
+        {
+IList<int> x = new int[] { 3 }; try { object r = x.Contains(3); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N85
+{
+    public static class Case
+    {
+        // null-span-ns-contains-char
+        public static void Run()
+        {
+char[] x = null; try { object r = x.Contains('a'); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N86
+{
+    public static class Case
+    {
+        // null-span-ns-contains-long
+        public static void Run()
+        {
+long[] x = { 5 }; try { object r = x.Contains(5); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N87
+{
+    public static class Case
+    {
+        // null-span-ns-contains-nullable
+        public static void Run()
+        {
+int?[] x = { null, 2 }; try { object r = x.Contains(null) + " " + x.Contains(2); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N88
+{
+    public static class Case
+    {
+        // null-span-ns-seqeq-collexpr
+        public static void Run()
+        {
+int[] x = { 1, 2 }; try { object r = x.SequenceEqual([1, 2]); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N89
+{
+    public static class Case
+    {
+        // null-span-ns-getbytes-chars
+        public static void Run()
+        {
+char[] x = { 'h', 'é' }; try { object r = string.Join(",", System.Text.Encoding.UTF8.GetBytes(x)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N90
+{
+    public static class Case
+    {
+        // null-span-ns-getbytes-chars-null
+        public static void Run()
+        {
+char[] x = null; try { object r = System.Text.Encoding.UTF8.GetBytes(x).Length; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N91
+{
+    public static class Case
+    {
+        // null-span-ns-getbytes-str-null
+        public static void Run()
+        {
+string x = null; try { object r = System.Text.Encoding.UTF8.GetBytes(x).Length; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N92
+{
+    public static class Case
+    {
+        // null-span-ns-list-copy
+        public static void Run()
+        {
+var y = new List<int> { 1, 2 }; List<int> x = y; try { object r = new List<int>(x).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N93
+{
+    public static class Case
+    {
+        // null-span-ns-hashset-cmp-null
+        public static void Run()
+        {
+IEqualityComparer<int> c = null; try { object r = new HashSet<int>(c).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N94
+{
+    public static class Case
+    {
+        // null-span-ns-dict-cmp-null
+        public static void Run()
+        {
+IEqualityComparer<string> c = null; try { object r = new Dictionary<string, int>(c).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N95
+{
+    public static class Case
+    {
+        // null-span-ns-sortedset-cmp-null
+        public static void Run()
+        {
+IComparer<int> c = null; try { object r = new SortedSet<int>(c).Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N96
+{
+    public static class Case
+    {
+        // null-span-ns-join-chars
+        public static void Run()
+        {
+IEnumerable<char> x = null; try { object r = string.Join(",", x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N97
+{
+    public static class Case
+    {
+        // null-span-ns-concat-obj
+        public static void Run()
+        {
+object x = null; try { object r = string.Concat(x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N98
+{
+    public static class Case
+    {
+        // null-span-ns-join-objarr
+        public static void Run()
+        {
+object[] x = null; try { object r = string.Join(",", x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N99
+{
+    public static class Case
+    {
+        // null-span-ns-appendjoin-seq
+        public static void Run()
+        {
+IEnumerable<int> x = null; var sb = new System.Text.StringBuilder(); try { object r = sb.AppendJoin(",", x).ToString(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N100
+{
+    public static class Case
+    {
+        // null-span-ns-whenany-seq
+        public static void Run()
+        {
+IEnumerable<Task> x = null; try { object r = Task.WhenAny(x).IsCompleted; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N101
+{
+    public static class Case
+    {
+        // null-span-ns-format-list
+        public static void Run()
+        {
+List<int> x = null; try { object r = string.Format("{0}|", x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+namespace N102
+{
+    public static class Case
+    {
+        // null-span-ns-writeline-list
+        public static void Run()
+        {
+List<int> x = null; Console.WriteLine(x); object r0 = 0; try { object r = "after"; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name + (e is ArgumentException a ? " " + a.ParamName : "")); }
+        }
+
+    }
+class P { } record R(int V);
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== null-args-na-list-ctor-arr");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-list-ctor-seq");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-list-addrange");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-list-insertrange");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-hashset-ctor");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-hashset-union");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-dict-ctor");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-queue-ctor");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-stack-ctor");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-sort");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-reverse");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-indexof");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-copy");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-fill");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-exists");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-resize");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-arr-clear");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-join-seq");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-join-list");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-concat-seq");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-new-string");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-sb-append-chars");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-split-strings");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-sum");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-where");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-tolist");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-count");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-first");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-any");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-orderby");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-concat");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-seqeq");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-linq-contains");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-base64");
+        try { N33.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-utf8");
+        try { N34.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-whenall-seq");
+        try { N35.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args-na-imm-range");
+        try { N36.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-sortedset-ctor");
+        try { N37.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-sorteddict-ctor");
+        try { N38.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-linkedlist-ctor");
+        try { N39.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-roc-ctor");
+        try { N40.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-hashset-except");
+        try { N41.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-hashset-intersect");
+        try { N42.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-hashset-subset");
+        try { N43.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-dict-seq-ctor");
+        try { N44.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-list-ctor-list");
+        try { N45.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-tohashset");
+        try { N46.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-todict");
+        try { N47.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-zip");
+        try { N48.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-union");
+        try { N49.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-except");
+        try { N50.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-intersect");
+        try { N51.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-join-generic");
+        try { N52.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-concat-generic");
+        try { N53.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-getbytes-s");
+        try { N54.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-getbytes-c");
+        try { N55.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-frombase64");
+        try { N56.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-convertall");
+        try { N57.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-arr-find");
+        try { N58.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-arr-foreach");
+        try { N59.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-arr-asreadonly");
+        try { N60.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-list-ctor-seq-var");
+        try { N61.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-contains-list");
+        try { N62.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-contains-seq");
+        try { N63.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-seqeq-both");
+        try { N64.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-seqeq-list");
+        try { N65.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-contains-objarr");
+        try { N66.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-contains-strarr");
+        try { N67.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-select-arr");
+        try { N68.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-args2-nb-string-ctor-span");
+        try { N69.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-cmp-int");
+        try { N70.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-cmp-str");
+        try { N71.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-cmp-str-hit");
+        try { N72.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-cmp-nullcmp");
+        try { N73.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-seqeq-cmp");
+        try { N74.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-seqeq-cmp-hit");
+        try { N75.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-seqeq-list");
+        try { N76.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-seqeq-seq-null");
+        try { N77.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-person");
+        try { N78.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-person-hit");
+        try { N79.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-record");
+        try { N80.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-jagged");
+        try { N81.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-seq");
+        try { N82.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-list");
+        try { N83.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-ilist");
+        try { N84.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-char");
+        try { N85.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-long");
+        try { N86.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-contains-nullable");
+        try { N87.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-seqeq-collexpr");
+        try { N88.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-getbytes-chars");
+        try { N89.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-getbytes-chars-null");
+        try { N90.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-getbytes-str-null");
+        try { N91.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-list-copy");
+        try { N92.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-hashset-cmp-null");
+        try { N93.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-dict-cmp-null");
+        try { N94.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-sortedset-cmp-null");
+        try { N95.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-join-chars");
+        try { N96.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-concat-obj");
+        try { N97.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-join-objarr");
+        try { N98.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-appendjoin-seq");
+        try { N99.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-whenany-seq");
+        try { N100.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-format-list");
+        try { N101.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== null-span-ns-writeline-list");
+        try { N102.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

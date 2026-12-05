@@ -1,0 +1,208 @@
+== null-args-na-list-ctor-arr
+ArgumentNullException collection
+== null-args-na-list-ctor-seq
+ArgumentNullException collection
+== null-args-na-list-addrange
+ArgumentNullException collection
+== null-args-na-list-insertrange
+ArgumentNullException collection
+== null-args-na-hashset-ctor
+ArgumentNullException collection
+== null-args-na-hashset-union
+ArgumentNullException other
+== null-args-na-dict-ctor
+ArgumentNullException dictionary
+== null-args-na-queue-ctor
+ArgumentNullException collection
+== null-args-na-stack-ctor
+ArgumentNullException collection
+== null-args-na-arr-sort
+ArgumentNullException array
+== null-args-na-arr-reverse
+ArgumentNullException array
+== null-args-na-arr-indexof
+ArgumentNullException array
+== null-args-na-arr-copy
+ArgumentNullException sourceArray
+== null-args-na-arr-fill
+ArgumentNullException array
+== null-args-na-arr-exists
+ArgumentNullException array
+== null-args-na-arr-resize
+2
+ok
+== null-args-na-arr-clear
+ArgumentNullException array
+== null-args-na-join-seq
+ArgumentNullException values
+== null-args-na-join-list
+ArgumentNullException values
+== null-args-na-concat-seq
+ArgumentNullException values
+== null-args-na-new-string
+[[]]
+== null-args-na-sb-append-chars
+[x]
+== null-args-na-split-strings
+[a|b]
+== null-args-na-linq-sum
+ArgumentNullException source
+== null-args-na-linq-where
+ArgumentNullException source
+== null-args-na-linq-tolist
+ArgumentNullException source
+== null-args-na-linq-count
+ArgumentNullException source
+== null-args-na-linq-first
+ArgumentNullException source
+== null-args-na-linq-any
+ArgumentNullException source
+== null-args-na-linq-orderby
+ArgumentNullException source
+== null-args-na-linq-concat
+ArgumentNullException second
+== null-args-na-linq-seqeq
+False
+== null-args-na-linq-contains
+False
+== null-args-na-base64
+ArgumentNullException inArray
+== null-args-na-utf8
+ArgumentNullException bytes
+== null-args-na-whenall-seq
+ArgumentNullException tasks
+== null-args-na-imm-range
+ArgumentNullException items
+== null-args2-nb-sortedset-ctor
+ArgumentNullException collection
+== null-args2-nb-sorteddict-ctor
+ArgumentNullException dictionary
+== null-args2-nb-linkedlist-ctor
+ArgumentNullException collection
+== null-args2-nb-roc-ctor
+ArgumentNullException list
+== null-args2-nb-hashset-except
+ArgumentNullException other
+== null-args2-nb-hashset-intersect
+ArgumentNullException other
+== null-args2-nb-hashset-subset
+ArgumentNullException other
+== null-args2-nb-dict-seq-ctor
+ArgumentNullException collection
+== null-args2-nb-list-ctor-list
+ArgumentNullException collection
+== null-args2-nb-tohashset
+ArgumentNullException source
+== null-args2-nb-todict
+ArgumentNullException source
+== null-args2-nb-zip
+ArgumentNullException second
+== null-args2-nb-union
+ArgumentNullException second
+== null-args2-nb-except
+ArgumentNullException second
+== null-args2-nb-intersect
+ArgumentNullException second
+== null-args2-nb-join-generic
+ArgumentNullException values
+== null-args2-nb-concat-generic
+ArgumentNullException values
+== null-args2-nb-getbytes-s
+ArgumentNullException s
+== null-args2-nb-getbytes-c
+ArgumentNullException chars
+== null-args2-nb-frombase64
+ArgumentNullException s
+== null-args2-nb-convertall
+ArgumentNullException array
+== null-args2-nb-arr-find
+ArgumentNullException array
+== null-args2-nb-arr-foreach
+ArgumentNullException array
+== null-args2-nb-arr-asreadonly
+ArgumentNullException array
+== null-args2-nb-list-ctor-seq-var
+ArgumentNullException collection
+== null-args2-nb-contains-list
+NullReferenceException
+== null-args2-nb-contains-seq
+ArgumentNullException source
+== null-args2-nb-seqeq-both
+True
+== null-args2-nb-seqeq-list
+ArgumentNullException second
+== null-args2-nb-contains-objarr
+False
+== null-args2-nb-contains-strarr
+False
+== null-args2-nb-select-arr
+ArgumentNullException source
+== null-args2-nb-string-ctor-span
+ArgumentNullException value
+== null-span-ns-contains-cmp-int
+False
+== null-span-ns-contains-cmp-str
+False
+== null-span-ns-contains-cmp-str-hit
+True
+== null-span-ns-contains-cmp-nullcmp
+False
+== null-span-ns-seqeq-cmp
+True
+== null-span-ns-seqeq-cmp-hit
+True
+== null-span-ns-seqeq-list
+ArgumentNullException first
+== null-span-ns-seqeq-seq-null
+ArgumentNullException second
+== null-span-ns-contains-person
+False
+== null-span-ns-contains-person-hit
+True
+== null-span-ns-contains-record
+True
+== null-span-ns-contains-jagged
+False
+== null-span-ns-contains-seq
+ArgumentNullException source
+== null-span-ns-contains-list
+NullReferenceException
+== null-span-ns-contains-ilist
+True
+== null-span-ns-contains-char
+False
+== null-span-ns-contains-long
+True
+== null-span-ns-contains-nullable
+[True True]
+== null-span-ns-seqeq-collexpr
+True
+== null-span-ns-getbytes-chars
+[104,195,169]
+== null-span-ns-getbytes-chars-null
+ArgumentNullException chars
+== null-span-ns-getbytes-str-null
+ArgumentNullException s
+== null-span-ns-list-copy
+2
+== null-span-ns-hashset-cmp-null
+0
+== null-span-ns-dict-cmp-null
+0
+== null-span-ns-sortedset-cmp-null
+0
+== null-span-ns-join-chars
+ArgumentNullException values
+== null-span-ns-concat-obj
+[]
+== null-span-ns-join-objarr
+ArgumentNullException values
+== null-span-ns-appendjoin-seq
+ArgumentNullException values
+== null-span-ns-whenany-seq
+ArgumentNullException tasks
+== null-span-ns-format-list
+[|]
+== null-span-ns-writeline-list
+
+[after]

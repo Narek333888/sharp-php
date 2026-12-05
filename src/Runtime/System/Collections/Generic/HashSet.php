@@ -67,6 +67,7 @@ class HashSet implements ISet, IReadOnlySet, \JsonSerializable
      * @sharp-overload fn(int $capacity, IEqualityComparer<T>|null $comparer)
      * @sharp-overload fn(iterable<T> $collection)
      * @sharp-overload fn(iterable<T> $collection, IEqualityComparer<T>|null $comparer)
+     * @sharp-not-null collection
      */
     public function __construct(iterable|IEqualityComparer|int|null $collection = [], IEqualityComparer|string|null $comparer = null, ?string $of = null)
     {

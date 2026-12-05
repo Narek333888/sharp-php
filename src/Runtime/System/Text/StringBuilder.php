@@ -254,6 +254,7 @@ final class StringBuilder implements \ArrayAccess
      * sb.AppendJoin(", ", names), as string.Join.
      *
      * @sharp-typed-numbers $values elements
+     * @sharp-null-params IEnumerable values
      * @sharp-null-params values
      */
     public function appendJoin(?string $separator, mixed ...$values): self

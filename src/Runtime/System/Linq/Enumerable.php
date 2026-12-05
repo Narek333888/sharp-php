@@ -1506,6 +1506,36 @@ final class Enumerable
     }
 
     /**
+     * array.Contains(value) in C# 14: MemoryExtensions.Contains over the array's span, for which a null array is an
+     * empty span (Enumerable.Contains throws ArgumentNullException).
+     *
+     * @internal compiled code calls it for an array
+     * @template TSource
+     * @param iterable<TSource>|null $span
+     * @param TSource $value
+     * @param IEqualityComparer<TSource>|null $comparer
+     */
+    public static function spanContains(?iterable $span, mixed $value, ?IEqualityComparer $comparer = null): bool
+    {
+        return self::contains($span ?? [], $value, $comparer);
+    }
+
+    /**
+     * array.SequenceEqual(otherArray) in C# 14: MemoryExtensions.SequenceEqual of the arrays' spans, for which a null
+     * array is an empty span (two null arrays are equal).
+     *
+     * @internal compiled code calls it for two arrays
+     * @template TSource
+     * @param iterable<TSource>|null $span
+     * @param iterable<TSource>|null $other
+     * @param IEqualityComparer<TSource>|null $comparer
+     */
+    public static function spanSequenceEqual(?iterable $span, ?iterable $other, ?IEqualityComparer $comparer = null): bool
+    {
+        return self::sequenceEqual($span ?? [], $other ?? [], $comparer);
+    }
+
+    /**
      * Whether the sequences have equal elements in the same order.
      *
      * @template TSource

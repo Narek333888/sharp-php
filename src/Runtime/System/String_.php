@@ -42,6 +42,7 @@ final class String_
      *
      * @sharp-typed-numbers $values elements
      * @sharp-null-params string[] value
+     * @sharp-null-params IEnumerable values
      * @sharp-null-params values
      */
     public static function join(?string $separator, mixed ...$values): string
@@ -115,6 +116,7 @@ final class String_
      *
      * @sharp-typed-numbers $values elements
      * @sharp-null-params string[] values
+     * @sharp-null-params IEnumerable values
      * @sharp-null-params args
      */
     public static function concat(mixed ...$values): string

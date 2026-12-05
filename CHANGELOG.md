@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+Null arguments as .NET has them, each checked against .NET 10 (the fixture `net_null_args`, whose expected output is
+.NET's). A null collection given to a constructor or to `string.Join` was taken as empty before.
+
+- A null sequence for a collection's constructor throws .NET's `ArgumentNullException`: `new List<T>(items)`,
+  `new HashSet<T>(items)`, `new SortedSet<T>(items)` (`collection`), `new Dictionary<TKey, TValue>(other)`
+  (`dictionary` or `collection`) and `new SortedDictionary<TKey, TValue>(other)` (`dictionary`). They made an empty
+  collection (`new List<int>((int[])null)` threw `NullReferenceException`). A null comparer is still the default one
+- `string.Join(separator, sequence)`, `string.Concat(sequence)` and `StringBuilder.AppendJoin(separator, sequence)` of
+  a null `IEnumerable<T>` or `List<T>` throw `ArgumentNullException` (`values`): they gave `""`. `Task.WhenAll`,
+  `WhenAny`, `WhenEach` and `WaitAll` of a null sequence throw `ArgumentNullException` (`tasks`), not
+  `ArgumentException`
+- `encoding.GetString(null)` throws `ArgumentNullException` (`bytes`) and `encoding.GetBytes((string)null)` (`s`), not
+  `NullReferenceException`; `encoding.GetBytes(char[])` compiles (it was SP1503)
+- `array.Contains(value)` and `array.SequenceEqual(otherArray)`, with or without a comparer, are the span methods of
+  `MemoryExtensions` in C# 14, for which a null array is an empty span: `((int[])null).Contains(1)` is `False` and
+  `((int[])null).SequenceEqual(null)` is `True`, as in .NET 10. They threw `ArgumentNullException` (`source`, `first`)
+- `SharpPhp\Runtime\Op::notNull()`, `Enumerable::spanContains()` and `Enumerable::spanSequenceEqual()` (internal):
+  compiled code checks such arguments, unless they are never null (a new object, a literal, what a runtime method
+  returns non-null, such as `list.Select(...)` or `dictionary.Keys`)
+
 ## 0.19.0
 
 Text and params arrays as .NET has them, each checked against .NET 10 (the fixtures `net_text` and `net_params`,
