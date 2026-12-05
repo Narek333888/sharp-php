@@ -652,3 +652,8 @@ smallgaps-e-idict-from-list	SP0266	System.Collections.IDictionary d = new List<i
 smallgaps-e-idict-from-array	SP0029	System.Collections.IDictionary d = new int[0];	
 smallgaps-e-idict-to-generic	SP0266	System.Collections.IDictionary d = new System.Collections.Hashtable(); IDictionary<string, int> g = d;	
 smallgaps-e-idict-linq	SP1061	System.Collections.IDictionary d = new System.Collections.Hashtable(); Console.WriteLine(d.Count());	
+smallgaps-e-scope-arm-leak	SP0103	object o = "a"; var r = o switch { string q => q, _ => "" }; Console.WriteLine(q);	
+smallgaps-e-scope-arm-other	SP0103	object o = "a"; var r = o switch { string q when q.Length > 3 => q, _ => q };	
+smallgaps-e-scope-arm-later	SP0136	object o = "a"; var r = o switch { string q => q, _ => "" }; string q = "b"; Console.WriteLine(q + r);	
+smallgaps-e-scope-while-leak	SP0103	object o = 1; while (o is int w && w < 3) { o = w + 1; } Console.WriteLine(w);	
+smallgaps-e-scope-do-leak	SP0103	object o = 1; do { o = 2; } while (o is int d && d < 1); Console.WriteLine(d);	

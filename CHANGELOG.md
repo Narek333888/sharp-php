@@ -38,6 +38,9 @@ and the C# rules of `csharp-rules.txt`).
   `DictionaryEntry` values, `GetEnumerator()` (also a `Hashtable`'s) an `IDictionaryEnumerator` (`Key`, `Value`,
   `Entry`); `x is IDictionary` and `GetInterfaces()` know them, and `new Hashtable(dictionary)` takes any of them. A
   class of the program implementing `IDictionary` is SP1010 (not supported)
+- Pattern variables of a switch expression arm, and of the condition of a `while` or `do` loop, are visible only there,
+  as in C#: `o switch { string q => q, _ => q }` and using `w` after `while (o is int w) ...` are SP0103 (they
+  compiled); two arms may each declare their own `q`
 - `encoding.ToString()` is the name of .NET's class (`System.Text.UTF8Encoding+UTF8EncodingSealed` for `Encoding.UTF8`;
   it was `System.Text.Unicode(UTF-8)Encoding`)
 - New errors where C# has them: a cast or `as` from a sealed class or a struct of the program to an interface it does

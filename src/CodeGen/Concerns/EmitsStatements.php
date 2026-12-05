@@ -473,31 +473,36 @@ trait EmitsStatements
         return $this->flow->exitJumpTarget();
     }
 
+    /** The variables that the condition declares (while (o is int i)) are the statement's: not after it, as in C#. */
     private function whileStatement(WhileStmt $s): void
     {
-        $this->w->line('while (' . $this->condition($s->condition) . ') {');
-        $whenFalse = $this->isConstantTrue($s->condition) ? null : $this->flow->save();
-        // while (i < n) { ...; i++; }: the one step of i cannot overflow.
-        $outer = $this->boundedStep;
-        $this->boundedStep = $this->steppedOnce($s->condition, $s->body) ?? $outer;
-        try {
-            $jumps = $this->loopBody($s->body);
-        } finally {
-            $this->boundedStep = $outer;
-        }
-        $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
-        $this->w->line('}');
+        $this->inScope(function () use ($s): void {
+            $this->w->line('while (' . $this->condition($s->condition) . ') {');
+            $whenFalse = $this->isConstantTrue($s->condition) ? null : $this->flow->save();
+            // while (i < n) { ...; i++; }: the one step of i cannot overflow.
+            $outer = $this->boundedStep;
+            $this->boundedStep = $this->steppedOnce($s->condition, $s->body) ?? $outer;
+            try {
+                $jumps = $this->loopBody($s->body);
+            } finally {
+                $this->boundedStep = $outer;
+            }
+            $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
+            $this->w->line('}');
+        });
     }
 
     private function doStatement(DoStmt $s): void
     {
-        $this->w->line('do {');
-        $jumps = $this->loopBody($s->body);
-        $this->flow->merge([$this->flow->save(), ...$jumps['continues']]); // the condition is reached from both
-        $this->w->sourceLine = $s->condition->line;
-        $this->w->line('} while (' . $this->condition($s->condition) . ');');
-        $whenFalse = $this->isConstantTrue($s->condition) ? null : $this->flow->save();
-        $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
+        $this->inScope(function () use ($s): void {
+            $this->w->line('do {');
+            $jumps = $this->loopBody($s->body);
+            $this->flow->merge([$this->flow->save(), ...$jumps['continues']]); // the condition is reached from both
+            $this->w->sourceLine = $s->condition->line;
+            $this->w->line('} while (' . $this->condition($s->condition) . ');');
+            $whenFalse = $this->isConstantTrue($s->condition) ? null : $this->flow->save();
+            $this->flow->merge([$whenFalse, ...$jumps['breaks']]);
+        });
     }
 
     /**

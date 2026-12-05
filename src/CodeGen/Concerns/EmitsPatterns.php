@@ -407,18 +407,22 @@ trait EmitsPatterns
         $arms = [];
         $types = [];
         foreach ($e->arms as $arm) {
-            if ($simple) {
-                $key = $arm->pattern->kind === 'discard' ? 'default' : $this->expr($arm->pattern->expression(), $subject->type)->code;
-            } elseif ($arm->pattern->kind === 'discard' && $arm->when === null) {
-                $key = 'default';
-            } else {
-                $condition = $this->patternCondition($arm->pattern, $subject, $arm);
-                if ($arm->when !== null) {
-                    $condition = $this->infix('&&', $condition, $this->expr($arm->when, Type::bool()), Prec::AND, Type::bool());
+            // An arm's pattern variables are its own (string s => s, _ => s is CS0103).
+            [$key, $result] = $this->inScope(function () use ($arm, $simple, $subject, $expected): array {
+                if ($simple) {
+                    $key = $arm->pattern->kind === 'discard' ? 'default' : $this->expr($arm->pattern->expression(), $subject->type)->code;
+                } elseif ($arm->pattern->kind === 'discard' && $arm->when === null) {
+                    $key = 'default';
+                } else {
+                    $condition = $this->patternCondition($arm->pattern, $subject, $arm);
+                    if ($arm->when !== null) {
+                        $condition = $this->infix('&&', $condition, $this->expr($arm->when, Type::bool()), Prec::AND, Type::bool());
+                    }
+                    $key = $condition->code;
                 }
-                $key = $condition->code;
-            }
-            $result = $this->expr($arm->result, $expected);
+
+                return [$key, $this->expr($arm->result, $expected)];
+            });
             if (!str_starts_with($result->code, 'throw ')) {
                 $types[] = $result->type;
             }

@@ -106,3 +106,8 @@ True False True
 7 1
 == smallgaps-idict-getinterfaces
 IDictionary,IDictionary`2 IDictionary
+== smallgaps-scope-loops-ok
+3
+32 0
+9
+3
