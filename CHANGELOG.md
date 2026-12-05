@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.22.0
 
-More of C# as .NET 10 has it, each checked against .NET (the fixture `net_smallgaps`, whose expected output is .NET's,
-and the C# rules of `csharp-rules.txt`).
+More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_smallgaps`, `net_smallgaps_intl` and
+`net_apiextra`, whose expected output is .NET's, and the C# rules of `csharp-rules.txt`).
 
 - `System.Collections`' non-generic `IComparer` and `IEqualityComparer`: classes of the program implement them, and
   `ArrayList.Sort` and `BinarySearch`, `Array.Sort` and `BinarySearch` and `new Hashtable(comparer)` take them, as
@@ -74,8 +74,9 @@ and the C# rules of `csharp-rules.txt`).
   enclosing scope (SP0136); an anonymous delegate with a params parameter given where a `Func` is expected (SP0029)
 - Breaking for code that relied on the old behaviour: a class of the program converts to `IComparable` or
   `IComparable<T>` only if it implements it; `new Hashtable(d)` takes an `IDictionary` (a `Dictionary<TKey, TValue>`
-  is one; an `IDictionary<TKey, TValue>` variable needs a cast, as in C#); the comparer of `ArrayList.Sort`, `ArrayList.BinarySearch` and `new
-  Hashtable(...)` is the non-generic `IComparer` or `IEqualityComparer` (a class of the program implements that one);
+  is one; an `IDictionary<TKey, TValue>` variable needs a cast, as in C#); the comparer of `ArrayList.Sort`,
+  `ArrayList.BinarySearch` and `new Hashtable(...)` is the non-generic `IComparer` or `IEqualityComparer` (a class of
+  the program implements that one);
   and the errors above, among them the members of the runtime library's classes that .NET's classes do not have
   (above). The runtime library has the new interfaces `SharpPhp\Runtime\System\Collections\IComparer`
   and `IEqualityComparer`, and `Op::castSequence()`, `Op::cloneOf()` and `Op::memberwiseClone()` (internal) for

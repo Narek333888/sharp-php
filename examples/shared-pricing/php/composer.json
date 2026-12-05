@@ -1,7 +1,7 @@
 {
     "require": {
         "php": "^8.4",
-        "armdevstack/sharp-php": "^0.18"
+        "armdevstack/sharp-php": "^0.22"
     },
     "extra": {
         "sharp": {
