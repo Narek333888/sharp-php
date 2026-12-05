@@ -14,7 +14,7 @@ use SharpPhp\Runtime\Op;
  * @implements IComparer<T>
  * @sharp-inheritable
  */
-abstract class Comparer implements IComparer
+abstract class Comparer implements IComparer, \SharpPhp\Runtime\System\Collections\IComparer
 {
     /** @var Comparer<mixed>|null */
     private static ?self $default = null;

@@ -9,7 +9,7 @@ use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
 use SharpPhp\Runtime\System\Array_;
 use SharpPhp\Runtime\System\Collections\Generic\CollectionMembers;
-use SharpPhp\Runtime\System\Collections\Generic\IComparer;
+use SharpPhp\Runtime\System\Collections\Generic\Comparer;
 use SharpPhp\Runtime\System\Collections\Generic\List_;
 use SharpPhp\Runtime\System\Type;
 
@@ -162,25 +162,31 @@ class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
     /**
      * The index of $value in a sorted list, or the complement (~) of where it would be.
      *
-     * @param IComparer<mixed>|null $comparer
+     * @sharp-overload fn(mixed $value)
+     * @sharp-overload fn(mixed $value, IComparer|null $comparer)
+     * @sharp-overload fn(int $index, int $count, mixed $value, IComparer|null $comparer)
      */
-    public function binarySearch(mixed $value, ?IComparer $comparer = null): int
+    public function binarySearch(mixed $value, mixed $comparer = null, mixed $searched = null, ?IComparer $last = null): int
     {
-        return $this->list->binarySearch($value, $comparer);
+        return func_num_args() < 3
+            ? $this->list->binarySearch($value, $comparer instanceof IComparer ? Comparer::create($comparer->compare(...)) : null)
+            : $this->list->binarySearch($value, $comparer, $searched, $last !== null ? Comparer::create($last->compare(...)) : null);
     }
 
     /**
      * Sorts in place.
      *
-     * @param IComparer<mixed>|int|null $index
-     * @param IComparer<mixed>|null $comparer
      * @sharp-overload fn()
-     * @sharp-overload fn(IComparer<mixed>|null $comparer)
-     * @sharp-overload fn(int $index, int $count, IComparer<mixed>|null $comparer)
+     * @sharp-overload fn(IComparer|null $comparer)
+     * @sharp-overload fn(int $index, int $count, IComparer|null $comparer)
      */
     public function sort(IComparer|int|null $index = null, int $count = 0, ?IComparer $comparer = null): void
     {
-        $this->list->sort($index, $count, $comparer);
+        if (is_int($index)) {
+            $this->list->sort($index, $count, $comparer !== null ? Comparer::create($comparer->compare(...)) : null);
+        } else {
+            $this->list->sort($index !== null ? $index->compare(...) : null);
+        }
     }
 
     /** Reverses in place, or $count elements from an index on. */

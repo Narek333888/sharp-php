@@ -1314,6 +1314,27 @@ final class Op
     }
 
     /**
+     * (IList<int>)x, (IEnumerable)x: x when "x is IList<int>" (of the interface alone: type arguments are not kept),
+     * else InvalidCastException. A string is an IEnumerable, and an IEnumerable<char> of its chars.
+     *
+     * @internal
+     */
+    public static function castSequence(mixed $value, string $interface, string $name, bool $chars = false): mixed
+    {
+        $ok = match (true) {
+            $value === null => true,
+            $interface === 'Collections.IEnumerable' => is_iterable($value) || is_string($value),
+            $interface === 'IEnumerable' => is_iterable($value) || ($chars && is_string($value)),
+            default => self::isCollection($value, $interface),
+        };
+        if (!$ok) {
+            throw new InvalidCastException(sprintf("Unable to cast object of type '%s' to type '%s'.", TypeName::of($value), $name));
+        }
+
+        return $chars && is_string($value) ? System\String_::chars($value) : $value;
+    }
+
+    /**
      * Object initializer: new Person { Name = "Ann" }. A nested initializer (Items = { "a" },
      * Address = { City = "X" }) is applied to the member's current value, which must not be null.
      *

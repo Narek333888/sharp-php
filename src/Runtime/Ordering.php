@@ -30,7 +30,7 @@ final class Ordering
             /** @var \Closure(mixed, mixed): int */
             return $comparer->order();
         }
-        if ($comparer instanceof IComparer) {
+        if ($comparer instanceof IComparer || $comparer instanceof System\Collections\IComparer) {
             return $comparer->compare(...);
         }
 

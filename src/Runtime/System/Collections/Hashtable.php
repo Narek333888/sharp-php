@@ -10,7 +10,7 @@ use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\Collections\Generic\Dictionary;
 use SharpPhp\Runtime\System\Collections\Generic\EnumerableMethods;
 use SharpPhp\Runtime\System\Collections\Generic\IDictionary;
-use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
+use SharpPhp\Runtime\System\Collections\Generic\EqualityComparer;
 use SharpPhp\Runtime\System\Collections\Generic\Primes;
 use SharpPhp\Runtime\System\Collections\ObjectModel\ReadOnlyCollection;
 use SharpPhp\Runtime\System\InvalidOperationException;
@@ -74,20 +74,20 @@ class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSe
     }
 
     /**
-     * @param IDictionary<mixed, mixed>|self|IEqualityComparer<mixed>|int|null $d entries to copy, a comparer or an initial capacity
-     * @param IEqualityComparer<mixed>|null $equalityComparer
+     * @param IDictionary<mixed, mixed>|self|IEqualityComparer|int|null $d entries to copy, a comparer or an initial capacity
      * @sharp-overload fn()
      * @sharp-overload fn(int $capacity)
-     * @sharp-overload fn(IEqualityComparer<mixed>|null $equalityComparer)
+     * @sharp-overload fn(IEqualityComparer|null $equalityComparer)
      * @sharp-overload fn(Hashtable $d)
      * @sharp-overload fn(IDictionary<mixed, mixed> $d)
-     * @sharp-overload fn(int $capacity, IEqualityComparer<mixed>|null $equalityComparer)
-     * @sharp-overload fn(Hashtable $d, IEqualityComparer<mixed>|null $equalityComparer)
-     * @sharp-overload fn(IDictionary<mixed, mixed> $d, IEqualityComparer<mixed>|null $equalityComparer)
+     * @sharp-overload fn(int $capacity, IEqualityComparer|null $equalityComparer)
+     * @sharp-overload fn(Hashtable $d, IEqualityComparer|null $equalityComparer)
+     * @sharp-overload fn(IDictionary<mixed, mixed> $d, IEqualityComparer|null $equalityComparer)
      */
     public function __construct(IDictionary|self|IEqualityComparer|int|null $d = null, ?IEqualityComparer $equalityComparer = null)
     {
-        $this->entries = new Dictionary($d instanceof IEqualityComparer ? $d : $equalityComparer);
+        $comparer = $d instanceof IEqualityComparer ? $d : $equalityComparer;
+        $this->entries = new Dictionary($comparer !== null ? EqualityComparer::create($comparer->equals(...), $comparer->getHashCode(...)) : null);
         foreach ($d instanceof \Traversable ? $d : [] as $entry) {
             /** @var DictionaryEntry|\SharpPhp\Runtime\System\Collections\Generic\KeyValuePair<mixed, mixed> $entry */
             $this->entries->add($entry->Key, $entry->Value);

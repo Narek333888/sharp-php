@@ -8,6 +8,7 @@ use SharpPhp\Runtime\Bounds;
 use SharpPhp\Runtime\Op;
 use SharpPhp\Runtime\Ordering;
 use SharpPhp\Runtime\System\Collections\Generic\IComparer;
+use SharpPhp\Runtime\System\Collections\IComparer as NonGenericComparer;
 use SharpPhp\Runtime\System\Collections\Generic\List_;
 use SharpPhp\Runtime\System\Collections\ObjectModel\ReadOnlyCollection;
 
@@ -477,8 +478,12 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * @sharp-overload fn(TItem[] $keys, TOther[] $items, IComparer<TItem>|null $comparer)
      * @sharp-overload fn(TItem[] $keys, TOther[] $items, int $index, int $length)
      * @sharp-overload fn(TItem[] $keys, TOther[] $items, int $index, int $length, IComparer<TItem>|null $comparer)
+     * @sharp-overload fn(Array_ $array, \SharpPhp\Runtime\System\Collections\IComparer|null $comparer)
+     * @sharp-overload fn(Array_ $array, int $index, int $length, \SharpPhp\Runtime\System\Collections\IComparer|null $comparer)
+     * @sharp-overload fn(Array_ $keys, Array_|null $items, \SharpPhp\Runtime\System\Collections\IComparer|null $comparer)
+     * @sharp-overload fn(Array_ $keys, Array_|null $items, int $index, int $length, \SharpPhp\Runtime\System\Collections\IComparer|null $comparer)
      */
-    public static function sort(?self $array, self|\Closure|IComparer|int|null $comparison = null, IComparer|int|null $length = null, IComparer|int|null $comparer = null, ?IComparer $last = null): void
+    public static function sort(?self $array, self|\Closure|IComparer|NonGenericComparer|int|null $comparison = null, IComparer|NonGenericComparer|int|null $length = null, IComparer|NonGenericComparer|int|null $comparer = null, IComparer|NonGenericComparer|null $last = null): void
     {
         $array ??= throw new ArgumentNullException('array');
         self::oneDimension($array);
@@ -487,7 +492,7 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
             $index = is_int($length) ? $length : 0;
             $count = is_int($comparer) ? $comparer : count($array->items);
             Bounds::range($index, $count, count($array->items));
-            $order = Ordering::order(array_slice($array->items, $index, $count), $last ?? ($length instanceof IComparer ? $length : $default));
+            $order = Ordering::order(array_slice($array->items, $index, $count), $last ?? ($length instanceof IComparer || $length instanceof NonGenericComparer ? $length : $default));
             foreach ([$array, $comparison] as $sorted) {
                 array_splice($sorted->items, $index, $count, array_map(static fn(int $i): mixed => $sorted->items[$index + $i], $order));
             }
@@ -737,8 +742,10 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
      * @sharp-overload fn(TItem[] $array, TItem $value, IComparer<TItem>|null $comparer)
      * @sharp-overload fn(TItem[] $array, int $index, int $length, TItem $value)
      * @sharp-overload fn(TItem[] $array, int $index, int $length, TItem $value, IComparer<TItem>|null $comparer)
+     * @sharp-overload fn(Array_ $array, mixed $value, \SharpPhp\Runtime\System\Collections\IComparer|null $comparer)
+     * @sharp-overload fn(Array_ $array, int $index, int $length, mixed $value, \SharpPhp\Runtime\System\Collections\IComparer|null $comparer)
      */
-    public static function binarySearch(?self $array, mixed $value, mixed $length = null, mixed $searched = null, ?IComparer $comparer = null): int
+    public static function binarySearch(?self $array, mixed $value, mixed $length = null, mixed $searched = null, IComparer|NonGenericComparer|null $comparer = null): int
     {
         $array ??= throw new ArgumentNullException('array');
         $default = Ordering::of($array->of);

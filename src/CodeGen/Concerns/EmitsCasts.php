@@ -117,6 +117,17 @@ trait EmitsCasts
                 }
 
                 return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . $this->typeTestOperand($target) . ')', $target);
+            case 'iterable':
+                // (IList<int>)set: checked as "is IList<int>" is (InvalidCastException), unless it always converts.
+                if ((!$source->isUnknown() && $this->conversions->isStandardImplicit($source, $target)) || $source->kind === 'array' || $source->isNull()) {
+                    return Emitted::value($value->code, $target, $value->prec);
+                }
+                $interface = ($target->isNonGeneric() ? 'Collections.' : '') . $target->collectionInterface();
+                $element = $target->isNonGeneric() ? '' : '[' . \SharpPhp\Runtime\TypeName::ofSpec($target->element()->withNullable(false)->runtimeSpec()) . ']';
+                $name = 'System.Collections.' . ($target->isNonGeneric() ? $target->collectionInterface() : 'Generic.' . $target->collectionInterface() . '`1' . $element);
+                $chars = !$target->isNonGeneric() && $target->element()->isChar() ? ', true' : '';
+
+                return Emitted::value($this->runtime('Op') . '::castSequence(' . $value->code . ', ' . PhpLiteral::string($interface) . ', ' . PhpLiteral::string($name) . $chars . ')', $target);
             default:
                 return Emitted::value($value->code, $target, $value->prec);
         }

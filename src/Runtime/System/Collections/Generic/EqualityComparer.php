@@ -15,7 +15,7 @@ use SharpPhp\Runtime\System\NotSupportedException;
  * @implements IEqualityComparer<T>
  * @sharp-inheritable
  */
-abstract class EqualityComparer implements IEqualityComparer
+abstract class EqualityComparer implements IEqualityComparer, \SharpPhp\Runtime\System\Collections\IEqualityComparer
 {
     /** @var EqualityComparer<mixed>|null */
     private static ?self $default = null;

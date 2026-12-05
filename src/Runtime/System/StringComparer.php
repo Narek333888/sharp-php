@@ -16,7 +16,7 @@ use SharpPhp\Runtime\System\Collections\Generic\IEqualityComparer;
  * @implements IComparer<string>
  * @implements IEqualityComparer<string>
  */
-final class StringComparer implements IComparer, IEqualityComparer
+final class StringComparer implements IComparer, IEqualityComparer, \SharpPhp\Runtime\System\Collections\IComparer, \SharpPhp\Runtime\System\Collections\IEqualityComparer
 {
     /** @var array<int, self> */
     private static array $all = [];
