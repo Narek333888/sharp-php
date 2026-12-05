@@ -509,6 +509,9 @@ final class Declarator
         $file = $ctx->file;
         foreach ($decl->baseTypes as $ref) {
             $type = $this->resolver->resolve($ref, $this->originContext($ref, $decl) ?? $ctx, $typeParams);
+            if ($type->kind === 'iterable' && $type->isNonGeneric() && $type->collectionInterface() === 'IDictionary') {
+                throw $this->error('SP1010', "Implementing System.Collections.IDictionary is not supported: implement IDictionary<TKey, TValue>, or derive from Dictionary<TKey, TValue> or Hashtable", $file, $ref);
+            }
             if ($type->kind === 'iterable') {
                 // IEnumerable<T>: PHP's IteratorAggregate, so that foreach and PHP code can go through it.
                 $symbol->sequences[] = $type;

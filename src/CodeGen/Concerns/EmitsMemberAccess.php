@@ -231,14 +231,19 @@ trait EmitsMemberAccess
                 return $this->nullSafe($target, $nc, static fn(string $c): string => "\\count($c)", Type::int());
             }
             // System.Collections' ICollection: IsSynchronized and SyncRoot; its IList: IsFixedSize and IsReadOnly.
+            // System.Collections' IDictionary: Keys, Values, IsFixedSize and IsReadOnly.
+            $dictionary = $t->isNonGeneric() && $t->collectionInterface() === 'IDictionary';
             $nonGeneric = $t->isNonGeneric() ? match ($name) {
                 'IsSynchronized' => Type::bool(),
                 'SyncRoot' => Type::mixed(),
-                'IsFixedSize', 'IsReadOnly' => $t->isCollection('IList') ? Type::bool() : null,
+                'IsFixedSize', 'IsReadOnly' => $t->isCollection('IList') || $dictionary ? Type::bool() : null,
+                'Keys', 'Values' => $dictionary ? Type::nonGeneric('ICollection') : null,
                 default => null,
             } : null;
             if ($nonGeneric !== null) {
-                return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('System\\Collections\\ListMethods') . '::' . lcfirst($name) . "($c)", $nonGeneric);
+                $helper = $this->runtime($dictionary ? 'System\\Collections\\DictionaryMethods' : 'System\\Collections\\ListMethods');
+
+                return $this->nullSafe($target, $nc, static fn(string $c): string => "$helper::" . lcfirst($name) . "($c)", $nonGeneric);
             }
             if ($name === 'IsReadOnly' && !$t->isNonGeneric() && $t->isCollection('ICollection')) {
                 return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('System\\Collections\\Generic\\CollectionMethods') . "::isReadOnly($c)", Type::bool());

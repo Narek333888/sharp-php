@@ -54,6 +54,7 @@ trait EmitsInvocations
     private const NON_GENERIC_METHODS = [
         'ICollection' => ['CopyTo'],
         'IList' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo', 'IndexOf', 'Insert', 'RemoveAt'],
+        'IDictionary' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo'],
     ];
 
     /** What LINQ has for a non-generic IEnumerable: the methods that make it an IEnumerable<T>. */
@@ -524,6 +525,13 @@ trait EmitsInvocations
             // An array's (System.Array's) and a non-generic IEnumerable's enumerator is the non-generic IEnumerator.
             $enumerator = $t->kind === 'array' || $t->isNonGeneric() ? Type::class(Type::NONGENERIC_ENUMERATOR_CLASS) : Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]);
 
+            // An IDictionary's is an IDictionaryEnumerator of DictionaryEntry values.
+            if ($t->isNonGeneric() && $t->collectionInterface() === 'IDictionary') {
+                $helper = $this->runtime('System\\Collections\\DictionaryMethods');
+
+                return $this->nullSafe($target, $nc, static fn(string $c): string => "$helper::getEnumerator($c)", Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Collections\\IDictionaryEnumerator'));
+            }
+
             return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", $enumerator);
         }
         if ($t->isString()) {
@@ -542,7 +550,7 @@ trait EmitsInvocations
             }
         }
         if ($t->isNonGeneric() && in_array($name, self::NON_GENERIC_METHODS[$t->collectionInterface()] ?? [], true)) {
-            return $this->callHelper('System\\Collections\\ListMethods', $target, $callee, $call, $t->describe());
+            return $this->callHelper($t->collectionInterface() === 'IDictionary' ? 'System\\Collections\\DictionaryMethods' : 'System\\Collections\\ListMethods', $target, $callee, $call, $t->describe());
         }
         if ($t->isNonGeneric() && !in_array($name, self::NON_GENERIC_LINQ, true)) {
             return $this->callExtension($target, $callee, $call) ?? throw $this->noSuchMethod($target, $callee, $t->describe());

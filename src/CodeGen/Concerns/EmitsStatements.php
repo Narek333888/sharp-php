@@ -694,6 +694,10 @@ trait EmitsStatements
         $source = $collection->type->isString()
             ? '\\mb_str_split(' . $collection->code . ')'
             : ($collection->type->isArray() ? $this->itemsOf($collection) : $this->wrap($collection, \SharpPhp\CodeGen\Prec::ASSIGN));
+        // foreach of an IDictionary: DictionaryEntry values (a Dictionary<TKey, TValue> gives them so to IDictionary).
+        if ($byPattern === null && $collection->type->kind === 'iterable' && $collection->type->isNonGeneric() && $collection->type->collectionInterface() === 'IDictionary') {
+            $source = $this->runtime('System\\Collections\\DictionaryMethods') . '::entries(' . $collection->code . ')';
+        }
 
         $this->inScope(function () use ($s, $source, $elementType): void {
             if ($s->deconstruction !== null) {

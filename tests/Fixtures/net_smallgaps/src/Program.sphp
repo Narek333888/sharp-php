@@ -265,6 +265,90 @@ foreach (var e in new[] { System.Text.Encoding.UTF8, System.Text.Encoding.ASCII,
 
 }
 
+namespace N18
+{
+    public static class Case
+    {
+        // smallgaps-idict-hashtable
+        public static void Run()
+        {
+System.Collections.IDictionary d = new System.Collections.Hashtable(); d["a"] = 1; d.Add("b", 2); Console.WriteLine(d.Count + " " + d["a"] + " " + d.Contains("b") + " [" + d["zz"] + "] " + d.IsReadOnly + " " + d.IsFixedSize); d.Remove("a"); Console.WriteLine(d.Count + " " + d.Contains("a")); try { d.Add("b", 3); } catch (ArgumentException) { Console.WriteLine("dup"); }
+        }
+
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // smallgaps-idict-dictionary
+        public static void Run()
+        {
+System.Collections.IDictionary g = new Dictionary<string, int> { ["x"] = 1, ["y"] = 2 }; Console.WriteLine(g["x"] + " [" + g["nope"] + "] " + g.Count + " " + g.Contains("y") + " " + g.Contains("q")); foreach (System.Collections.DictionaryEntry e in g) Console.Write(e.Key + ":" + e.Value + " "); Console.WriteLine(); foreach (var k in g.Keys) Console.Write(k); foreach (var v in g.Values) Console.Write(v); Console.WriteLine(" " + g.Keys.Count + " " + g.IsReadOnly + " " + g.IsFixedSize); g["z"] = 3; g.Remove("x"); g.Remove("none"); Console.WriteLine(g.Count + " " + g["z"]); try { g.Add("y", 9); } catch (ArgumentException) { Console.WriteLine("dup"); } try { var n = g[null]; } catch (ArgumentNullException ex) { Console.WriteLine("ANE " + ex.ParamName); } g.Clear(); Console.WriteLine(g.Count);
+        }
+
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // smallgaps-idict-readonly
+        public static void Run()
+        {
+System.Collections.IDictionary ro = new System.Collections.ObjectModel.ReadOnlyDictionary<string, int>(new Dictionary<string, int> { ["k"] = 5 }); Console.WriteLine(ro.IsReadOnly + " " + ro.IsFixedSize + " " + ro["k"] + " " + ro.Count); try { ro.Add("m", 1); } catch (NotSupportedException ex) { Console.WriteLine(ex.GetType().Name); } try { ro.Clear(); } catch (NotSupportedException) { Console.WriteLine("clear"); }
+        }
+
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // smallgaps-idict-enumerator
+        public static void Run()
+        {
+System.Collections.IDictionary g = new Dictionary<string, int> { ["x"] = 1, ["y"] = 2 }; var en = g.GetEnumerator(); while (en.MoveNext()) Console.Write(en.Key + "=" + en.Value + "/" + en.Entry.Key + "/" + ((System.Collections.DictionaryEntry)en.Current).Value + " "); Console.WriteLine(); var h = new System.Collections.Hashtable { [1] = "a" }; System.Collections.IDictionaryEnumerator he = h.GetEnumerator(); he.MoveNext(); Console.WriteLine(he.Key + " " + he.Value);
+        }
+
+    }
+
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // smallgaps-idict-conversions
+        public static void Run()
+        {
+System.Collections.IDictionary a = new SortedDictionary<int, string> { [2] = "b", [1] = "a" }; System.Collections.IDictionary b = new SortedList<int, string> { [1] = "x" }; System.Collections.IDictionary c = new System.Collections.Concurrent.ConcurrentDictionary<int, int>(); c[5] = 6; System.Collections.ICollection col = a; Console.WriteLine(col.Count + " " + a[1] + " " + b[1] + " " + c[5]); object o = new Dictionary<int, int>(); Console.WriteLine((o is System.Collections.IDictionary) + " " + (new List<int>() is System.Collections.IDictionary) + " " + (o as System.Collections.IDictionary != null)); var copy = new System.Collections.Hashtable(new Dictionary<string, int> { ["q"] = 7 }); Console.WriteLine(copy["q"] + " " + copy.Count);
+        }
+
+    }
+
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // smallgaps-idict-getinterfaces
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", typeof(Dictionary<string, int>).GetInterfaces().Select(i => i.Name).Where(n => n.StartsWith("IDict")).OrderBy(n => n)) + " " + string.Join(",", typeof(System.Collections.Hashtable).GetInterfaces().Select(i => i.Name).Where(n => n.StartsWith("IDict")).OrderBy(n => n)));
+        }
+
+    }
+
+}
+
 public static class Program
 {
     public static async Task Main()
@@ -305,5 +389,17 @@ public static class Program
         try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
         Console.WriteLine("== smallgaps-encoding-tostring");
         try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-idict-hashtable");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-idict-dictionary");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-idict-readonly");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-idict-enumerator");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-idict-conversions");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-idict-getinterfaces");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
     }
 }

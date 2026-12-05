@@ -1287,7 +1287,7 @@ final class SymbolTable
             $s = substr($s, 1);
         }
         // "@sharp-param IEnumerable $source": System.Collections' non-generic IEnumerable (ICollection, IList).
-        if (in_array($s, ['IEnumerable', 'ICollection', 'IList'], true)) {
+        if (in_array($s, ['IEnumerable', 'ICollection', 'IList', 'IDictionary'], true)) {
             return Type::nonGeneric($s)->withNullable($nullable);
         }
 

@@ -648,3 +648,7 @@ smallgaps-e-lambda-params-type	SP0225	var g = (params int xs) => xs;
 smallgaps-e-icomparable-sealed	SP0029	IComparable<string> c = new W();	sealed class W : IComparable<W> { public int CompareTo(W o) => 0; }
 smallgaps-e-cast-from-iface-sealed	SP0030	IEnumerable<int> xs = new List<int>(); var s = (S)xs;	sealed class S { }
 smallgaps-e-memberwise-static	SP0120	Console.WriteLine(K.Make());	class K { public static object Make() => MemberwiseClone(); }
+smallgaps-e-idict-from-list	SP0266	System.Collections.IDictionary d = new List<int>();	
+smallgaps-e-idict-from-array	SP0029	System.Collections.IDictionary d = new int[0];	
+smallgaps-e-idict-to-generic	SP0266	System.Collections.IDictionary d = new System.Collections.Hashtable(); IDictionary<string, int> g = d;	
+smallgaps-e-idict-linq	SP1061	System.Collections.IDictionary d = new System.Collections.Hashtable(); Console.WriteLine(d.Count());	

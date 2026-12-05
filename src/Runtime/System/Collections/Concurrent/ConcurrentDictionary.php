@@ -31,7 +31,7 @@ use SharpPhp\Runtime\TypeName;
  * @implements IDictionary<TKey, TValue>
  * @implements IReadOnlyDictionary<TKey, TValue>
  *
- * @sharp-nongeneric ICollection
+ * @sharp-nongeneric ICollection, IDictionary
  */
 class ConcurrentDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
 {

@@ -81,3 +81,28 @@ utf-16 System.Text.UnicodeEncoding
 utf-16BE System.Text.UnicodeEncoding
 utf-32 System.Text.UTF32Encoding
 iso-8859-1 System.Text.Latin1Encoding+Latin1EncodingSealed
+== smallgaps-idict-hashtable
+2 1 True [] False False
+1 False
+dup
+== smallgaps-idict-dictionary
+1 [] 2 True False
+x:1 y:2 
+xy12 2 False False
+2 3
+dup
+ANE key
+0
+== smallgaps-idict-readonly
+True True 5 1
+NotSupportedException
+clear
+== smallgaps-idict-enumerator
+x=1/x/1 y=2/y/2 
+1 a
+== smallgaps-idict-conversions
+2 a x 6
+True False True
+7 1
+== smallgaps-idict-getinterfaces
+IDictionary,IDictionary`2 IDictionary

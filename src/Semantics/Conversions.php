@@ -183,7 +183,7 @@ final class Conversions
             // Arrays are covariant: Dog[] is an Animal[], an IEnumerable<Animal> and an IList<Animal>.
             'array' => match (true) {
                 // (System.Array is a non-generic IList: every array is.)
-                $to->kind === 'iterable' => $to->isNonGeneric() || (($from->rank() === 1 || $to->element()->isUnknown()) && $this->argumentConverts($from->element(), $to->element(), 'out')),
+                $to->kind === 'iterable' => $to->isNonGeneric() ? $to->collectionInterface() !== 'IDictionary' : (($from->rank() === 1 || $to->element()->isUnknown()) && $this->argumentConverts($from->element(), $to->element(), 'out')),
                 $to->isClass() && $from->isArray() => $this->symbols->isSubtypeOf(Type::ARRAY_CLASS, (string) $to->class),
                 default => $to->kind === 'array' && $from->rank() === $to->rank() && $this->argumentConverts($from->element(), $to->element(), 'out'),
             },
@@ -616,7 +616,7 @@ final class Conversions
             }
         }
 
-        return !$runtime && $this->symbols->isSubtypeOf($symbol->fqn, 'Countable') && ($interface !== 'IList' || $this->symbols->isSubtypeOf($symbol->fqn, 'ArrayAccess'));
+        return !$runtime && $interface !== 'IDictionary' && $this->symbols->isSubtypeOf($symbol->fqn, 'Countable') && ($interface !== 'IList' || $this->symbols->isSubtypeOf($symbol->fqn, 'ArrayAccess'));
     }
 
     /**

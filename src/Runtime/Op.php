@@ -1010,7 +1010,7 @@ final class Op
 
             // The library's collections say so in a docblock (@sharp-nongeneric), a program's by a marker interface.
             return match (true) {
-                $value instanceof System\Array_ => true,
+                $value instanceof System\Array_ => $name !== 'IDictionary',
                 $name === 'IList' && $value instanceof NonGenericList, $name === 'ICollection' && $value instanceof NonGenericCollection => true,
                 is_object($value) => in_array($name, CollectionTypes::nonGeneric($value), true),
                 default => false,

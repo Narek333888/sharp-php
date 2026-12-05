@@ -47,6 +47,19 @@ trait EmitsElementAccess
             }
         }
         $target = $this->expr($e->target);
+        // System.Collections.IDictionary: object keys; a missing key reads null (a Dictionary<TKey, TValue> too).
+        if ($target->type->kind === 'iterable' && $target->type->collectionInterface() === 'IDictionary') {
+            if (count($e->indexes) !== 1) {
+                throw $this->error('SP1501', "No overload for method 'this' takes " . count($e->indexes) . ' arguments', $e);
+            }
+            $key = $this->convert($e->indexes[0], Type::mixed()->withNullable());
+            if ($write) {
+                return Emitted::value($this->wrap($target, Prec::ATOM) . '[' . $key->code . ']', Type::mixed());
+            }
+            $helper = $this->runtime('System\\Collections\\DictionaryMethods');
+
+            return $this->nullSafe($target, $e->nullConditional, static fn(string $c): string => "$helper::get($c, {$key->code})", Type::mixed());
+        }
         if ($write && $target->type->isPhpArray()) {
             $this->captureWrittenArray($e);
         }

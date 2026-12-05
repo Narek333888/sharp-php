@@ -54,7 +54,7 @@ final class TypeResolver
     ];
 
     /** The sequence interfaces that System.Collections has without type arguments. */
-    private const NON_GENERIC_SEQUENCES = ['IEnumerable', 'ICollection', 'IList'];
+    private const NON_GENERIC_SEQUENCES = ['IEnumerable', 'ICollection', 'IList', 'IDictionary'];
 
     public function __construct(private readonly SymbolTable $symbols) {}
 
@@ -175,6 +175,10 @@ final class TypeResolver
             return Type::nonGeneric($nonGeneric);
         }
         $name = str_starts_with($simple, 'Collections.Generic.') ? substr($simple, 20) : $simple;
+        // IDictionary without type arguments, with using System.Collections: the non-generic one.
+        if ($name === 'IDictionary' && $args === [] && $name === $ref->name && in_array('System.Collections', $ctx->namespacesInScope(), true)) {
+            return Type::nonGeneric($name);
+        }
         if (!in_array($name, self::SEQUENCE_INTERFACES, true)) {
             return null;
         }

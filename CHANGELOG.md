@@ -31,13 +31,21 @@ and the C# rules of `csharp-rules.txt`).
   interfaces it (or a base class) implements; `new AggregateException((Exception[])null)` and `new
   AggregateException(message, (Exception)null)` throw .NET's `ArgumentNullException`; a LINQ method on a null
   `List<T>?` throws `ArgumentNullException` (`source`), as on an array
+- `System.Collections.IDictionary` (it was SP0246): a `Hashtable` and the library's dictionaries (`Dictionary`,
+  `SortedDictionary`, `SortedList`, `OrderedDictionary`, `ConcurrentDictionary`, `ReadOnlyDictionary`, the immutable
+  and frozen ones) are `IDictionary`s, with .NET's members: `this[object]` (null for a missing key), `Add`, `Remove`,
+  `Contains`, `Clear`, `CopyTo`, `Keys` and `Values` (`ICollection`s), `IsReadOnly`, `IsFixedSize`; `foreach` gives
+  `DictionaryEntry` values, `GetEnumerator()` (also a `Hashtable`'s) an `IDictionaryEnumerator` (`Key`, `Value`,
+  `Entry`); `x is IDictionary` and `GetInterfaces()` know them, and `new Hashtable(dictionary)` takes any of them. A
+  class of the program implementing `IDictionary` is SP1010 (not supported)
 - `encoding.ToString()` is the name of .NET's class (`System.Text.UTF8Encoding+UTF8EncodingSealed` for `Encoding.UTF8`;
   it was `System.Text.Unicode(UTF-8)Encoding`)
 - New errors where C# has them: a cast or `as` from a sealed class or a struct of the program to an interface it does
   not implement, or back (SP0030, SP0039; collection interfaces too); a pattern variable named as a local of an
   enclosing scope (SP0136); an anonymous delegate with a params parameter given where a `Func` is expected (SP0029)
 - Breaking for code that relied on the old behaviour: a class of the program converts to `IComparable` or
-  `IComparable<T>` only if it implements it; the comparer of `ArrayList.Sort`, `ArrayList.BinarySearch` and `new
+  `IComparable<T>` only if it implements it; `new Hashtable(d)` takes an `IDictionary` (a `Dictionary<TKey, TValue>`
+  is one; an `IDictionary<TKey, TValue>` variable needs a cast, as in C#); the comparer of `ArrayList.Sort`, `ArrayList.BinarySearch` and `new
   Hashtable(...)` is the non-generic `IComparer` or `IEqualityComparer` (a class of the program implements that one);
   and the errors above. The runtime library has the new interfaces `SharpPhp\Runtime\System\Collections\IComparer`
   and `IEqualityComparer`, and `Op::castSequence()`, `Op::cloneOf()` and `Op::memberwiseClone()` (internal) for

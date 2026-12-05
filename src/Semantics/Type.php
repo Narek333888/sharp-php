@@ -281,6 +281,8 @@ final class Type
         'IReadOnlyList' => ['IReadOnlyList', 'IReadOnlyCollection', 'IEnumerable'],
         'ICollection' => ['ICollection', 'IEnumerable'],
         'IList' => ['IList', 'ICollection', 'IEnumerable'],
+        // System.Collections' IDictionary only (IDictionary<TKey, TValue> is a class type).
+        'IDictionary' => ['IDictionary', 'ICollection', 'IEnumerable'],
     ];
 
     /** IEnumerable<T>, or another collection interface (see COLLECTION_INTERFACES). */
