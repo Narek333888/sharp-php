@@ -91,6 +91,9 @@ final class Scope
         return $this->declaringScope($name)->functions[$name] ?? null;
     }
 
+    /** @var array<string, true> the const locals whose value is NaN (x is MyNaN) */
+    public array $nanConstants = [];
+
     public function setConstant(string $name, int $value): void
     {
         $this->constants[$name] = $value;

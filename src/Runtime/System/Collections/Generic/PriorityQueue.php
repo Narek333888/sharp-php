@@ -30,6 +30,16 @@ class PriorityQueue implements \Countable
         get => count($this->nodes);
     }
 
+    /**
+     * The elements with their priorities, in the order of the heap (not by priority), as .NET's UnorderedItems.
+     *
+     * @var iterable<mixed>
+     * @sharp-var IReadOnlyCollection<object{Element: TElement, Priority: TPriority}>
+     */
+    public iterable $UnorderedItems {
+        get => new \SharpPhp\Runtime\System\Collections\ObjectModel\ReadOnlyCollection(array_map(static fn(array $node): \SharpPhp\Runtime\System\ValueTuple => new \SharpPhp\Runtime\System\ValueTuple([$node[0], $node[1]]), $this->nodes));
+    }
+
     /** How many elements the queue has room for before it grows; the count never is limited by it. */
     public int $Capacity {
         get => max($this->capacity, count($this->nodes));

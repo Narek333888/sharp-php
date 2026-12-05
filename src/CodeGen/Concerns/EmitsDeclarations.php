@@ -75,7 +75,7 @@ trait EmitsDeclarations
     private function emitClass(TypeDecl $decl, TypeSymbol $symbol): void
     {
         [$header, $indexers] = $this->classHeader($decl, $symbol);
-        $this->emitDoc($decl, $decl->typeParams);
+        $this->emitDoc($decl, $decl->typeParams, metadata: $this->interfaceMetadata($symbol));
         $this->w->line($header);
         $this->w->line('{');
         $this->w->indent();
@@ -144,6 +144,27 @@ trait EmitsDeclarations
 
         $this->w->outdent();
         $this->w->line('}');
+    }
+
+    /**
+     * The collection interfaces that a class or an interface of the program implements, by their .NET names, for
+     * Type.GetInterfaces() ("@sharp-interfaces System.Collections.Generic.IEnumerable`1, System.Collections.IEnumerable").
+     *
+     * @return list<string>
+     */
+    private function interfaceMetadata(TypeSymbol $symbol): array
+    {
+        $names = [];
+        foreach ($symbol->sequences as $sequence) {
+            foreach (Type::COLLECTION_INTERFACES[$sequence->collectionInterface()] ?? [$sequence->collectionInterface()] as $interface) {
+                $names[$sequence->isNonGeneric() ? "System.Collections.$interface" : "System.Collections.Generic.$interface`1"] = true;
+                if (!$sequence->isNonGeneric() && $interface === 'IEnumerable') {
+                    $names['System.Collections.IEnumerable'] = true;
+                }
+            }
+        }
+
+        return $names === [] ? [] : ['@sharp-interfaces ' . implode(', ', array_keys($names))];
     }
 
     /**
@@ -371,7 +392,7 @@ trait EmitsDeclarations
         if ($extends !== []) {
             $header .= ' extends ' . implode(', ', $extends);
         }
-        $this->emitDoc($decl, $decl->typeParams);
+        $this->emitDoc($decl, $decl->typeParams, metadata: $this->interfaceMetadata($symbol));
         $this->w->line($header);
         $this->w->line('{');
         $this->w->indent();

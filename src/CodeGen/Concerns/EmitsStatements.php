@@ -330,6 +330,9 @@ trait EmitsStatements
             if ($s->isConst && $value->intValue !== null) {
                 $this->scope->declarations()->setConstant($declarator->name, $value->intValue);
             }
+            if ($s->isConst && $this->isNaNConstant($declarator->init)) {
+                $this->scope->declarations()->nanConstants[$declarator->name] = true;
+            }
             $root = $this->fn?->root();
             if ($root !== null && isset($root->reassigned[$declarator->name], $root->capturedByLambdas[$declarator->name])
                 && in_array('loop', $this->fn->breakables, true)) {
@@ -1331,8 +1334,26 @@ trait EmitsStatements
     }
 
     /** Whether a pattern's constant is a NaN: double.NaN, float.NaN, 0.0 / 0.0. */
-    private function isNaNConstant(\SharpPhp\Syntax\Expr $e): bool
+    private function isNaNConstant(\SharpPhp\Syntax\Expr $e, int $depth = 0, ?\SharpPhp\Semantics\TypeSymbol $in = null): bool
     {
+        // const double MyNaN = double.NaN: a local or a const field of the program that is one (M = N in the class of M).
+        if ($in !== null && $e instanceof NameExpr && $depth < 16) {
+            $member = $this->symbols->findMember($in, $e->name);
+            if ($member?->kind === 'const' && $member->constantValue !== null) {
+                return $this->isNaNConstant($member->constantValue, $depth + 1, $in);
+            }
+        }
+        if ($e instanceof NameExpr && $this->scope->lookup($e->name) !== null) {
+            $declaring = $this->scope->declaringScope($e->name);
+
+            return $declaring !== null && isset($declaring->nanConstants[$e->name]);
+        }
+        $member = $depth < 16 ? $this->constantMember($e) : null;
+        if ($member?->constantValue !== null) {
+            $owner = $e instanceof MemberAccessExpr && $e->target instanceof NameExpr ? $this->resolver->findClass($e->target->name, $this->ctx) : $this->class;
+
+            return $this->isNaNConstant($member->constantValue, $depth + 1, $owner);
+        }
         $value = $this->evaluateConstant($e);
         if (is_float($value)) {
             return is_nan($value);

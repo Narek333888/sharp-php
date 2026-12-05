@@ -37,7 +37,15 @@ class AggregateException extends Exception
      * new AggregateException(exceptions), (message) or (message, exceptions); the exceptions are the arguments or a
      * sequence.
      *
+     * @sharp-overload fn()
+     * @sharp-overload fn(string|null $message)
+     * @sharp-overload fn(\Throwable ...$innerExceptions)
+     * @sharp-overload fn(iterable<\Throwable> $innerExceptions)
+     * @sharp-overload fn(string|null $message, \Throwable $innerException)
+     * @sharp-overload fn(string|null $message, \Throwable ...$innerExceptions)
+     * @sharp-overload fn(string|null $message, iterable<\Throwable> $innerExceptions)
      * @sharp-null-params innerExceptions
+     * @sharp-not-null innerExceptions innerException
      */
     public function __construct(mixed $messageOrExceptions = null, mixed ...$exceptions)
     {

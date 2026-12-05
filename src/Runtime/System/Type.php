@@ -366,7 +366,7 @@ final class Type
         // IList<T>, ICollection<T>, IEnumerable<T> and the non-generic IList, ICollection, IEnumerable.
         // (and @sharp-nongeneric ICollection, IList: System.Collections' ones; an ArrayList has only those), the class's,
         // its base classes' and its interfaces' (a HashSet<T> is an ISet<T>, which is an ICollection<T>).
-        $runtime = $this->class !== null && class_exists($this->class) && str_starts_with($this->class, 'SharpPhp\\Runtime\\');
+        $runtime = $this->class !== null && class_exists($this->class);
         $generic = $runtime ? \SharpPhp\Runtime\CollectionTypes::ofClass($this->class) : [];
         $nonGeneric = $runtime ? \SharpPhp\Runtime\CollectionTypes::nonGenericOfClass($this->class) : [];
         foreach ($generic !== [] ? [...$generic, 'IEnumerable'] : [] as $name) {
@@ -374,6 +374,16 @@ final class Type
         }
         foreach ($generic !== [] || $nonGeneric !== [] ? [...$nonGeneric, 'IEnumerable'] : [] as $name) {
             $types[] = self::named('System.Collections.' . $name);
+        }
+        // A class of the program: the collection interfaces that the compiler wrote ("@sharp-interfaces"), its own and
+        // its base classes'.
+        foreach ($this->class !== null && class_exists($this->class) ? [$this->class, ...array_values(class_parents($this->class) ?: [])] : [] as $class) {
+            $doc = (string) (new \ReflectionClass($class))->getDocComment();
+            if (!str_starts_with($class, 'SharpPhp\\Runtime\\') && preg_match('/@sharp-interfaces\s+([\w.`, ]+)/', $doc, $m) === 1) {
+                foreach (array_map('trim', explode(',', $m[1])) as $name) {
+                    $types[] = self::named($name);
+                }
+            }
         }
         $unique = [];
         foreach ($types as $type) {

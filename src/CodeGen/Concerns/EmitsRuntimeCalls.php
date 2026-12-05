@@ -383,7 +383,9 @@ trait EmitsRuntimeCalls
         // text.Split(',').Length, text.Split(',').First(): the PHP array itself is enough.
         $receiver = $runtime && $target->items !== null ? $target->items : $target->code;
         // A collection of the library has the common LINQ methods itself: $list->where(...).
-        $own = $runtime && $target->type->isClass() ? $this->symbolForType($target->type)?->members[ucfirst($phpName)] ?? null : null;
+        // Not where the receiver may be null (List<int>? list): Enumerable's method throws .NET's ArgumentNullException.
+        $own = $runtime && $target->type->isClass() && !($target->type->nullable && !$target->notNull && !$callee->nullConditional)
+            ? $this->symbolForType($target->type)?->members[ucfirst($phpName)] ?? null : null;
         $emit = $own?->isLinq === true && $own->emittedName() === $phpName
             ? fn(string $c): string => ($c === $target->code ? $this->wrap($target, Prec::ATOM) : $c) . "->$phpName($code)"
             : static fn(string $c): string => "$classRef::$phpName(" . ($c === $target->code ? $receiver : $c) . ($code !== '' ? ", $code" : '') . ')';

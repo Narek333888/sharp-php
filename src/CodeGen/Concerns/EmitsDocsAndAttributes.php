@@ -29,8 +29,9 @@ trait EmitsDocsAndAttributes
      *
      * @param list<string> $typeParams
      * @param list<ParameterSymbol> $params
+     * @param list<string> $metadata tags of the compiler ("@sharp-interfaces ..."), after the doc comment's
      */
-    private function emitDoc(?Node $node, array $typeParams = [], array $params = [], ?Type $returns = null): void
+    private function emitDoc(?Node $node, array $typeParams = [], array $params = [], ?Type $returns = null, array $metadata = []): void
     {
         $doc = $node?->doc !== null ? DocComment::parse($node->doc) : new DocComment();
         $lines = [];
@@ -63,7 +64,7 @@ trait EmitsDocsAndAttributes
         if ($lines !== [] && $tags !== []) {
             $lines[] = '';
         }
-        $lines = array_map(static fn(string $line): string => str_replace(['*/', '@sharp-', '@internal'], ['* /', '@ sharp-', '@ internal'], $line), [...$lines, ...$tags]);
+        $lines = [...array_map(static fn(string $line): string => str_replace(['*/', '@sharp-', '@internal'], ['* /', '@ sharp-', '@ internal'], $line), [...$lines, ...$tags]), ...$metadata];
         if (count($lines) === 1 && !str_starts_with($lines[0], '@')) {
             $this->w->line("/** {$lines[0]} */");
         } elseif ($lines !== []) {
