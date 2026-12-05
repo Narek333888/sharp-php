@@ -452,6 +452,32 @@ final class LspTest extends TestCase
         $this->assertStringStartsWith("using System.Text;\n\nnamespace App;", $this->applied((string) file_get_contents($path), $actions[0]));
     }
 
+    public function testAddUsingForTheTypeOfThatArity(): void
+    {
+        // IEnumerable without System.Collections finds only IEnumerable<T> (SP0305, C#'s CS0305): the quick fix is
+        // System.Collections' IEnumerable, as Visual Studio's; List has only the generic one, so no fix.
+        $root = dirname($this->program, 2);
+        $path = "$root/src/Banana.sphp";
+        foreach ([
+            'IEnumerable' => ['using System.Collections;'],
+            'IComparer' => ['using System.Collections;'],
+            'IList' => ['using System.Collections;'],
+            'List' => [],
+            'Dictionary<int>' => [],
+        ] as $base => $titles) {
+            file_put_contents($path, "namespace App;\n\nusing System;\n\nclass Banana : $base\n{\n}\n");
+            $diagnostic = array_values($this->service->diagnostics()[Workspace::normalize($path)] ?? [])[0] ?? [];
+            $this->assertSame('SP0305', $diagnostic['code'] ?? null, $base);
+            $actions = $this->service->codeActions($path, 5, 5, [$diagnostic]);
+            $this->assertSame($titles, array_column($actions, 'title'), $base);
+        }
+        file_put_contents($path, "namespace App;\n\nusing System;\n\nclass Banana : IEnumerable\n{\n}\n");
+        $diagnostic = array_values($this->service->diagnostics()[Workspace::normalize($path)] ?? [])[0] ?? [];
+        $actions = $this->service->codeActions($path, 5, 5, [$diagnostic]);
+        $this->assertStringStartsWith("namespace App;\n\nusing System;\nusing System.Collections;\n\nclass Banana", $this->applied((string) file_get_contents($path), $actions[0]), 'next to the other usings');
+        unlink($path);
+    }
+
     public function testOutline(): void
     {
         $symbols = $this->service->documentSymbols(dirname($this->program) . '/Models.sphp') ?? [];

@@ -10,9 +10,11 @@ use SharpPhp\Lexer\Lexer;
 use SharpPhp\Lexer\Token;
 use SharpPhp\Lexer\TokenType;
 use SharpPhp\Semantics\MemberSymbol;
+use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\ResolutionContext;
 use SharpPhp\Semantics\Type;
+use SharpPhp\Semantics\TypeResolver;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\CompilationUnit;
 use SharpPhp\Syntax\TypeDecl;
@@ -33,7 +35,7 @@ final class CodeActions
     /** @var list<Token>|null */
     private ?array $tokens = null;
 
-    /** @var array<string, list<string>>|null short name => namespaces, of the runtime library's types */
+    /** @var array<string, list<array{0: string, 1: string}>>|null short name => [namespace, PHP class], of the runtime library's types */
     private static ?array $runtimeTypes = null;
 
     public function __construct(private readonly SemanticModel $model, private readonly SourceFile $file) {}
@@ -51,8 +53,13 @@ final class CodeActions
             }
         }
         foreach ($diagnostics as $diagnostic) {
-            if (in_array($diagnostic['code'] ?? null, ['SP0246', 'SP0103'], true) && is_string($diagnostic['message'] ?? null) && preg_match("/'([A-Za-z_]\\w*)'/", $diagnostic['message'], $m) === 1) {
+            $code = $diagnostic['code'] ?? null;
+            if (in_array($code, ['SP0246', 'SP0103'], true) && is_string($diagnostic['message'] ?? null) && preg_match("/'([A-Za-z_]\\w*)'/", $diagnostic['message'], $m) === 1) {
                 array_push($actions, ...$this->addUsing($m[1], $diagnostic));
+            } elseif (in_array($code, ['SP0305', 'SP0308'], true) && ($written = $this->writtenType($diagnostic)) !== null) {
+                // IEnumerable without System.Collections finds only IEnumerable<T>: the type of that name and arity
+                // is in a namespace the file does not import, as Visual Studio offers it.
+                array_push($actions, ...$this->addUsing($written[0], $diagnostic, $written[1]));
             }
         }
 
@@ -534,19 +541,32 @@ final class CodeActions
      * @param array<string, mixed> $diagnostic
      * @return list<array<string, mixed>>
      */
-    private function addUsing(string $name, array $diagnostic): array
+    private function addUsing(string $name, array $diagnostic, ?int $arity = null): array
     {
-        $namespaces = self::runtimeTypes()[$name] ?? [];
+        $candidates = [];
+        foreach (self::runtimeTypes()[$name] ?? [] as [$namespace, $class]) {
+            $candidates[] = [$namespace, $this->model->symbols?->find($class)?->typeParams];
+        }
+        if (in_array($name, TypeResolver::NON_GENERIC_SEQUENCES, true)) {
+            $candidates[] = ['System.Collections', []];
+        }
         foreach ($this->model->types as $types) {
             foreach ($types as $type) {
                 if ($type['symbol']->shortName() === $name && $type['symbol']->container === null) {
-                    $namespaces[] = $type['symbol']->csharpNamespace();
+                    $candidates[] = [$type['symbol']->csharpNamespace(), $type['symbol']->typeParams];
                 }
             }
         }
+        $namespaces = [];
+        foreach ($candidates as [$namespace, $typeParams]) {
+            if ($arity === null || $typeParams === null || count($typeParams) === $arity) {
+                $namespaces[] = $namespace;
+            }
+        }
+        $namespaces = array_values(array_unique($namespaces));
         $actions = [];
         $have = $this->usingsOf($this->model->units[$this->file->path] ?? null);
-        foreach (array_unique($namespaces) as $namespace) {
+        foreach ($namespaces as $namespace) {
             if ($namespace === '' || in_array($namespace, $have, true)) {
                 continue;
             }
@@ -563,7 +583,44 @@ final class CodeActions
     }
 
     /**
-     * Edits that add using directives, after the last one of the file (or at its top).
+     * The simple name a diagnostic marks and the number of type arguments written after it: ['IEnumerable', 0],
+     * ['Dictionary', 2] for Dictionary<int, List<T>>; null for a qualified name (a using does not change it).
+     *
+     * @param array<string, mixed> $diagnostic
+     * @return array{0: string, 1: int}|null
+     */
+    private function writtenType(array $diagnostic): ?array
+    {
+        $range = $diagnostic['range'] ?? null;
+        $start = is_array($range) ? $range['start'] ?? null : null;
+        if (!is_array($start) || !is_int($start['line'] ?? null) || !is_int($start['character'] ?? null)) {
+            return null;
+        }
+        $lines = preg_split('/\R/', $this->file->text) ?: [];
+        $text = substr(implode("\n", array_slice($lines, $start['line'])), $start['character']);
+        if (preg_match('/^([A-Za-z_]\w*)(?![\w.])(\s*<)?/', $text, $m) !== 1) {
+            return null;
+        }
+        if (!isset($m[2])) {
+            return [$m[1], 0];
+        }
+        [$depth, $count] = [0, 1];
+        for ($i = strlen($m[0]) - 1, $n = strlen($text); $i < $n; $i++) {
+            if ($text[$i] === '<') {
+                $depth++;
+            } elseif ($text[$i] === '>' && --$depth === 0) {
+                break;
+            } elseif ($text[$i] === ',' && $depth === 1) {
+                $count++;
+            }
+        }
+
+        return [$m[1], $count];
+    }
+
+    /**
+     * Edits that add using directives, after the last one of the file (after a file-scoped namespace too:
+     * "namespace App; using System;"), or at its top.
      *
      * @param list<string> $namespaces
      * @return list<array<string, mixed>>
@@ -579,7 +636,7 @@ final class CodeActions
         foreach (preg_split('/\R/', $this->file->text) ?: [] as $i => $text) {
             if (preg_match('/^\s*using\s+(?!static\b)[\w.]+\s*;/', $text) === 1) {
                 $last = $i + 1;
-            } elseif (preg_match('/^\s*(namespace|class|public|internal|static|abstract|sealed|record|struct|interface|enum)\b/', $text) === 1) {
+            } elseif (preg_match('/^\s*(class|public|internal|static|abstract|sealed|record|struct|interface|enum)\b/', $text) === 1) {
                 break;
             }
         }
@@ -700,9 +757,10 @@ final class CodeActions
     }
 
     /**
-     * Short name => the namespaces of the runtime library's types of that name (StringBuilder => System.Text).
+     * Short name => the namespaces and PHP classes of the runtime library's types of that name (StringBuilder =>
+     * [System.Text, SharpPhp\Runtime\System\Text\StringBuilder]).
      *
-     * @return array<string, list<string>>
+     * @return array<string, list<array{0: string, 1: string}>>
      */
     private static function runtimeTypes(): array
     {
@@ -718,7 +776,8 @@ final class CodeActions
             }
             $relative = substr(str_replace('\\', '/', $file->getPath()), strlen(str_replace('\\', '/', $root)));
             $namespace = 'System' . str_replace('/', '.', $relative);
-            $types[rtrim($file->getBasename('.php'), '_')][] = $namespace;
+            $class = Names::RUNTIME_NAMESPACE . '\\' . str_replace('.', '\\', $namespace) . '\\' . $file->getBasename('.php');
+            $types[rtrim($file->getBasename('.php'), '_')][] = [$namespace, $class];
         }
 
         return self::$runtimeTypes = $types;

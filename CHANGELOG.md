@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Editor: `class Banana : IEnumerable` without `using System.Collections;` is SP0305, as C#'s CS0305 (only
+  `IEnumerable<T>` is imported); the quick fix adds `using System.Collections;`, as Visual Studio's (for SP0305 and
+  SP0308, the type of that name and number of type arguments: `IComparer`, `IList`; none for `List`)
+- Editor: a using directive a quick fix adds goes after the file's others, also after a file-scoped namespace
+  (`namespace App; using System;`); it went to the top of the file
+
 ## 0.23.0
 
 More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_object`, `net_typeparams`,

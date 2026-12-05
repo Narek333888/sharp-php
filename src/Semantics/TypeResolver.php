@@ -54,7 +54,7 @@ final class TypeResolver
     ];
 
     /** The sequence interfaces that System.Collections has without type arguments. */
-    private const NON_GENERIC_SEQUENCES = ['IEnumerable', 'ICollection', 'IList', 'IDictionary'];
+    public const NON_GENERIC_SEQUENCES = ['IEnumerable', 'ICollection', 'IList', 'IDictionary'];
 
     public function __construct(private readonly SymbolTable $symbols) {}
 
