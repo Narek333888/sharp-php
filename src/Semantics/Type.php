@@ -138,6 +138,22 @@ final class Type
         return self::$cache['mixed'] ??= new self('mixed');
     }
 
+    /**
+     * C#'s object: any value, as mixed (the same PHP code), but with object's members only (ToString, Equals,
+     * GetHashCode, GetType), no operators but == and != with a reference type and + with a string, and an explicit
+     * conversion to any other type. dynamic, and values whose type the compiler does not know, are mixed().
+     */
+    public static function object(): self
+    {
+        return self::$cache['object'] ??= new self('mixed', null, [], false, 'object');
+    }
+
+    /** Whether the type is C#'s object (object?, System.Object), not dynamic. */
+    public function isObject(): bool
+    {
+        return $this->kind === 'mixed' && $this->param === 'object';
+    }
+
     public static function void(): self
     {
         return self::$cache['void'] ??= new self('void');

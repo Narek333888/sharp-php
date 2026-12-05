@@ -47,6 +47,9 @@ trait EmitsElementAccess
             }
         }
         $target = $this->expr($e->target);
+        if ($target->type->isObject()) {
+            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type 'object'", $e);
+        }
         // System.Collections.IDictionary: object keys; a missing key reads null (a Dictionary<TKey, TValue> too).
         if ($target->type->kind === 'iterable' && $target->type->collectionInterface() === 'IDictionary') {
             if (count($e->indexes) !== 1) {

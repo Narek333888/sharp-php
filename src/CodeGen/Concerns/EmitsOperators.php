@@ -642,6 +642,7 @@ trait EmitsOperators
 
         return match (true) {
             $plain->isNull() => 'null',
+            $plain->isObject() => 'object',
             $plain->isNumeric() => 'number',
             $plain->isChar() => 'char',
             $plain->isBool() => 'bool',
@@ -672,6 +673,20 @@ trait EmitsOperators
             return;
         }
         if ($a === null || $b === null || $a === 'null' || $b === 'null') {
+            return;
+        }
+        // object has C#'s reference equality (with another reference type) and + of a string, no other operator.
+        if ($a === 'object' || $b === 'object') {
+            $other = $a === 'object' ? $b : $a;
+            $ok = match ($op) {
+                '+' => $other === 'string',
+                '==', '!=' => in_array($other, ['object', 'class', 'string'], true),
+                default => false,
+            };
+            if (!$ok) {
+                throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+            }
+
             return;
         }
         $numeric = static fn(string $kind): bool => $kind === 'number' || $kind === 'char';

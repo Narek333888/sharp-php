@@ -17,7 +17,7 @@ final class TypeResolver
     public const KEYWORDS = [
         'int' => 'int', 'long' => 'int', 'short' => 'int', 'byte' => 'int', 'sbyte' => 'int', 'uint' => 'int',
         'ulong' => 'int', 'ushort' => 'int', 'float' => 'float', 'double' => 'float', 'decimal' => 'float',
-        'bool' => 'bool', 'string' => 'string', 'char' => 'char', 'object' => 'mixed', 'void' => 'void',
+        'bool' => 'bool', 'string' => 'string', 'char' => 'char', 'object' => 'object', 'void' => 'void',
         'dynamic' => 'mixed',
     ];
 
@@ -25,7 +25,7 @@ final class TypeResolver
     private const SYSTEM_PRIMITIVES = [
         'String' => 'string', 'Char' => 'char', 'Int16' => 'int', 'Int32' => 'int', 'Int64' => 'int',
         'UInt16' => 'int', 'UInt32' => 'int', 'UInt64' => 'int', 'Byte' => 'int', 'SByte' => 'int',
-        'Single' => 'float', 'Double' => 'float', 'Decimal' => 'float', 'Boolean' => 'bool', 'Object' => 'mixed',
+        'Single' => 'float', 'Double' => 'float', 'Decimal' => 'float', 'Boolean' => 'bool', 'Object' => 'object',
     ];
 
     /** System.Int64 and friends: the C# integral type they are. */
@@ -299,6 +299,7 @@ final class TypeResolver
             'char' => Type::char(),
             'bool' => Type::bool(),
             'void' => Type::void(),
+            'object' => Type::object(),
             default => Type::mixed(),
         };
     }

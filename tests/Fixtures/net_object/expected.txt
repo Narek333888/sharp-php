@@ -1,0 +1,32 @@
+== objstrict-object-ok
+abc True True String abc! !abc False True 3 3 3 abc
+6 True True
+dflt null
+5 5
+abcx
+6
+5
+== objstrict-object-ok-collections
+23
+1,b 4 2 True
+2
+pos s:x 7
+8
+True True Object
+== objstrict-object-ok-ext
+<5> <s>
+3
+== objstrict-runtime-object-ok
+3
+2
+a=1
+Red 10 2 x
+X True
+12
+5
+st 1
+q
+== objstrict-dynamic-ok
+3 ABC
+6
+3

@@ -27,8 +27,9 @@ final class Parallel
     }
 
     /**
-     * @param iterable<mixed> $source
-     * @param \Closure(mixed): mixed $body
+     * @template TSource
+     * @param iterable<TSource> $source
+     * @param \Closure(TSource): mixed $body
      */
     public static function ForEach(iterable $source, \Closure $body): ParallelLoopResult
     {
@@ -53,8 +54,9 @@ final class Parallel
     /**
      * Runs the async body for every element at the same time; completes when all have.
      *
-     * @param iterable<mixed> $source
-     * @param \Closure(mixed, CancellationToken): Task<mixed> $body
+     * @template TSource
+     * @param iterable<TSource> $source
+     * @param \Closure(TSource, CancellationToken): Task<mixed> $body
      * @return Task<mixed>
      * @sharp-return Task
      */

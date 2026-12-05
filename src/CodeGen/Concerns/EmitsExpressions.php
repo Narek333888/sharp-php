@@ -252,7 +252,7 @@ trait EmitsExpressions
         if ($a === 'null' || $b === 'null') {
             // null and a value type have no type in common (int? is the target type's business).
             $other = $a === 'null' ? $else : $then;
-            $ok = $other->type->nullable || in_array($this->operandKind($other->type), ['string', 'class'], true);
+            $ok = $other->type->nullable || in_array($this->operandKind($other->type), ['string', 'class', 'object'], true);
         } else {
             $ok = $this->conversions->isImplicit($then->type, $else->type, $then->type->isInt() && $then->intValue === 0)
                 || $this->conversions->isImplicit($else->type, $then->type, $else->type->isInt() && $else->intValue === 0);
@@ -298,6 +298,10 @@ trait EmitsExpressions
         if ($a->withNullable(false)->equals($b->withNullable(false))) {
             return $a->withNullable();
         }
+        // c ? o : 1 is an object: every value converts to it.
+        if ($a->isObject() || $b->isObject()) {
+            return Type::object();
+        }
 
         return Type::mixed();
     }
@@ -311,7 +315,7 @@ trait EmitsExpressions
     private function bestCommonType(array $types): ?Type
     {
         $known = array_values(array_filter($types, static fn(Type $t): bool => !$t->isNull()));
-        if ($known === [] || array_filter($known, static fn(Type $t): bool => $t->isUnknown() || $t->kind === 'closure') !== []) {
+        if ($known === [] || array_filter($known, static fn(Type $t): bool => ($t->isUnknown() && !$t->isObject()) || $t->kind === 'closure') !== []) {
             return null;
         }
         foreach ($known as $candidate) {
@@ -345,6 +349,9 @@ trait EmitsExpressions
         $kind = $this->operandKind($value->type);
         $exception = $value->type->kind === 'class' && $this->symbols->isThrowable((string) $value->type->class);
         if ($kind !== null && !$exception) {
+            if ($this->conversions->isExplicit($value->type, Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Exception'))) {
+                throw $this->error('SP0266', "Cannot implicitly convert type '{$value->type->describe()}' to 'System.Exception'. An explicit conversion exists (are you missing a cast?)", $at);
+            }
             throw $this->error('SP0029', "Cannot implicitly convert type '{$value->type->describe()}' to 'System.Exception'", $at);
         }
 
@@ -369,6 +376,7 @@ trait EmitsExpressions
         $task = $this->expr($e->operand);
         $type = $task->type;
         $result = match (true) {
+            $type->isObject() => throw $this->error('SP1061', "'object' does not contain a definition for 'GetAwaiter' and no accessible extension method 'GetAwaiter' accepting a first argument of type 'object' could be found", $e),
             $type->isUnknown() => Type::mixed(),
             $type->kind === 'class' && (strcasecmp((string) $type->class, self::TASK_CLASS) === 0 || $this->symbols->isSubtypeOf((string) $type->class, self::TASK_CLASS)) => $type->args[0] ?? Type::void(),
             $type->kind === 'void' => throw $this->error('SP4008', "Cannot await 'void'", $e),

@@ -525,6 +525,10 @@ Console.WriteLine("compiled by .NET");
   object (`(string) $d` is `"12.50"`), and may pass an int, a float or a numeric string where a public or protected
   method, constructor or positional record of the program takes a decimal (`new LineItem('BOOK-1', '12.50', 2)`; a
   float converts as C#'s `(decimal)0.1d`, to `0.1`), and an invalid string is a `FormatException`
+- `object` and `dynamic` as in C#: an `object` has `ToString()`, `Equals()`, `GetHashCode()` and `GetType()` (and the
+  extension methods of `object`), and a cast, `is` or `as` gets the value's own type (`object o = "abc";
+  o.Length` is CS1061, `((string)o).Length` is 3); `dynamic` binds members and operators when the program runs
+  (`dynamic d = "abc"; d.Length` is 3), as do the results of untyped PHP code
 - Delegate types: `delegate int Transform(int x);` (also generic, and declared inside a class), used like `Func<...>`:
   lambdas, method groups, `new Transform(Square)`, `t(5)`, `t.Invoke(5)`. Delegates are multicast:
   `handler += OnSave; handler -= OnSave;` (`Delegate.Combine`/`Remove`; a combined delegate calls each in turn and
@@ -970,7 +974,7 @@ Route::get('/users', [UserController::class, 'Index']);
   A field that redeclares a property of a PHP base class (`fillable`, `casts`, `hidden`, `table`, a
   command's `signature`) keeps the PHP declaration (Laravel's are untyped) and may not be more private than
   it (SP0507); a `List` or `Dictionary` there is stored as the PHP array Laravel reads. Eloquent's magic
-  calls are not checked by the compiler; their results are `object`. Migrations stay PHP files (Laravel
+  calls are not checked by the compiler; their results are `dynamic`. Migrations stay PHP files (Laravel
   writes them as anonymous classes, which C# does not have).
 - **What Laravel calls, it gets as PHP:** in a class derived from a Laravel class, a method returning a
   `List`, `Dictionary` or `HashSet` (`rules()`, `messages()`, `casts()`) returns it to Laravel as a PHP array,
@@ -1074,7 +1078,7 @@ Like the C# compiler, SharpPHP rejects at compile time (not at runtime):
 
 The checks never reject valid C#, so where SharpPHP cannot be sure it accepts the code:
 
-- a conversion is only rejected when both types are known: values of type `object`, `dynamic` or unconstrained type parameters, and untyped PHP code, are checked at runtime; so are their members and operators (`object o; o.Length` compiles: PHP code's results are `object` too)
+- a conversion is only rejected when both types are known: values of type `dynamic` or unconstrained type parameters, and untyped PHP code (whose results are `dynamic`), are checked at runtime; so are their members and operators (`dynamic d; d.Length` compiles, as in C#). A value of type `object` is checked as in C#: it has `ToString()`, `Equals()`, `GetHashCode()` and `GetType()`, `==` with a reference type and `+` with a string, and needs a cast to any other type (`object o; o.Length` is SP1061, `o + 1` SP0019, `int i = o` SP0266); so do the runtime library's members that .NET types `object` (an `ArrayList`'s elements, `IEnumerator.Current`, `PropertyInfo.GetValue()`, `Enum.Parse(Type, string)`)
 - integers of PHP code and of the runtime library have no size the compiler knows (PHP's `int`), so they convert to every integral type: `byte b = byte.Parse(s)` and `byte m = Math.Max(a, b)` compile, as in C#, and so does `byte b = someList.Count`, which C# rejects; nullable-to-value assignments (`int i = maybeNull;`) are not reported
 - assignments inside `&&`, `||` and `?:` count as definite assignments
 
@@ -1111,7 +1115,7 @@ SharpPHP compiles C# to PHP and runs on PHP's runtime. What follows from that:
 - A double cast to an integral type saturates as in .NET 9 and later (`double d = 3e10;` `(int)d` is `int.MaxValue`, `(long)double.NaN` read from a variable is 0)
 - `ulong` is limited to `long.MaxValue` (there is no `ulong.MaxValue`)
 - `float` is computed in single precision, as in C#. A `decimal` is an object of the runtime library, so its arithmetic is much slower than a double's (adding 200,000 decimals takes about 90 ms on PHP 8.4); its results are .NET's to the last digit. JSON reads a decimal through PHP's JSON reader, with every digit of the text (`{"Price": 19.90}` is `19.90m`)
-- A value only knows its PHP type at run time: a number in a variable of type `object` prints with up to 15 significant digits (`object o = 0.1 + 0.2;` prints `0.3`), `GetType()` of an `object` holding a long is `System.Int32`, a `char` is a one-character string (`object o = 'c'; o is string` is true; where its type is not `char` at compile time, as in generic code with `T` = `char` or `Comparer<char>.Default`, `CompareTo` compares it as a string: -1, 0 or 1, by culture), two boxed values are equal by value (`(object)1 == (object)1` is true, false in C#), and a string's `Length` counts characters, not UTF-16 code units (`"😀".Length` is 1, 2 in C#; the escapes `"\uD83D\uDE00"` are that one character too, and a surrogate escape without its other half, `'\uD83D'`, is not supported: SP1010)
+- A value only knows its PHP type at run time: a number in a variable of type `object` prints with up to 15 significant digits (`object o = 0.1 + 0.2;` prints `0.3`), `GetType()` of an `object` holding a long is `System.Int32` (and one holding an int `is long`), a `char` is a one-character string (`object o = 'c'; o is string` is true; where its type is not `char` at compile time, as in generic code with `T` = `char` or `Comparer<char>.Default`, `CompareTo` compares it as a string: -1, 0 or 1, by culture), two boxed values are equal by value (`(object)1 == (object)1` is true, false in C#), and a string's `Length` counts characters, not UTF-16 code units (`"😀".Length` is 1, 2 in C#; the escapes `"\uD83D\uDE00"` are that one character too, and a surrogate escape without its other half, `'\uD83D'`, is not supported: SP1010)
 - An enum variable holds one of the enum's members: `(Color)99` throws an `ArgumentException` when the enum has no member with that value (C# keeps any number); a `[Flags]` enum holds any combination
 - An integer joined to a string by `+` or put in an interpolated string without a format (`"n = " + n`, `$"{n}"`) is written with `-` whatever the current culture's negative sign is (sv-SE's is `−`, U+2212); `n.ToString()`, `string.Format`, `Console.WriteLine(n)` and the other methods of the runtime library use the culture's
 - Cultures: the invariant culture and en-US are built in. en-US formats as with Windows' settings (`N`, `F` and `P` without a precision have 2 decimals and the time has a plain space before AM/PM), where .NET on macOS and Linux reads ICU's data (3 decimals, U+202F before AM/PM). Other cultures (`new CultureInfo("de-DE")`, `ru-RU`, `ja-JP`, ...) need PHP's `intl` extension: their numbers, dates, month and day names and parsing come from PHP's ICU, as .NET's do on macOS and Linux, so a different ICU version can differ in details (`ru-RU`'s short day names); without `intl` they are a `CultureNotFoundException`. Strings sort in ICU's order with `intl` (`"_"` before `"1"`, `"ä"` next to `"a"`, `"apple"` before `"Banana"`, as .NET), and without it by their lower-case characters, lower case first on a tie. Local time is PHP's default time zone, and there is no `TimeZoneInfo`. `DateTime.Parse` reads what PHP's date parser reads (ISO 8601, `1/15/2024 4:30 PM`, `January 15, 2024`), and a culture's own formats with `intl`, except relative dates such as `tomorrow`

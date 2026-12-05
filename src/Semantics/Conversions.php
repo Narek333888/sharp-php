@@ -129,6 +129,10 @@ final class Conversions
         if ($from->kind === 'void') {
             return false;
         }
+        // object converts implicitly to object and dynamic only (above): to any other type it needs a cast.
+        if ($from->isObject()) {
+            return false;
+        }
         if ($from->isUnknown() || $from->kind === 'typeparam') {
             return true;
         }
@@ -389,6 +393,10 @@ final class Conversions
     /** Casts C# accepts where an implicit conversion is not allowed (double -> int, Base -> Derived). */
     public function isExplicit(Type $from, Type $to, bool $userDefined = true): bool
     {
+        // (int)o unboxes, (string)o and (Dog)o check the type when the program runs.
+        if ($from->isObject()) {
+            return $to->kind !== 'void';
+        }
         if ($from->nullable && !$to->nullable && $this->isValueType($from) && $this->isStandardImplicit($from->withNullable(false), $to)) {
             return true;
         }

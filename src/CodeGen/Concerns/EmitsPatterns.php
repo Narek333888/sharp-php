@@ -178,6 +178,9 @@ trait EmitsPatterns
         foreach ($p->operands as $i => $subpattern) {
             $receiver = Emitted::value($subject()->code, $type);
             $access = (new MemberAccessExpr(new NameExpr('_', []), $p->members[$i], false, []))->at($p->memberNodes[$i] ?? $subpattern);
+            if ($type->isObject() && $this->extensionPropertyAccess($receiver, $access) === null) {
+                throw $this->error('SP0117', "'object' does not contain a definition for '{$p->members[$i]}'", $access);
+            }
             $member = $this->valueOf($this->instanceMember($receiver, $access), $access);
             $test = $this->infix('&&', $test, $this->patternCondition($subpattern, $member, $subpattern), Prec::AND, Type::bool());
         }

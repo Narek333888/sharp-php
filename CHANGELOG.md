@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+`object` as C# has it, checked against .NET 10 (the fixture `net_object`, whose expected output is .NET's, and the C#
+rules of `csharp-rules.txt`). It was `dynamic`: its members and operators were bound when the program ran.
+
+- A value of type `object` (`object?`, `System.Object`) has `object`'s members: `ToString()`, `Equals(x)`,
+  `GetHashCode()` and `GetType()`, and the extension methods of `object`. Other members are SP1061 (`o.Length`,
+  `o.Count()`; SP1929 for an extension method of another type, SP0117 in a property pattern `o is { Length: 3 }`),
+  `object.Equals(a, b)` and `object.ReferenceEquals(a, b)` through a value SP0176, too many arguments SP1501
+- Its operators are `==` and `!=` with a reference type (`o == 1` is SP0019) and `+` with a string (`o + "!"`); the
+  others are SP0019 (`o + 1`, `o < 2`, `o && b`, `o += 1`) and SP0023 (`-o`, `!o`, `o++`). It cannot be indexed
+  (SP0021), enumerated with `foreach` (SP1579), called (SP0149) or awaited (SP1061), and converts implicitly only to
+  `object` and `dynamic`: `int i = o`, `string s = o`, `if (o)`, `throw o` and an `object` argument for another
+  parameter type are SP0266 (SP1503), as in C#. A cast, `is`, `as` and patterns work as before
+- `c ? o : 1` is an `object`, as `new[] { o, 1 }` is an `object[]`
+- The runtime library's members that .NET types `object` are `object`s: an `ArrayList`'s and a `Hashtable`'s elements
+  (and those of `foreach` over them), `DictionaryEntry.Key` and `Value`, `IEnumerator.Current`, `Array.GetValue()`,
+  `Clone()`, `PropertyInfo.GetValue()`, `FieldInfo.GetValue()`, `MethodInfo.Invoke()`, `Activator.CreateInstance(Type)`,
+  `Convert.ChangeType()`, `Enum.Parse(Type, string)` (`Color c = Enum.Parse(typeof(Color), "Red")` is SP0266),
+  `Task.AsyncState`, `FormattableString.GetArgument()`, `ArgumentOutOfRangeException.ActualValue`, ...
+- `Parallel.ForEach`, `Parallel.ForEachAsync` and `AggregateAsync` with a seed give their lambdas the element's type
+  (and the seed's), as .NET's generic methods do
+- `dynamic`, and the results of untyped PHP code (a Laravel model's magic calls), are bound when the program runs, as
+  before
+- Breaking for code that relied on the old behaviour: what C# rejects with an `object` above is now an error (casts
+  fix it, as in C#: `((string)o).Length`, `(int)list[0] + 1`); `dynamic` keeps the old behaviour
+
 ## 0.22.0
 
 More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_smallgaps`, `net_smallgaps_intl` and

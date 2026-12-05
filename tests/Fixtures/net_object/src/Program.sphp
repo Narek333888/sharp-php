@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // objstrict-object-ok
+        public static void Run()
+        {
+object o = "abc"; Console.WriteLine(o.ToString() + " " + o.Equals("abc") + " " + (o.GetHashCode() == "abc".GetHashCode()) + " " + o.GetType().Name + " " + (o + "!") + " " + ("!" + o) + " " + (o == null) + " " + (o != "x") + " " + (o is string s ? s.Length : -1) + " " + ((string)o).Length + " " + (o as string)?.Length + " " + $"{o}"); object n = 5; int i = (int)n; string? l = n as string; Console.WriteLine(i + 1 + " " + (l == null) + " " + (n is int k && k > 4)); object? z = null; Console.WriteLine((z ?? "dflt") + " " + (z?.ToString() ?? "null")); object t = true ? n : "s"; object u = false ? null : n; Console.WriteLine(t + " " + u); o += "x"; Console.WriteLine(o); dynamic d = n; Console.WriteLine(d + 1); object back = d; Console.WriteLine(back);
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // objstrict-object-ok-collections
+        public static void Run()
+        {
+object[] arr = { 1, "a", 2.5, null }; foreach (int x in new object[] { 1, 2 }) Console.Write(x + 1); Console.WriteLine(); var list = new List<object> { 1, "b" }; Console.WriteLine(string.Join(",", list) + " " + arr.Length + " " + list.Count + " " + (list[1] is string)); var d = new Dictionary<string, object> { ["a"] = 1 }; Console.WriteLine((int)d["a"] + 1); Console.WriteLine(M(list[0]) + " " + M("x") + " " + Echo<object>(7)); static string M(object o) => o switch { int n when n > 0 => "pos", string s => "s:" + s, null => "null", _ => "other" }; static T Echo<T>(T t) => t; object f = (Func<int, int>)(x => x * 2); Console.WriteLine(((Func<int, int>)f)(4)); Console.WriteLine(object.ReferenceEquals(f, f) + " " + object.Equals(1, 1) + " " + typeof(object).Name);
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // objstrict-object-ok-ext
+        public static void Run()
+        {
+object o = 5; Console.WriteLine(o.Describe() + " " + "s".Describe()); IComparable c = 3; object oc = c; Console.WriteLine(oc);
+        }
+
+    }
+static class X { public static string Describe(this object o) => "<" + o + ">"; }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // objstrict-runtime-object-ok
+        public static void Run()
+        {
+var a = new System.Collections.ArrayList { "x", 2 }; Console.WriteLine(((string)a[0]).Length + (int)a[1]); var h = new System.Collections.Hashtable { ["a"] = 1 }; Console.WriteLine((int)h["a"]! + 1); foreach (System.Collections.DictionaryEntry e in h) Console.WriteLine(e.Key + "=" + e.Value); Console.WriteLine((Color)Enum.Parse(typeof(Color), "Red") + " " + (int)Convert.ChangeType("5", typeof(int)) * 2 + " " + a.Cast<object>().Count() + " " + a.OfType<string>().First()); var p = typeof(C).GetProperty("S")!; Console.WriteLine(((string)p.GetValue(new C())!).ToUpper() + " " + (Activator.CreateInstance(typeof(C)) is C)); int count = 0; Parallel.ForEach(new[] { 1, 2, 3 }, x => Interlocked.Add(ref count, x * 2)); Console.WriteLine(count); Array arr = new[] { 4 }; Console.WriteLine((int)arr.GetValue(0)! + 1); var t = Task.Factory.StartNew(s => 1, "st"); Console.WriteLine(t.AsyncState + " " + t.Result); System.Collections.IEnumerator en = new[] { "q" }.GetEnumerator(); en.MoveNext(); Console.WriteLine(en.Current);
+        }
+
+    }
+class C { public string S { get; set; } = "x"; } enum Color { Red }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // objstrict-dynamic-ok
+        public static void Run()
+        {
+dynamic d = "abc"; Console.WriteLine(d.Length + " " + d.ToUpper()); dynamic n = 5; Console.WriteLine(n + 1); object o = "abc"; Console.WriteLine(((string)o).Length);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== objstrict-object-ok");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== objstrict-object-ok-collections");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== objstrict-object-ok-ext");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== objstrict-runtime-object-ok");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== objstrict-dynamic-ok");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

@@ -481,6 +481,21 @@ trait EmitsInvocations
         if ($extension !== null) {
             return $extension;
         }
+        // object's methods are ToString(), Equals(x), GetHashCode() and GetType() (above); dynamic binds any name.
+        if ($t->isObject()) {
+            // object.Equals(a, b) and object.ReferenceEquals(a, b) are static.
+            if (($name === 'Equals' && count($args) === 2) || $name === 'ReferenceEquals') {
+                throw $this->error('SP0176', "Member 'object.$name(object?, object?)' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
+            }
+            $arity = ['ToString' => 0, 'Equals' => 1, 'GetHashCode' => 0][$name] ?? null;
+            if ($arity === null) {
+                throw $this->rejectingExtension($target, $callee, 'object')
+                    ?? $this->error('SP1061', "'object' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type 'object' could be found", $callee);
+            }
+            if (count($args) !== $arity) {
+                throw $this->error('SP1501', "No overload for method '$name' takes " . count($args) . ' arguments', $callee);
+            }
+        }
         if (in_array($name, self::DYNAMIC_METHODS, true)) {
             return $this->callDynamically($target, $callee, $args);
         }

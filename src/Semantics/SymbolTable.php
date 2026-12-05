@@ -1253,8 +1253,9 @@ final class SymbolTable
     /**
      * A PHP or docblock type name as the compiler's type: PHP's int and float are unsized (they convert to every C#
      * integral or floating type), the C# names (byte, ulong, char, double, decimal ...) are those types, array is a C#
-     * array in the runtime library and a PHP array elsewhere, object and mixed are mixed, callable and Closure untyped
-     * delegates, self and static the class itself; any other name is a class.
+     * array in the runtime library and a PHP array elsewhere, object and mixed are C#'s object in the runtime library
+     * (as .NET types those members: ArrayList's elements, PropertyInfo.GetValue()) and dynamic in PHP code, callable
+     * and Closure untyped delegates, self and static the class itself; any other name is a class.
      */
     private function namedType(string $name, TypeSymbol $self): Type
     {
@@ -1276,7 +1277,7 @@ final class SymbolTable
             'iterable' => Type::iterable(),
             'void', 'never' => Type::void(),
             'null' => Type::null(),
-            'mixed', 'object' => Type::mixed(),
+            'mixed', 'object' => $this->isRuntime($self) ? Type::object() : Type::mixed(),
             'callable', 'closure' => Type::closure(),
             'self', 'static' => $this->selfType($self),
             default => Type::class($name),

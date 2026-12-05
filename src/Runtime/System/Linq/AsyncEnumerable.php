@@ -361,7 +361,7 @@ final class AsyncEnumerable
      * @template TAccumulate
      * @param IAsyncEnumerable<TSource> $source
      * @param TAccumulate $seed
-     * @param \Closure(mixed, TSource): mixed $func
+     * @param \Closure(TAccumulate, TSource): TAccumulate $func
      * @return Task<mixed>
      * @sharp-return ValueTask<TAccumulate>
      */
