@@ -503,6 +503,10 @@ final class Conversions
         if ($from->args === [] || $to->args === [] || count($from->args) !== count($to->args)) {
             return true;
         }
+        // var f = Sum of Sum(params int[] xs) is not a Func<int[], int>: one passes the elements, the other the array.
+        if (($from->delegateShape()['params'] ?? false) !== ($to->delegateShape()['params'] ?? false)) {
+            return false;
+        }
         $last = count($to->args) - 1;
         foreach ($to->args as $i => $toArg) {
             $fromArg = $from->args[$i];

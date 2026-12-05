@@ -1,0 +1,309 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // smallgaps-cmp-arraylist
+        public static void Run()
+        {
+var a = new System.Collections.ArrayList { 3, 1, 2 }; a.Sort(new Desc()); Console.WriteLine(string.Join(",", a.ToArray())); Console.WriteLine(a.BinarySearch(2, new Desc()));
+        }
+
+    }
+class Desc : System.Collections.IComparer { public int Compare(object x, object y) => ((int)y).CompareTo((int)x); }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // smallgaps-cmp-array-sort
+        public static void Run()
+        {
+var arr = new[] { "b", "A", "c" }; Array.Sort(arr, (System.Collections.IComparer)StringComparer.OrdinalIgnoreCase); Console.WriteLine(string.Join(",", arr)); System.Collections.IComparer c = StringComparer.Ordinal; Console.WriteLine(c.Compare("a", "B") > 0); var nums = new[] { 1, 3, 2 }; Array.Sort(nums, new Desc()); Console.WriteLine(string.Join(",", nums) + " " + Array.BinarySearch(nums, 3, new Desc()));
+        }
+
+    }
+class Desc : System.Collections.IComparer { public int Compare(object x, object y) => ((int)y).CompareTo((int)x); }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // smallgaps-cmp-hashtable
+        public static void Run()
+        {
+var h = new System.Collections.Hashtable(StringComparer.OrdinalIgnoreCase); h["A"] = 1; Console.WriteLine(h.ContainsKey("a") + " " + h["a"]); System.Collections.IEqualityComparer e = StringComparer.OrdinalIgnoreCase; Console.WriteLine(e.Equals("X", "x") + " " + (e.GetHashCode("X") == e.GetHashCode("x"))); var m = new System.Collections.Hashtable(new Mod3()); m[1] = "one"; Console.WriteLine(m[4] + " " + m.Count);
+        }
+
+    }
+class Mod3 : System.Collections.IEqualityComparer { public new bool Equals(object x, object y) => (int)x % 3 == (int)y % 3; public int GetHashCode(object o) => (int)o % 3; }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // smallgaps-cmp-generic-as-nongeneric
+        public static void Run()
+        {
+System.Collections.IComparer c = Comparer<int>.Default; Console.WriteLine(c.Compare(1, 2)); System.Collections.IEqualityComparer q = EqualityComparer<string>.Default; Console.WriteLine(q.Equals("a", "a")); var list = new System.Collections.ArrayList { "b", "a" }; list.Sort(Comparer<string>.Default); Console.WriteLine(list[0]);
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // smallgaps-cast-icollection
+        public static void Run()
+        {
+object o = new List<int> { 1, 2 }; var c = (System.Collections.ICollection)o; Console.WriteLine(c.Count); var l = (System.Collections.IList)o; Console.WriteLine(l[1]); try { var bad = (System.Collections.IList)(object)new HashSet<int>(); Console.WriteLine("no"); } catch (InvalidCastException ex) { Console.WriteLine(ex.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // smallgaps-cast-ienumerable
+        public static void Run()
+        {
+object o = new[] { 1, 2 }; var e = (IEnumerable<int>)o; Console.WriteLine(e.Sum()); object s = "ab"; var chars = (IEnumerable<char>)s; Console.WriteLine(chars.Count()); try { var x = (IList<int>)(object)new HashSet<int>(); Console.WriteLine("no"); } catch (InvalidCastException) { Console.WriteLine("ICE"); } object n = null; var none = (IEnumerable<int>)n; Console.WriteLine(none == null);
+        }
+
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // smallgaps-icomparable-prims
+        public static void Run()
+        {
+IComparable c = 5; Console.WriteLine(c.CompareTo(3)); IComparable<string> s = "b"; Console.WriteLine(s.CompareTo("a")); object d = 2.5; Console.WriteLine(d is IComparable); IComparable<Ver> v = new Ver(2); Console.WriteLine(v.CompareTo(new Ver(1))); IComparable both = new Both(4); Console.WriteLine(both.CompareTo(new Both(9)));
+        }
+
+    }
+class Ver : IComparable<Ver> { public int N; public Ver(int n) { N = n; } public int CompareTo(Ver o) => N.CompareTo(o.N); }
+class Both : IComparable<Both>, IComparable { public int N; public Both(int n) { N = n; } public int CompareTo(Both o) => N.CompareTo(o.N); public int CompareTo(object o) => CompareTo((Both)o); }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // smallgaps-icomparable-sort
+        public static void Run()
+        {
+var l = new List<Ver> { new Ver(3), new Ver(1), new Ver(2) }; l.Sort(); Console.WriteLine(string.Join(",", l.Select(x => x.N))); Console.WriteLine(l.Max().N + " " + l.Order().First().N);
+        }
+
+    }
+class Ver : IComparable<Ver> { public int N; public Ver(int n) { N = n; } public int CompareTo(Ver o) => N.CompareTo(o.N); }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // smallgaps-icloneable
+        public static void Run()
+        {
+ICloneable c = "abc"; Console.WriteLine(c.Clone()); object o = "x"; Console.WriteLine(o is ICloneable); var p = new P { N = 1 }; var q = (P)((ICloneable)p).Clone(); q.N = 2; Console.WriteLine(p.N + " " + q.N);
+        }
+
+    }
+class P : ICloneable { public int N; public object Clone() => MemberwiseClone(); }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // smallgaps-nan-const
+        public static void Run()
+        {
+const double MyNaN = double.NaN; const double One = 1; double x = double.NaN; Console.WriteLine((x is MyNaN) + " " + (x is One) + " " + (1.0 is One) + " " + (x is K.N) + " " + (x is K.M) + " " + (2.0 is K.M)); var r = x switch { K.N => "nan", _ => "other" }; Console.WriteLine(r + " " + K.Test(double.NaN));
+        }
+
+    }
+static class K { public const double N = double.NaN; public const double M = N; public static bool Test(double v) => v is M; }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // smallgaps-pq-unordered
+        public static void Run()
+        {
+var q = new PriorityQueue<string, int>(); q.Enqueue("a", 3); q.Enqueue("b", 1); q.Enqueue("c", 2); q.Enqueue("d", 0); Console.WriteLine(q.UnorderedItems.Count); foreach (var (e, p) in q.UnorderedItems) Console.Write(e + p + " "); Console.WriteLine(); foreach (var it in q.UnorderedItems) Console.Write(it.Element + it.Priority + " "); Console.WriteLine(string.Join(",", q.UnorderedItems.Select(x => x.Element)));
+        }
+
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // smallgaps-getinterfaces
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", typeof(E).GetInterfaces().Select(i => i.Name).OrderBy(n => n))); Console.WriteLine(string.Join(",", typeof(G).GetInterfaces().Select(i => i.Name).OrderBy(n => n))); Console.WriteLine(string.Join(",", typeof(Sub).GetInterfaces().Select(i => i.Name).OrderBy(n => n))); Console.WriteLine(string.Join(",", typeof(NG).GetInterfaces().Select(i => i.FullName).OrderBy(n => n)));
+        }
+
+    }
+class E : IEnumerable<int>, IDisposable { public void Dispose() { } public IEnumerator<int> GetEnumerator() { yield break; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+class Sub : E { }
+class G : List<int> { }
+class NG : System.Collections.ICollection { public int Count => 0; bool System.Collections.ICollection.IsSynchronized => false; object System.Collections.ICollection.SyncRoot => this; void System.Collections.ICollection.CopyTo(Array a, int i) { } public System.Collections.IEnumerator GetEnumerator() { yield break; } }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // smallgaps-aggregate-null
+        public static void Run()
+        {
+try { new AggregateException((Exception[])null); Console.WriteLine("built"); } catch (ArgumentNullException e) { Console.WriteLine("ANE " + e.ParamName); } try { new AggregateException("m", (Exception[])null); } catch (ArgumentNullException e) { Console.WriteLine("ANE2 " + e.ParamName); } try { new AggregateException((IEnumerable<Exception>)null); } catch (ArgumentNullException e) { Console.WriteLine("ANE3 " + e.ParamName); } try { new AggregateException("m", (Exception)null); } catch (ArgumentNullException e) { Console.WriteLine("ANE4 " + e.ParamName); } string msg = "x"; Console.WriteLine(new AggregateException(msg).InnerExceptions.Count); var arr = new Exception[] { new Exception("r") }; Console.WriteLine(new AggregateException(arr).Message + " " + new AggregateException("s", arr).Message + " " + new AggregateException("t", new Exception("q")).InnerException.Message);
+        }
+
+    }
+
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // smallgaps-linq-null-nullable
+        public static void Run()
+        {
+try { List<int>? l = null; l.Where(x => x > 0).ToList(); } catch (ArgumentNullException e) { Console.WriteLine("ANE " + e.ParamName); } catch (NullReferenceException) { Console.WriteLine("NRE"); } var m = new List<int> { 1, -2, 3 }; List<int>? q = m; Console.WriteLine(q.Where(x => x > 0).Count() + " " + q?.Select(x => x * 2).Sum());
+        }
+
+    }
+
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // smallgaps-delegate-params
+        public static void Run()
+        {
+var f = C.Count; Console.WriteLine(f(1, 2, 3) + " " + f() + " " + f(new[] { 4, 5 })); var g = (params int[] xs) => xs.Sum(); Console.WriteLine(g(1, 2) + " " + g()); var h = C.Opt; Console.WriteLine(h() + h(5)); var k = (int a = 3) => a * 2; Console.WriteLine(k() + k(4)); var m = C.Mixed; Console.WriteLine(m("x") + m("y", 1, 2));
+        }
+
+    }
+static class C { public static int Count(params int[] xs) => xs.Length; public static int Opt(int a = 10) => a; public static string Mixed(string s, params int[] r) => s + r.Length; }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // smallgaps-delegate-declared
+        public static void Run()
+        {
+Summer s = C.Count; var arr = new[] { 7, 8 }; Console.WriteLine(s(1, 2, 3) + " " + s() + " " + s(arr)); Summer s2 = xs => xs.Length + 100; Console.WriteLine(s2(1, 2) + " " + s2(arr) + " " + s2()); D d = (a, b) => a + b; Console.WriteLine(d(1) + " " + d(1, 1)); Func<int[], int> f2 = C.Count; Console.WriteLine(f2(arr)); Summer s4 = delegate (int[] xs) { return -xs.Length; }; Console.WriteLine(s4(1, 2, 3)); Producer<string> p = () => "p"; Console.WriteLine(p());
+        }
+
+    }
+static class C { public static int Count(params int[] xs) => xs.Length; }
+delegate int Summer(params int[] xs);
+delegate int D(int first, int second = 5);
+delegate T Producer<T>();
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // smallgaps-memberwise-structs
+        public static void Run()
+        {
+var p = new P { N = 1, Pt = new Pt { X = 1 }, Ref = new List<int> { 1 } }; var q = p.Copy(); q.N = 2; q.Pt.X = 9; q.Ref.Add(2); Console.WriteLine(p.N + " " + q.N + " " + p.Pt.X + " " + q.Pt.X + " " + p.Ref.Count + " " + ReferenceEquals(p.Ref, q.Ref)); var d = new Derived { N = 3, Extra = new Pt { X = 4 } }; var e = (Derived)d.Copy(); e.Extra.X = 5; Console.WriteLine(d.Extra.X + " " + e.Extra.X + " " + e.GetType().Name + " " + e.N); var s = new SPt { X = 1 }; Console.WriteLine(s.Dup().X);
+        }
+
+    }
+class P { public int N; public Pt Pt; public List<int> Ref; public P Copy() => (P)this.MemberwiseClone(); }
+class Derived : P { public Pt Extra; }
+struct Pt { public int X; }
+struct SPt { public int X; public SPt Dup() => (SPt)MemberwiseClone(); }
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // smallgaps-encoding-tostring
+        public static void Run()
+        {
+foreach (var e in new[] { System.Text.Encoding.UTF8, System.Text.Encoding.ASCII, System.Text.Encoding.Unicode, System.Text.Encoding.BigEndianUnicode, System.Text.Encoding.UTF32, System.Text.Encoding.Latin1 }) Console.WriteLine(e.WebName + " " + e);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== smallgaps-cmp-arraylist");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-cmp-array-sort");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-cmp-hashtable");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-cmp-generic-as-nongeneric");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-cast-icollection");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-cast-ienumerable");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-icomparable-prims");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-icomparable-sort");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-icloneable");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-nan-const");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-pq-unordered");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-getinterfaces");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-aggregate-null");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-linq-null-nullable");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-delegate-params");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-delegate-declared");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-memberwise-structs");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-encoding-tostring");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

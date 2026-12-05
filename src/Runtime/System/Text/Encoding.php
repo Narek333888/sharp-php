@@ -120,12 +120,19 @@ final class Encoding
     }
 
     /**
-     * encoding.ToString(): "System.Text." + EncodingName without spaces + "Encoding":
-     * "System.Text.UnicodeEncoding" for Encoding.Unicode, "System.Text.Unicode(UTF-8)Encoding" for UTF8.
+     * encoding.ToString(): the name of .NET's class, as .NET 10 gives it ("System.Text.UTF8Encoding+UTF8EncodingSealed"
+     * for Encoding.UTF8, "System.Text.UnicodeEncoding" for Encoding.Unicode and BigEndianUnicode).
      */
     public function toString(): string
     {
-        return 'System.Text.' . str_replace(' ', '', $this->EncodingName) . 'Encoding';
+        return 'System.Text.' . match ($this->php) {
+            'UTF-8' => 'UTF8Encoding+UTF8EncodingSealed',
+            'ASCII' => 'ASCIIEncoding+ASCIIEncodingSealed',
+            'UTF-16LE', 'UTF-16BE' => 'UnicodeEncoding',
+            'UTF-32LE', 'UTF-32BE' => 'UTF32Encoding',
+            'ISO-8859-1' => 'Latin1Encoding+Latin1EncodingSealed',
+            default => str_replace(' ', '', $this->EncodingName) . 'Encoding',
+        };
     }
 }
 

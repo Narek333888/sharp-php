@@ -1,0 +1,83 @@
+== smallgaps-cmp-arraylist
+3,2,1
+1
+== smallgaps-cmp-array-sort
+A,b,c
+True
+3,2,1 0
+== smallgaps-cmp-hashtable
+True 1
+True True
+one 1
+== smallgaps-cmp-generic-as-nongeneric
+-1
+True
+a
+== smallgaps-cast-icollection
+2
+2
+InvalidCastException
+== smallgaps-cast-ienumerable
+3
+2
+ICE
+True
+== smallgaps-icomparable-prims
+1
+1
+True
+1
+-1
+== smallgaps-icomparable-sort
+1,2,3
+3 1
+== smallgaps-icloneable
+abc
+True
+1 2
+== smallgaps-nan-const
+True False True True True False
+nan True
+== smallgaps-pq-unordered
+4
+d0 a3 c2 b1 
+d0 a3 c2 b1 d,a,c,b
+== smallgaps-getinterfaces
+IDisposable,IEnumerable,IEnumerable`1
+ICollection,ICollection`1,IEnumerable,IEnumerable`1,IList,IList`1,IReadOnlyCollection`1,IReadOnlyList`1
+IDisposable,IEnumerable,IEnumerable`1
+System.Collections.ICollection,System.Collections.IEnumerable
+== smallgaps-aggregate-null
+ANE innerExceptions
+ANE2 innerExceptions
+ANE3 innerExceptions
+ANE4 innerException
+0
+One or more errors occurred. (r) s (r) q
+== smallgaps-linq-null-nullable
+ANE source
+2 4
+== smallgaps-delegate-params
+3 0 2
+3 0
+15
+14
+x0y2
+== smallgaps-delegate-declared
+3 0 2
+102 102 100
+6 2
+2
+-3
+p
+== smallgaps-memberwise-structs
+1 2 1 9 2 True
+4 5 Derived 3
+1
+== smallgaps-encoding-tostring
+utf-8 System.Text.UTF8Encoding+UTF8EncodingSealed
+us-ascii System.Text.ASCIIEncoding+ASCIIEncodingSealed
+utf-16 System.Text.UnicodeEncoding
+utf-16BE System.Text.UnicodeEncoding
+utf-32 System.Text.UTF32Encoding
+iso-8859-1 System.Text.Latin1Encoding+Latin1EncodingSealed

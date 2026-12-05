@@ -633,3 +633,18 @@ ngcoll-ngl-cdict	SP0266	System.Collections.IList c = new System.Collections.Conc
 ngcoll-ngl-blocking	SP0266	System.Collections.IList c = new System.Collections.Concurrent.BlockingCollection<int>(); Console.WriteLine(c.Count);	
 ngcoll-ngc-group	SP0266	System.Collections.ICollection c = new[] { 1 }.GroupBy(x => x).First(); Console.WriteLine(c.Count);	
 ngcoll-ngl-group	SP0266	System.Collections.IList c = new[] { 1 }.GroupBy(x => x).First(); Console.WriteLine(c.Count);	
+smallgaps-e-cast-sealed	SP0030	var s = new S(); var e = (IEnumerable<int>)s;	sealed class S { }
+smallgaps-e-as-sealed	SP0039	var s = new S(); var e = s as IEnumerable<int>;	sealed class S { }
+smallgaps-e-cast-struct	SP0030	var s = new V(); var e = (IComparable<int>)s;	struct V { }
+smallgaps-e-pattern-shadow	SP0136	object o = 1; int x = 0; { if (o is int x) Console.WriteLine(x); }	
+smallgaps-e-delegate-few	SP7036	Func<int, int> f = x => x; Console.WriteLine(f());	
+smallgaps-e-delegate-few-action	SP7036	Action<int> a = x => { }; a();	
+smallgaps-e-delegate-few-declared	SP7036	D d = (x, y) => x; d();	delegate int D(int first, int second = 5);
+smallgaps-e-delegate-few-anon	SP7036	var g = (int a, int b = 2) => a + b; g();	
+smallgaps-e-delegate-many-anon	SP1593	var h = C.Opt; h(1, 2);	static class C { public static int Opt(int a = 10) => a; }
+smallgaps-e-delegate-anon-to-func	SP0029	var f = C.Count; Func<int[], int> g = f;	static class C { public static int Count(params int[] xs) => xs.Length; }
+smallgaps-e-lambda-params-last	SP0231	var g = (params int[] xs, int y) => y;	
+smallgaps-e-lambda-params-type	SP0225	var g = (params int xs) => xs;	
+smallgaps-e-icomparable-sealed	SP0029	IComparable<string> c = new W();	sealed class W : IComparable<W> { public int CompareTo(W o) => 0; }
+smallgaps-e-cast-from-iface-sealed	SP0030	IEnumerable<int> xs = new List<int>(); var s = (S)xs;	sealed class S { }
+smallgaps-e-memberwise-static	SP0120	Console.WriteLine(K.Make());	class K { public static object Make() => MemberwiseClone(); }

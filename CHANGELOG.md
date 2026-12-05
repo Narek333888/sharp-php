@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+More of C# as .NET 10 has it, each checked against .NET (the fixture `net_smallgaps`, whose expected output is .NET's,
+and the C# rules of `csharp-rules.txt`).
+
+- `System.Collections`' non-generic `IComparer` and `IEqualityComparer`: classes of the program implement them, and
+  `ArrayList.Sort` and `BinarySearch`, `Array.Sort` and `BinarySearch` and `new Hashtable(comparer)` take them, as
+  .NET's do. `StringComparer` is both, `Comparer<T>.Default` an `IComparer` and `EqualityComparer<T>.Default` an
+  `IEqualityComparer`
+- A cast to a collection interface (`(IList<int>)o`, `(System.Collections.ICollection)o`) is checked at run time: an
+  `InvalidCastException` where the value is not one (it passed anything)
+- `IComparable`, `IComparable<T>`, `IEquatable<T>`: a number, a string, a char or an enum is `IComparable` and
+  `IComparable<itself>` (`IComparable<string> c = 5` is SP0029); a class of the program is what it implements, and may
+  implement both `IComparable<T>` and `IComparable` (it was SP1010); `CompareTo` and `Equals` through the interface
+  call the object's. `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, `decimal`, `Guid`, `Version`,
+  `BigInteger` and `Rune` implement them, `Index` and `Range` `IEquatable<T>`
+- A string is an `ICloneable` (`ICloneable c = "x"; c.Clone()`). `MemberwiseClone()` (also `this.` and `base.`) copies
+  the object, and the structs in its fields, as .NET does (it was SP0103)
+- `x is MyNaN` and `x is C.N` where the constant is `double.NaN` (also through other constants, `const double M = N`)
+  match NaN (they never did)
+- Delegates: the natural type of a method or a lambda with optional or params parameters keeps them, as C#'s anonymous
+  delegate types do (`var f = Sum; f(1, 2, 3)` of `Sum(params int[] xs)` was SP1593; `var g = (int a = 3) => a;
+  g()`); a lambda's parameter may be `params` (`(params int[] xs) => xs.Sum()`, SP1002 before); a declared delegate's
+  default values are passed for the arguments left out (`delegate int D(int a, int b = 5)`: `d(1)` passes 5, whatever
+  the lambda it holds) and its `params` parameter takes elements. A call with too few arguments is SP7036 (it was a PHP
+  `ArgumentCountError` at run time), and the messages name the delegate as C# does (`'D'`, `'<anonymous delegate>'`,
+  the parameter `obj` of `Action<T>`)
+- `PriorityQueue.UnorderedItems`; `typeof(C).GetInterfaces()` of a class of the program lists the collection
+  interfaces it (or a base class) implements; `new AggregateException((Exception[])null)` and `new
+  AggregateException(message, (Exception)null)` throw .NET's `ArgumentNullException`; a LINQ method on a null
+  `List<T>?` throws `ArgumentNullException` (`source`), as on an array
+- `encoding.ToString()` is the name of .NET's class (`System.Text.UTF8Encoding+UTF8EncodingSealed` for `Encoding.UTF8`;
+  it was `System.Text.Unicode(UTF-8)Encoding`)
+- New errors where C# has them: a cast or `as` from a sealed class or a struct of the program to an interface it does
+  not implement, or back (SP0030, SP0039; collection interfaces too); a pattern variable named as a local of an
+  enclosing scope (SP0136); an anonymous delegate with a params parameter given where a `Func` is expected (SP0029)
+- Breaking for code that relied on the old behaviour: a class of the program converts to `IComparable` or
+  `IComparable<T>` only if it implements it; the comparer of `ArrayList.Sort`, `ArrayList.BinarySearch` and `new
+  Hashtable(...)` is the non-generic `IComparer` or `IEqualityComparer` (a class of the program implements that one);
+  and the errors above. The runtime library has the new interfaces `SharpPhp\Runtime\System\Collections\IComparer`
+  and `IEqualityComparer`, and `Op::castSequence()`, `Op::cloneOf()` and `Op::memberwiseClone()` (internal) for
+  compiled code; a class of the program that implements a collection interface has the tag `@sharp-interfaces` in its
+  doc comment, which `GetInterfaces()` reads
+
 ## 0.21.0
 
 `System.Collections`' non-generic interfaces as C# has them, each checked against .NET 10. "Implement interface" for

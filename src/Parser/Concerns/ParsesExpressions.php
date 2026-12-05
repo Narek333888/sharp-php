@@ -160,10 +160,10 @@ trait ParsesExpressions
             while (!$this->check(')')) {
                 $paramStart = $this->current();
                 $modifier = null;
-                if ($this->check('ref') || $this->check('out') || $this->check('in')) {
+                if ($this->check('ref') || $this->check('out') || $this->check('in') || $this->check('params')) {
                     $modifier = $this->advance()->text();
                 }
-                if ($this->current()->isIdentifier() && ($this->peek(1)->is(',') || $this->peek(1)->is(')'))) {
+                if ($modifier !== 'params' && $this->current()->isIdentifier() && ($this->peek(1)->is(',') || $this->peek(1)->is(')'))) {
                     $params[] = (new Parameter($this->advance()->text(), null, null, $modifier))->at($paramStart);
                 } else {
                     $type = $this->parseType();

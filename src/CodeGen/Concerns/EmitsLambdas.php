@@ -40,7 +40,7 @@ trait EmitsLambdas
         $outer = $this->flow->save();
         $this->flow->restore($outer ?? []); // a lambda in unreachable code is still checked
         try {
-            return $this->lambdaInScope($e, $context, $expectedParams, $expectedReturn);
+            return $this->lambdaInScope($e, $context, $expectedParams, $expectedReturn, $expected?->kind === 'closure' ? $expected : null);
         } finally {
             $this->flow->restore($outer); // a lambda may never run: its assignments do not count
         }
@@ -48,19 +48,31 @@ trait EmitsLambdas
 
     /**
      * @param list<Type> $expectedParams
+     * @param ?Type $delegate the delegate type the lambda converts to; null for its natural type (var f = (int a) => a)
      */
-    private function lambdaInScope(LambdaExpr $e, LambdaContext $context, array $expectedParams, ?Type $expectedReturn): Emitted
+    private function lambdaInScope(LambdaExpr $e, LambdaContext $context, array $expectedParams, ?Type $expectedReturn, ?Type $delegate = null): Emitted
     {
-        return $this->inScope(function () use ($e, $context, $expectedParams, $expectedReturn): Emitted {
+        return $this->inScope(function () use ($e, $context, $expectedParams, $expectedReturn, $delegate): Emitted {
             $params = [];
             $paramTypes = [];
+            // (params int[] xs) => ..., or a lambda of a delegate with a params parameter: the arguments, which the
+            // lambda takes as its array.
+            $variadic = null;
             foreach ($e->params as $i => $param) {
                 $type = $param->type !== null ? $this->resolveType($param->type) : ($expectedParams[$i] ?? Type::mixed());
-                $decl = $param->type !== null ? $this->signatureTypeDecl($type) . ' ' : '';
+                $isLast = $i === count($e->params) - 1;
+                if ($param->modifier === 'params' && (!$isLast || !$type->isArray() || $type->rank() > 1)) {
+                    throw $this->error($isLast ? 'SP0225' : 'SP0231', $isLast ? 'The params parameter must have a valid collection type' : 'A params parameter must be the last parameter in a parameter list', $param);
+                }
+                $spread = $isLast && $type->isArray() && (($param->modifier === 'params' && $delegate === null) || ($delegate?->delegateShape()['params'] ?? false));
+                $decl = $param->type !== null ? $this->signatureTypeDecl($spread ? $type->element() : $type) . ' ' : '';
                 $ref = in_array($param->modifier, ['ref', 'out'], true) ? '&' : '';
-                $params[] = $decl . $ref . '$' . $param->name . ($param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '');
+                $params[] = $decl . $ref . ($spread ? '...' : '') . '$' . $param->name . ($param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '');
                 $paramTypes[] = $type;
                 $this->declareLocal($param->name, $type, $param, kind: 'parameter');
+                if ($spread) {
+                    $variadic = "\${$param->name} = " . $this->paramsArray('$' . $param->name, $type->element()) . ';';
+                }
             }
             foreach ($e->queryVariables as $i => $variable) {
                 $tuple = $e->params[0]->name;
@@ -84,7 +96,10 @@ trait EmitsLambdas
                     $this->w->indent(); // the body goes inside Task::async(function () { ... })
                 }
                 try {
-                    $this->inFunction($function, function () use ($e, $paramTypes): void {
+                    $this->inFunction($function, function () use ($e, $paramTypes, $variadic): void {
+                        if ($variadic !== null) {
+                            $this->w->line($variadic);
+                        }
                         foreach ($e->params as $i => $param) {
                             // A struct parameter is the lambda's own copy (the caller may be a list's ForEach).
                             if ($param->modifier === null && $this->isMutableStruct($paramTypes[$i])) {
@@ -111,10 +126,10 @@ trait EmitsLambdas
             } else {
                 $value = $this->inFunction($function, fn(): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : $value->type;
-                $byReference = in_array(true, $context->captures, true);
+                $byReference = in_array(true, $context->captures, true) || $variadic !== null;
                 $valueCode = $e->isAsync ? $task . '::async(' . ($static ? 'static ' : '') . 'fn () => ' . $value->code . ')' : $value->code;
                 $code = $byReference
-                    ? 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n    return " . $valueCode . ";\n}"
+                    ? 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n" . ($variadic !== null ? "    $variadic\n" : '') . '    return ' . $valueCode . ";\n}"
                     : 'fn (' . $paramCode . ') => ' . $valueCode;
             }
             if ($e->isStatic) {
@@ -124,7 +139,9 @@ trait EmitsLambdas
                 $returnType = Type::class(self::TASK_CLASS, $returnType->kind === 'void' ? [] : [$returnType]);
             }
 
-            return Emitted::value($code, Type::closure([...$paramTypes, $returnType]), Prec::LOWEST);
+            $type = Type::closure([...$paramTypes, $returnType], $this->naturalShape($e->params, $delegate === null));
+
+            return Emitted::value($code, $delegate !== null ? $type->withShapeOf($delegate) : $type, Prec::LOWEST);
         }, $context);
     }
 
@@ -175,11 +192,35 @@ trait EmitsLambdas
 
             return Emitted::value(
                 "{$static}fn ($params) => " . $result->code . $member->emittedName() . '(' . ltrim("$params$specs", ', ') . ')',
-                Type::closure([...array_map(static fn(ParameterSymbol $p): Type => $p->type->substitute($subst), $member->params), $member->type->substitute($subst)]),
+                Type::closure([...array_map(static fn(ParameterSymbol $p): Type => $p->type->substitute($subst), $member->params), $member->type->substitute($subst)], $this->naturalShape($member->params, $this->delegateHint === null && !self::isRuntimeLibrary($member->owner))),
             );
         }
 
-        return Emitted::value($this->paramsDelegate($result->code . $member->emittedName() . '(...)', $member), Type::closure([...$types, $member->type]));
+        $type = Type::closure([...$types, $member->type], $this->naturalShape($member->params, $this->delegateHint === null && !self::isRuntimeLibrary($member->owner)));
+
+        return Emitted::value($this->paramsDelegate($result->code . $member->emittedName() . '(...)', $member), $this->delegateHint !== null ? $type->withShapeOf($this->delegateHint) : $type);
+    }
+
+    /**
+     * var f = Sum of Sum(params int[] xs), var g = (int a = 1) => a: the natural type of a method or a lambda whose
+     * parameters are not all required is an anonymous delegate type, which keeps the optional and params parameters.
+     *
+     * @param list<ParameterSymbol|\SharpPhp\Syntax\Parameter> $params
+     * @return array{required?: int, params?: bool}
+     */
+    private function naturalShape(array $params, bool $natural): array
+    {
+        if (!$natural) {
+            return [];
+        }
+        $required = 0;
+        foreach ($params as $param) {
+            $optional = $param instanceof ParameterSymbol ? $param->optional : $param->default !== null;
+            $required += !$optional && $param->modifier !== 'params' ? 1 : 0;
+        }
+        $last = $params !== [] ? $params[array_key_last($params)] : null;
+
+        return $required === count($params) ? [] : ['required' => $required, 'params' => $last?->modifier === 'params'];
     }
 
     /**
@@ -191,7 +232,7 @@ trait EmitsLambdas
         $last = $member->params !== [] ? $member->params[array_key_last($member->params)] : null;
         $wanted = $this->delegateHint->args ?? [];
         $array = $wanted[count($member->params) - 1] ?? null;
-        if ($last?->modifier !== 'params' || count($wanted) - 1 !== count($member->params) || $array?->kind !== 'array') {
+        if ($last?->modifier !== 'params' || count($wanted) - 1 !== count($member->params) || $array?->kind !== 'array' || ($this->delegateHint?->delegateShape()['params'] ?? false)) {
             return $callable;
         }
         $runtime = self::isRuntimeLibrary($member->owner);
@@ -208,18 +249,75 @@ trait EmitsLambdas
         }
         $params = [];
         if ($t->kind === 'closure') {
+            // var f = Sum of Sum(params int[] xs): f(1, 2, 3); delegate int D(int a, int b = 2): d(1).
+            $shape = $t->delegateShape();
+            $count = count($t->args) - 1;
             foreach (array_slice($t->args, 0, -1) as $i => $paramType) {
-                $params[] = new ParameterSymbol('arg' . $i, $paramType);
+                $isParams = $shape !== null && $shape['params'] && $i === $count - 1;
+                $params[] = new ParameterSymbol($this->delegateParameterName($t, $i), $paramType, $isParams ? 'params' : null, $shape !== null && $i >= $shape['required'] && !$isParams);
             }
             // PHP silently ignores extra arguments to a closure; C# rejects the call.
-            if ($t->args !== [] && count($args) > count($params)) {
-                throw $this->error('SP1593', "Delegate '{$this->delegateName($t)}' does not take " . count($args) . ' arguments', $at);
+            if ($t->args !== [] && count($args) > count($params) && !($shape['params'] ?? false)) {
+                throw $this->error('SP1593', "Delegate '{$this->delegateDisplayName($t)}' does not take " . count($args) . ' arguments', $at);
+            }
+            $positional = count(array_filter($args, static fn(Argument $a): bool => $a->name === null));
+            $required = $shape['required'] ?? count($params);
+            if ($t->args !== [] && $positional < $required && !in_array($params[$positional]->name, array_map(static fn(Argument $a): ?string => $a->name, $args), true)) {
+                throw $this->error('SP7036', "There is no argument given that corresponds to the required parameter '{$params[$positional]->name}' of '{$this->delegateDisplayName($t)}'", $at);
             }
         }
         [$code] = $this->arguments($args, $params);
+        $code = $this->delegateDefaults($t, $args, $params, $code);
         $callee = preg_match('/^\$[\w\x80-\xff]+$/', $value->code) === 1 ? $value->code : '(' . $value->code . ')';
 
         return Emitted::value("$callee($code)", $t->closureReturn());
+    }
+
+    /**
+     * delegate int D(int first, int second = 5): d(1) passes the delegate's default, as C# does, whatever the method
+     * or lambda it holds takes ((a, b) => a + b has none).
+     *
+     * @param list<Argument> $args
+     * @param list<ParameterSymbol> $params
+     */
+    private function delegateDefaults(Type $closure, array $args, array $params, string $code): string
+    {
+        $decl = $closure->delegateShape()['decl'] ?? null;
+        $invoke = $decl !== null ? $this->symbols->find($decl)?->delegateDecl?->members[0] ?? null : null;
+        if (!$invoke instanceof \SharpPhp\Syntax\MethodDecl || count($args) >= count($params) || array_filter($args, static fn(Argument $a): bool => $a->name !== null) !== []) {
+            return $code;
+        }
+        $defaults = [];
+        foreach (array_slice($invoke->params, count($args)) as $i => $param) {
+            if ($param->default === null || $param->modifier === 'params') {
+                break;
+            }
+            $defaults[] = $this->constantValue($param->default, $params[count($args) + $i]->type);
+        }
+
+        return implode(', ', array_filter([$code, ...$defaults], static fn(string $c): bool => $c !== ''));
+    }
+
+    /** The name of a delegate in messages: a declared one's own, "<anonymous delegate>", or Func<int, string>. */
+    private function delegateDisplayName(Type $closure): string
+    {
+        $shape = $closure->delegateShape();
+
+        return $shape === null ? $this->delegateName($closure) : ($shape['name'] ?? '<anonymous delegate>');
+    }
+
+    /** The name of a delegate's parameter, as C# gives it: its declared name, "obj" of Action<T>, "arg" of Func<T, TResult>, "arg1" of more. */
+    private function delegateParameterName(Type $closure, int $i): string
+    {
+        $shape = $closure->delegateShape();
+        if ($shape !== null && isset($shape['names'][$i])) {
+            return $shape['names'][$i];
+        }
+        if ($shape === null && count($closure->args) === 2) {
+            return $closure->closureReturn()->kind === 'void' ? 'obj' : 'arg';
+        }
+
+        return 'arg' . ($i + 1);
     }
 
     /** Func<int, string> / Action<int> for a closure type. */

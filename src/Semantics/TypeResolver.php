@@ -258,12 +258,22 @@ final class TypeResolver
                 $map[$name] = $args[$i] ?? Type::typeParam($name);
             }
             $types = [];
+            $required = 0;
             foreach ($invoke->params as $param) {
                 $types[] = $param->type !== null ? $this->resolve($param->type, $ctx, $map) : Type::mixed();
+                $required += $param->default === null && $param->modifier !== 'params' ? 1 : 0;
             }
             $types[] = $this->resolve($invoke->returnType ?? new TypeRef('void', [], false), $ctx, $map);
+            $last = $invoke->params !== [] ? $invoke->params[array_key_last($invoke->params)] : null;
+            $name = $symbol->shortName() . ($decl->typeParams !== [] ? '<' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), array_values($map))) . '>' : '');
 
-            return Type::closure($types);
+            return Type::closure($types, [
+                'name' => $name,
+                'names' => array_map(static fn(\SharpPhp\Syntax\Parameter $p): string => $p->name, $invoke->params),
+                'required' => $required,
+                'params' => $last?->modifier === 'params',
+                'decl' => $symbol->fqn,
+            ]);
         } finally {
             unset($this->resolvingDelegates[$symbol->fqn]);
         }

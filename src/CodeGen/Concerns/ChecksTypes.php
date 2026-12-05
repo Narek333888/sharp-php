@@ -188,8 +188,9 @@ trait ChecksTypes
 
     private function conversionError(Emitted $value, Type $target, Node $at, ?int $argument): \SharpPhp\Compiler\CompileError
     {
-        $from = $value->type->describe();
-        $to = $target->describe();
+        // A declared delegate (Summer) and an anonymous one (var f = Sum of Sum(params int[] xs)) by their names.
+        $from = $value->type->delegateShape() !== null ? $this->delegateDisplayName($value->type) : $value->type->describe();
+        $to = $target->delegateShape() !== null ? $this->delegateDisplayName($target) : $target->describe();
 
         return match (true) {
             $argument !== null => $this->error('SP1503', "Argument $argument: cannot convert from '$from' to '$to'", $at),

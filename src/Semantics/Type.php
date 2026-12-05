@@ -316,10 +316,69 @@ final class Type
         return $this->kind === 'iterable' && in_array($interface, self::COLLECTION_INTERFACES[$this->collectionInterface()] ?? ['IEnumerable'], true);
     }
 
-    /** @param list<Type> $args */
-    public static function closure(array $args = []): self
+    /**
+     * A delegate type: the parameter types, then the return type. $shape, for a declared delegate (delegate int
+     * D(int first, int second = 5)) and for the natural type of a method or lambda whose parameters are not all
+     * required (var f = Sum of Sum(params int[] xs), an anonymous delegate type), is what a call needs to know beyond
+     * the types: the name of the delegate, the parameters' names, how many of them are required and whether the last
+     * one is params. Func and Action have none.
+     *
+     * @param list<Type> $args
+     * @param array{name?: string, names?: list<string>, required?: int, params?: bool, decl?: string} $shape
+     */
+    public static function closure(array $args = [], array $shape = []): self
     {
-        return new self('closure', null, $args);
+        if ($shape === []) {
+            return new self('closure', null, $args);
+        }
+        $parts = ['required=' . ($shape['required'] ?? count($args) - 1)];
+        if ($shape['params'] ?? false) {
+            $parts[] = 'params';
+        }
+        if (isset($shape['name'])) {
+            $parts[] = 'name=' . $shape['name'];
+        }
+        if (($shape['names'] ?? []) !== []) {
+            $parts[] = 'names=' . implode(',', $shape['names']);
+        }
+        if (isset($shape['decl'])) {
+            $parts[] = 'decl=' . $shape['decl'];
+        }
+
+        return new self('closure', null, $args, false, implode(';', $parts));
+    }
+
+    /** A lambda or method converted to a delegate type: its type with the delegate's shape (see closure()). */
+    public function withShapeOf(Type $delegate): self
+    {
+        return $this->kind !== 'closure' || $delegate->kind !== 'closure' || $delegate->param === $this->param
+            ? $this : new self('closure', null, $this->args, $this->nullable, $delegate->param);
+    }
+
+    /**
+     * See closure(): null for Func and Action.
+     *
+     * @return array{name: ?string, names: list<string>, required: int, params: bool, decl: ?string}|null
+     */
+    public function delegateShape(): ?array
+    {
+        if ($this->kind !== 'closure' || $this->param === null) {
+            return null;
+        }
+        $shape = ['name' => null, 'names' => [], 'required' => max(0, count($this->args) - 1), 'params' => false, 'decl' => null];
+        foreach (explode(';', $this->param) as $part) {
+            [$key, $value] = array_pad(explode('=', $part, 2), 2, '');
+            match ($key) {
+                'required' => $shape['required'] = (int) $value,
+                'params' => $shape['params'] = true,
+                'name' => $shape['name'] = $value,
+                'names' => $shape['names'] = explode(',', $value),
+                'decl' => $shape['decl'] = $value,
+                default => null,
+            };
+        }
+
+        return $shape;
     }
 
     /** @param list<Type> $args */

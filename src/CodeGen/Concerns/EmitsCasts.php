@@ -123,6 +123,7 @@ trait EmitsCasts
                 if ((!$source->isUnknown() && $this->conversions->isStandardImplicit($source, $target)) || $source->kind === 'array' || $source->isNull()) {
                     return Emitted::value($value->code, $target, $value->prec);
                 }
+                $this->requireReferenceConvertible($source, $target, 'SP0030', $e);
                 $interface = ($target->isNonGeneric() ? 'Collections.' : '') . $target->collectionInterface();
                 $element = $target->isNonGeneric() ? '' : '[' . \SharpPhp\Runtime\TypeName::ofSpec($target->element()->withNullable(false)->runtimeSpec()) . ']';
                 $name = 'System.Collections.' . ($target->isNonGeneric() ? $target->collectionInterface() : 'Generic.' . $target->collectionInterface() . '`1' . $element);
@@ -210,11 +211,14 @@ trait EmitsCasts
     {
         $from = $source->isClass() ? $this->symbols->find((string) $source->class) : null;
         $to = $target->isClass() ? $this->symbols->find((string) $target->class) : null;
-        if ($from === null || $to === null || $this->symbols->isSubtypeOf($from->fqn, $to->fqn) || $this->symbols->isSubtypeOf($to->fqn, $from->fqn)) {
+        $closed = static fn(TypeSymbol $s): bool => !$s->external && ($s->isSealed || $s->isStruct || $s->isStatic) && !$s->isInterface();
+        // The collection interfaces (IEnumerable<int>, ICollection) are interfaces too.
+        $never = ($target->kind === 'iterable' && $from !== null && $closed($from) && !$this->conversions->isStandardImplicit($source, $target))
+            || ($source->kind === 'iterable' && $to !== null && $closed($to) && !$this->conversions->isStandardImplicit($target, $source));
+        if (!$never && ($from === null || $to === null || $this->symbols->isSubtypeOf($from->fqn, $to->fqn) || $this->symbols->isSubtypeOf($to->fqn, $from->fqn))) {
             return;
         }
-        $closed = static fn(TypeSymbol $s): bool => !$s->external && ($s->isSealed || $s->isStruct || $s->isStatic) && !$s->isInterface();
-        if (($to->isInterface() && $closed($from)) || ($from->isInterface() && $closed($to))) {
+        if ($never || ($to->isInterface() && $closed($from)) || ($from->isInterface() && $closed($to))) {
             throw $this->error($code, "Cannot convert type '{$source->describe()}' to '{$target->describe()}'" . ($code === 'SP0039' ? ' via a reference conversion, boxing conversion, unboxing conversion, wrapping conversion, or null type conversion' : ''), $e);
         }
     }

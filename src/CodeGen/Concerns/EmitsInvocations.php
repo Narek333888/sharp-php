@@ -78,6 +78,16 @@ trait EmitsInvocations
 
             return $this->invocation((new InvocationExpr($receiver, $e->args))->at($e));
         }
+        // MemberwiseClone(), this.MemberwiseClone(), base.MemberwiseClone(): System.Object's protected copy.
+        $self = $callee instanceof NameExpr || ($callee instanceof MemberAccessExpr && ($callee->target instanceof ThisExpr || $callee->target instanceof \SharpPhp\Syntax\BaseExpr));
+        if ($self && $callee->name === 'MemberwiseClone' && $e->args === [] && $this->class !== null
+            && ($callee instanceof MemberAccessExpr || $this->scope->lookup($callee->name) === null) && $this->symbols->findMember($this->class, 'MemberwiseClone') === null) {
+            if ($this->fn === null || $this->fn->isStatic) {
+                throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property 'object.MemberwiseClone()'", $callee);
+            }
+
+            return Emitted::value($this->runtime('Op') . '::memberwiseClone($this)', Type::mixed());
+        }
         if ($callee instanceof NameExpr && in_array($callee->name, self::OBJECT_METHODS, true) && $this->class !== null
             && $this->scope->lookup($callee->name) === null && $this->symbols->findMember($this->class, $callee->name) === null) {
             $receiver = (new MemberAccessExpr((new ThisExpr())->at($callee), $callee->name, false, $callee->typeArgs))->at($callee);

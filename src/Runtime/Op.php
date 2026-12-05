@@ -590,6 +590,31 @@ final class Op
     }
 
     /**
+     * MemberwiseClone(): a copy of the object whose fields hold what the original's do, the structs in them copied, as
+     * .NET copies the object's bytes (an object in a field is the same object).
+     *
+     * @internal
+     */
+    public static function memberwiseClone(object $value): object
+    {
+        $copy = clone $value;
+        for ($class = new \ReflectionObject($copy); $class !== false; $class = $class->getParentClass()) {
+            foreach ($class->getProperties() as $property) {
+                if ($property->getDeclaringClass()->getName() !== $class->getName() || $property->isStatic() || $property->isReadOnly()
+                    || $property->isVirtual() || !$property->isInitialized($copy)) {
+                    continue;
+                }
+                $field = $property->getValue($copy);
+                if ($field instanceof ValueType && !$field instanceof \UnitEnum) {
+                    $property->setValue($copy, clone $field);
+                }
+            }
+        }
+
+        return $copy;
+    }
+
+    /**
      * A new array with copies of the structs in it.
      *
      * @internal
