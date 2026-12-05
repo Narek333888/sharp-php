@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.19.0
+
+Text and params arrays as .NET has them, each checked against .NET 10 (the fixtures `net_text` and `net_params`,
+whose expected output is .NET's), and the browser playground. Strings with surrogate escapes, char comparisons,
+params arrays passed as they are and null params arrays behaved otherwise before; files that mention a culture
+compile in linear time.
 
 - The browser playground (`playground/`): C# compiled by SharpPHP and run by PHP 8.4 in WebAssembly, in a worker,
   with examples whose output is .NET 10's (`tests/PlaygroundExamplesTest.php`), compile errors marked in the editor,
