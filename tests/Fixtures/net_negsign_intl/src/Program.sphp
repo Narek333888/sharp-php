@@ -1,0 +1,43 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // negsign-negsign-concat
+        public static void Run()
+        {
+System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("sv-SE"); int n = -5; long l = -7; short s = -2; sbyte sb = -1; byte b = 7; uint u = 9; Console.WriteLine("a" + n + $" {n} " + (n + 1) + " " + (-3) + " " + int.MinValue + " " + l + " " + s + " " + sb + " " + b + " " + u + $" {l}|{n,4}|{n:D3}"); int? q = -4; int? z = null; Console.WriteLine("q" + q + "z" + z + "|" + q.ToString() + "|" + z.ToString() + "|" + $"{q}"); var list = new List<int> { 1, 2 }; Console.WriteLine("i" + list.IndexOf(9) + " c" + list.Count + " " + string.Concat("x", n) + " " + ("y" + 5) + " " + (n + "z"));
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // negsign-negsign-invariant
+        public static void Run()
+        {
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture; int n = -5; Console.WriteLine("a" + n + $" {n}"); System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("en-US"); Console.WriteLine("b" + n);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== negsign-negsign-concat");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== negsign-negsign-invariant");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

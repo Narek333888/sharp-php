@@ -127,8 +127,12 @@ trait EmitsLiterals
         if (($value->type->isString() || $value->type->isChar()) && !$value->type->nullable) {
             return $value;
         }
+        // An integer that may be negative with the current culture's negative sign (sv-SE's U+2212), as .NET writes it;
+        // a constant that is not negative, and an unsigned integer, as PHP writes it.
         if ($value->type->isInt() && !$value->type->nullable) {
-            return $value;
+            return ($value->intValue !== null && $value->intValue >= 0) || in_array($value->type->integralName(), ['byte', 'ushort', 'uint', 'ulong'], true)
+                ? $value
+                : Emitted::value($this->runtime('Op') . "::intText({$value->code})", Type::string());
         }
         // A double as .NET Core writes it (0.30000000000000004), a float with its single-precision digits,
         // a decimal (a PHP float too) with 15 significant digits and no exponent: 0.1m + 0.2m is 0.3.

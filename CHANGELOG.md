@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-`object` and type parameters as C# has them, checked against .NET 10 (the fixtures `net_object` and `net_typeparams`,
-whose expected output is .NET's, and the C# rules of `csharp-rules.txt`). `object` was `dynamic`: its members and
-operators were bound when the program ran.
+More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_object`, `net_typeparams` and
+`net_negsign_intl`, whose expected output is .NET's, and the C# rules of `csharp-rules.txt`): `object` and type
+parameters as C# checks them (`object` was `dynamic`: its members and operators were bound when the program ran), and
+the culture's negative sign in integers joined to strings.
 
 - A value of type `object` (`object?`, `System.Object`) has `object`'s members: `ToString()`, `Equals(x)`,
   `GetHashCode()` and `GetType()`, and the extension methods of `object`. Other members are SP1061 (`o.Length`,
@@ -33,6 +34,9 @@ operators were bound when the program ran.
   `IComparable<T>`, `IEquatable<T>`, `ICloneable` or `IFormattable` was a PHP `TypeError`, and `(IComparable)o` of
   one an `InvalidCastException`: they work, and `(IComparable<string>)o` of an int throws .NET's
   `InvalidCastException`, as in .NET; a `List<IComparable>` takes them
+- An integer joined to a string by `+`, or put in an interpolated string, is written with the current culture's
+  negative sign, as .NET writes it (sv-SE's `−`, U+2212; it was `-` whatever the culture): the compiled code calls
+  `Op::intText()` for an integer that may be negative (not for a constant that is not, or an unsigned integer)
 - `dynamic`, and the results of untyped PHP code (a Laravel model's magic calls), are bound when the program runs, as
   before
 - Breaking for code that relied on the old behaviour: what C# rejects with an `object` or a `T` above is now an error

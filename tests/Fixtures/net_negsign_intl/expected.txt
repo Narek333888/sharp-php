@@ -1,0 +1,7 @@
+== negsign-negsign-concat
+a−5 −5 −4 −3 −2147483648 −7 −2 −1 7 9 −7|  −5|−005
+q−4z|−4||−4
+i−1 c2 x−5 y5 −5z
+== negsign-negsign-invariant
+a-5 -5
+b-5

@@ -152,8 +152,11 @@ final class Op
      *
      * @internal
      */
-    public static function intText(int $value): string
+    public static function intText(?int $value): string
     {
+        if ($value === null) {
+            return ''; // an int? that is null, as .NET's ToString() of it
+        }
         $sign = $value < 0 ? System\Globalization\CultureInfo::numbers()?->NegativeSign : null;
 
         return $sign !== null && $sign !== '-' ? $sign . substr((string) $value, 1) : (string) $value;
