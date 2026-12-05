@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0
 
 Null arguments and NaN as .NET has them, each checked against .NET 10 (the fixtures `net_null_args` and `net_nan`,
 whose expected output is .NET's). A null collection given to a constructor or to `string.Join` was taken as empty, and
@@ -32,6 +32,8 @@ a NaN was unequal to itself where .NET's `Equals` compares.
   program) are `other == null` and 0, and `ToString()` of a nullable struct `""`, as `Nullable<T>`'s: they threw
   `NullReferenceException`. `CompareTo` of a nullable value is a compile error, as in C# (it compiled)
 - `-0.0f` is written `-0`, as a double's `-0.0` (it was `0`)
+- Breaking for code that relied on the old behaviour: a null collection given to these constructors and methods throws
+  instead of being taken as empty, and `CompareTo` of a nullable value does not compile (write `a.Value.CompareTo(b)`)
 - `SharpPhp\Runtime\Op::notNull()`, `Op::tupleEquals()`, `Op::isNaN()`, `Enumerable::spanContains()` and
   `Enumerable::spanSequenceEqual()` (internal) for compiled code. A null check of an argument is left out where the
   argument is never null (a new object, a literal, what a runtime method returns non-null, such as `list.Select(...)`
