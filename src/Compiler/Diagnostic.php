@@ -18,6 +18,8 @@ final class Diagnostic
         public readonly ?SourceFile $file = null,
         public readonly int $line = 0,
         public readonly int $column = 0,
+        /** How many characters of the line it marks (the editor's underline); 0 for the word at the column. */
+        public readonly int $length = 0,
     ) {}
 
     /** @param ?string $baseDir files inside it are shown relative to it ("src/Program.sphp") */

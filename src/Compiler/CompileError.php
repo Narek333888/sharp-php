@@ -16,8 +16,9 @@ final class CompileError extends RuntimeException
         parent::__construct($diagnostic->format());
     }
 
-    public static function at(string $code, string $message, ?SourceFile $file, int $line, int $column): self
+    /** @param int $length how many characters it marks: the whole of "IEnumerable<int>"; 0 for the word at the column */
+    public static function at(string $code, string $message, ?SourceFile $file, int $line, int $column, int $length = 0): self
     {
-        return new self(new Diagnostic($code, $message, $file, $line, $column));
+        return new self(new Diagnostic($code, $message, $file, $line, $column, $length));
     }
 }

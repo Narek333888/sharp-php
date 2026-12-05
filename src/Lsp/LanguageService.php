@@ -246,9 +246,10 @@ final class LanguageService
         $line = max(1, $diagnostic->line);
         $column = max(1, $diagnostic->column);
         $text = $diagnostic->file?->line($line) ?? '';
-        // Underline the word (or the character) the error points at.
+        // Underline what the error marks, or the word (or the character) it points at.
         $rest = mb_substr($text, $column - 1);
-        $length = preg_match('/^(?:[A-Za-z0-9_]+|"(?:[^"\\\\]|\\\\.)*"|\S)/u', $rest, $m) === 1 ? mb_strlen($m[0]) : 1;
+        $length = $diagnostic->length > 0 ? min($diagnostic->length, max(1, mb_strlen(rtrim($rest))))
+            : (preg_match('/^(?:[A-Za-z0-9_]+|"(?:[^"\\\\]|\\\\.)*"|\S)/u', $rest, $m) === 1 ? mb_strlen($m[0]) : 1);
 
         return [
             'range' => self::range($line, $column, $length),

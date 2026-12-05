@@ -478,6 +478,24 @@ final class LspTest extends TestCase
         unlink($path);
     }
 
+    public function testImplementationErrorsWhereCSharpMarksThem(): void
+    {
+        // CS0535 at the type of the base list that brings the interface in (the whole of it), CS0534 at the class's name.
+        $root = dirname($this->program, 2);
+        $path = "$root/src/Shapes.sphp";
+        $range = function (string $code) use ($path): array {
+            file_put_contents($path, $code);
+            $diagnostic = array_values($this->service->diagnostics()[Workspace::normalize($path)] ?? [])[0] ?? [];
+            $r = $diagnostic['range'] ?? [];
+
+            return [$diagnostic['code'] ?? null, $r['start']['line'] ?? null, $r['start']['character'] ?? null, $r['end']['character'] ?? null];
+        };
+        $this->assertSame(['SP0535', 4, 4, 20], $range("namespace App;\n\nclass Shape { }\nclass Bag : Shape,\n    IEnumerable<int>\n{\n}\n"), 'IEnumerable<int> on its own line');
+        $this->assertSame(['SP0535', 2, 12, 30], $range("namespace App;\n\nclass Bag : System.IDisposable\n{\n}\n"), 'a qualified name');
+        $this->assertSame(['SP0534', 3, 21, 26], $range("namespace App;\n\nabstract class Shape { public abstract double Area(); }\n[Serializable] class Round : Shape\n{\n}\n"), 'the name, after an attribute');
+        unlink($path);
+    }
+
     public function testOutline(): void
     {
         $symbols = $this->service->documentSymbols(dirname($this->program) . '/Models.sphp') ?? [];

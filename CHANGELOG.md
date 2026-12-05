@@ -7,6 +7,11 @@
   SP0308, the type of that name and number of type arguments: `IComparer`, `IList`; none for `List`)
 - Editor: a using directive a quick fix adds goes after the file's others, also after a file-scoped namespace
   (`namespace App; using System;`); it went to the top of the file
+- The errors of a class that does not implement its interfaces or base class are where C# reports them (they were
+  at the start of the declaration, `class`): an interface member not implemented (SP0535, SP0738, SP0736, SP0737,
+  SP0277, SP8854) at the type of the base list that brings the interface in, the whole of it (`IEnumerable<int>`;
+  `IB` for a member of `IA`, `interface IB : IA`), an inherited abstract member (SP0534) and a less accessible base
+  (SP0060, SP0061) at the class's name, SP0506 and SP0513 at the member's name; each checked against .NET 10
 
 ## 0.23.0
 
