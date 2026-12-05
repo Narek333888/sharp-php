@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.23.0
 
 More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_object`, `net_typeparams`,
 `net_negsign_intl` and `net_http`, whose expected output is .NET's, the C# rules of `csharp-rules.txt`, and
@@ -35,6 +35,8 @@ negative sign in integers joined to strings, and `HttpClient` as .NET's.
   `IComparable<T>`, `IEquatable<T>`, `ICloneable` or `IFormattable` was a PHP `TypeError`, and `(IComparable)o` of
   one an `InvalidCastException`: they work, and `(IComparable<string>)o` of an int throws .NET's
   `InvalidCastException`, as in .NET; a `List<IComparable>` takes them
+- `dynamic`, and the results of untyped PHP code (a Laravel model's magic calls), are bound when the program runs, as
+  before
 - An integer joined to a string by `+`, or put in an interpolated string, is written with the current culture's
   negative sign, as .NET writes it (sv-SE's `−`, U+2212; it was `-` whatever the culture): the compiled code calls
   `Op::intText()` for an integer that may be negative (not for a constant that is not, or an unsigned integer)
@@ -66,12 +68,15 @@ negative sign in integers joined to strings, and `HttpClient` as .NET's.
 - An enum of the library may hold a number it has no name for, as a C# enum does: `HttpStatusCode` is a class whose
   values are any numbers (the base of `[Flags]` enums, `EnumValue`); `Enum.GetValues` of such an enum is sorted by
   value, with a number that has two names twice, as .NET's
-- `dynamic`, and the results of untyped PHP code (a Laravel model's magic calls), are bound when the program runs, as
-  before
 - Breaking for code that relied on the old behaviour: what C# rejects with an `object` or a `T` above is now an error
   (casts fix it, as in C#: `((string)o).Length`, `(int)list[0] + 1`); `dynamic` keeps the old behaviour. A parameter,
   result or field of type `IComparable`, `IComparable<T>`, `IEquatable<T>`, `ICloneable` or `IFormattable` is
-  declared `mixed` in the PHP code; the runtime library has `Op::castInterface()` (internal) for compiled code
+  declared `mixed` in the PHP code; the runtime library has `Op::castInterface()` (internal) for compiled code.
+  `HttpClient`'s members that .NET does not have are gone, as above: `http.AddDefaultHeader(n, v)` is
+  `http.DefaultRequestHeaders.Add(n, v)`, `http.Timeout = 30` is `TimeSpan.FromSeconds(30)`, an `int` from
+  `response.StatusCode` is `(int)response.StatusCode`, `response.Headers["X"]` is `response.Headers.GetValues("X")`
+  (and `Content-Type` is `response.Content.Headers.ContentType`), and `HttpContent` is abstract (`StringContent`,
+  `ByteArrayContent`)
 
 ## 0.22.0
 
