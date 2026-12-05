@@ -149,7 +149,19 @@ final class StringComparer implements IComparer, IEqualityComparer, \SharpPhp\Ru
      */
     public function keyOf(mixed $value): mixed
     {
-        return is_string($value) && $this->comparison->ignoresCase() ? String_::upper($value) : $value;
+        if (!is_string($value)) {
+            return $value;
+        }
+
+        return match ($this->comparison) {
+            StringComparison::Ordinal => $value,
+            StringComparison::OrdinalIgnoreCase => String_::upper($value),
+            // A culture's: strings it finds equal ("\u00e9" and "e\u0301", "a" and "a\u0000") have one key.
+            default => Globalization\CultureInfo::using(
+                $this->culture ?? (in_array($this->comparison, [StringComparison::InvariantCulture, StringComparison::InvariantCultureIgnoreCase], true) ? Globalization\CultureInfo::getInvariantCulture() : null),
+                fn(): string => Op::collationKey($value, $this->comparison->ignoresCase()),
+            ),
+        };
     }
 
     /**
@@ -174,7 +186,7 @@ final class StringComparer implements IComparer, IEqualityComparer, \SharpPhp\Ru
      */
     public function isExact(): bool
     {
-        return !$this->comparison->ignoresCase();
+        return $this->comparison === StringComparison::Ordinal;
     }
 
     /** The .NET class: System.OrdinalIgnoreCaseComparer, System.CultureAwareComparer, ... */

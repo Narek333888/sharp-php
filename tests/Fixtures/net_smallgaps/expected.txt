@@ -111,3 +111,7 @@ IDictionary,IDictionary`2 IDictionary
 32 0
 9
 3
+== smallgaps-enum-parse-named
+Green Green Green Green Green Red Green
+Requested value 'x' was not found.
+Read, Write

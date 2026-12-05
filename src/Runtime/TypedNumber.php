@@ -43,7 +43,7 @@ final class TypedNumber
     public function text(): string
     {
         if (is_int($this->value) && !in_array($this->type, ['double', 'float', 'decimal'], true)) {
-            return (string) $this->value;
+            return Op::intText($this->value);
         }
         $value = $this->value === null ? null : (float) $this->value;
 

@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // smallgaps-intl-culture-equals
+        public static void Run()
+        {
+var pairs = new[] { ("Straße", "STRASSE"), ("é", "é"), ("a\u0000", "a"), ("a", "A"), ("co-op", "coop"), ("æ", "ae"), ("ﬁ", "fi"), ("é", "É"), ("a­", "a") }; foreach (var (x, y) in pairs) Console.Write(string.Compare(x, y, StringComparison.InvariantCulture) + "/" + string.Compare(x, y, StringComparison.InvariantCultureIgnoreCase) + " "); Console.WriteLine(); foreach (var (x, y) in pairs) Console.Write(string.Equals(x, y, StringComparison.InvariantCulture) + "/" + x.Equals(y, StringComparison.CurrentCultureIgnoreCase) + " "); Console.WriteLine();
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // smallgaps-intl-culture-comparer-keys
+        public static void Run()
+        {
+string a = "é", b = "é"; Console.WriteLine(StringComparer.InvariantCulture.Equals(a, b) + " " + StringComparer.CurrentCultureIgnoreCase.Equals("A\u0000", "a") + " " + (StringComparer.InvariantCulture.GetHashCode(a) == StringComparer.InvariantCulture.GetHashCode(b)) + " " + new HashSet<string>(new[] { a, b }, StringComparer.InvariantCulture).Count + " " + StringComparer.Ordinal.Equals(a, b)); var d = new Dictionary<string, int>(StringComparer.CurrentCultureIgnoreCase) { ["Résumé"] = 1 }; Console.WriteLine(d.ContainsKey("RÉSUMÉ") + " " + d.ContainsKey("resume") + " " + string.Join(",", d.Keys)); var d2 = new Dictionary<string, int>(StringComparer.InvariantCulture) { ["a"] = 1 }; Console.WriteLine(d2.ContainsKey("A") + " " + d2.TryAdd("a\u0000", 2) + " " + d2.Count);
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // smallgaps-intl-culture-invariant-under-sv
+        public static void Run()
+        {
+System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("sv-SE"); Console.WriteLine((string.Compare("ä", "z", StringComparison.InvariantCulture) < 0) + " " + (string.Compare("ä", "z", StringComparison.CurrentCulture) < 0) + " " + (StringComparer.InvariantCulture.Compare("ä", "z") < 0) + " " + (StringComparer.CurrentCulture.Compare("ä", "z") < 0) + " " + string.Join(",", new[] { "z", "ä", "a" }.Order(StringComparer.InvariantCulture)) + " " + string.Join(",", new[] { "z", "ä", "a" }.Order()));
+        }
+
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // smallgaps-intl-culture-negative-sign
+        public static void Run()
+        {
+var sv = new System.Globalization.CultureInfo("sv-SE"); int i = -5; long l = -6; short s = -7; Console.WriteLine(i.ToString(sv) + "|" + i.ToString("D3", sv) + "|" + i.ToString("N0", sv) + "|" + l.ToString(sv) + "|" + s.ToString(sv) + "|" + string.Format(sv, "{0}", i) + "|" + Convert.ToString(i, sv) + "|" + (-5.0).ToString(sv)); System.Globalization.CultureInfo.CurrentCulture = sv; Console.WriteLine(i); Console.WriteLine("{0} {1}", i, l); Console.WriteLine(i.ToString() + " " + string.Join(",", new[] { -1, 2 }) + " " + new System.Text.StringBuilder().Append(i));
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== smallgaps-intl-culture-equals");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-intl-culture-comparer-keys");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-intl-culture-invariant-under-sv");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-intl-culture-negative-sign");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

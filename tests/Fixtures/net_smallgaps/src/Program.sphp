@@ -363,6 +363,20 @@ object o = 1; while (o is int w && w < 3) { o = w + 1; } Console.WriteLine(o); i
 
 }
 
+namespace N25
+{
+    public static class Case
+    {
+        // smallgaps-enum-parse-named
+        public static void Run()
+        {
+Console.WriteLine(Enum.Parse<Color>("green", ignoreCase: true) + " " + Enum.Parse<Color>("green", true) + " " + Enum.Parse<Color>(value: "Green") + " " + Enum.Parse<Color>("5") + " " + Enum.Parse(enumType: typeof(Color), value: "green", ignoreCase: true) + " " + Enum.Parse(typeof(Color), "Red") + " " + (Color)Enum.Parse(typeof(Color), "Green")); try { Enum.Parse<Color>("x"); } catch (ArgumentException e) { Console.WriteLine(e.Message); } Console.WriteLine(Enum.Parse<Access>("read, WRITE", ignoreCase: true));
+        }
+
+    }
+enum Color { Red, Green = 5 } [Flags] enum Access { Read = 1, Write = 2 }
+}
+
 public static class Program
 {
     public static async Task Main()
@@ -417,5 +431,7 @@ public static class Program
         try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
         Console.WriteLine("== smallgaps-scope-loops-ok");
         try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== smallgaps-enum-parse-named");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
     }
 }

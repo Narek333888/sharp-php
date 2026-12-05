@@ -1,0 +1,14 @@
+== smallgaps-intl-culture-equals
+1/1 0/0 0/0 -1/0 -1/-1 1/1 1/0 -1/0 0/0 
+False/False True/True True/True False/True False/False False/False False/True False/True True/True 
+== smallgaps-intl-culture-comparer-keys
+True True True 1 False
+True False Résumé
+False False 1
+== smallgaps-intl-culture-invariant-under-sv
+True False True False a,ä,z a,z,ä
+== smallgaps-intl-culture-negative-sign
+−5|−005|−5|−6|−7|−5|−5|−5
+−5
+−5 −6
+−5 −1,2 −5

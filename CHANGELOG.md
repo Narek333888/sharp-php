@@ -41,6 +41,16 @@ and the C# rules of `csharp-rules.txt`).
 - Pattern variables of a switch expression arm, and of the condition of a `while` or `do` loop, are visible only there,
   as in C#: `o switch { string q => q, _ => q }` and using `w` after `while (o is int w) ...` are SP0103 (they
   compiled); two arms may each declare their own `q`
+- `Enum.Parse<TEnum>(text, ignoreCase: true)` ignores case (the named argument was not read), and `Enum.Parse` takes
+  .NET's parameter names (`value:`, `enumType:`)
+- Strings compared with a culture kind of `StringComparison` are equal as the culture's order sees them, as in .NET:
+  `string.Equals("\u00e9", "e\u0301", StringComparison.InvariantCulture)` is true (it was false while `Compare` gave 0),
+  and so are `StringComparer.InvariantCulture`, `CurrentCulture` and `Create(culture, ...)`'s `Equals`, `GetHashCode`
+  and the `Dictionary` and `HashSet` that use them (needs `intl`, as every culture's order)
+- `InvariantCulture` comparisons use the invariant culture's order whatever the current culture is (with sv-SE they
+  put `"ä"` after `"z"`)
+- An integer's `ToString()`, and `string.Format`, `Console.WriteLine`, `string.Join`, ... of one, write the current
+  culture's negative sign (sv-SE's `−`, U+2212), as a double's did
 - `encoding.ToString()` is the name of .NET's class (`System.Text.UTF8Encoding+UTF8EncodingSealed` for `Encoding.UTF8`;
   it was `System.Text.Unicode(UTF-8)Encoding`)
 - New errors where C# has them: a cast or `as` from a sealed class or a struct of the program to an interface it does

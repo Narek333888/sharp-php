@@ -421,6 +421,8 @@ final class String_
             StringComparison::Ordinal => self::ordinal($a, $b, firstCharFirst: true),
             // As .NET: OrdinalIgnoreCase compares the upper-case forms.
             StringComparison::OrdinalIgnoreCase => self::ordinal(self::upper($a), self::upper($b), firstCharFirst: false),
+            // The invariant culture's order whatever the current culture is (sv-SE puts "ä" after "z").
+            StringComparison::InvariantCulture, StringComparison::InvariantCultureIgnoreCase => CultureInfo::using(CultureInfo::getInvariantCulture(), static fn(): int => Op::compareStrings($a, $b, $comparisonType->ignoresCase())),
             default => Op::compareStrings($a, $b, $comparisonType->ignoresCase()),
         };
     }
@@ -552,11 +554,15 @@ final class String_
         if (!is_string($b)) {
             return $a === null && $b === null;
         }
-        if ($a === null || $comparisonType?->ignoresCase() !== true) {
+        if ($a === null || $comparisonType === null || $comparisonType === StringComparison::Ordinal) {
             return $a === $b;
         }
+        if ($comparisonType === StringComparison::OrdinalIgnoreCase) {
+            return self::upper($a) === self::upper($b);
+        }
 
-        return self::upper($a) === self::upper($b);
+        // The culture kinds: equal where the culture's comparison finds no difference ("\u00e9" and "e\u0301").
+        return self::compared($a, $b, $comparisonType) === 0;
     }
 
     // ---- instance members (receiver first) ---------------------------

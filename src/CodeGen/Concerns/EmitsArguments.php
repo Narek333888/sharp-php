@@ -20,8 +20,10 @@ use SharpPhp\Syntax\LambdaExpr;
 use SharpPhp\Syntax\LiteralExpr;
 use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\NameExpr;
+use SharpPhp\Syntax\NameOfExpr;
 use SharpPhp\Syntax\NewExpr;
 use SharpPhp\Syntax\Node;
+use SharpPhp\Syntax\TypeOfExpr;
 
 /**
  * The arguments of a call: named, optional, params, ref and out arguments as PHP passes them, caller information,
@@ -205,7 +207,7 @@ trait EmitsArguments
         return $value->items === null && !$value->notNull && !($value->member !== null && self::neverNull($value->member, $value))
             && !$this->isValueType($value->type) && !$value->type->isPhpArray()
             && !($expr instanceof NewExpr || $expr instanceof CollectionExpr || $expr instanceof ArrayCreationExpr || $expr instanceof InterpolatedStringExpr
-                || ($expr instanceof LiteralExpr && $expr->kind !== 'null'));
+                || $expr instanceof TypeOfExpr || $expr instanceof NameOfExpr || ($expr instanceof LiteralExpr && $expr->kind !== 'null'));
     }
 
     /**

@@ -133,7 +133,7 @@ final class Op
             is_string($value) => $value,
             $value === null => '',
             is_bool($value) => $value ? 'True' : 'False',
-            is_int($value) => (string) $value,
+            is_int($value) => self::intText($value),
             is_float($value) => self::float($value),
             $value instanceof TypedNumber => $value->text(),
             $value instanceof FlagsValue => $value->toString(),
@@ -145,6 +145,18 @@ final class Op
             $value instanceof \DateTimeInterface => $value->format('n/j/Y g:i:s A'),
             default => TypeName::of($value),
         };
+    }
+
+    /**
+     * An integer as its ToString() writes it: with the current culture's negative sign (sv-SE's is U+2212: "\u{2212}5").
+     *
+     * @internal
+     */
+    public static function intText(int $value): string
+    {
+        $sign = $value < 0 ? System\Globalization\CultureInfo::numbers()?->NegativeSign : null;
+
+        return $sign !== null && $sign !== '-' ? $sign . substr((string) $value, 1) : (string) $value;
     }
 
     private static function float(float $value): string
@@ -1231,6 +1243,24 @@ final class Op
         $collator = self::$collators[$locale . ($ignoreCase ? '/i' : '')] ??= self::collator($locale, $ignoreCase);
 
         return (int) $collator->compare($a, $b) <=> 0;
+    }
+
+    /**
+     * What strings equal in the current culture's order have in common, as compareStrings() compares them: ICU's sort
+     * key ("\u00e9" and "e\u0301" have one), or without PHP's intl extension the string (in lower case to ignore case).
+     *
+     * @internal
+     */
+    public static function collationKey(string $s, bool $ignoreCase = false): string
+    {
+        self::$collation ??= extension_loaded('intl');
+        if (self::$collation === false) {
+            return $ignoreCase ? mb_strtolower($s) : $s;
+        }
+        $locale = System\Globalization\CultureInfo::collationLocale();
+        $collator = self::$collators[$locale . ($ignoreCase ? '/i' : '')] ??= self::collator($locale, $ignoreCase);
+
+        return (string) $collator->getSortKey($s);
     }
 
     /**

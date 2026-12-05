@@ -146,13 +146,19 @@ final class Enum_
      * @param Type|string $enumTypeOrValue typeof(TEnum) and then the text, or the text of the generic form
      * @param string|bool $valueOrIgnoreCase
      * @sharp-return TEnum
+     * @sharp-overload fn(string $value): TEnum
+     * @sharp-overload fn(string $value, bool $ignoreCase): TEnum
+     * @sharp-overload fn(Type $enumType, string $value): object
+     * @sharp-overload fn(Type $enumType, string $value, bool $ignoreCase): object
+     * @sharp-not-null value enumType
      */
     public static function parse(Type|string $enumTypeOrValue, string|bool $valueOrIgnoreCase = false, bool $ignoreCase = false, ?string $enumClass = null): \UnitEnum|FlagsValue
     {
         if ($enumTypeOrValue instanceof Type) {
             [$type, $text, $ignore] = [$enumTypeOrValue, (string) $valueOrIgnoreCase, $ignoreCase];
         } else {
-            [$type, $text, $ignore] = [null, $enumTypeOrValue, (bool) $valueOrIgnoreCase];
+            // Enum.Parse<Color>(text, true) and Enum.Parse<Color>(text, ignoreCase: true) (PHP's named $ignoreCase).
+            [$type, $text, $ignore] = [null, $enumTypeOrValue, $valueOrIgnoreCase === true || $ignoreCase];
         }
         $found = self::combination(self::flagsClass($type, $enumClass), $text, $ignore) ?? self::match(self::cases($type, $enumClass), $text, $ignore) ?? self::alias($enumClass ?? $type?->phpClass(), $text, $ignore);
         if ($found === null) {
