@@ -70,7 +70,7 @@ final class Dyn
         return match ($name) {
             'ToString' => $args === [] ? Op::str($target) : Op::format($target, Op::str($args[0])),
             'Equals' => Op::equals($target, $args[0] ?? null),
-            'CompareTo' => $target <=> ($args[0] ?? null),
+            'CompareTo' => Op::compare($target, $args[0] ?? null), // a NaN before every number, as .NET orders it
             'GetHashCode' => Op::hashCode($target),
             default => throw new System\InvalidOperationException(sprintf("'%s' does not contain a definition for '%s'", TypeName::of($target), $name)),
         };

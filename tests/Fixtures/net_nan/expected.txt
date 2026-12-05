@@ -1,0 +1,124 @@
+== nan-eq-nan-equals
+True
+== nan-eq-nan-eq-op
+False
+== nan-eq-nan-float-equals
+True
+== nan-eq-nan-negzero-equals
+[True True]
+== nan-eq-nan-obj-equals
+[True True]
+== nan-eq-nan-list-contains
+[True 0 True]
+== nan-eq-nan-arr-indexof
+[1 1 True]
+== nan-eq-nan-seq-contains
+True
+== nan-eq-nan-comparer
+True
+== nan-eq-nan-record
+[True True]
+== nan-eq-nan-tuple
+[False True]
+== nan-eq-nan-hashset
+2
+== nan-eq-nan-distinct
+2
+== nan-eq-nan-dict
+[2 2 4]
+== nan-eq-nan-seqeq
+[True True]
+== nan-eq-nan-groupby
+2
+== nan-eq-nan-nullable
+[False True]
+== nan-eq-nan-struct
+True
+== nan-eq-nan-list-remove-negzero
+[True 0]
+== nan-eq-nan-compareto
+[0 -1 1]
+== nan-eq-nan-max
+[3 NaN]
+== nan-eq-nan-sort
+[NaN,1,3]
+== nan-eq-nan-anon
+True
+== nan-eq-nan-kvp
+True
+== nan-eq2-nan2-is-pattern
+[True False False]
+== nan-eq2-nan2-switch-expr
+[nan]
+== nan-eq2-nan2-switch-stmt
+[nan]
+== nan-eq2-nan2-obj-pattern
+[True True]
+== nan-eq2-nan2-float-pattern
+True
+== nan-eq2-nan2-relational
+[False False True]
+== nan-eq2-nan2-self-ne
+[True False False]
+== nan-eq2-nan2-list-sort
+[NaN,NaN,1,3]
+== nan-eq2-nan2-orderby
+[NaN,1,3 3,1,NaN]
+== nan-eq2-nan2-comparer
+[-1 1 0]
+== nan-eq2-nan2-binsearch
+[0 2]
+== nan-eq2-nan2-negzero-str
+[-0 -∞ 0 0]
+== nan-eq2-nan2-negzero-interp
+[-0 -0.0 -0]
+== nan-eq2-nan2-math
+[NaN NaN NaN NaN]
+== nan-eq2-nan2-sortedset
+[3 NaN,1,2 True]
+== nan-eq2-nan2-dict-key
+[True n]
+== nan-eq2-nan2-nullable-equals-null
+[True False True]
+== nan-eq2-nan2-compareto-obj
+[1 -1]
+== nan-eq2-nan2-compareto-badtype
+ArgumentException
+== nan-eq2-nan2-int-compareto
+[-1 0 0]
+== nan-eq2-nan2-tuple-ne
+[True False]
+== nan-eq2-nan2-tuple-nested
+[False True True]
+== nan-eq2-nan2-tuple-int-double
+True
+== nan-eq2-nan2-record-struct
+[True True]
+== nan-eq2-nan2-array-equals
+[0 0 0]
+== nullable-eq-nn-equals-null
+[True True False]
+== nullable-eq-nn-hash-null
+[0 0 0]
+== nullable-eq-nn-tostring-null
+[|||]
+== nullable-eq-nn-equals-value
+[True True 5]
+== nullable-eq-nn-nc-equals
+[True True]
+== nullable-eq-nn-char-null
+[True 0]
+== nullable-eq-nn-enum-null
+[True 0]
+== nullable-eq-nn-struct-null
+[True 0]
+== nullable-eq-nn-negzero-f
+[-0 -0 -0]
+== nullable-eq-nn-struct-tostring
+[|||]
+== nullable-eq-nn-struct-value
+[True True False]
+== nullable-eq-nn-user-struct
+[True 0 True False]
+== nullable-eq-nn-record-struct
+[True True 0]

@@ -593,7 +593,8 @@ trait EmitsOperators
         $lt = $l->type;
         $rt = $r->type;
         if ($this->isRecordType($lt) || $this->isRecordType($rt) || $lt->isTuple() || $rt->isTuple()) {
-            $equals = $this->runtime('Op') . "::equals({$l->code}, {$r->code})";
+            // A record's == is its Equals; tuples' compares the elements with == (a NaN is unequal to a NaN).
+            $equals = $this->runtime('Op') . '::' . ($lt->isTuple() || $rt->isTuple() ? 'tupleEquals' : 'equals') . "({$l->code}, {$r->code})";
 
             return $l->type->isNull() || $r->type->isNull()
                 ? $this->infix($equal ? '===' : '!==', $l, $r, Prec::EQ, Type::bool())

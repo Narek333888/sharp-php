@@ -137,6 +137,10 @@ trait EmitsPatterns
                 if ($value->type->isNull()) {
                     return $this->infix('===', $s, $value, Prec::EQ, Type::bool());
                 }
+                if ($this->isNaNConstant($p->expression())) {
+                    // x is double.NaN matches a NaN, though NaN == NaN is false.
+                    return Emitted::value($s->type->isFloat() && !$s->type->nullable ? "\\is_nan({$s->code})" : $this->runtime('Op') . "::isNaN({$s->code})", Type::bool());
+                }
 
                 return $this->operatorMethod('==', $s, $value, $p) ?? $this->equality(true, $s, $value);
         }

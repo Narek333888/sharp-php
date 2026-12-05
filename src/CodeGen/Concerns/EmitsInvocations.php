@@ -586,6 +586,16 @@ trait EmitsInvocations
         if ($extension !== null) {
             return $extension;
         }
+        // Nullable<T>'s Equals and GetHashCode: of no value, whether the other is null, and 0. It has no CompareTo.
+        if ($t->nullable && !$callee->nullConditional) {
+            if ($name === 'CompareTo') {
+                throw $this->noSuchMethod($target, $callee, $t->describe());
+            }
+            $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
+            if ($method !== null) {
+                return $method;
+            }
+        }
         // Dyn::call() answers System.Object's methods of a number, a bool or a char; C# knows no other.
         if (!in_array($name, ['Equals', 'CompareTo', 'GetHashCode'], true)) {
             throw $this->noSuchMethod($target, $callee, $this->receiverType($target, $callee)->describe());
@@ -698,6 +708,14 @@ trait EmitsInvocations
             }
         }
         $this->requireNotNullableStruct($t, $symbol, $name, $callee->nullConditional, $callee);
+        // Nullable<T>'s Equals, GetHashCode and ToString of a struct (DateTime?): of no value, whether the other is null,
+        // 0 and "".
+        if ($t->nullable && !$nc && (in_array($name, ['Equals', 'GetHashCode'], true) || ($name === 'ToString' && $args === [])) && $this->isValueType($t->withNullable(false))) {
+            $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
+            if ($method !== null) {
+                return $method;
+            }
+        }
         $member = $this->findMethod($symbol, $name);
         if ($member !== null && $member->isStatic && $member->instanceVariant !== null) {
             $member = $member->instanceVariant;

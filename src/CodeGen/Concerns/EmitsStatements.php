@@ -1322,6 +1322,23 @@ trait EmitsStatements
             return false;
         }
 
-        return $pattern->expr instanceof LiteralExpr || !$this->patternExprIsType($pattern->expr);
+        // (double.NaN matches a NaN, which PHP's match and switch do not find.)
+        return $pattern->expr instanceof LiteralExpr || (!$this->patternExprIsType($pattern->expr) && !$this->isNaNConstant($pattern->expression()));
+    }
+
+    /** Whether a pattern's constant is a NaN: double.NaN, float.NaN, 0.0 / 0.0. */
+    private function isNaNConstant(\SharpPhp\Syntax\Expr $e): bool
+    {
+        $value = $this->evaluateConstant($e);
+        if (is_float($value)) {
+            return is_nan($value);
+        }
+        try {
+            $emitted = $this->trial(fn(): \SharpPhp\CodeGen\Emitted => $this->expr($e));
+        } catch (\SharpPhp\Compiler\CompileError) {
+            return false; // (reported where the pattern is emitted)
+        }
+
+        return is_nan($this->floatingConstant($emitted) ?? 0.0) || in_array($emitted->code, ['NAN', '\\NAN'], true);
     }
 }

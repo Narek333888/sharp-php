@@ -737,6 +737,9 @@ final class Op
                 self::$plainSingle = false;
             }
         }
+        if ($value == 0.0) {
+            return fdiv(1.0, $value) < 0 ? '-0' : '0'; // -0.0f is "-0", as a double's
+        }
         for ($digits = 1; $digits <= 9; $digits++) {
             $candidate = (float) sprintf('%.' . ($digits - 1) . 'e', $value);
             if (self::single($candidate) === self::single($value)) {
@@ -886,17 +889,56 @@ final class Op
         ) ?? $format;
     }
 
-    /** Default object.Equals semantics. */
+    /**
+     * Default object.Equals semantics. A NaN equals a NaN, as double.Equals has it (list.Contains(double.NaN), a record
+     * of a NaN), though NaN == NaN is false.
+     */
     public static function equals(mixed $a, mixed $b): bool
     {
         if (is_object($a) && method_exists($a, 'Equals') && !$a instanceof IEqualityComparer) {
             return (bool) $a->equals($b);
         }
         if ((is_int($a) || is_float($a)) && (is_int($b) || is_float($b))) {
-            return $a == $b;
+            return $a == $b || (is_float($a) && is_float($b) && is_nan($a) && is_nan($b));
         }
 
         return $a === $b;
+    }
+
+    /**
+     * x is double.NaN of a value of any type (object, double?): whether it is a NaN.
+     *
+     * @internal compiled code tests patterns
+     */
+    public static function isNaN(mixed $value): bool
+    {
+        return is_float($value) && is_nan($value);
+    }
+
+    /**
+     * t == u of tuples: C# compares the elements with ==, so a NaN element is unequal to a NaN (t.Equals(u) is true).
+     *
+     * @internal compiled code compares tuples
+     */
+    public static function tupleEquals(mixed $a, mixed $b): bool
+    {
+        if ($a instanceof System\ValueTuple && $b instanceof System\ValueTuple) {
+            if (count($a->items) !== count($b->items)) {
+                return false;
+            }
+            foreach ($a->items as $i => $item) {
+                if (!self::tupleEquals($item, $b->items[$i] ?? null)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        if (is_float($a) || is_float($b)) {
+            return (is_int($a) || is_float($a)) && (is_int($b) || is_float($b)) && $a == $b;
+        }
+
+        return self::equals($a, $b);
     }
 
     /**

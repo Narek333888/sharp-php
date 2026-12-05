@@ -1,0 +1,1003 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // nan-eq-nan-equals
+        public static void Run()
+        {
+ try { object r = double.NaN.Equals(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // nan-eq-nan-eq-op
+        public static void Run()
+        {
+double a = double.NaN; try { object r = a == a; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // nan-eq-nan-float-equals
+        public static void Run()
+        {
+ try { object r = float.NaN.Equals(float.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // nan-eq-nan-negzero-equals
+        public static void Run()
+        {
+double z = -0.0; try { object r = z.Equals(0.0) + " " + (z == 0.0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // nan-eq-nan-obj-equals
+        public static void Run()
+        {
+object a = double.NaN; object b = double.NaN; try { object r = a.Equals(b) + " " + object.Equals(a, b); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // nan-eq-nan-list-contains
+        public static void Run()
+        {
+var l = new List<double> { double.NaN }; try { object r = l.Contains(double.NaN) + " " + l.IndexOf(double.NaN) + " " + l.Remove(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // nan-eq-nan-arr-indexof
+        public static void Run()
+        {
+double[] a = { 1, double.NaN }; try { object r = Array.IndexOf(a, double.NaN) + " " + Array.LastIndexOf(a, double.NaN) + " " + Array.Exists(a, x => x.Equals(double.NaN)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // nan-eq-nan-seq-contains
+        public static void Run()
+        {
+IEnumerable<double> q = new List<double> { double.NaN }; try { object r = q.Contains(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // nan-eq-nan-comparer
+        public static void Run()
+        {
+ try { object r = EqualityComparer<double>.Default.Equals(double.NaN, double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // nan-eq-nan-record
+        public static void Run()
+        {
+ try { object r = (new R(double.NaN) == new R(double.NaN)) + " " + new R(double.NaN).Equals(new R(double.NaN)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // nan-eq-nan-tuple
+        public static void Run()
+        {
+var t = (double.NaN, 1); var u = (double.NaN, 1); try { object r = (t == u) + " " + t.Equals(u); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // nan-eq-nan-hashset
+        public static void Run()
+        {
+var h = new HashSet<double> { double.NaN, double.NaN, 0.0, -0.0 }; try { object r = h.Count; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // nan-eq-nan-distinct
+        public static void Run()
+        {
+double[] a = { double.NaN, double.NaN, 0.0, -0.0 }; try { object r = a.Distinct().Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // nan-eq-nan-dict
+        public static void Run()
+        {
+var d = new Dictionary<double, int>(); d[double.NaN] = 1; d[double.NaN] = 2; d[-0.0] = 3; d[0.0] = 4; try { object r = d.Count + " " + d[double.NaN] + " " + d[0.0]; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // nan-eq-nan-seqeq
+        public static void Run()
+        {
+double[] a = { double.NaN }; double[] b = { double.NaN }; try { object r = a.SequenceEqual(b) + " " + a.ToList().SequenceEqual(b.ToList()); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // nan-eq-nan-groupby
+        public static void Run()
+        {
+double[] a = { double.NaN, double.NaN, 1 }; try { object r = a.GroupBy(x => x).Count(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // nan-eq-nan-nullable
+        public static void Run()
+        {
+double? a = double.NaN; double? b = double.NaN; try { object r = (a == b) + " " + a.Equals(b); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // nan-eq-nan-struct
+        public static void Run()
+        {
+var a = new S { D = double.NaN }; var b = new S { D = double.NaN }; try { object r = a.Equals(b); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // nan-eq-nan-list-remove-negzero
+        public static void Run()
+        {
+var l = new List<double> { -0.0 }; try { object r = l.Contains(0.0) + " " + l.IndexOf(0.0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // nan-eq-nan-compareto
+        public static void Run()
+        {
+ try { object r = double.NaN.CompareTo(double.NaN) + " " + double.NaN.CompareTo(0.0) + " " + 0.0.CompareTo(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // nan-eq-nan-max
+        public static void Run()
+        {
+double[] a = { 1, double.NaN, 3 }; try { object r = a.Max() + " " + a.Min(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // nan-eq-nan-sort
+        public static void Run()
+        {
+double[] a = { 3, double.NaN, 1 }; Array.Sort(a); try { object r = string.Join(",", a); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // nan-eq-nan-anon
+        public static void Run()
+        {
+ try { object r = new { A = double.NaN }.Equals(new { A = double.NaN }); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // nan-eq-nan-kvp
+        public static void Run()
+        {
+ try { object r = new KeyValuePair<double, int>(double.NaN, 1).Equals(new KeyValuePair<double, int>(double.NaN, 1)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record R(double V); struct S { public double D; }
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-is-pattern
+        public static void Run()
+        {
+double x = double.NaN; try { object r = (x is double.NaN) + " " + (x is not double.NaN) + " " + (x == double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-switch-expr
+        public static void Run()
+        {
+double x = 0.0 / 0.0; try { object r = x switch { double.NaN => "nan", 0 => "zero", _ => "other" }; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-switch-stmt
+        public static void Run()
+        {
+double x = double.NaN; string o = "none"; switch (x) { case double.NaN: o = "nan"; break; default: o = "other"; break; } try { object r = o; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-obj-pattern
+        public static void Run()
+        {
+object x = double.NaN; try { object r = (x is double.NaN) + " " + (x is double d && double.IsNaN(d)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-float-pattern
+        public static void Run()
+        {
+float x = float.NaN; try { object r = x is float.NaN; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-relational
+        public static void Run()
+        {
+double x = double.NaN; try { object r = (x is > 0) + " " + (x is < 0) + " " + (x is not > 0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-self-ne
+        public static void Run()
+        {
+double x = double.NaN; try { object r = (x != x) + " " + (x < x) + " " + (x >= x); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-list-sort
+        public static void Run()
+        {
+var l = new List<double> { 3, double.NaN, 1, double.NaN }; l.Sort(); try { object r = string.Join(",", l); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-orderby
+        public static void Run()
+        {
+double[] a = { 3, double.NaN, 1 }; try { object r = string.Join(",", a.OrderBy(x => x)) + " " + string.Join(",", a.OrderByDescending(x => x)); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-comparer
+        public static void Run()
+        {
+ try { object r = Comparer<double>.Default.Compare(double.NaN, 1) + " " + Comparer<double>.Default.Compare(1, double.NaN) + " " + Comparer<double>.Default.Compare(double.NaN, double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-binsearch
+        public static void Run()
+        {
+double[] a = { double.NaN, 1, 2 }; try { object r = Array.BinarySearch(a, double.NaN) + " " + Array.BinarySearch(a, 2.0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-negzero-str
+        public static void Run()
+        {
+double z = -0.0; try { object r = z.ToString() + " " + (1 / z) + " " + Math.Sign(z) + " " + (z + 0.0).ToString(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-negzero-interp
+        public static void Run()
+        {
+double z = -0.0; try { object r = $"{z} {z:F1} {-0.0f}"; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-math
+        public static void Run()
+        {
+ try { object r = Math.Max(double.NaN, 1) + " " + Math.Min(1, double.NaN) + " " + Math.Abs(double.NaN) + " " + Math.Round(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-sortedset
+        public static void Run()
+        {
+var ss = new SortedSet<double> { 2, double.NaN, 1, double.NaN }; try { object r = ss.Count + " " + string.Join(",", ss) + " " + ss.Contains(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-dict-key
+        public static void Run()
+        {
+var d = new Dictionary<double, string> { [double.NaN] = "n" }; try { object r = d.ContainsKey(double.NaN) + " " + d[0.0 / 0.0]; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-nullable-equals-null
+        public static void Run()
+        {
+double? a = null; double? b = null; double? c = double.NaN; try { object r = a.Equals(b) + " " + c.Equals(a) + " " + (a == b); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-compareto-obj
+        public static void Run()
+        {
+double x = 1.0; try { object r = x.CompareTo(null) + " " + x.CompareTo((object)2.0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-compareto-badtype
+        public static void Run()
+        {
+double x = 1.0; object o = "s"; try { object r = x.CompareTo(o); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-int-compareto
+        public static void Run()
+        {
+int i = 5; long l = 7; try { object r = i.CompareTo(9) + " " + l.CompareTo(7L) + " " + i.CompareTo((object)5); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-tuple-ne
+        public static void Run()
+        {
+var t = (double.NaN, "a"); var u = (double.NaN, "a"); try { object r = (t != u) + " " + (t == t); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-tuple-nested
+        public static void Run()
+        {
+var t = (1, (double.NaN, 2)); var u = (1, (double.NaN, 2)); var v = (1, (3.0, 2)); try { object r = (t == u) + " " + t.Equals(u) + " " + (v == (1, (3.0, 2))); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-tuple-int-double
+        public static void Run()
+        {
+var t = (1, 2.0); var u = (1.0, 2); try { object r = t == u; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-record-struct
+        public static void Run()
+        {
+var a = new RS(double.NaN); var b = new RS(double.NaN); try { object r = (a == b) + " " + a.Equals(b); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // nan-eq2-nan2-array-equals
+        public static void Run()
+        {
+double[] a = { double.NaN }; try { object r = Array.IndexOf(a, double.NaN) + " " + a.ToList().IndexOf(double.NaN) + " " + a.ToList().LastIndexOf(double.NaN); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+record struct RS(double V);
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // nullable-eq-nn-equals-null
+        public static void Run()
+        {
+double? a = null; double? b = null; try { object r = a.Equals(b) + " " + a.Equals(null) + " " + a.Equals(1.5); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // nullable-eq-nn-hash-null
+        public static void Run()
+        {
+double? a = null; int? i = null; bool? f = null; try { object r = a.GetHashCode() + " " + i.GetHashCode() + " " + f.GetHashCode(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // nullable-eq-nn-tostring-null
+        public static void Run()
+        {
+double? a = null; int? i = null; try { object r = "|" + a.ToString() + "|" + i.ToString() + "|"; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // nullable-eq-nn-equals-value
+        public static void Run()
+        {
+int? i = 5; double? d = 2.5; try { object r = i.Equals(5) + " " + d.Equals(2.5) + " " + i.GetHashCode(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // nullable-eq-nn-nc-equals
+        public static void Run()
+        {
+double? a = null; double? b = 1.0; try { object r = (a?.Equals(1.0) is null) + " " + b?.Equals(1.0); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // nullable-eq-nn-char-null
+        public static void Run()
+        {
+char? c = null; try { object r = c.Equals(null) + " " + c.GetHashCode(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // nullable-eq-nn-enum-null
+        public static void Run()
+        {
+DayOfWeek? d = null; try { object r = d.Equals(null) + " " + d.GetHashCode(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // nullable-eq-nn-struct-null
+        public static void Run()
+        {
+DateTime? d = null; try { object r = d.Equals(null) + " " + d.GetHashCode(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // nullable-eq-nn-negzero-f
+        public static void Run()
+        {
+float z = -0.0f; try { object r = $"{z} {-0.0f} {(double)-0.0f}"; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // nullable-eq-nn-struct-tostring
+        public static void Run()
+        {
+DateTime? d = null; TimeSpan? t = null; try { object r = "|" + d.ToString() + "|" + t.ToString() + "|"; Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+struct P { public int X, Y; public P(int x, int y) { X = x; Y = y; } } record struct RS(int V);
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // nullable-eq-nn-struct-value
+        public static void Run()
+        {
+TimeSpan? t = TimeSpan.FromSeconds(2); TimeSpan? u = TimeSpan.FromSeconds(2); try { object r = t.Equals(u) + " " + (t.GetHashCode() == u.GetHashCode()) + " " + t.Equals(null); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+struct P { public int X, Y; public P(int x, int y) { X = x; Y = y; } } record struct RS(int V);
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // nullable-eq-nn-user-struct
+        public static void Run()
+        {
+P? p = null; P? q = new P(1, 2); try { object r = p.Equals(null) + " " + p.GetHashCode() + " " + q.Equals(new P(1, 2)) + " " + q.Equals(p); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+struct P { public int X, Y; public P(int x, int y) { X = x; Y = y; } } record struct RS(int V);
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // nullable-eq-nn-record-struct
+        public static void Run()
+        {
+RS? p = null; RS? q = new RS(1); try { object r = p.Equals(null) + " " + q.Equals(new RS(1)) + " " + p.GetHashCode(); Console.WriteLine(r is null ? "null" : r is string s ? "[" + s + "]" : r.ToString()); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+        }
+
+    }
+struct P { public int X, Y; public P(int x, int y) { X = x; Y = y; } } record struct RS(int V);
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== nan-eq-nan-equals");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-eq-op");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-float-equals");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-negzero-equals");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-obj-equals");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-list-contains");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-arr-indexof");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-seq-contains");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-comparer");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-record");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-tuple");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-hashset");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-distinct");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-dict");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-seqeq");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-groupby");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-nullable");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-struct");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-list-remove-negzero");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-compareto");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-max");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-sort");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-anon");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq-nan-kvp");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-is-pattern");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-switch-expr");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-switch-stmt");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-obj-pattern");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-float-pattern");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-relational");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-self-ne");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-list-sort");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-orderby");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-comparer");
+        try { N33.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-binsearch");
+        try { N34.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-negzero-str");
+        try { N35.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-negzero-interp");
+        try { N36.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-math");
+        try { N37.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-sortedset");
+        try { N38.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-dict-key");
+        try { N39.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-nullable-equals-null");
+        try { N40.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-compareto-obj");
+        try { N41.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-compareto-badtype");
+        try { N42.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-int-compareto");
+        try { N43.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-tuple-ne");
+        try { N44.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-tuple-nested");
+        try { N45.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-tuple-int-double");
+        try { N46.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-record-struct");
+        try { N47.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nan-eq2-nan2-array-equals");
+        try { N48.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-equals-null");
+        try { N49.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-hash-null");
+        try { N50.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-tostring-null");
+        try { N51.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-equals-value");
+        try { N52.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-nc-equals");
+        try { N53.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-char-null");
+        try { N54.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-enum-null");
+        try { N55.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-struct-null");
+        try { N56.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-negzero-f");
+        try { N57.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-struct-tostring");
+        try { N58.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-struct-value");
+        try { N59.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-user-struct");
+        try { N60.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nullable-eq-nn-record-struct");
+        try { N61.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

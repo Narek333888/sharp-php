@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-Null arguments as .NET has them, each checked against .NET 10 (the fixture `net_null_args`, whose expected output is
-.NET's). A null collection given to a constructor or to `string.Join` was taken as empty before.
+Null arguments and NaN as .NET has them, each checked against .NET 10 (the fixtures `net_null_args` and `net_nan`,
+whose expected output is .NET's). A null collection given to a constructor or to `string.Join` was taken as empty, and
+a NaN was unequal to itself where .NET's `Equals` compares.
 
 - A null sequence for a collection's constructor throws .NET's `ArgumentNullException`: `new List<T>(items)`,
   `new HashSet<T>(items)`, `new SortedSet<T>(items)` (`collection`), `new Dictionary<TKey, TValue>(other)`
@@ -18,9 +19,23 @@ Null arguments as .NET has them, each checked against .NET 10 (the fixture `net_
 - `array.Contains(value)` and `array.SequenceEqual(otherArray)`, with or without a comparer, are the span methods of
   `MemoryExtensions` in C# 14, for which a null array is an empty span: `((int[])null).Contains(1)` is `False` and
   `((int[])null).SequenceEqual(null)` is `True`, as in .NET 10. They threw `ArgumentNullException` (`source`, `first`)
-- `SharpPhp\Runtime\Op::notNull()`, `Enumerable::spanContains()` and `Enumerable::spanSequenceEqual()` (internal):
-  compiled code checks such arguments, unless they are never null (a new object, a literal, what a runtime method
-  returns non-null, such as `list.Select(...)` or `dictionary.Keys`)
+- A NaN equals a NaN where .NET compares with `Equals`, though `NaN == NaN` stays false: `double.NaN.Equals(double.NaN)`,
+  `list.Contains(double.NaN)`, `IndexOf`, `Remove`, `EqualityComparer<double>.Default`, records, structs, anonymous
+  objects, `KeyValuePair` and `t.Equals(u)` of tuples were false. `t == u` of tuples compares the elements with `==`,
+  as C# does (a NaN element makes it false)
+- `x is double.NaN`, `case double.NaN:` and a `double.NaN` arm of a switch expression match a NaN (also of `float`,
+  `object` and `double?` values, and written `0.0 / 0.0`): they never matched. A constant division of doubles by zero
+  folds to NaN or infinity, as C#'s
+- `NaN.CompareTo(x)` is -1, `NaN.CompareTo(NaN)` 0 and `x.CompareTo(null)` 1, as .NET orders numbers; `CompareTo` of an
+  object of another type throws .NET's `ArgumentException`
+- `Equals` and `GetHashCode` of a nullable value without a value (`double? a = null`, `DateTime?`, a struct of the
+  program) are `other == null` and 0, and `ToString()` of a nullable struct `""`, as `Nullable<T>`'s: they threw
+  `NullReferenceException`. `CompareTo` of a nullable value is a compile error, as in C# (it compiled)
+- `-0.0f` is written `-0`, as a double's `-0.0` (it was `0`)
+- `SharpPhp\Runtime\Op::notNull()`, `Op::tupleEquals()`, `Op::isNaN()`, `Enumerable::spanContains()` and
+  `Enumerable::spanSequenceEqual()` (internal) for compiled code. A null check of an argument is left out where the
+  argument is never null (a new object, a literal, what a runtime method returns non-null, such as `list.Select(...)`
+  or `dictionary.Keys`)
 
 ## 0.19.0
 

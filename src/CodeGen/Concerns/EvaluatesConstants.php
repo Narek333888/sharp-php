@@ -190,7 +190,8 @@ trait EvaluatesConstants
                 '+' => $numeric ? $l + $r : (is_string($l) || is_string($r) ? self::constString($l) . self::constString($r) : $not),
                 '-' => $numeric ? $l - $r : $not,
                 '*' => $numeric ? $l * $r : $not,
-                '/' => $numeric && $r != 0 ? ($ints ? intdiv($l, $r) : $l / $r) : $not,
+                // (Of doubles by zero, as C# folds them: 0.0 / 0.0 is NaN, 1.0 / 0.0 infinity.)
+                '/' => $numeric && ($ints ? $r !== 0 : true) ? ($ints ? intdiv($l, $r) : fdiv((float) $l, (float) $r)) : $not,
                 '%' => $ints && $r !== 0 ? $l % $r : $not,
                 '<<' => $ints ? $l << $r : $not,
                 '>>' => $ints ? $l >> $r : $not,
