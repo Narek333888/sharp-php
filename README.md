@@ -731,7 +731,7 @@ implicitly; the other namespaces below need a `using`.
 | Threads (`System.Threading`) | `Thread` (`new Thread(() => ...)`, `Start`, `Join`, `IsAlive`, `Name`, `ManagedThreadId`, `Thread.Sleep`, `Thread.CurrentThread`), `Interlocked` (`Increment`, `Decrement`, `Add`, `Exchange`, `CompareExchange`), `Volatile`, `Parallel` (`For`, `ForEach`, `Invoke`, `ForEachAsync`): see [Differences from C#](#differences-from-c) for what one thread means |
 | Coordination (`System.Threading`) | `SemaphoreSlim` (`WaitAsync`, `Release`, `CurrentCount`), `TaskCompletionSource<T>` (`SetResult`, `TrySetException`, ...), `PeriodicTimer`, `System.Threading.Channels` (`Channel.CreateUnbounded<T>()`, `CreateBounded`, `Writer.WriteAsync`, `Reader.ReadAllAsync()`, ...) |
 | LINQ of async sequences | `Where`, `Select`, `SelectMany`, `Take`, `Skip`, `TakeWhile`, `Distinct`, `ToListAsync`, `ToArrayAsync`, `CountAsync`, `AnyAsync`, `AllAsync`, `FirstAsync`, `FirstOrDefaultAsync`, `LastAsync`, `SumAsync`, `ContainsAsync`, `AggregateAsync`, `ToAsyncEnumerable()`, as in .NET 10 |
-| `HttpClient` (needs `ext-curl`) | `GetStringAsync`, `GetAsync`, `PostAsync`, `PutAsync`, `DeleteAsync`, `AddDefaultHeader`, `BaseAddress`, `Timeout`, `Dispose`; `HttpResponseMessage` (`StatusCode`, `IsSuccessStatusCode`, `ReasonPhrase`, `Headers`, `Content.ReadAsStringAsync()`, `EnsureSuccessStatusCode()`), `StringContent` |
+| `HttpClient` (needs `ext-curl`) | `GetStringAsync`, `GetByteArrayAsync`, `GetStreamAsync`, `GetAsync`, `PostAsync`, `PutAsync`, `PatchAsync`, `DeleteAsync`, `SendAsync(HttpRequestMessage)` (each also with a `CancellationToken`), `CancelPendingRequests`, `BaseAddress`, `Timeout` (a `TimeSpan`, or `Timeout.InfiniteTimeSpan`), `MaxResponseContentBufferSize`, `DefaultRequestHeaders`, `Dispose`; `HttpRequestMessage` (`Method`, `RequestUri`, `Content`, `Headers`), `HttpMethod` (`Get`, `Post`, ..., `new HttpMethod("PURGE")`); `HttpResponseMessage` (`StatusCode` as `System.Net.HttpStatusCode`, `IsSuccessStatusCode`, `ReasonPhrase`, `Headers`, `Content`, `RequestMessage`, `EnsureSuccessStatusCode()`); `StringContent`, `ByteArrayContent`, `FormUrlEncodedContent` (`ReadAsStringAsync`, `ReadAsByteArrayAsync`, `ReadAsStreamAsync`, `Headers.ContentType`, `ContentLength`, `ContentLanguage`, `ContentEncoding`); headers (`System.Net.Http.Headers`): `Add`, `TryAddWithoutValidation`, `GetValues`, `TryGetValues`, `Contains`, `Remove`, `Authorization` (`AuthenticationHeaderValue`), `Accept` (`MediaTypeWithQualityHeaderValue`), `UserAgent` (`ProductInfoHeaderValue`), `Location`, `MediaTypeHeaderValue`; `HttpRequestException` (`StatusCode`, `HttpRequestError`) with a `SocketException` (`System.Net.Sockets`) when the server cannot be reached |
 | `WebUtility` (`System.Net`) | `HtmlEncode`, `HtmlDecode`, `UrlEncode`, `UrlDecode` |
 | `Regex` (`System.Text.RegularExpressions`) | static and instance (`new Regex(pattern[, options])`): `IsMatch`, `Match`, `Matches`, `Replace` (with `$1`, `${name}`, `$0`, `$$`, or a `m => ...` evaluator), `Split`; `Regex.Escape`; `Match` (`Success`, `Value`, `Index`, `Length`, `Groups[1]` / `Groups["name"]`, `NextMatch()`), `MatchCollection` (a list: `Count`, `[i]`, `foreach`, LINQ), `RegexOptions` (`IgnoreCase`, `Multiline`, `Singleline`, `IgnorePatternWhitespace`, `ExplicitCapture`; several: `RegexOptions.IgnoreCase \| RegexOptions.Multiline`). Patterns run on PHP's PCRE, which reads .NET's syntax |
 | `File` (`System.IO`) | `ReadAllText`, `ReadAllLines`, `ReadLines` (one line at a time), `ReadAllBytes`, `WriteAllText`, `WriteAllLines`, `WriteAllBytes`, `AppendAllText`, `AppendAllLines` (UTF-8 without a byte order mark, or an `Encoding` with its preamble: `Encoding.UTF8`, `Unicode` and `UTF32` start the file with a byte order mark, as in .NET; reading, a byte order mark names the encoding), the `...Async` forms of these, `OpenText`, `CreateText`, `AppendText`, `OpenRead`, `OpenWrite`, `Create`, `Open`, `Exists`, `Delete`, `Copy`, `Move`, `GetLastWriteTime` |
@@ -812,11 +812,21 @@ public class Program
       }
   }
   ```
-- **HttpClient** (`System.Net.Http`, needs PHP's curl extension): `GetStringAsync`, `GetAsync`, `PostAsync`,
-  `PutAsync`, `DeleteAsync` with `new StringContent(text, null, "application/json")`; `BaseAddress`, `Timeout`
-  (seconds), `AddDefaultHeader(name, value)`. The response has `StatusCode`, `IsSuccessStatusCode`,
-  `ReasonPhrase`, `Headers`, `Content.ReadAsStringAsync()` and `EnsureSuccessStatusCode()`; failures throw
-  `HttpRequestException`.
+- **HttpClient** (`System.Net.Http`, needs PHP's curl extension) as .NET's: the same requests, headers, statuses
+  and exceptions (checked against .NET 10 on the same server), HTTP/1.1, redirects followed:
+
+  ```csharp
+  using var http = new HttpClient { BaseAddress = new Uri("https://api.example.com/"), Timeout = TimeSpan.FromSeconds(10) };
+  http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);   // System.Net.Http.Headers
+  var response = await http.PostAsync("items", new StringContent(json, Encoding.UTF8, "application/json"));
+  if (response.StatusCode == HttpStatusCode.Conflict) ...                                      // System.Net
+  string body = await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+  ```
+
+  A failure throws `HttpRequestException` (`Connection refused (host:port)`, with its `HttpRequestError` and a
+  `SocketException`); the timeout, or a canceled token, `TaskCanceledException`. A body is read whole before the
+  response comes (as `HttpCompletionOption.ResponseContentRead`, the default); there is no `HttpMessageHandler`
+  (proxies, cookies and certificates are curl's defaults).
 
 **How it works:** each async method runs in a PHP Fiber on SharpPHP's event loop; `await` suspends the fiber
 until the task completes. It is one thread, like JavaScript: timers and network requests overlap, CPU work

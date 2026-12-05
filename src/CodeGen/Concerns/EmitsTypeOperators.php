@@ -163,10 +163,13 @@ trait EmitsTypeOperators
         };
     }
 
-    /** Project enums compile to int-backed PHP enums; a PHP library's enum may be backed by strings, or not at all. */
+    /**
+     * Project enums compile to int-backed PHP enums, or classes whose values are numbers (as the runtime library's
+     * RegexOptions and HttpStatusCode); a PHP library's enum may be backed by strings, or not at all.
+     */
     private function isIntBackedEnum(TypeSymbol $symbol): bool
     {
-        if (!$symbol->external) {
+        if (!$symbol->external || $symbol->isFlags) {
             return true;
         }
 

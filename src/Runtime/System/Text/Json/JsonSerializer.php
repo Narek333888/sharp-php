@@ -136,7 +136,7 @@ final class JsonSerializer
             case $value instanceof \SharpPhp\Runtime\System\Decimal:
                 return $value;
             case $value instanceof \BackedEnum:
-            case $value instanceof \SharpPhp\Runtime\FlagsValue:
+            case $value instanceof \SharpPhp\Runtime\EnumValue:
                 return $value->value;
             case $value instanceof \UnitEnum:
                 return $value->name;

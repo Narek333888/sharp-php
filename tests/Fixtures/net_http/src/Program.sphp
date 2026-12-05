@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // httpoffline-enumclass-default
+        public static void Run()
+        {
+System.Net.HttpStatusCode code = (System.Net.HttpStatusCode)499; Console.WriteLine("[" + Enum.GetName(code) + "] " + default(System.Net.HttpStatusCode) + " " + (System.Net.HttpStatusCode)0 + " " + Enum.IsDefined(code) + " " + Enum.Parse<System.Net.HttpStatusCode>("499") + " " + Enum.GetValues<System.Net.HttpStatusCode>().Length + " " + code + " " + (int)code); System.Text.RegularExpressions.RegexOptions o = default; var arr = new System.Text.RegularExpressions.RegexOptions[1]; Console.WriteLine(o + " " + default(System.Text.RegularExpressions.RegexOptions) + " " + arr[0]);
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // httpoffline-enum-getname-generic
+        public static void Run()
+        {
+Console.WriteLine(Enum.GetName(System.Net.HttpStatusCode.Found) + " " + Enum.GetName(System.Net.HttpStatusCode.TemporaryRedirect) + " " + Enum.GetName(DayOfWeek.Monday) + " " + Enum.GetName(typeof(DayOfWeek), 2) + " " + Enum.GetName(typeof(System.Net.HttpStatusCode), 404));
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // httpoffline-httpstatus-names
+        public static void Run()
+        {
+foreach (var v in new[] { 300, 301, 302, 303, 307, 200, 422, 413, 416, 418, 102, 0 }) Console.Write((System.Net.HttpStatusCode)v + " "); Console.WriteLine(); Console.WriteLine(string.Join(",", Enum.GetNames<System.Net.HttpStatusCode>())); Console.WriteLine(string.Join(",", Enum.GetValues<System.Net.HttpStatusCode>().Select(v => (int)v))); var s = System.Net.HttpStatusCode.NotFound; Console.WriteLine((s switch { System.Net.HttpStatusCode.NotFound => "nf", _ => "other" }) + " " + (s > System.Net.HttpStatusCode.BadRequest) + " " + (s == System.Net.HttpStatusCode.NotFound) + " " + System.Text.Json.JsonSerializer.Serialize(s));
+        }
+
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // httpoffline-http-messages
+        public static void Run()
+        {
+var req = new HttpRequestMessage(HttpMethod.Put, "/echo?q=1") { Content = new StringContent("z") }; req.Headers.Add("X-R", "r"); Console.WriteLine(req.ToString().Replace("\r", "").Replace("\n", "|")); var empty = new HttpRequestMessage(); Console.WriteLine(empty.Method + " " + (empty.RequestUri?.ToString() ?? "null") + " " + (empty.Content is null) + " " + empty.Version + " " + empty.ToString().Replace("\r", "").Replace("\n", "|")); var resp = new HttpResponseMessage(); Console.WriteLine(resp.ToString().Replace("\r", "").Replace("\n", "|") + " " + resp.StatusCode + " " + (resp.Content is null) + " " + resp.ReasonPhrase + " " + resp.IsSuccessStatusCode); var nf = new HttpResponseMessage(System.Net.HttpStatusCode.NotFound) { ReasonPhrase = "Gone fishing" }; Console.WriteLine(nf.ToString().Replace("\r", "").Replace("\n", "|")); try { nf.EnsureSuccessStatusCode(); } catch (HttpRequestException e) { Console.WriteLine(e.Message + " " + e.StatusCode + " " + e.HttpRequestError); } Console.WriteLine(string.Join("|", new[] { 100, 103, 207, 226, 306, 414, 418, 421, 505, 511 }.Select(v => new HttpResponseMessage((System.Net.HttpStatusCode)v).ReasonPhrase ?? "null"))); try { nf.StatusCode = (System.Net.HttpStatusCode)1000; } catch (ArgumentOutOfRangeException e) { Console.WriteLine(e.Message.Replace("\n", "|")); }
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // httpoffline-http-methods
+        public static void Run()
+        {
+Console.WriteLine(HttpMethod.Get + " " + HttpMethod.Post.Method + " " + (new HttpMethod("get") == HttpMethod.Get) + " " + new HttpMethod("get").Method + " " + HttpMethod.Get.Equals(new HttpMethod("GET")) + " " + (HttpMethod.Get != HttpMethod.Post) + " " + HttpMethod.Patch + " " + HttpMethod.Head + " " + HttpMethod.Options + " " + HttpMethod.Trace + " " + HttpMethod.Connect + " " + HttpMethod.Parse("post") + " " + new HttpMethod("custom") + " " + (new HttpMethod("Post").GetHashCode() == HttpMethod.Post.GetHashCode())); foreach (var m in new[] { "", " ", "a b" }) { try { new HttpMethod(m); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } }
+        }
+
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // httpoffline-http-headers
+        public static void Run()
+        {
+var h = new HttpClient().DefaultRequestHeaders; h.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Basic"); try { h.Add("Authorization", "Bearer x"); } catch (FormatException e) { Console.WriteLine(e.Message); } h.Authorization = null; h.Add("Authorization", "Bearer x"); Console.WriteLine(h.Authorization + " | " + h.Authorization!.Scheme + " | " + h.Authorization.Parameter); h.Add("Accept", "a/b, c/d;q=0.3"); Console.WriteLine(string.Join(" | ", h.GetValues("Accept")) + " " + h.Accept.Count + " " + h.Accept.First().MediaType); h.Add("X-L", "a, b"); h.Add("X-L", "c"); h.Add("X-N", (string?)null); Console.WriteLine(string.Join(" | ", h.GetValues("X-L")) + " [" + string.Join(" | ", h.GetValues("X-N")) + "]"); h.UserAgent.Add(new System.Net.Http.Headers.ProductInfoHeaderValue("App", "1.0")); h.UserAgent.Add(new System.Net.Http.Headers.ProductInfoHeaderValue("(comment)")); h.UserAgent.ParseAdd("Other/2"); Console.WriteLine(h.UserAgent + " | " + string.Join(" | ", h.GetValues("User-Agent")) + " | " + h.UserAgent.First().Product!.Name + " " + h.UserAgent.ElementAt(1).Comment); foreach (var kv in h) Console.WriteLine("  " + kv.Key + " => " + string.Join(" ; ", kv.Value)); Console.WriteLine(h.ToString().Replace("\r", "").Replace("\n", "|")); foreach (var f in new Action[] { () => h.Accept.ParseAdd("bad"), () => h.Add("Accept", "bad"), () => h.Add("Content-Type", "x"), () => h.Add("Bad Name", "x"), () => h.Add("X-Nl", "a\r\nb"), () => h.GetValues("X-Missing"), () => h.Contains("Content-Length") }) { try { f(); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } } Console.WriteLine(h.Accept.TryParseAdd("bad") + " " + h.Accept.TryParseAdd("x/y") + " " + h.TryAddWithoutValidation("Content-Type", "x") + " " + h.TryAddWithoutValidation("Accept", "bad") + " " + string.Join(" | ", h.GetValues("Accept")) + " " + h.Accept.Count + " " + h.TryGetValues("X-Missing", out var none) + " " + (none is null) + " " + h.Remove("X-L") + " " + h.Remove("X-L") + " " + h.Contains("X-N"));
+        }
+
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // httpoffline-http-header-values
+        public static void Run()
+        {
+foreach (var f in new Action[] { () => new System.Net.Http.Headers.MediaTypeHeaderValue("bad type"), () => new StringContent("x", System.Text.Encoding.UTF8, "bad"), () => new System.Net.Http.Headers.MediaTypeHeaderValue(null!), () => new System.Net.Http.Headers.AuthenticationHeaderValue("a b"), () => new System.Net.Http.Headers.ProductInfoHeaderValue("a b", "1"), () => new System.Net.Http.Headers.ProductInfoHeaderValue("nocomment") }) { try { f(); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } } Console.WriteLine(System.Net.Http.Headers.MediaTypeHeaderValue.Parse("text/plain;charset=utf-8") + " | " + new System.Net.Http.Headers.MediaTypeHeaderValue("text/plain", "utf-8") + " | " + System.Net.Http.Headers.MediaTypeHeaderValue.Parse("Text/HTML; Charset=\"UTF-8\"").CharSet + " | " + System.Net.Http.Headers.MediaTypeHeaderValue.Parse("Text/HTML; Charset=\"UTF-8\"") + " | " + System.Net.Http.Headers.MediaTypeHeaderValue.TryParse("x", out var mtv) + " " + (mtv is null) + " | " + new System.Net.Http.Headers.MediaTypeHeaderValue("a/b").Equals(new System.Net.Http.Headers.MediaTypeHeaderValue("A/B"))); var mtc = new System.Net.Http.Headers.MediaTypeHeaderValue("text/plain"); mtc.CharSet = "utf-8"; Console.Write(mtc + " " + mtc.MediaType + " "); mtc.CharSet = null; Console.WriteLine(mtc); Console.WriteLine(new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("a/b", 0.25) + " | " + new System.Net.Http.Headers.MediaTypeWithQualityHeaderValue("a/b", 1) + " | " + (System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("a/b; q=0.5").Quality == 0.5) + " | " + System.Net.Http.Headers.AuthenticationHeaderValue.Parse("Bearer x y") + " | " + System.Net.Http.Headers.AuthenticationHeaderValue.Parse("Bearer x y").Parameter + " | " + new System.Net.Http.Headers.AuthenticationHeaderValue("Basic", "") + "| " + new System.Net.Http.Headers.ProductInfoHeaderValue("App", null) + " | " + new System.Net.Http.Headers.ProductInfoHeaderValue(new System.Net.Http.Headers.ProductHeaderValue("P", "3")) + " | " + new System.Net.Http.Headers.ProductHeaderValue("Q"));
+        }
+
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // httpoffline-http-contents
+        public static async Task Run()
+        {
+var sc = new StringContent("x"); Console.WriteLine(sc.Headers.ContentType + " | " + new StringContent("x", System.Text.Encoding.Latin1).Headers.ContentType + " | " + new StringContent("x", System.Text.Encoding.UTF8, "text/csv").Headers.ContentType + " | " + new StringContent("x", new System.Net.Http.Headers.MediaTypeHeaderValue("text/html")).Headers.ContentType + " | " + (new ByteArrayContent(new byte[0]).Headers.ContentType?.ToString() ?? "null") + " | " + new FormUrlEncodedContent(new KeyValuePair<string, string>[0]).Headers.ContentType + " | " + new StringContent("héllo").Headers.ContentLength); var bc = new ByteArrayContent(new byte[] { 1, 2, 3, 4 }, 1, 2); Console.WriteLine((await bc.ReadAsByteArrayAsync()).Length + " " + bc.Headers.ContentLength + " " + await new FormUrlEncodedContent(new Dictionary<string, string> { ["a"] = "1 2", ["b"] = "&=ü~*" }).ReadAsStringAsync() + " " + await new StringContent("é", System.Text.Encoding.Latin1).ReadAsStringAsync() + " " + (await new StringContent("é", System.Text.Encoding.Latin1).ReadAsByteArrayAsync()).Length); sc.Headers.ContentType = null; Console.Write("[" + sc.Headers.ToString().Replace("\n", "|") + "] "); sc.Headers.ContentLength = 99; Console.WriteLine(sc.Headers.ContentLength + " [" + sc.Headers.ToString().Replace("\n", "|") + "]"); var c2 = new StringContent("ab"); Console.WriteLine(c2.Headers.ContentLength + " " + c2.Headers.ToString().Replace("\n", "|")); c2.Headers.ContentLanguage.Add("hy"); c2.Headers.ContentLanguage.Add("en"); Console.WriteLine(string.Join(",", c2.Headers.ContentLanguage) + " " + c2.Headers.ContentLanguage.Count + " " + c2.Headers.ContentLanguage.Contains("en") + " " + c2.Headers.ContentLanguage.Remove("hy") + " " + string.Join(",", c2.Headers.GetValues("Content-Language")));
+        }
+
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // httpoffline-http-client-offline
+        public static async Task Run()
+        {
+var http = new HttpClient(); Console.WriteLine(http.Timeout + " " + (http.BaseAddress?.ToString() ?? "null") + " " + http.MaxResponseContentBufferSize + " " + Timeout.InfiniteTimeSpan); foreach (var f in new Action[] { () => http.Timeout = TimeSpan.Zero, () => http.Timeout = TimeSpan.FromSeconds(-1), () => http.BaseAddress = new Uri("/x", UriKind.Relative), () => http.MaxResponseContentBufferSize = 0 }) { try { f(); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message.Replace("\n", "|")); } } http.Timeout = Timeout.InfiniteTimeSpan; http.BaseAddress = new Uri("ftp://x/"); Console.WriteLine(http.Timeout + " " + http.BaseAddress); try { await new HttpClient().GetStringAsync("/x"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } try { await new HttpClient().GetAsync("ftp://x/"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } var d = new HttpClient(); d.Dispose(); try { await d.GetAsync("http://x/"); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message.Replace("\n", "|")); } try { d.Timeout = TimeSpan.FromSeconds(1); } catch (Exception e) { Console.WriteLine(e.GetType().Name); } var cts = new CancellationTokenSource(); cts.Cancel(); try { await new HttpClient().GetAsync("http://127.0.0.1:1/", cts.Token); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message + " / " + e.InnerException?.GetType().Name); } var e1 = new HttpRequestException("m", null, System.Net.HttpStatusCode.BadGateway); Console.WriteLine(e1.StatusCode + " " + e1.HttpRequestError + " | " + new HttpRequestException().Message + " | " + new HttpRequestException(HttpRequestError.ConnectionError, "x").HttpRequestError + " | " + new System.Net.Sockets.SocketException(10061).Message + " | " + new System.Net.Sockets.SocketException(10061, "custom").Message + " | " + new System.Net.Sockets.SocketException().SocketErrorCode + " " + new System.Net.Sockets.SocketException(10061).SocketErrorCode);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== httpoffline-enumclass-default");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-enum-getname-generic");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-httpstatus-names");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-http-messages");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-http-methods");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-http-headers");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-http-header-values");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-http-contents");
+        try { await N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== httpoffline-http-client-offline");
+        try { await N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

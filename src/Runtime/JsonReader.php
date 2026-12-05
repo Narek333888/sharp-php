@@ -184,7 +184,7 @@ final class JsonReader
         if (is_subclass_of($class, \BackedEnum::class)) {
             return (is_int($value) ? $class::tryFrom($value) : null) ?? throw $this->error($type, $path);
         }
-        if (is_subclass_of($class, FlagsValue::class)) {
+        if (is_subclass_of($class, EnumValue::class)) {
             return is_int($value) ? $class::from($value) : throw $this->error($type, $path);
         }
         if ($value === null) {
@@ -291,7 +291,7 @@ final class JsonReader
     {
         return match (true) {
             str_starts_with($type, '?'), str_ends_with($type, '[]'), $type === 'string', $type === 'mixed', str_contains($type, '<') => null,
-            class_exists($type) && !is_subclass_of($type, ValueType::class) && !is_subclass_of($type, FlagsValue::class) && !enum_exists($type) => null,
+            class_exists($type) && !is_subclass_of($type, ValueType::class) && !is_subclass_of($type, EnumValue::class) && !enum_exists($type) => null,
             default => Op::create($type),
         };
     }

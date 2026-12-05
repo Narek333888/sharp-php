@@ -136,7 +136,7 @@ final class Op
             is_int($value) => self::intText($value),
             is_float($value) => self::float($value),
             $value instanceof TypedNumber => $value->text(),
-            $value instanceof FlagsValue => $value->toString(),
+            $value instanceof EnumValue => $value->toString(),
             $value instanceof FlagsEnum && $value instanceof \UnitEnum => str_replace('_', ', ', $value->name),
             $value instanceof \UnitEnum => $value->name,
             is_object($value) && method_exists($value, 'ToString') => self::str($value->toString()),
@@ -244,7 +244,7 @@ final class Op
                     $property->setValue($struct, null);
                 } elseif (in_array($name, ['int', 'float', 'bool'], true)) {
                     $property->setValue($struct, ['int' => 0, 'float' => 0.0, 'bool' => false][$name]);
-                } elseif (is_subclass_of($name, FlagsValue::class)) {
+                } elseif (is_subclass_of($name, EnumValue::class)) {
                     $property->setValue($struct, $name::from(0));
                 } elseif (is_subclass_of($name, ValueType::class)) {
                     $property->setValue($struct, self::defaultStruct($name));
@@ -434,7 +434,7 @@ final class Op
             in_array($type, ['double', 'float', 'decimal'], true) => 0.0,
             $type === 'bool' => false,
             $type === 'char' => "\0",
-            is_subclass_of($type, FlagsValue::class) => $type::from(0),
+            is_subclass_of($type, EnumValue::class) => $type::from(0),
             is_subclass_of($type, \BackedEnum::class) => $type::tryFrom(0),
             class_exists($type) && is_subclass_of($type, ValueType::class) && ((new \ReflectionClass($type))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0 => self::defaultStruct($type),
             class_exists($type) => new $type(),
@@ -878,7 +878,7 @@ final class Op
         if ($value instanceof \DateTimeInterface) {
             return $value->format(self::dateFormat($format));
         }
-        if ($value instanceof \BackedEnum || $value instanceof FlagsValue) {
+        if ($value instanceof \BackedEnum || $value instanceof EnumValue) {
             return self::enumText($value, $format);
         }
         // $"{date:yyyy-MM-dd}", {0:c}: a value whose ToString takes a format (DateTime, TimeSpan) gets it.
@@ -903,7 +903,7 @@ final class Op
      */
     public static function enumText(mixed $value, string $format): string
     {
-        $number = $value instanceof \BackedEnum || $value instanceof FlagsValue ? $value->value : null;
+        $number = $value instanceof \BackedEnum || $value instanceof EnumValue ? $value->value : null;
 
         return match (true) {
             $value === null => throw new System\NullReferenceException(),
@@ -1000,7 +1000,7 @@ final class Op
                 ? 'i:' . (int) $value
                 : 'f:' . (is_nan($value) ? 'NaN' : sprintf('%.17g', $value)),
             $value instanceof \UnitEnum => 'e:' . $value::class . '::' . $value->name,
-            $value instanceof FlagsValue => 'e:' . $value::class . '::' . $value->value,
+            $value instanceof EnumValue => 'e:' . $value::class . '::' . $value->value,
             $value instanceof System\ValueTuple => self::tupleKey($value),
             is_object($value) => !$value instanceof \Closure && !$value instanceof IEqualityComparer && method_exists($value, 'GetHashCode') ? null : 'o:' . spl_object_id($value),
             is_array($value) => 'a:' . self::arrayKey($value),
@@ -1216,7 +1216,7 @@ final class Op
             $a === null => -1,
             $b === null => 1,
             $a instanceof \BackedEnum && $b instanceof \BackedEnum => $a->value <=> $b->value,
-            $a instanceof FlagsValue && $b instanceof FlagsValue => $a->value <=> $b->value,
+            $a instanceof EnumValue && $b instanceof EnumValue => $a->value <=> $b->value,
             is_object($a) && method_exists($a, 'CompareTo') => $a->compareTo($b) <=> 0,
             is_object($b) && method_exists($b, 'CompareTo') => -($b->compareTo($a) <=> 0),
             is_string($a) && is_string($b) => self::compareStrings($a, $b),

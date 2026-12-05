@@ -191,7 +191,7 @@ final class Convert
             $value instanceof Decimal => Decimal::toInt64(Decimal::round($value)),
             is_bool($value) => (int) $value,
             $value === null => 0,
-            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => (int) $value->value,
+            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\EnumValue => (int) $value->value,
             default => $parse(Op::str($value)),
         };
         [$min, $max] = self::RANGES[$type];
@@ -214,7 +214,7 @@ final class Convert
         return match (true) {
             is_int($value), is_float($value), is_bool($value) => (float) $value,
             $value === null => 0.0,
-            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => (float) $value->value,
+            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\EnumValue => (float) $value->value,
             $value instanceof \SharpPhp\Runtime\TypedNumber, is_string($value) => Double::parse(Op::str($value)),
             default => self::notConvertible($value, 'Double'),
         };
@@ -229,7 +229,7 @@ final class Convert
         return match (true) {
             is_string($value) => Boolean::parse($value),
             is_int($value), is_float($value), is_bool($value), $value === null => (bool) $value,
-            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\FlagsValue => $value->value !== 0,
+            $value instanceof \BackedEnum || $value instanceof \SharpPhp\Runtime\EnumValue => $value->value !== 0,
             $value instanceof \SharpPhp\Runtime\TypedNumber => Op::str($value) !== '0',
             $value instanceof Decimal => Decimal::sign($value) !== 0,
             default => self::notConvertible($value, 'Boolean'),
@@ -396,7 +396,7 @@ final class Convert
             throw new InvalidCastException('Object must implement IConvertible.');
         }
         if (!is_scalar($value) && !$value instanceof Decimal && !$value instanceof DateTime && !$value instanceof \SharpPhp\Runtime\TypedNumber
-            && !$value instanceof \BackedEnum && !$value instanceof \SharpPhp\Runtime\FlagsValue) {
+            && !$value instanceof \BackedEnum && !$value instanceof \SharpPhp\Runtime\EnumValue) {
             throw new InvalidCastException('Object must implement IConvertible.');
         }
         if ($name === 'System.DateTime' && !is_string($value) && !$value instanceof DateTime) {

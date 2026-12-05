@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System;
 
-use SharpPhp\Runtime\FlagsValue;
+use SharpPhp\Runtime\EnumValue;
 use SharpPhp\Runtime\Op;
 
 /**
@@ -27,7 +27,7 @@ final class Enum_
      */
     public static function getNames(?Type $enumType = null, ?string $enumClass = null): array
     {
-        $flags = self::flagsClass($enumType, $enumClass);
+        $flags = self::valueClass($enumType, $enumClass);
         if ($flags !== null) {
             $members = $flags::members();
             asort($members);
@@ -49,7 +49,7 @@ final class Enum_
      * @sharp-template TEnum
      * @sharp-reified TEnum $enumClass
      * @sharp-return TEnum[]
-     * @return list<\UnitEnum|FlagsValue>
+     * @return list<\UnitEnum|EnumValue>
      */
     public static function getValues(?Type $enumType = null, ?string $enumClass = null): array
     {
@@ -66,7 +66,7 @@ final class Enum_
      */
     public static function getValuesAsUnderlyingType(?Type $enumType = null, ?string $enumClass = null): Array_
     {
-        return new Array_(array_map(static fn(\UnitEnum|FlagsValue $case): int => $case instanceof \BackedEnum || $case instanceof FlagsValue ? (int) $case->value : 0, self::cases($enumType, $enumClass)), 'int');
+        return new Array_(array_map(static fn(\UnitEnum|EnumValue $case): int => $case instanceof \BackedEnum || $case instanceof EnumValue ? (int) $case->value : 0, self::cases($enumType, $enumClass)), 'int');
     }
 
     /** An enum's underlying type: System.Int32. */
@@ -87,7 +87,7 @@ final class Enum_
         }
         $number = is_int($value) ? $value : (int) Op::str($value);
         $class = (string) $enumType->phpClass();
-        if (is_subclass_of($class, FlagsValue::class)) {
+        if (is_subclass_of($class, EnumValue::class)) {
             return $class::from($number);
         }
         $found = self::find(self::cases($enumType, null), $number);
@@ -102,20 +102,34 @@ final class Enum_
      */
     public static function format(Type $enumType, mixed $value, string $format): string
     {
-        $member = $value instanceof \UnitEnum || $value instanceof FlagsValue ? $value : self::toObject($enumType, $value);
-        $number = $member instanceof \BackedEnum || $member instanceof FlagsValue ? (int) $member->value : 0;
+        $member = $value instanceof \UnitEnum || $value instanceof EnumValue ? $value : self::toObject($enumType, $value);
+        $number = $member instanceof \BackedEnum || $member instanceof EnumValue ? (int) $member->value : 0;
 
         return match (strtoupper($format)) {
             'D' => (string) $number,
             'X' => sprintf('%08X', $number & 0xFFFFFFFF),
-            'G', 'F' => $member instanceof FlagsValue ? (string) $member->toString() : ($member instanceof \UnitEnum ? $member->name : (string) $number),
+            'G', 'F' => $member instanceof EnumValue ? (string) $member->toString() : ($member instanceof \UnitEnum ? $member->name : (string) $number),
             default => throw new FormatException('Format string can be only "G", "g", "X", "x", "F", "f", "D" or "d".'),
         };
     }
 
-    /** The name of a value of the enum, or null when no member has it. */
-    public static function getName(Type $enumType, mixed $value): ?string
+    /**
+     * Enum.GetName(typeof(Color), 2) or Enum.GetName(color): the name of a value of the enum, or null when no member
+     * has it.
+     *
+     * @sharp-template TEnum
+     * @sharp-reified TEnum $enumClass
+     * @sharp-overload fn(Type $enumType, object $value): string|null
+     * @sharp-overload fn(TEnum $value): string|null
+     */
+    public static function getName(mixed $enumType, mixed $value = null, ?string $enumClass = null): ?string
     {
+        if (!$enumType instanceof Type) {
+            [$value, $enumClass] = [$enumType, $enumClass ?? (is_object($enumType) ? $enumType::class : null)];
+
+            return self::find(self::cases(null, $enumClass), $value)?->name;
+        }
+
         return self::find(self::cases($enumType, null), $value)?->name;
     }
 
@@ -152,7 +166,7 @@ final class Enum_
      * @sharp-overload fn(Type $enumType, string $value, bool $ignoreCase): object
      * @sharp-not-null value enumType
      */
-    public static function parse(Type|string $enumTypeOrValue, string|bool $valueOrIgnoreCase = false, bool $ignoreCase = false, ?string $enumClass = null): \UnitEnum|FlagsValue
+    public static function parse(Type|string $enumTypeOrValue, string|bool $valueOrIgnoreCase = false, bool $ignoreCase = false, ?string $enumClass = null): \UnitEnum|EnumValue
     {
         if ($enumTypeOrValue instanceof Type) {
             [$type, $text, $ignore] = [$enumTypeOrValue, (string) $valueOrIgnoreCase, $ignoreCase];
@@ -160,7 +174,7 @@ final class Enum_
             // Enum.Parse<Color>(text, true) and Enum.Parse<Color>(text, ignoreCase: true) (PHP's named $ignoreCase).
             [$type, $text, $ignore] = [null, $enumTypeOrValue, $valueOrIgnoreCase === true || $ignoreCase];
         }
-        $found = self::combination(self::flagsClass($type, $enumClass), $text, $ignore) ?? self::match(self::cases($type, $enumClass), $text, $ignore) ?? self::alias($enumClass ?? $type?->phpClass(), $text, $ignore);
+        $found = self::combination(self::valueClass($type, $enumClass), $text, $ignore) ?? self::match(self::cases($type, $enumClass), $text, $ignore) ?? self::alias($enumClass ?? $type?->phpClass(), $text, $ignore);
         if ($found === null) {
             throw new ArgumentException("Requested value '$text' was not found.");
         }
@@ -175,32 +189,32 @@ final class Enum_
      * @sharp-template TEnum
      * @sharp-reified TEnum $enumClass
      * @sharp-param-out TEnum $result
-     * @param-out \UnitEnum|FlagsValue|null $result
+     * @param-out \UnitEnum|EnumValue|null $result
      */
     public static function tryParse(string $value, mixed &$result, ?bool $ignoreCase = null, ?string $enumClass = null): bool
     {
         $ignore = $ignoreCase === true;
         $cases = self::cases(null, $enumClass);
-        $found = self::combination(self::flagsClass(null, $enumClass), $value, $ignore) ?? self::match($cases, $value, $ignore) ?? self::alias($enumClass, $value, $ignore);
+        $found = self::combination(self::valueClass(null, $enumClass), $value, $ignore) ?? self::match($cases, $value, $ignore) ?? self::alias($enumClass, $value, $ignore);
         $result = $found ?? self::find($cases, 0) ?? ($cases[0] ?? null);
 
         return $found !== null;
     }
 
-    /** @return class-string<FlagsValue>|null */
-    private static function flagsClass(?Type $enumType, ?string $enumClass): ?string
+    /** @return class-string<EnumValue>|null the enum's class, when it is one that holds any number */
+    private static function valueClass(?Type $enumType, ?string $enumClass): ?string
     {
         $class = $enumClass ?? $enumType?->phpClass();
 
-        return $class !== null && is_subclass_of($class, FlagsValue::class) ? $class : null;
+        return $class !== null && is_subclass_of($class, EnumValue::class) ? $class : null;
     }
 
     /**
-     * "Read, Write" of a [Flags] enum.
+     * "Read, Write", or "499": the members or numbers, joined with | as .NET's Enum.Parse does (of any enum).
      *
-     * @param class-string<FlagsValue>|null $class
+     * @param class-string<EnumValue>|null $class
      */
-    private static function combination(?string $class, string $text, bool $ignoreCase): ?FlagsValue
+    private static function combination(?string $class, string $text, bool $ignoreCase): ?EnumValue
     {
         if ($class === null) {
             return null;
@@ -228,11 +242,11 @@ final class Enum_
         return $class::from($value);
     }
 
-    /** @return list<\UnitEnum|FlagsValue> */
+    /** @return list<\UnitEnum|EnumValue> */
     private static function cases(?Type $enumType, ?string $enumClass): array
     {
         $class = $enumClass ?? $enumType?->phpClass();
-        if ($class !== null && is_subclass_of($class, FlagsValue::class)) {
+        if ($class !== null && is_subclass_of($class, EnumValue::class)) {
             return $class::cases();
         }
         if ($class === null || !enum_exists($class)) {
@@ -242,14 +256,14 @@ final class Enum_
         $cases = $class::cases();
         if (is_subclass_of($class, \SharpPhp\Runtime\FlagsEnum::class)) {
             // Not the combinations of a flags enum's flags (StringSplitOptions.RemoveEmptyEntries_TrimEntries).
-            $cases = array_values(array_filter($cases, static fn(\UnitEnum|FlagsValue $c): bool => !str_contains((string) (new \ReflectionEnumUnitCase($c::class, $c->name))->getDocComment(), '@internal')));
+            $cases = array_values(array_filter($cases, static fn(\UnitEnum|EnumValue $c): bool => !str_contains((string) (new \ReflectionEnumUnitCase($c::class, $c->name))->getDocComment(), '@internal')));
         }
 
         return $cases;
     }
 
-    /** @param list<\UnitEnum|FlagsValue> $cases */
-    private static function match(array $cases, string $text, bool $ignoreCase): \UnitEnum|FlagsValue|null
+    /** @param list<\UnitEnum|EnumValue> $cases */
+    private static function match(array $cases, string $text, bool $ignoreCase): \UnitEnum|EnumValue|null
     {
         $text = trim($text);
         if (preg_match('/^[+-]?\d+$/', $text) === 1) {
@@ -264,12 +278,12 @@ final class Enum_
         return null;
     }
 
-    /** @param list<\UnitEnum|FlagsValue> $cases */
-    private static function find(array $cases, mixed $value): \UnitEnum|FlagsValue|null
+    /** @param list<\UnitEnum|EnumValue> $cases */
+    private static function find(array $cases, mixed $value): \UnitEnum|EnumValue|null
     {
         foreach ($cases as $case) {
             if ($case === $value || (is_string($value) && $case->name === $value)
-                || (is_int($value) && ($case instanceof \BackedEnum || $case instanceof FlagsValue) && $case->value === $value)) {
+                || (is_int($value) && ($case instanceof \BackedEnum || $case instanceof EnumValue) && $case->value === $value)) {
                 return $case;
             }
         }
@@ -280,7 +294,7 @@ final class Enum_
     /**
      * Second names of values (A = 1, B = 1), which are constants of the enum.
      *
-     * @return array<string, \UnitEnum|FlagsValue>
+     * @return array<string, \UnitEnum|EnumValue>
      */
     private static function aliases(?string $class): array
     {
@@ -297,7 +311,7 @@ final class Enum_
         return $aliases;
     }
 
-    private static function alias(?string $class, string $text, bool $ignoreCase): \UnitEnum|FlagsValue|null
+    private static function alias(?string $class, string $text, bool $ignoreCase): \UnitEnum|EnumValue|null
     {
         foreach (self::aliases($class) as $name => $case) {
             if ($ignoreCase ? strcasecmp($name, trim($text)) === 0 : $name === trim($text)) {

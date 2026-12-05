@@ -4,17 +4,37 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\Net\Http;
 
+use SharpPhp\Runtime\System\ArgumentNullException;
+use SharpPhp\Runtime\System\Net\Http\Headers\MediaTypeHeaderValue;
+use SharpPhp\Runtime\System\Text\Encoding;
+
 /**
- * System.Net.Http.StringContent: a text request body.
+ * System.Net.Http.StringContent: a text body, "text/plain; charset=utf-8" unless told otherwise:
  *
- *   await http.PostAsync(url, new StringContent(json, null, "application/json"));
+ *   await http.PostAsync(url, new StringContent(json, Encoding.UTF8, "application/json"));
  */
-class StringContent extends HttpContent
+class StringContent extends ByteArrayContent
 {
-    /** @param mixed $encoding a charset name ("utf-8"), or null for UTF-8 */
-    public function __construct(string $content, mixed $encoding = null, string $mediaType = 'text/plain')
+    /**
+     * @sharp-overload fn(string $content)
+     * @sharp-overload fn(string $content, Encoding|null $encoding)
+     * @sharp-overload fn(string $content, Encoding|null $encoding, string|null $mediaType)
+     * @sharp-overload fn(string $content, MediaTypeHeaderValue $mediaType)
+     * @sharp-overload fn(string $content, Encoding|null $encoding, MediaTypeHeaderValue $mediaType)
+     */
+    public function __construct(?string $content, Encoding|MediaTypeHeaderValue|null $encoding = null, MediaTypeHeaderValue|string|null $mediaType = null)
     {
-        $charset = is_string($encoding) && $encoding !== '' ? $encoding : 'utf-8';
-        parent::__construct($content, str_contains($mediaType, 'charset=') ? $mediaType : "$mediaType; charset=$charset");
+        $content ?? throw new ArgumentNullException('content');
+        if ($encoding instanceof MediaTypeHeaderValue) {
+            [$encoding, $mediaType] = [null, $encoding];
+        }
+        if (!$mediaType instanceof MediaTypeHeaderValue) {
+            // Checked before the body, as .NET does: "text/plain; charset=x" is not a media type.
+            $mediaType = new MediaTypeHeaderValue($mediaType ?? 'text/plain');
+            $mediaType->CharSet = $encoding->WebName ?? 'utf-8';
+        }
+        // The bytes as they are, not through a byte[] (ByteArrayContent's constructor).
+        HttpContent::__construct($encoding === null || $encoding === Encoding::$UTF8 ? $content : pack('C*', ...$encoding->getBytes($content)));
+        $this->Headers->ContentType = $mediaType;
     }
 }

@@ -672,7 +672,7 @@ final class SymbolTable
         }
 
         $class = new ReflectionClass($fqn);
-        $kind = $class->isInterface() ? 'interface' : ($class->isEnum() || is_subclass_of($class->getName(), \SharpPhp\Runtime\FlagsValue::class) ? 'enum' : 'class');
+        $kind = $class->isInterface() ? 'interface' : ($class->isEnum() || is_subclass_of($class->getName(), \SharpPhp\Runtime\EnumValue::class) ? 'enum' : 'class');
         $symbol = new TypeSymbol($kind, $class->getName(), true);
         $this->external[strtolower($fqn)] = $symbol; // guard against recursion
         if ($class->getFileName() !== false) {
@@ -715,7 +715,7 @@ final class SymbolTable
         $symbol->hasConstructor = $class->getConstructor() !== null;
 
         $this->docFile = $class->getFileName() ?: null;
-        $symbol->isFlags = is_subclass_of($class->getName(), \SharpPhp\Runtime\FlagsValue::class);
+        $symbol->isFlags = is_subclass_of($class->getName(), \SharpPhp\Runtime\EnumValue::class);
         $doc = (string) $class->getDocComment();
         $symbol->doc = $doc !== '' ? $doc : null;
         if (preg_match_all('/@(?:sharp-)?template(?:-(covariant|contravariant))?\s+(\w+)/', $doc, $m, PREG_SET_ORDER)) {

@@ -159,7 +159,10 @@ final class TypeSymbol
     /** @var list<string> the type parameters whose arguments its objects know (typeof(T), new T()) */
     public array $reified = [];
 
-    /** A [Flags] enum: a class, whose values are any numbers (see FlagsValue). */
+    /**
+     * An enum that is a class, whose values are any numbers (see EnumValue): a [Flags] enum, or a library enum a value
+     * of which may have no name (HttpStatusCode).
+     */
     public bool $isFlags = false;
 
     /** The PHP name of the type it is nested in. */

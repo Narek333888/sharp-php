@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_object`, `net_typeparams` and
-`net_negsign_intl`, whose expected output is .NET's, and the C# rules of `csharp-rules.txt`): `object` and type
-parameters as C# checks them (`object` was `dynamic`: its members and operators were bound when the program ran), and
-the culture's negative sign in integers joined to strings.
+More of C# as .NET 10 has it, each checked against .NET (the fixtures `net_object`, `net_typeparams`,
+`net_negsign_intl` and `net_http`, whose expected output is .NET's, the C# rules of `csharp-rules.txt`, and
+`tests/HttpClientTest.php`, whose expected output is .NET's on the same server): `object` and type parameters as C#
+checks them (`object` was `dynamic`: its members and operators were bound when the program ran), the culture's
+negative sign in integers joined to strings, and `HttpClient` as .NET's.
 
 - A value of type `object` (`object?`, `System.Object`) has `object`'s members: `ToString()`, `Equals(x)`,
   `GetHashCode()` and `GetType()`, and the extension methods of `object`. Other members are SP1061 (`o.Length`,
@@ -37,6 +38,34 @@ the culture's negative sign in integers joined to strings.
 - An integer joined to a string by `+`, or put in an interpolated string, is written with the current culture's
   negative sign, as .NET writes it (sv-SE's `−`, U+2212; it was `-` whatever the culture): the compiled code calls
   `Op::intText()` for an integer that may be negative (not for a constant that is not, or an unsigned integer)
+- `HttpClient` has .NET's shape: `Timeout` is a `TimeSpan` (it was seconds; `Timeout.InfiniteTimeSpan` too), the
+  headers are `DefaultRequestHeaders` (`AddDefaultHeader` is gone: `DefaultRequestHeaders.Add(name, value)`), with
+  `Authorization`, `Accept` and `UserAgent` as objects of `System.Net.Http.Headers`; `SendAsync` sends an
+  `HttpRequestMessage` with an `HttpMethod`; `PatchAsync`, `GetByteArrayAsync`, `GetStreamAsync`, a
+  `CancellationToken` for each request, `CancelPendingRequests`, `MaxResponseContentBufferSize`; its properties can
+  change only before the first request (`InvalidOperationException`), as in .NET
+- `HttpResponseMessage.StatusCode` is a `System.Net.HttpStatusCode` (it was an `int`: `$"{response.StatusCode}"` is
+  `NotFound`, `(int)response.StatusCode` is 404, and a status .NET has no name for, 418, is a value too); the
+  response's `Headers` are the response's alone, its body's are `Content.Headers` (`ContentType`,
+  `ContentLength`), as .NET separates them (`response.Headers["Content-Type"]` was a lookup .NET does not have);
+  `ReasonPhrase` is the server's; `RequestMessage` is the request, with the address the redirects ended at
+- Headers are checked as .NET checks them: a request header in a body's headers (`Content-Type` in
+  `DefaultRequestHeaders`) is an `InvalidOperationException`, an invalid name or a second `Authorization` a
+  `FormatException`; requests are sent with only their headers (curl's `Accept: */*` and `Expect: 100-continue`
+  are left out) and `Content-Length: 0` for a `POST`, `PUT` or `PATCH` without a body
+- `HttpRequestException` has `HttpRequestError`, and its message and inner exception are .NET's when the server
+  cannot be reached (`Connection refused (127.0.0.1:1)`, a `SocketException`, with `System.Net.Sockets`'
+  `SocketError`, `System.ComponentModel.Win32Exception` and `System.Runtime.InteropServices.ExternalException`);
+  the timeout is a `TaskCanceledException` ("... HttpClient.Timeout of 100 seconds elapsing.", a `TimeoutException`
+  in it); `new HttpRequestException()`'s message is .NET's
+- `StringContent(text, encoding, mediaType)`, `StringContent(text, MediaTypeHeaderValue)`, `ByteArrayContent` and
+  `FormUrlEncodedContent`, with .NET's Content-Type; `ReadAsStringAsync` decodes the charset (`iso-8859-1`) and a
+  byte order mark
+- `default(RegexOptions)` (and of the library's other `[Flags]` enums, and `HttpStatusCode`) is the value 0 (it was
+  null), and `RegexOptions o = default;` compiles (it was SP0266); `Enum.GetName(value)`, the generic form, compiles
+- An enum of the library may hold a number it has no name for, as a C# enum does: `HttpStatusCode` is a class whose
+  values are any numbers (the base of `[Flags]` enums, `EnumValue`); `Enum.GetValues` of such an enum is sorted by
+  value, with a number that has two names twice, as .NET's
 - `dynamic`, and the results of untyped PHP code (a Laravel model's magic calls), are bound when the program runs, as
   before
 - Breaking for code that relied on the old behaviour: what C# rejects with an `object` or a `T` above is now an error

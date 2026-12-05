@@ -51,6 +51,16 @@ final class EventLoop
         self::$requests[spl_object_id($request)] = [$request, $done];
     }
 
+    /** Stops a request that runs in the background: its callback is not called. */
+    public static function cancelRequest(\CurlHandle $request): void
+    {
+        $id = spl_object_id($request);
+        if (isset(self::$requests[$id]) && self::$multi !== null) {
+            unset(self::$requests[$id]);
+            curl_multi_remove_handle(self::$multi, $request);
+        }
+    }
+
     /** Starts $body in a new fiber that awaits may suspend; it runs until its first await. */
     public static function start(\Closure $body): void
     {

@@ -225,7 +225,7 @@ final class Type
     }
 
     public bool $IsClass {
-        get => $this->class !== null && class_exists($this->class) && !enum_exists($this->class) && !is_subclass_of($this->class, \SharpPhp\Runtime\ValueType::class) && !$this->isFlags();
+        get => $this->class !== null && class_exists($this->class) && !enum_exists($this->class) && !is_subclass_of($this->class, \SharpPhp\Runtime\ValueType::class) && !$this->isEnumValue();
     }
 
     public bool $IsInterface {
@@ -233,7 +233,7 @@ final class Type
     }
 
     public bool $IsEnum {
-        get => $this->class !== null && (enum_exists($this->class) || $this->isFlags());
+        get => $this->class !== null && (enum_exists($this->class) || $this->isEnumValue());
     }
 
     public bool $IsValueType {
@@ -1154,8 +1154,8 @@ final class Type
         };
     }
 
-    private function isFlags(): bool
+    private function isEnumValue(): bool
     {
-        return $this->class !== null && is_subclass_of($this->class, \SharpPhp\Runtime\FlagsValue::class);
+        return $this->class !== null && is_subclass_of($this->class, \SharpPhp\Runtime\EnumValue::class);
     }
 }

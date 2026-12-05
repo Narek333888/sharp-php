@@ -34,7 +34,7 @@ final class TypeCheck
             'string', 'mixed', 'object' => null,
             default => match (true) {
                 enum_exists($spec) && is_subclass_of($spec, \BackedEnum::class) => $spec::tryFrom(0),
-                is_subclass_of($spec, FlagsValue::class) => $spec::from(0),
+                is_subclass_of($spec, EnumValue::class) => $spec::from(0),
                 is_subclass_of($spec, ValueType::class) => new $spec(),
                 default => null,
             },
@@ -123,7 +123,7 @@ final class TypeCheck
         if ($value === null) {
             // C# reference types (classes, string, arrays, delegates) hold null; value types
             // (numbers, bool, char, enums) do not.
-            return !in_array($spec, ['int', 'float', 'bool', 'char'], true) && !enum_exists($spec) && !is_subclass_of($spec, FlagsValue::class);
+            return !in_array($spec, ['int', 'float', 'bool', 'char'], true) && !enum_exists($spec) && !is_subclass_of($spec, EnumValue::class);
         }
 
         if (str_ends_with($spec, ']')) {
