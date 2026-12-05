@@ -8,8 +8,10 @@ namespace SharpPhp\Runtime\System;
  * System.DateTimeOffset: a date and time with its offset from UTC. Immutable.
  *
  * @sharp-struct
+ * @implements IComparable<DateTimeOffset>
+ * @implements IEquatable<DateTimeOffset>
  */
-final class DateTimeOffset implements \JsonSerializable
+final class DateTimeOffset implements \JsonSerializable, IComparable, IEquatable
 {
     /** The date and time at the offset. */
     public readonly DateTime $DateTime;

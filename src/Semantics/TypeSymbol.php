@@ -64,6 +64,14 @@ final class TypeSymbol
     public array $nonGenericCollections = [];
 
     /**
+     * The non-generic IComparable when the type implements it (lowercased name => true), also next to IComparable<T>:
+     * one PHP interface stands for both.
+     *
+     * @var array<string, true>
+     */
+    public array $nonGenericInterfaces = [];
+
+    /**
      * The members of the collection interfaces and enumerators that the class implements explicitly, kept also where
      * the compiler leaves the declaration out: "IEnumerable.GetEnumerator" (non-generic), "IEnumerable<>.GetEnumerator",
      * "IEnumerator.Current", "ICollection.CopyTo", ...

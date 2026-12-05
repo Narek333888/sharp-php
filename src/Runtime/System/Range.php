@@ -8,8 +8,9 @@ namespace SharpPhp\Runtime\System;
  * System.Range: 1..^1.
  *
  * @sharp-struct
+ * @implements IEquatable<Range>
  */
-final class Range
+final class Range implements IEquatable
 {
     public private(set) Index $Start;
 

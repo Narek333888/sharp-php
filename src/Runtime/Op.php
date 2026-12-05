@@ -1314,6 +1314,16 @@ final class Op
     }
 
     /**
+     * ICloneable's Clone(): a string's is the string itself.
+     *
+     * @internal
+     */
+    public static function cloneOf(System\ICloneable|string $value): mixed
+    {
+        return is_string($value) ? $value : $value->clone();
+    }
+
+    /**
      * (IList<int>)x, (IEnumerable)x: x when "x is IList<int>" (of the interface alone: type arguments are not kept),
      * else InvalidCastException. A string is an IEnumerable, and an IEnumerable<char> of its chars.
      *

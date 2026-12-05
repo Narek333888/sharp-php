@@ -11,7 +11,7 @@ final class TypeCheck
 {
     /** Interfaces that .NET's strings, numbers and bools implement. */
     public const array PRIMITIVE_INTERFACES = [
-        System\IComparable::class, System\IEquatable::class, System\IFormattable::class,
+        System\IComparable::class, System\IEquatable::class, System\IFormattable::class, System\ICloneable::class,
     ];
 
     /**
@@ -67,6 +67,7 @@ final class TypeCheck
         $number = is_int($value) || is_float($value);
         $fits = match (true) {
             $interface === System\IComparable::class, $interface === System\IEquatable::class => $number || is_string($value) || is_bool($value),
+            $interface === System\ICloneable::class => is_string($value),
             default => $number, // IFormattable and the interfaces of generic math
         };
         if (!$fits || $argument === null) {

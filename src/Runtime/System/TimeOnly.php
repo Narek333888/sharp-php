@@ -8,8 +8,10 @@ namespace SharpPhp\Runtime\System;
  * System.TimeOnly: a time of day. Immutable.
  *
  * @sharp-struct
+ * @implements IComparable<TimeOnly>
+ * @implements IEquatable<TimeOnly>
  */
-final class TimeOnly implements \JsonSerializable
+final class TimeOnly implements \JsonSerializable, IComparable, IEquatable
 {
     /** The ticks of 100 ns since midnight. */
     public readonly int $Ticks;

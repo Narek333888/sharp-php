@@ -8,8 +8,9 @@ namespace SharpPhp\Runtime\System;
  * System.Index: a position from the start, or from the end (^1).
  *
  * @sharp-struct
+ * @implements IEquatable<Index>
  */
-final class Index
+final class Index implements IEquatable
 {
     public private(set) int $Value;
 

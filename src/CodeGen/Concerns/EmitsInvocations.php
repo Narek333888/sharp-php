@@ -726,6 +726,19 @@ trait EmitsInvocations
         $recv = $this->wrap($target, Prec::ATOM);
         $arrow = $nc ? '?->' : '->';
 
+        // IComparable's CompareTo and IEquatable<T>'s Equals: of the value, which may be a number or a string (the PHP
+        // interface is a marker, without the method).
+        if (in_array($symbol->fqn, Type::SCALAR_INTERFACES, true) && ($name === 'CompareTo' ? $symbol->fqn === Type::SCALAR_INTERFACES[0] : $name === 'Equals' && $t->args !== []) && count($args) === 1) {
+            [$code] = $this->arguments($args, [new \SharpPhp\Semantics\ParameterSymbol($name === 'CompareTo' ? 'obj' : 'other', $t->args[0] ?? Type::mixed()->withNullable())]);
+            $dyn = $this->runtime('Dyn');
+
+            return $this->nullSafe($target, $nc, static fn(string $c): string => "$dyn::call($c, '$name', $code)", $name === 'CompareTo' ? Type::int() : Type::bool());
+        }
+        if ($symbol->fqn === Names::RUNTIME_NAMESPACE . '\\System\\ICloneable' && $name === 'Clone' && $args === []) {
+            $op = $this->runtime('Op');
+
+            return $this->nullSafe($target, $nc, static fn(string $c): string => "$op::cloneOf($c)", Type::mixed());
+        }
         if ($symbol->isEnum()) {
             $enumMethod = $this->callOnEnum($target, $callee, $call, $symbol);
             if ($enumMethod !== null) {

@@ -17,8 +17,10 @@ namespace SharpPhp\Runtime\System;
  * A struct in .NET, so TimeSpan? has HasValue, Value and GetValueOrDefault():
  *
  * @sharp-struct
+ * @implements IComparable<TimeSpan>
+ * @implements IEquatable<TimeSpan>
  */
-final class TimeSpan implements \JsonSerializable
+final class TimeSpan implements \JsonSerializable, IComparable, IEquatable
 {
     public const int TicksPerMillisecond = 10_000;
     public const int TicksPerSecond = 10_000_000;

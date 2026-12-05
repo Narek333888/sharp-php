@@ -16,8 +16,10 @@ use SharpPhp\Runtime\Op;
  * new Decimal('12.50') (or of an int or a float) makes one to pass to the program.
  *
  * @sharp-struct
+ * @implements IComparable<Decimal>
+ * @implements IEquatable<Decimal>
  */
-final class Decimal implements \JsonSerializable, \Stringable
+final class Decimal implements \JsonSerializable, \Stringable, IComparable, IEquatable
 {
     private const string MAX = '79228162514264337593543950335';
 

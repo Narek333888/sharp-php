@@ -115,6 +115,7 @@ trait EmitsCasts
                 if ($source->isClass() && $this->symbols->isSubtypeOf((string) $source->class, (string) $target->class)) {
                     return Emitted::value($value->code, $target, $value->prec);
                 }
+                $this->requireReferenceConvertible($source, $target, 'SP0030', $e);
 
                 return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ', ' . $this->typeTestOperand($target) . ')', $target);
             case 'iterable':
@@ -201,10 +202,28 @@ trait EmitsCasts
             ? $this->narrowed($truncated, $plain) : $truncated;
     }
 
+    /**
+     * (IDisposable)sealedThing, sealedThing as IDisposable: a sealed class or a struct of the program that does not
+     * implement the interface is never one (C#'s CS0030, CS0039 for "as"); nor is an interface ever such a class.
+     */
+    private function requireReferenceConvertible(Type $source, Type $target, string $code, Node $e): void
+    {
+        $from = $source->isClass() ? $this->symbols->find((string) $source->class) : null;
+        $to = $target->isClass() ? $this->symbols->find((string) $target->class) : null;
+        if ($from === null || $to === null || $this->symbols->isSubtypeOf($from->fqn, $to->fqn) || $this->symbols->isSubtypeOf($to->fqn, $from->fqn)) {
+            return;
+        }
+        $closed = static fn(TypeSymbol $s): bool => !$s->external && ($s->isSealed || $s->isStruct || $s->isStatic) && !$s->isInterface();
+        if (($to->isInterface() && $closed($from)) || ($from->isInterface() && $closed($to))) {
+            throw $this->error($code, "Cannot convert type '{$source->describe()}' to '{$target->describe()}'" . ($code === 'SP0039' ? ' via a reference conversion, boxing conversion, unboxing conversion, wrapping conversion, or null type conversion' : ''), $e);
+        }
+    }
+
     private function asExpr(AsExpr $e): Emitted
     {
         $value = $this->expr($e->expr);
         $type = $this->resolveType($e->type);
+        $this->requireReferenceConvertible($value->type, $type, 'SP0039', $e);
 
         $reified = $type->kind === 'typeparam' ? $this->reifiedParam((string) $type->param) : null;
 

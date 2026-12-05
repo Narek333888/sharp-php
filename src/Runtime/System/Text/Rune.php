@@ -27,8 +27,10 @@ use SharpPhp\Runtime\System\String_;
  * (a surrogate pair) for a Rune above U+FFFF. Utf16SequenceLength is .NET's (2 above U+FFFF).
  *
  * @sharp-struct
+ * @implements \SharpPhp\Runtime\System\IComparable<Rune>
+ * @implements \SharpPhp\Runtime\System\IEquatable<Rune>
  */
-final class Rune
+final class Rune implements \SharpPhp\Runtime\System\IComparable, \SharpPhp\Runtime\System\IEquatable
 {
     /** The code point: 0x1F600 for '😀'. */
     public private(set) int $Value;

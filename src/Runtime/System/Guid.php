@@ -11,8 +11,10 @@ namespace SharpPhp\Runtime\System;
  *   id.ToString()  // "0f8fad5b-d9cb-469f-a165-70867728950e"    id.ToString("N") (no hyphens)
  *
  * @sharp-struct
+ * @implements IComparable<Guid>
+ * @implements IEquatable<Guid>
  */
-final class Guid implements \JsonSerializable
+final class Guid implements \JsonSerializable, IComparable, IEquatable
 {
     /** 00000000-0000-0000-0000-000000000000 */
     public static Guid $Empty;

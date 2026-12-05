@@ -29,6 +29,38 @@ final class Conversions
     }
 
     /**
+     * Whether a class of the program implements IComparable, IComparable<T> or IEquatable<T>: the non-generic one where
+     * it declares it (one PHP interface stands for both), the generic ones of its type argument (IComparable<Dog> of an
+     * IComparable<Animal>, the interface being contravariant).
+     */
+    private function implementsScalarInterface(TypeSymbol $symbol, Type $from, Type $to): bool
+    {
+        $interface = (string) $to->class;
+        if (!$this->symbols->isSubtypeOf($symbol->fqn, $interface)) {
+            return false;
+        }
+        if ($to->args === []) {
+            for ($current = $symbol; $current !== null; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+                foreach ([$current, ...$this->symbols->interfacesOf($current)] as $type) {
+                    if (isset($type->nonGenericInterfaces[strtolower($interface)])) {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+        $declared = $this->symbols->supertypeArgs($symbol, $from->args, $interface)[0] ?? null;
+        $want = $to->args[0];
+        if ($declared === null || $declared->kind === 'typeparam' || $want->kind === 'typeparam' || $declared->isUnknown() || $want->isUnknown()) {
+            return true;
+        }
+
+        return $declared->withNullable(false)->describe() === $want->withNullable(false)->describe()
+            || ($interface === Type::SCALAR_INTERFACES[0] && $want->isClass() && $declared->isClass() && $this->symbols->isSubtypeOf((string) $want->class, (string) $declared->class));
+    }
+
+    /**
      * The conversion operator (implicit operator T) of either type that converts $from to $to, with standard
      * conversions before and after it: Money m = 5 through Money(decimal).
      */
@@ -108,8 +140,32 @@ final class Conversions
             && !($from->isInt() && $from->integralName() === Type::UNSIZED) && !($from->isFloat() && $from->floatingName() === Type::UNSIZED)) {
             return false;
         }
+        // A string is an ICloneable (its Clone() is the string itself).
+        if ($to->isClass() && $to->class === Names::RUNTIME_NAMESPACE . '\\System\\ICloneable' && $from->withNullable(false)->isString()) {
+            return true;
+        }
+        // IComparable, IComparable<T> and IEquatable<T>: a number, a char, a bool or a string implements those of its own
+        // type (IComparable<int> of an int, not IComparable<long>), an enum IComparable; classes as they declare.
         if ($to->isClass() && in_array($to->class, Type::SCALAR_INTERFACES, true)) {
-            return true; // IComparable<T>, IEquatable<T>: numbers and strings implement them
+            $plain = $from->withNullable(false);
+            if (in_array($plain->kind, ['int', 'float', 'char', 'bool', 'string'], true)) {
+                $of = $to->args[0] ?? null;
+
+                return $of === null
+                    ? $to->class === Type::SCALAR_INTERFACES[0]
+                    : $of->kind === 'typeparam' || $of->isUnknown() || $of->withNullable(false)->describe() === $plain->describe();
+            }
+            if ($this->isEnum($plain)) {
+                return $to->args === [] && $to->class === Type::SCALAR_INTERFACES[0];
+            }
+            $fromSymbol = $plain->isClass() ? $this->symbols->symbolForType($plain) : null;
+            // A class of the program as it declares them; the runtime library's (DateTime, TimeSpan, ...) as before.
+            if ($fromSymbol !== null) {
+                return $fromSymbol->external || $this->implementsScalarInterface($fromSymbol, $plain, $to);
+            }
+            if ($plain->kind === 'array' || $plain->kind === 'callable') {
+                return false;
+            }
         }
 
         if ($this->isPhpArrayBoundary($from, $to)) {

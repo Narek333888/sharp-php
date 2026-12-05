@@ -82,7 +82,7 @@ trait EmitsPatterns
 
             case 'var':
                 $s = $this->copied($subject());
-                $this->scope->declare((string) $p->designation, $s->type);
+                $this->declarePatternVariable((string) $p->designation, $s->type, $p);
 
                 return Emitted::value("((\${$p->designation} = {$s->code}) || true)", Type::bool());
 
@@ -112,7 +112,7 @@ trait EmitsPatterns
                 return $this->operatorMethod((string) $p->operator, $s, $bound, $p) ?? $this->infix((string) $p->operator, $s, $bound, Prec::REL, Type::bool());
 
             case 'type':
-                return $this->typeTest($this->resolveType($p->typeRef()), $subject(), $p->designation);
+                return $this->typeTest($this->resolveType($p->typeRef()), $subject(), $p->designation, $p);
 
             case 'property':
                 return $this->propertyPatternTest($p, $subject);
@@ -164,11 +164,11 @@ trait EmitsPatterns
         $first = $subject();
         if ($p->type !== null) {
             $type = $this->resolveType($p->type);
-            $test = $this->typeTest($type, $first, $p->designation);
+            $test = $this->typeTest($type, $first, $p->designation, $p);
         } else {
             $type = $first->type->withNullable(false);
             if ($p->designation !== null && $p->designation !== '_') {
-                $this->scope->declare($p->designation, $type);
+                $this->declarePatternVariable($p->designation, $type, $p);
                 $test = Emitted::value("(\${$p->designation} = {$first->code}) !== null", Type::bool(), Prec::EQ);
             } else {
                 $test = $this->infix('!==', $first, Emitted::value('null', Type::null()), Prec::EQ, Type::bool());
@@ -196,11 +196,11 @@ trait EmitsPatterns
         $first = $subject();
         if ($p->type !== null) {
             $type = $this->resolveType($p->type);
-            $test = $this->typeTest($type, $first, $p->designation);
+            $test = $this->typeTest($type, $first, $p->designation, $p);
         } else {
             $type = $first->type->withNullable(false);
             if ($p->designation !== null && $p->designation !== '_') {
-                $this->scope->declare($p->designation, $type);
+                $this->declarePatternVariable($p->designation, $type, $p);
                 $test = Emitted::value("(\${$p->designation} = {$first->code}) !== null", Type::bool(), Prec::EQ);
             } else {
                 $test = $this->infix('!==', $first, Emitted::value('null', Type::null()), Prec::EQ, Type::bool());
@@ -242,7 +242,7 @@ trait EmitsPatterns
         }
         $test = $this->infix('!==', $first, Emitted::value('null', Type::null()), Prec::EQ, Type::bool());
         if ($p->designation !== null && $p->designation !== '_') {
-            $this->scope->declare($p->designation, $type);
+            $this->declarePatternVariable($p->designation, $type, $p);
             $test = Emitted::value("(\${$p->designation} = {$first->code}) !== null", Type::bool(), Prec::EQ);
         }
         $code = $subject()->code;
@@ -284,17 +284,29 @@ trait EmitsPatterns
     }
 
     /**
+     * A pattern's variable (o is string s): C#'s CS0136 when a block around it declares the name, also further on
+     * ({ if (o is string s) ... } string s = "";).
+     */
+    private function declarePatternVariable(string $name, Type $type, ?Node $at): void
+    {
+        if ($at !== null && $this->scope->hidesEnclosing($name)) {
+            throw $this->error('SP0136', "A local or parameter named '$name' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter", $at);
+        }
+        $this->scope->declare($name, $type);
+    }
+
+    /**
      * The test of a type pattern or `is T`: `\is_int()`, `\is_float()`, `\is_string()`, `\is_bool()`, `\is_array()`,
      * TypeCheck::matches() for a char, `instanceof` for a class, a delegate (\Closure) or a type parameter with a class
      * constraint, `\is_iterable()` or Op::isCollection() for a collection interface, `!== null` for anything else
      * (object). A designation is declared and assigned in the test: `o is int n` => `\is_int($n = $o)`.
      */
-    private function typeTest(Type $type, Emitted $subject, ?string $designation): Emitted
+    private function typeTest(Type $type, Emitted $subject, ?string $designation, ?Node $at = null): Emitted
     {
         $operand = $subject->code;
         $wrapped = $this->wrap($subject, Prec::ATOM);
         if ($designation !== null && $designation !== '_') {
-            $this->scope->declare($designation, $type->withNullable(false));
+            $this->declarePatternVariable($designation, $type->withNullable(false), $at);
             // o is Point p: p is a copy of the struct in o.
             $source = $this->isMutableStruct($type->withNullable(false)) ? $this->runtime('Op') . "::unboxed({$subject->code})" : $subject->code;
             $operand = "\$$designation = $source";

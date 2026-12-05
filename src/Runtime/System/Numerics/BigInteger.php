@@ -16,8 +16,10 @@ use SharpPhp\Runtime\System\OverflowException;
  * The digits are kept in limbs of 9 decimal digits, the least significant first.
  *
  * @sharp-struct
+ * @implements \SharpPhp\Runtime\System\IComparable<BigInteger>
+ * @implements \SharpPhp\Runtime\System\IEquatable<BigInteger>
  */
-final class BigInteger implements \JsonSerializable, \Stringable
+final class BigInteger implements \JsonSerializable, \Stringable, \SharpPhp\Runtime\System\IComparable, \SharpPhp\Runtime\System\IEquatable
 {
     private const int BASE = 1_000_000_000;
 

@@ -8,8 +8,10 @@ namespace SharpPhp\Runtime\System;
  * System.DateOnly: a date without a time of day. Immutable.
  *
  * @sharp-struct
+ * @implements IComparable<DateOnly>
+ * @implements IEquatable<DateOnly>
  */
-final class DateOnly implements \JsonSerializable
+final class DateOnly implements \JsonSerializable, IComparable, IEquatable
 {
     /** The days since January 1 of the year 1. */
     public readonly int $DayNumber;

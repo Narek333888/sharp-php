@@ -6,8 +6,10 @@ namespace SharpPhp\Runtime\System;
 
 /**
  * System.Version: 1.2.3.4. Immutable.
+ * @implements IComparable<Version>
+ * @implements IEquatable<Version>
  */
-final class Version implements \JsonSerializable
+final class Version implements \JsonSerializable, IComparable, IEquatable
 {
     public readonly int $Major;
 

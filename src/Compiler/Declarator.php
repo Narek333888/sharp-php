@@ -533,10 +533,19 @@ final class Declarator
                     : $this->error('SP0146', "Circular base type dependency involving '{$base->csharpName()}' and '{$symbol->csharpName()}'", $file, $decl);
             }
             $previous = $symbol->supertypeArgs[strtolower($base->fqn)] ?? null;
+            // IComparable<T> and IComparable: two interfaces in C#, one PHP marker interface (no methods to tell apart).
+            if ($previous !== null && in_array($base->fqn, Type::SCALAR_INTERFACES, true) && ($previous === []) !== ($type->args === [])) {
+                $symbol->nonGenericInterfaces[strtolower($base->fqn)] = true;
+                $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args === [] ? $previous : $type->args;
+                continue;
+            }
             if ($previous !== null && $base->typeParams !== [] && array_map($this->signatures->identity(...), $previous) !== array_map($this->signatures->identity(...), $type->args)) {
                 throw $this->error('SP1010', "'{$symbol->csharpName()}' implements '{$base->csharpName()}' with different type arguments, which PHP has no way to tell apart", $file, $ref);
             }
             $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args;
+            if ($type->args === [] && in_array($base->fqn, Type::SCALAR_INTERFACES, true)) {
+                $symbol->nonGenericInterfaces[strtolower($base->fqn)] = true;
+            }
             if ($base->isInterface()) {
                 $symbol->interfaces[] = $base->fqn;
                 continue;

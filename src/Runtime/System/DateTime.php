@@ -23,8 +23,10 @@ namespace SharpPhp\Runtime\System;
  * A struct in .NET, so DateTime? has HasValue, Value and GetValueOrDefault():
  *
  * @sharp-struct
+ * @implements IComparable<DateTime>
+ * @implements IEquatable<DateTime>
  */
-final class DateTime implements \JsonSerializable
+final class DateTime implements \JsonSerializable, IComparable, IEquatable
 {
     public static DateTime $MinValue;
     public static DateTime $MaxValue;
