@@ -88,6 +88,16 @@ final class SymbolTable
     /** @var list<MemberSymbol> static members of extension blocks (C# 14) */
     private array $staticExtensions = [];
 
+    public function __construct()
+    {
+        // T? of a T without the struct constraint is the T of a struct or an enum (Type::substitute()).
+        Type::valueTypesBy(function (Type $type): bool {
+            $symbol = $this->symbolForType($type);
+
+            return $symbol !== null && ($symbol->isStruct || $symbol->isEnum());
+        });
+    }
+
     public function declare(TypeSymbol $symbol): ?TypeSymbol
     {
         $key = strtolower($symbol->fqn);
@@ -1159,6 +1169,10 @@ final class SymbolTable
             $sized = ($sharpTyped[$name] ?? false) && ($type->isInt() || $type->isFloat() || ($type->isString() && $spec === 'char')) && !$parameter->isPassedByReference();
             if ($spec !== null && ($sized || $type->isUnknown() || $untypedClosure || $untypedSequence || $untypedArray || $untypedGeneric || $parameter->isPassedByReference())) {
                 $type = $this->docType($spec, $symbol);
+                // "@param-out T|null $value": null when there is none, .NET's [MaybeNullWhen(false)] out T value.
+                if ($parameter->isPassedByReference() && $type->kind === 'typeparam' && $type->nullable && $this->isRuntime($symbol)) {
+                    $type = $type->withNullable(false);
+                }
             }
             $params[] = new ParameterSymbol(
                 $parameter->getName(),

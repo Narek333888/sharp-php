@@ -171,7 +171,7 @@ final class ImplementationVerifier
                 $hidden = $up->members[$member->name] ?? null;
                 if ($hidden !== null && $hidden->kind === 'property') {
                     if ($hidden->access !== '' && $hidden->access !== $member->access) {
-                        throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$hidden->displayName()}'", $file, $decl, $member);
+                        throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$this->inherited($hidden, $symbol)}'", $file, $decl, $member);
                     }
                     break;
                 }
@@ -187,11 +187,11 @@ final class ImplementationVerifier
             }
             if ($member->isOverride) {
                 if (!$hidden->isVirtual) {
-                    throw $this->atMember('SP0506', "'{$member->displayName()}': cannot override inherited member '{$hidden->displayName()}' because it is not marked virtual, abstract, or override", $file, $decl, $member);
+                    throw $this->atMember('SP0506', "'{$member->displayName()}': cannot override inherited member '{$this->inherited($hidden, $symbol)}' because it is not marked virtual, abstract, or override", $file, $decl, $member);
                 }
                 // An override keeps the access of what it overrides (CS0507).
                 if ($member->access !== '' && $hidden->access !== '' && $member->access !== $hidden->access) {
-                    throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$hidden->displayName()}'", $file, $decl, $member);
+                    throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$this->inherited($hidden, $symbol)}'", $file, $decl, $member);
                 }
                 $member->phpName = $hidden->phpName;
             } elseif ($hidden->isAbstract && !$symbol->isAbstract) {
@@ -199,7 +199,7 @@ final class ImplementationVerifier
                 if ($this->collected !== null) {
                     continue;
                 }
-                throw $this->error('SP0534', "'{$symbol->csharpName()}' does not implement inherited abstract member '{$hidden->displayName()}'", $file, $decl);
+                throw $this->error('SP0534', "'{$symbol->csharpName()}' does not implement inherited abstract member '{$this->inherited($hidden, $symbol)}'", $file, $decl);
             } elseif (!isset($interfaceMembers[strtolower($member->name)])) {
                 $member->phpName = $member->emittedName() . 'In' . $symbol->shortName();
             }
@@ -246,7 +246,7 @@ final class ImplementationVerifier
                     if ($this->collect($member, null, $this->argumentsFor($symbol, $base), abstract: true)) {
                         continue;
                     }
-                    throw $this->error('SP0534', "'$name' does not implement inherited abstract member '{$member->displayName()}'", $file, $decl);
+                    throw $this->error('SP0534', "'$name' does not implement inherited abstract member '{$this->inherited($member, $symbol)}'", $file, $decl);
                 }
             }
         }
@@ -468,14 +468,17 @@ final class ImplementationVerifier
         $declared = $implied !== null ? $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $interface->fqn) ?? [] : [];
         if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null
             && !$this->collect(null, $interface, $declared === [] ? [] : $this->argumentsFor($symbol, $interface), required: $implied)) {
-            throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}" . ($declared === [] ? ".$implied(object?)'" : "<T>.$implied(T)'"), $file, $decl, $symbol, $interface);
+            // IComparable<Money>.CompareTo(Money?), IComparable<int>.CompareTo(int), IComparable.CompareTo(object?).
+            $other = $declared === [] ? 'object?' : Type::typeParam('T')->withNullable()->substitute(['T' => $declared[0]])->describe();
+            $owner = $declared === [] ? $interface->csharpName() : self::genericName($interface, ['T' => $declared[0]]);
+            throw $this->ofInterface('SP0535', "'$name' does not implement interface member '$owner.$implied($other)'", $file, $decl, $symbol, $interface);
         }
         foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
             if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
                 $own = $symbol->members[$member->name] ?? null;
                 $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn(MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
                 if (!$found && !$symbol->isAbstract && !$this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl, $symbol, $interface);
+                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'", $file, $decl, $symbol, $interface);
                 }
             }
             // (Events are not checked; the editor writes the missing ones.)
@@ -498,14 +501,17 @@ final class ImplementationVerifier
             }
             // What IDictionary<K, V> has for PHP code: the indexer of the class, and what the compiler adds.
             if (in_array($member->name, ['offsetExists', 'offsetGet', 'offsetSet', 'offsetUnset', 'getIterator'], true)) {
-                $accessor = ['offsetGet' => 'get_Item', 'offsetSet' => 'set_Item'][$member->name] ?? null;
+                // (IReadOnlyDictionary's indexer has no setter: the compiler's offsetSet throws NotSupportedException.)
+                $accessor = $member->name === 'offsetSet' && $member->isGetOnly ? null : ['offsetGet' => 'get_Item', 'offsetSet' => 'set_Item'][$member->name] ?? null;
                 // (The editor writes the indexer: get_Item for offsetGet, set_Item for offsetSet.)
                 if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null && $this->collected !== null) {
                     $this->collect($member, $interface, $this->argumentsFor($symbol, $interface), required: $accessor);
                     continue;
                 }
                 if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null && $this->collected === null) {
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}.this[" . ParameterSymbol::describeTypes(array_slice($member->params, 0, 1)) . "]'", $file, $decl, $symbol, $interface);
+                    $arguments = $this->argumentsFor($symbol, $interface);
+                    $key = ($member->params[0] ?? null)?->type->substitute($arguments)->describe() ?? 'object';
+                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '" . self::genericName($interface, $arguments) . ".this[$key]'", $file, $decl, $symbol, $interface);
                 }
                 continue;
             }
@@ -517,7 +523,7 @@ final class ImplementationVerifier
                 $implementation = null;
             }
             if ($implementation !== null && $implementation->isStatic) {
-                throw $this->ofInterface('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$member->displayName()}' because it is static", $file, $decl, $symbol, $interface);
+                throw $this->ofInterface('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$this->inherited($member, $symbol)}' because it is static", $file, $decl, $symbol, $interface);
             }
             $arguments = $interface->external ? null : $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $interface->fqn);
             if ($arguments === null || ($implementation !== null && $implementation->owner->external)) {
@@ -526,10 +532,10 @@ final class ImplementationVerifier
                     if ($this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
                         continue;
                     }
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl, $symbol, $interface);
+                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'", $file, $decl, $symbol, $interface);
                 }
                 if (!$implementation->owner->external && $implementation->visibility !== 'public') {
-                    throw $this->ofInterface('SP0737', "'$name' does not implement interface member '{$member->displayName()}'. '{$implementation->displayName()}' cannot implement an interface member because it is not public.", $file, $decl, $symbol, $interface);
+                    throw $this->ofInterface('SP0737', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'. '{$implementation->displayName()}' cannot implement an interface member because it is not public.", $file, $decl, $symbol, $interface);
                 }
                 continue;
             }
@@ -657,16 +663,41 @@ final class ImplementationVerifier
      */
     private function describe(MemberSymbol $member, string $owner, array $subst): string
     {
-        $name = $owner . '.' . $member->name;
+        if (in_array($member->name, ['get_Item', 'set_Item'], true)) {
+            return $owner . '.this[' . self::parameterTypes($member->name === 'get_Item' ? $member->params : array_slice($member->params, 0, -1), $subst) . ']';
+        }
+        $name = $owner . '.' . ($member->csharpName ?? $member->name);
         if ($member->kind !== 'method') {
             return $name;
         }
-        $params = array_map(
-            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->describe(),
-            $member->params,
-        );
 
-        return $name . ($member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '') . '(' . implode(', ', $params) . ')';
+        return $name . ($member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '') . '(' . self::parameterTypes($member->params, $subst) . ')';
+    }
+
+    /**
+     * "string, out int": the types of parameters, with the type arguments put in.
+     *
+     * @param list<ParameterSymbol> $params
+     * @param array<string, Type> $subst
+     */
+    private static function parameterTypes(array $params, array $subst): string
+    {
+        return implode(', ', array_map(
+            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->describe(),
+            $params,
+        ));
+    }
+
+    /**
+     * A member of a base class or interface as the class has it, as C# names it in these errors:
+     * "Comparer<int>.Compare(int, int)", "IComparer<string>.Compare(string?, string?)",
+     * "IDictionary<string, int>.TryGetValue(string, out int)".
+     */
+    private function inherited(MemberSymbol $member, TypeSymbol $class): string
+    {
+        $arguments = $member->owner === $class ? [] : $this->argumentsFor($class, $member->owner);
+
+        return $this->describe($member, self::genericName($member->owner, $arguments), $arguments);
     }
 
     /**

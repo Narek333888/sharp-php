@@ -1,0 +1,45 @@
+== netimpl-impl-icomparer-string
+null,a,bb,ccc
+== netimpl-impl-icomparer-int
+3,2,1
+1
+== netimpl-impl-iequalitycomparer
+2 True False
+== netimpl-impl-nongeneric-comparers
+a,bb,ccc
+1 True
+== netimpl-impl-icomparable-iequatable
+1,2,3 1 True False
+1 -1
+== netimpl-impl-iformattable
+70.7F|21.5C|21.5C
+70.7F 21.5C
+== netimpl-impl-comparer-subclass
+3,2,1
+a,b,null
+1
+== netimpl-generic-maybe-null
+0 0 True
+True
+True
+Sunday
+0 True 7
+2 -1
+== netimpl-out-generic-values
+False 0 1
+False 0
+False True
+0
+== netimpl-impl-iset
+2 True
+== netimpl-impl-idictionary-enumerator
+k0=null k0
+== netimpl-impl-readonly-dictionary
+True 1 False 0 1 1
+== netimpl-iformattable-paths
+fmt:null
+plain plain fmt:null fmt:X fmt:null|fmt:Y
+fmt:null
+fmt:null
+plain
+N12.OnlyF f:null f:Q

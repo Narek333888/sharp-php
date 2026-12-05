@@ -42,7 +42,8 @@ final class TypeText
             default => $type->describe(),
         };
 
-        return $type->nullable && $type->kind !== 'mixed' && $type->kind !== 'null' ? $text . '?' : $text;
+        // object? (C#'s object, made nullable), not the type of an untyped PHP value.
+        return $type->nullable && ($type->kind !== 'mixed' || $type->isObject()) && $type->kind !== 'null' ? $text . '?' : $text;
     }
 
     /** IEnumerable, ICollection, IList of System.Collections (imported with a using, as for a class). */

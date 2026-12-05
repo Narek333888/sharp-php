@@ -71,6 +71,8 @@ abstract class EqualityComparer implements IEqualityComparer, \SharpPhp\Runtime\
      *
      * @param T $x
      * @param T $y
+     * @sharp-param T|null $x
+     * @sharp-param T|null $y
      */
     abstract public function equals(mixed $x, mixed $y): bool;
 

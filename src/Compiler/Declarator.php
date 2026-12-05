@@ -449,7 +449,8 @@ final class Declarator
                     break;
                 }
             }
-            $result[$name] = Type::typeParam($name, $constraint);
+            $special = array_map(static fn($ref): string => $ref->name, $decl->constraints[$name] ?? []);
+            $result[$name] = Type::typeParam($name, $constraint, array_intersect(['struct', 'unmanaged'], $special) !== []);
         }
 
         return $result;

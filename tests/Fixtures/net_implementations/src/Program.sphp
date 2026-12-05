@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // netimpl-impl-icomparer-string
+        public static void Run()
+        {
+var l = new List<string?> { "ccc", null, "a", "bb" }; l.Sort(new Len()); Console.WriteLine(string.Join(",", l.Select(s => s ?? "null")));
+        }
+
+    }
+class Len : IComparer<string> { public int Compare(string? x, string? y) => (x?.Length ?? -1) - (y?.Length ?? -1); }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // netimpl-impl-icomparer-int
+        public static void Run()
+        {
+var l = new List<int> { 3, 1, 2 }; l.Sort(new Desc()); Console.WriteLine(string.Join(",", l)); Console.WriteLine(new Desc().Compare(1, 2));
+        }
+
+    }
+class Desc : IComparer<int> { public int Compare(int x, int y) => y.CompareTo(x); }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // netimpl-impl-iequalitycomparer
+        public static void Run()
+        {
+var h = new HashSet<string>(new Ci()) { "A", "a", "B" }; Console.WriteLine(h.Count + " " + new Ci().Equals(null, null) + " " + new Ci().Equals("x", null));
+        }
+
+    }
+class Ci : IEqualityComparer<string> { public bool Equals(string? x, string? y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase); public int GetHashCode(string obj) => obj.ToLowerInvariant().GetHashCode(); }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // netimpl-impl-nongeneric-comparers
+        public static void Run()
+        {
+var al = new System.Collections.ArrayList { "bb", "a", "ccc" }; al.Sort(new OC()); Console.WriteLine(string.Join(",", al.Cast<object>())); var ht = new System.Collections.Hashtable(new OE()) { ["K"] = 1 }; Console.WriteLine(ht["k"] + " " + new OE().Equals(null, null));
+        }
+
+    }
+class OC : System.Collections.IComparer { public int Compare(object? x, object? y) => ((string)x!).Length - ((string)y!).Length; } class OE : System.Collections.IEqualityComparer { public new bool Equals(object? x, object? y) => string.Equals(x as string, y as string, StringComparison.OrdinalIgnoreCase); public int GetHashCode(object obj) => ((string)obj).ToUpperInvariant().GetHashCode(); }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // netimpl-impl-icomparable-iequatable
+        public static void Run()
+        {
+var l = new List<Money> { new(3), new(1), new(2) }; l.Sort(); Console.WriteLine(string.Join(",", l.Select(m => m.A)) + " " + new Money(1).CompareTo(null) + " " + new Money(1).Equals(new Money(1)) + " " + new Money(1).Equals((Money?)null)); var ps = new List<P> { new(2), new(1) }; ps.Sort(); Console.WriteLine(ps[0].V + " " + new P(1).CompareTo(new P(2)));
+        }
+
+    }
+class Money : IComparable<Money>, IEquatable<Money> { public int A; public Money(int a) => A = a; public int CompareTo(Money? other) => other is null ? 1 : A.CompareTo(other.A); public bool Equals(Money? other) => other is not null && other.A == A; } struct P : IComparable<P> { public int V; public P(int v) => V = v; public int CompareTo(P other) => V.CompareTo(other.V); }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // netimpl-impl-iformattable
+        public static void Run()
+        {
+var f = new Temp(21.5); Console.WriteLine($"{f:F}|{f:C}|{f}"); Console.WriteLine(string.Format("{0:F}", f) + " " + f.ToString("C", null));
+        }
+
+    }
+class Temp : IFormattable { double d; public Temp(double d) => this.d = d; public string ToString(string? format, IFormatProvider? formatProvider) => format switch { "F" => (d * 9 / 5 + 32).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "F", _ => d.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "C" }; public override string ToString() => ToString(null, null); }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // netimpl-impl-comparer-subclass
+        public static void Run()
+        {
+var l = new List<int> { 1, 3, 2 }; l.Sort(new Desc()); Console.WriteLine(string.Join(",", l)); var s = new List<string?> { "b", null, "a" }; s.Sort(new NullLast()); Console.WriteLine(string.Join(",", s.Select(x => x ?? "null"))); var h = new HashSet<string>(new Ci()) { "A", "a" }; Console.WriteLine(h.Count);
+        }
+
+    }
+class Desc : Comparer<int> { public override int Compare(int x, int y) => y.CompareTo(x); } class NullLast : Comparer<string> { public override int Compare(string? x, string? y) => x is null ? (y is null ? 0 : 1) : y is null ? -1 : string.CompareOrdinal(x, y); } class Ci : EqualityComparer<string> { public override bool Equals(string? x, string? y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase); public override int GetHashCode(string obj) => obj.ToUpperInvariant().GetHashCode(); }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // netimpl-generic-maybe-null
+        public static void Run()
+        {
+var b = new Box<int>(); int x = b.V; int y = b.Get(); Console.WriteLine(x + " " + y + " " + (b.V == 0)); var s = new Box<string>(); string? t = s.V; Console.WriteLine(t is null); var n = new N<int>(); int? z = n.V; Console.WriteLine(z is null); var e = new Box<DayOfWeek>(); DayOfWeek d = e.V; Console.WriteLine(d); Console.WriteLine(First(new List<int>()) + " " + (First(new List<string>()) is null) + " " + First(new List<int> { 7 })); Console.WriteLine(new A().Cmp(3, 1) + " " + new B().Cmp(null, "x")); static T? First<T>(List<T> l) => l.Count > 0 ? l[0] : default;
+        }
+
+    }
+class Box<T> { public T? V; public T? Get() => default; } class N<T> where T : struct { public T? V; } interface IC<T> { int Cmp(T? x, T? y); } class A : IC<int> { public int Cmp(int x, int y) => x - y; } class B : IC<string> { public int Cmp(string? x, string? y) => x is null ? -1 : 1; }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // netimpl-out-generic-values
+        public static void Run()
+        {
+var d = new Dictionary<string, int> { ["a"] = 1 }; var ok = d.TryGetValue("b", out var v); Console.WriteLine(ok + " " + v + " " + (v + 1)); var q = new Queue<int>(); Console.WriteLine(q.TryDequeue(out var r) + " " + r); var ds = new Dictionary<int, string>(); Console.WriteLine(ds.TryGetValue(1, out var w) + " " + (w is null)); var st = new Stack<double>(); st.TryPop(out var p); Console.WriteLine(p);
+        }
+
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // netimpl-impl-iset
+        public static void Run()
+        {
+var s = new MySet(); s.UnionWith(new[] { 1, 2 }); Console.WriteLine(s.Count + " " + s.IsSubsetOf(new[] { 1, 2, 3 }));
+        }
+
+    }
+class MySet : ISet<int> { readonly HashSet<int> h = new(); public int Count => h.Count; public bool IsReadOnly => false; public bool Add(int item) => h.Add(item); void ICollection<int>.Add(int item) => h.Add(item); public void Clear() => h.Clear(); public bool Contains(int item) => h.Contains(item); public void CopyTo(int[] array, int arrayIndex) => h.CopyTo(array, arrayIndex); public bool Remove(int item) => h.Remove(item); public IEnumerator<int> GetEnumerator() => h.GetEnumerator(); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); public void ExceptWith(IEnumerable<int> other) => h.ExceptWith(other); public void IntersectWith(IEnumerable<int> other) => h.IntersectWith(other); public bool IsProperSubsetOf(IEnumerable<int> other) => h.IsProperSubsetOf(other); public bool IsProperSupersetOf(IEnumerable<int> other) => h.IsProperSupersetOf(other); public bool IsSubsetOf(IEnumerable<int> other) => h.IsSubsetOf(other); public bool IsSupersetOf(IEnumerable<int> other) => h.IsSupersetOf(other); public bool Overlaps(IEnumerable<int> other) => h.Overlaps(other); public bool SetEquals(IEnumerable<int> other) => h.SetEquals(other); public void SymmetricExceptWith(IEnumerable<int> other) => h.SymmetricExceptWith(other); public void UnionWith(IEnumerable<int> other) => h.UnionWith(other); }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // netimpl-impl-idictionary-enumerator
+        public static void Run()
+        {
+var e = new E(); e.MoveNext(); Console.WriteLine(e.Key + "=" + (e.Value ?? "null") + " " + e.Entry.Key);
+        }
+
+    }
+class E : System.Collections.IDictionaryEnumerator { int i = -1; public object Key => "k" + i; public object? Value => i == 0 ? null : i; public System.Collections.DictionaryEntry Entry => new(Key, Value); public object Current => Entry; public bool MoveNext() => ++i < 1; public void Reset() => i = -1; }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // netimpl-impl-readonly-dictionary
+        public static void Run()
+        {
+IReadOnlyDictionary<string, int> d = new Own(); Console.WriteLine(d.TryGetValue("a", out var v) + " " + v + " " + d.TryGetValue("z", out var w) + " " + w + " " + d["a"] + " " + d.Count);
+        }
+
+    }
+class Own : IReadOnlyDictionary<string, int> { readonly Dictionary<string, int> m = new() { ["a"] = 1 }; public int this[string key] => m[key]; public IEnumerable<string> Keys => m.Keys; public IEnumerable<int> Values => m.Values; public int Count => m.Count; public bool ContainsKey(string key) => m.ContainsKey(key); public bool TryGetValue(string key, out int value) => m.TryGetValue(key, out value); public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => m.GetEnumerator(); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // netimpl-iformattable-paths
+        public static void Run()
+        {
+var t = new T2(); Console.WriteLine(t); Console.WriteLine("" + t + " " + t.ToString() + " " + $"{t}" + " " + $"{t:X}" + " " + string.Format("{0}|{0:Y}", t)); object o = t; Console.WriteLine($"{o}"); var w = new System.IO.StringWriter(); w.Write(t); Console.WriteLine(w.ToString()); var sb = new System.Text.StringBuilder(); sb.Append(t); Console.WriteLine(sb.ToString()); var only = new OnlyF(); Console.WriteLine("" + only + " " + $"{only}" + " " + $"{only:Q}");
+        }
+
+    }
+class T2 : IFormattable { public override string ToString() => "plain"; public string ToString(string? format, IFormatProvider? formatProvider) => "fmt:" + (format ?? "null"); } class OnlyF : IFormattable { public string ToString(string? format, IFormatProvider? formatProvider) => "f:" + (format ?? "null"); }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== netimpl-impl-icomparer-string");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-icomparer-int");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-iequalitycomparer");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-nongeneric-comparers");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-icomparable-iequatable");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-iformattable");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-comparer-subclass");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-generic-maybe-null");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-out-generic-values");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-iset");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-idictionary-enumerator");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-impl-readonly-dictionary");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== netimpl-iformattable-paths");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

@@ -30,7 +30,7 @@ abstract class TextWriter implements IDisposable
      */
     public function write(mixed $value = '', mixed ...$args): void
     {
-        $this->append($args !== [] && is_string($value) ? \SharpPhp\Runtime\System\String_::format($value, ...$args) : Op::str($value));
+        $this->append($args !== [] && is_string($value) ? \SharpPhp\Runtime\System\String_::format($value, ...$args) : Op::written($value));
     }
 
     /**

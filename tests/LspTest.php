@@ -422,6 +422,17 @@ final class LspTest extends TestCase
             'IDictionary<string, int>' => ["Implement interface 'IDictionary<string, int>'", ['public bool TryGetValue(string key, out int value)', "public int this[string key]\n    {\n        get => throw new NotImplementedException();\n        set => throw new NotImplementedException();\n    }"], ['TKey', 'TValue']],
             'ISet<int>' => ["Implement interface 'ISet<int>'", ['public bool Add(int item)', 'void ICollection<int>.Add(int item)'], []],
             'IAsyncDisposable' => ["Implement interface 'IAsyncDisposable'", ['public ValueTask DisposeAsync()'], []],
+            // The nullability .NET declares: T? is string? for a string, int for an int (C# warns CS8767 otherwise).
+            'IComparer' => ["Implement interface 'IComparer'", ['public int Compare(object? x, object? y)'], []],
+            'IEqualityComparer' => ["Implement interface 'IEqualityComparer'", ['public new bool Equals(object? x, object? y)', 'public int GetHashCode(object obj)'], []],
+            'IComparer<string>' => ["Implement interface 'IComparer<string>'", ['public int Compare(string? x, string? y)'], []],
+            'IEqualityComparer<string>' => ["Implement interface 'IEqualityComparer<string>'", ['public bool Equals(string? x, string? y)', 'public int GetHashCode(string obj)'], ['new bool']],
+            'IComparable<int>' => ["Implement interface 'IComparable<int>'", ['public int CompareTo(int other)'], ['int?']],
+            'IComparable<Old>' => ["Implement interface 'IComparable<Old>'", ['public int CompareTo(Old? other)'], []],
+            'IEquatable<Old>' => ["Implement interface 'IEquatable<Old>'", ['public bool Equals(Old? other)'], []],
+            'IFormattable' => ["Implement interface 'IFormattable'", ['public string ToString(string? format, IFormatProvider? formatProvider)'], []],
+            'IDictionaryEnumerator' => ["Implement interface 'IDictionaryEnumerator'", ['public object Key { get; }', 'public object? Value { get; }'], []],
+            'IReadOnlyDictionary<string, int>' => ["Implement interface 'IReadOnlyDictionary<string, int>'", ['public bool TryGetValue(string key, out int value)', 'public int this[string key]'], ['set =>', 'int?']],
         ];
         foreach ($cases as $header => [$title, $present, $absent]) {
             file_put_contents($path, "using System.Collections;\n\nnamespace App;\n\npublic class Old : $header { }\n");

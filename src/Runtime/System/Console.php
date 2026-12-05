@@ -586,7 +586,7 @@ final class Console
     /** @param list<mixed> $args */
     private static function text(mixed $value, array $args): string
     {
-        return $args !== [] && is_string($value) ? String_::format($value, ...$args) : Op::str($value);
+        return $args !== [] && is_string($value) ? String_::format($value, ...$args) : Op::written($value);
     }
 
     /** @return resource|null */

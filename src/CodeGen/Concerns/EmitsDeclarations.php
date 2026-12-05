@@ -328,7 +328,8 @@ trait EmitsDeclarations
             $this->w->blank();
             $this->w->line('public function __toString(): string');
             $this->w->line('{');
-            $this->w->line('    return $this->toString();');
+            // (toStringWithoutArguments() when IFormattable's ToString(format, formatProvider) is toString().)
+            $this->w->line('    return $this->' . ($toString?->emittedName() ?? 'toString') . '();');
             $this->w->line('}');
         }
     }

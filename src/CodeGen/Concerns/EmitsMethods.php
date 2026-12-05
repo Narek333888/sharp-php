@@ -331,6 +331,20 @@ trait EmitsMethods
             if ($prefix === '' && $this->phpCallable && $type->isDecimal()) {
                 $decl = $this->decimalFromPhp($param->name, $type);
             }
+            // The PHP method it overrides or implements (the runtime's IFormattable.toString(mixed $format = null, ...)):
+            // PHP wants this one to take whatever that one takes, null and nothing too.
+            $php = $prefix !== '...' ? self::phpParameter($inherited, $i) : null;
+            if ($php !== null) {
+                $phpType = $php->getType();
+                if ($phpType === null || ($phpType instanceof \ReflectionNamedType && $phpType->getName() === 'mixed')) {
+                    $decl = 'mixed';
+                } elseif ($phpType->allowsNull() && $decl !== null && !self::declAllowsNull($decl)) {
+                    $decl = str_contains($decl, '|') ? $decl . '|null' : '?' . $decl;
+                }
+                if ($default === '' && $php->isDefaultValueAvailable() && $php->getDefaultValue() === null && ($decl === null || self::declAllowsNull($decl))) {
+                    $default = ' = null';
+                }
+            }
             $attributes = implode(' ', $this->attributes($param, 'param'));
             $parts[] = ($attributes !== '' ? $attributes . ' ' : '') . ($decl !== null ? $decl . ' ' : '') . $prefix . '$' . $param->name . $default;
             $this->declareLocal($param->name, $localType, $param, assigned: $param->modifier !== 'out', kind: 'parameter');
@@ -340,6 +354,22 @@ trait EmitsMethods
         }
 
         return implode(', ', $parts);
+    }
+
+    /** The parameter of the PHP method (of the runtime or a PHP library) that a method overrides or implements. */
+    private static function phpParameter(?\SharpPhp\Semantics\MemberSymbol $inherited, int $i): ?\ReflectionParameter
+    {
+        if ($inherited === null || !$inherited->owner->external || !method_exists($inherited->owner->fqn, $inherited->emittedName())) {
+            return null;
+        }
+
+        return (new \ReflectionMethod($inherited->owner->fqn, $inherited->emittedName()))->getParameters()[$i] ?? null;
+    }
+
+    /** "?string", "int|null", "mixed": a PHP parameter type that takes null. */
+    private static function declAllowsNull(string $decl): bool
+    {
+        return preg_match('/^\?|(?:^|\|)(?:null|mixed)(?:\||$)/i', $decl) === 1;
     }
 
     /**

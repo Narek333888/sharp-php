@@ -60,6 +60,8 @@ abstract class Comparer implements IComparer, \SharpPhp\Runtime\System\Collectio
      *
      * @param T $x
      * @param T $y
+     * @sharp-param T|null $x
+     * @sharp-param T|null $y
      */
     abstract public function compare(mixed $x, mixed $y): int;
 }

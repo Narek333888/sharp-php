@@ -301,7 +301,7 @@ final class String_
             if (!array_key_exists($index, $args)) {
                 throw new FormatException('Index (zero based) must be greater than or equal to zero and less than the size of the argument list.');
             }
-            $text = $itemFormat !== null && $itemFormat !== '' ? Op::format($args[$index], $itemFormat) : Op::str($args[$index]);
+            $text = $itemFormat !== null && $itemFormat !== '' ? Op::format($args[$index], $itemFormat) : Op::written($args[$index]);
             $result .= $width > 0 ? Op::align($text, $left ? -$width : $width) : $text;
         }
     }

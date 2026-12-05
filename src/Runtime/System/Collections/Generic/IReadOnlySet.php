@@ -29,6 +29,7 @@ interface IReadOnlySet extends \IteratorAggregate, \Countable
      * Whether another collection has all the items.
      *
      * @param iterable<T>|null $other
+     * @sharp-param iterable<T> $other
      */
     public function isSubsetOf(?iterable $other): bool;
 
@@ -36,6 +37,7 @@ interface IReadOnlySet extends \IteratorAggregate, \Countable
      * Whether another collection has all the items, and more.
      *
      * @param iterable<T>|null $other
+     * @sharp-param iterable<T> $other
      */
     public function isProperSubsetOf(?iterable $other): bool;
 
@@ -43,6 +45,7 @@ interface IReadOnlySet extends \IteratorAggregate, \Countable
      * Whether the set has all the items of another collection.
      *
      * @param iterable<T>|null $other
+     * @sharp-param iterable<T> $other
      */
     public function isSupersetOf(?iterable $other): bool;
 
@@ -50,6 +53,7 @@ interface IReadOnlySet extends \IteratorAggregate, \Countable
      * Whether the set has all the items of another collection, and more.
      *
      * @param iterable<T>|null $other
+     * @sharp-param iterable<T> $other
      */
     public function isProperSupersetOf(?iterable $other): bool;
 
@@ -57,6 +61,7 @@ interface IReadOnlySet extends \IteratorAggregate, \Countable
      * Whether the set and another collection have an item in common.
      *
      * @param iterable<T>|null $other
+     * @sharp-param iterable<T> $other
      */
     public function overlaps(?iterable $other): bool;
 
@@ -64,6 +69,7 @@ interface IReadOnlySet extends \IteratorAggregate, \Countable
      * Whether the set and another collection have the same items.
      *
      * @param iterable<T>|null $other
+     * @sharp-param iterable<T> $other
      */
     public function setEquals(?iterable $other): bool;
 }

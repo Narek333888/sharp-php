@@ -10,6 +10,11 @@ namespace SharpPhp\Runtime\System\Collections;
  */
 interface IComparer
 {
-    /** Negative when $x sorts before $y, positive when after it, 0 when they are equal in this order. */
+    /**
+     * Negative when $x sorts before $y, positive when after it, 0 when they are equal in this order.
+     *
+     * @sharp-param object|null $x
+     * @sharp-param object|null $y
+     */
     public function compare(mixed $x, mixed $y): int;
 }

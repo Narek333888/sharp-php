@@ -378,6 +378,11 @@ final class CodeActions
             return "$indent$modifiers $type $name $accessors";
         }
         $typeParams = $member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '';
+        // IEqualityComparer's Equals(object? x, object? y) hides the static object.Equals(object?, object?): "new", as
+        // Visual Studio writes it (C# warns CS0108 without it).
+        if ($name === 'Equals' && !$item['abstract'] && count($member->params) === 2 && array_filter($member->params, static fn(ParameterSymbol $p): bool => !$p->type->substitute($subst)->isObject()) === []) {
+            $modifiers .= ' new';
+        }
         $params = implode(', ', array_map(
             fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($this->stubType($p->type, $subst)) . ' ' . $p->name,
             $member->params,
@@ -388,17 +393,12 @@ final class CodeActions
 
     /**
      * A type of an interface member with the class's type arguments put in: the T? of an unconstrained T is a T when T
-     * is int (TryGetValue(string key, out int value) of an IDictionary<string, int>).
+     * is a value type (Compare(int x, int y) of an IComparer<int>), as Type::substitute() does.
      *
      * @param array<string, Type> $subst
      */
     private function stubType(Type $type, array $subst): Type
     {
-        $replacement = $type->kind === 'typeparam' && $type->nullable ? $subst[(string) $type->param] ?? null : null;
-        if ($replacement !== null && $replacement->isValueType()) {
-            return $replacement;
-        }
-
         return $type->substitute($subst);
     }
 
@@ -440,6 +440,18 @@ final class CodeActions
         }
 
         return $type;
+    }
+
+    /**
+     * T? of the interface's T, as C# writes it for the type argument: Bag? of a class, int of a number.
+     *
+     * @param Missing $item
+     */
+    private function maybeNull(array $item, TypeText $text): string
+    {
+        $argument = $item['subst']['T'] ?? null;
+
+        return $text->of(Type::typeParam('T')->withNullable()->substitute(['T' => $argument instanceof Type ? $argument : Type::mixed()]));
     }
 
     /**
@@ -494,9 +506,10 @@ final class CodeActions
             'RemoveAt' => $method('void RemoveAt(int index)'),
             'get_Item' => "{$indent}public $element this[int index]\n$indent{\n$indent{$unit}get => throw new NotImplementedException();" . ($this->hasSetter($item) ? "\n$indent{$unit}set => throw new NotImplementedException();" : '') . "\n$indent}",
             'set_Item' => null, // with get_Item
-            // (The non-generic IComparable: CompareTo(object? obj).)
-            'CompareTo' => $method(isset($item['subst']['T']) ? "int CompareTo($element? other)" : 'int CompareTo(object? obj)'),
-            'Equals' => $method("bool Equals($element? other)"),
+            // CompareTo(T? other), Equals(T? other): T? is T itself for a struct, an enum or a number (IComparable<int>
+            // has CompareTo(int other)). The non-generic IComparable: CompareTo(object? obj).
+            'CompareTo' => $method(isset($item['subst']['T']) ? "int CompareTo({$this->maybeNull($item, $text)} other)" : 'int CompareTo(object? obj)'),
+            'Equals' => $method("bool Equals({$this->maybeNull($item, $text)} other)"),
             default => null,
         };
     }

@@ -108,12 +108,29 @@ trait EmitsLiterals
                 'float' => 'formatSingle',
                 default => 'format',
             }) . '(' . $value->code . ', ' . ($integral ? "'{$value->type->integralName()}', " : '') . PhpLiteral::string($hole->format) . ')', Type::string())
-            : $this->asString($value);
+            : ($this->isFormattable($value->type) ? Emitted::value($this->runtime('Op') . '::written(' . $value->code . ')', Type::string()) : $this->asString($value));
         if ($hole->alignment === null) {
             return $text;
         }
 
         return Emitted::value($this->runtime('Op') . '::align(' . $text->code . ', ' . $hole->alignment . ')', Type::string());
+    }
+
+    /**
+     * A value that may be an IFormattable: {value} writes its ToString(null, null), as C# does (not its ToString()). A
+     * class that implements it; an object, a T or an interface that may hold one.
+     */
+    private function isFormattable(Type $type): bool
+    {
+        if ($type->isObject() || $type->kind === 'typeparam') {
+            return true;
+        }
+        if (!$type->isClass() || $type->isTuple()) {
+            return false;
+        }
+        $symbol = $this->symbolForType($type);
+
+        return $symbol !== null && !$symbol->external && $symbol->isInterface() || $this->symbols->isSubtypeOf((string) $type->class, Names::RUNTIME_NAMESPACE . '\\System\\IFormattable');
     }
 
     /**

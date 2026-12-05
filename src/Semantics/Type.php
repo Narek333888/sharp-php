@@ -51,7 +51,22 @@ final class Type
         public readonly array $args = [],
         public readonly bool $nullable = false,
         public readonly ?string $param = null,
+        /** A type parameter constrained to value types (where T : struct): its T? is Nullable<T>. */
+        public readonly bool $valueParam = false,
     ) {}
+
+    /** @var (\Closure(Type): bool)|null whether a class type is a value type (a struct, an enum): see substitute() */
+    private static ?\Closure $valueTypes = null;
+
+    /**
+     * How substitute() tells a struct or an enum of the program or the runtime library from a class (SymbolTable).
+     *
+     * @param \Closure(Type): bool $isValueType
+     */
+    public static function valueTypesBy(\Closure $isValueType): void
+    {
+        self::$valueTypes = $isValueType;
+    }
 
     public static function int(): self
     {
@@ -412,14 +427,15 @@ final class Type
         return new self('class', ltrim($fqn, '\\'), $args, $nullable);
     }
 
-    public static function typeParam(string $name, ?string $constraint = null): self
+    /** @param bool $valueParam where T : struct (or unmanaged): T? is Nullable<T> */
+    public static function typeParam(string $name, ?string $constraint = null, bool $valueParam = false): self
     {
-        return new self('typeparam', $constraint, [], false, $name);
+        return new self('typeparam', $constraint, [], false, $name, $valueParam);
     }
 
     public function withNullable(bool $nullable = true): self
     {
-        return $this->nullable === $nullable ? $this : new self($this->kind, $this->class, $this->args, $nullable, $this->param);
+        return $this->nullable === $nullable ? $this : new self($this->kind, $this->class, $this->args, $nullable, $this->param, $this->valueParam);
     }
 
     public function isInt(): bool
@@ -479,6 +495,20 @@ final class Type
         return $this->kind === 'mixed' || ($this->kind === 'typeparam' && $this->class === null);
     }
 
+    /**
+     * Whether, as a type argument, it is a value type: a number, bool, char, tuple, struct or enum (not one made
+     * nullable, int?), or a type parameter constrained to value types.
+     */
+    private function isValueTypeArgument(): bool
+    {
+        if ($this->nullable) {
+            return false;
+        }
+
+        return $this->isValueType() || $this->isTuple() || ($this->kind === 'typeparam' && $this->valueParam)
+            || ($this->kind === 'class' && self::$valueTypes !== null && (self::$valueTypes)($this));
+    }
+
     /** Scalars that are copied by value and have a non-null default. */
     public function isValueType(): bool
     {
@@ -510,6 +540,11 @@ final class Type
         }
         if ($this->kind === 'typeparam' && isset($map[$this->param])) {
             $replacement = $map[$this->param];
+            // T? of a T without the struct constraint is T for a value type, as C# has it (T? Find() of a List<int>
+            // is an int); the T? of a struct T is Nullable<T>, an int?.
+            if ($this->nullable && !$this->valueParam && $replacement->isValueTypeArgument()) {
+                return $replacement;
+            }
 
             return $this->nullable ? $replacement->withNullable() : $replacement;
         }

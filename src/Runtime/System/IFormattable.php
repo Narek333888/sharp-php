@@ -9,6 +9,11 @@ namespace SharpPhp\Runtime\System;
  */
 interface IFormattable
 {
-    /** The text in a format and a culture. */
+    /**
+     * The text in a format and a culture.
+     *
+     * @sharp-param string|null $format
+     * @sharp-param IFormatProvider|null $formatProvider
+     */
     public function toString(mixed $format = null, mixed $formatProvider = null): string;
 }

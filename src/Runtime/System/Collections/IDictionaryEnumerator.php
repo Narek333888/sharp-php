@@ -13,7 +13,11 @@ interface IDictionaryEnumerator extends IEnumerator
     /** The key of the entry the enumerator is at. */
     public mixed $Key { get; }
 
-    /** The value of the entry the enumerator is at. */
+    /**
+     * The value of the entry the enumerator is at.
+     *
+     * @sharp-var object|null
+     */
     public mixed $Value { get; }
 
     /** The entry the enumerator is at. */

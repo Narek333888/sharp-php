@@ -139,6 +139,8 @@ final class Op
             $value instanceof EnumValue => $value->toString(),
             $value instanceof FlagsEnum && $value instanceof \UnitEnum => str_replace('_', ', ', $value->name),
             $value instanceof \UnitEnum => $value->name,
+            // Its ToString(), not IFormattable's ToString(format, formatProvider); object.ToString() without one.
+            $value instanceof System\IFormattable => $value instanceof \Stringable ? (string) $value : TypeName::of($value),
             is_object($value) && method_exists($value, 'ToString') => self::str($value->toString()),
             $value instanceof \Throwable => TypeName::of($value) . ': ' . $value->getMessage(),
             $value instanceof \Stringable => (string) $value,
@@ -869,6 +871,17 @@ final class Op
         return is_int($value) ? NumberFormat::format($value, $format, $type) : self::format($value, $format);
     }
 
+    /**
+     * A value as composite formatting ({0}, $"{value}") and TextWriter.Write(object) write it: an IFormattable through
+     * its ToString(null, null), anything else as Op::str() does.
+     *
+     * @internal
+     */
+    public static function written(mixed $value): string
+    {
+        return $value instanceof System\IFormattable ? self::str($value->toString(null, null)) : self::str($value);
+    }
+
     /** Standard and custom C# format strings: F2, N0, D5, X, P1, E3, 0.00, yyyy-MM-dd ... */
     public static function format(mixed $value, string $format): string
     {
@@ -880,6 +893,10 @@ final class Op
         }
         if ($value instanceof \BackedEnum || $value instanceof EnumValue) {
             return self::enumText($value, $format);
+        }
+        // An IFormattable: its ToString(format, formatProvider), with no provider, as .NET's interpolation calls it.
+        if ($value instanceof System\IFormattable) {
+            return self::str($value->toString($format === '' ? null : $format, null));
         }
         // $"{date:yyyy-MM-dd}", {0:c}: a value whose ToString takes a format (DateTime, TimeSpan) gets it.
         if (is_object($value) && method_exists($value, 'ToString')) {

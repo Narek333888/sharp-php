@@ -12,6 +12,30 @@
   SP0277, SP8854) at the type of the base list that brings the interface in, the whole of it (`IEnumerable<int>`;
   `IB` for a member of `IA`, `interface IB : IA`), an inherited abstract member (SP0534) and a less accessible base
   (SP0060, SP0061) at the class's name, SP0506 and SP0513 at the member's name; each checked against .NET 10
+- `T?` of an unconstrained type parameter (or one constrained to a class, an interface or `notnull`) is `T` itself
+  when `T` is a value type, as in C#: `new Box<int>().V` of `T? V` is an `int` (it was `int?`: `int x = box.V` was
+  SP0266), and `int Compare(int x, int y)` implements `int Compare(T? x, T? y)` of an `IComparer<int>` (it was
+  SP0535); `where T : struct` keeps `T?` as `Nullable<T>`
+- The errors of a missing member name it with the class's type arguments, as C# does:
+  `IComparer<string>.Compare(string?, string?)`, `Comparer<int>.Compare(int, int)`,
+  `IReadOnlyDictionary<string, int>.TryGetValue(string, out int)`, `IComparable<A>.CompareTo(A?)`,
+  `IComparable<int>.CompareTo(int)` (they were `IComparer.Compare(T, T)`, `IComparable<T>.CompareTo(T)`)
+- Editor: "Implement interface" writes the nullability .NET declares (without it, C# warns CS8767):
+  `Compare(object? x, object? y)` of `IComparer`, `Compare(string? x, string? y)` of an `IComparer<string>`,
+  `Compare(int x, int y)` of an `IComparer<int>`, `CompareTo(int other)` of an `IComparable<int>`, `object? Value`
+  of `IDictionaryEnumerator`, `ToString(string? format, IFormatProvider? formatProvider)` of `IFormattable`, and
+  `public new bool Equals(object? x, object? y)` of `IEqualityComparer`, as Visual Studio writes them
+- A class that implements `IFormattable` works (PHP stopped it: its `toString()` did not match the interface's);
+  `$"{value:F}"`, `string.Format("{0:F}", value)`, `$"{value}"`, `Console.WriteLine(value)` and
+  `TextWriter.Write(value)` call its `ToString(format, formatProvider)`, and `"" + value` its `ToString()`, as .NET
+  does. A class that implements an interface of the runtime library takes what its PHP methods take (null, and
+  their optional parameters)
+- A class that implements `IReadOnlyDictionary<TKey, TValue>` with its get-only indexer compiles (it was SP0535,
+  `this[object]`, for a setter that the interface does not have)
+- The fixture `net_implementations`: classes that implement `IComparer<T>`, `IEqualityComparer<T>`, `IComparer`,
+  `IEqualityComparer`, `IComparable<T>`, `IEquatable<T>`, `IFormattable`, `ISet<T>`, `IDictionaryEnumerator` and
+  `IReadOnlyDictionary<TKey, TValue>`, subclasses of `Comparer<T>` and `EqualityComparer<T>`, and `T?` of value
+  types, with .NET's output
 
 ## 0.23.0
 

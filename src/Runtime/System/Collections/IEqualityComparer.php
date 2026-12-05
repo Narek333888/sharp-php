@@ -10,7 +10,12 @@ namespace SharpPhp\Runtime\System\Collections;
  */
 interface IEqualityComparer
 {
-    /** Whether the two objects are equal. */
+    /**
+     * Whether the two objects are equal.
+     *
+     * @sharp-param object|null $x
+     * @sharp-param object|null $y
+     */
     public function equals(mixed $x, mixed $y): bool;
 
     /** A hash code: the same one for equal objects. */

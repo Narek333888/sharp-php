@@ -16,6 +16,8 @@ interface IComparer
      *
      * @param T $x
      * @param T $y
+     * @sharp-param T|null $x
+     * @sharp-param T|null $y
      */
     public function compare(mixed $x, mixed $y): int;
 }
