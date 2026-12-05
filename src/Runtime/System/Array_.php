@@ -20,8 +20,10 @@ use SharpPhp\Runtime\System\Collections\ObjectModel\ReadOnlyCollection;
  * @template T
  * @implements \ArrayAccess<int, T>
  * @implements \IteratorAggregate<int, T>
+ *
+ * @sharp-nongeneric ICollection, IList
  */
-final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable
+final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable, ICloneable
 {
     /** The longest array .NET allows. */
     public const int MaxLength = 0x7FFFFFC7;

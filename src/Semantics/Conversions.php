@@ -126,17 +126,16 @@ final class Conversions
             'bool' => $to->kind === 'bool',
             // Arrays are covariant: Dog[] is an Animal[], an IEnumerable<Animal> and an IList<Animal>.
             'array' => match (true) {
-                $to->kind === 'iterable' => ($from->rank() === 1 || $to->element()->isUnknown()) && $this->argumentConverts($from->element(), $to->element(), 'out'),
+                // (System.Array is a non-generic IList: every array is.)
+                $to->kind === 'iterable' => $to->isNonGeneric() || (($from->rank() === 1 || $to->element()->isUnknown()) && $this->argumentConverts($from->element(), $to->element(), 'out')),
                 $to->isClass() && $from->isArray() => $this->symbols->isSubtypeOf(Type::ARRAY_CLASS, (string) $to->class),
                 default => $to->kind === 'array' && $from->rank() === $to->rank() && $this->argumentConverts($from->element(), $to->element(), 'out'),
             },
             'char' => in_array($to->kind, ['char', 'float'], true) || ($to->kind === 'int' && self::integralConverts('ushort', $to->integralName()))
                 || ($charAsString && $to->isString()),
-            'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable' && $this->argumentConverts(Type::char(), $to->element(), null)),
+            'string' => $to->kind === 'string' || ($to->kind === 'iterable' && $to->collectionInterface() === 'IEnumerable' && ($to->isNonGeneric() || $this->argumentConverts(Type::char(), $to->element(), null))),
             'closure' => ($to->kind === 'closure' && $this->delegateConverts($from, $to)) || ($to->isClass() && strcasecmp((string) $to->class, 'Closure') === 0),
-            'iterable' => $to->kind === 'iterable'
-                ? $from->isCollection($to->collectionInterface()) && $this->argumentConverts($from->element(), $to->element(), self::collectionVariance($to))
-                : $this->sequenceToClass($to),
+            'iterable' => $to->kind === 'iterable' ? $this->sequenceConverts($from, $to) : $this->sequenceToClass($to),
             'class' => $this->isImplicitFromClass($from, $to),
             default => true,
         };
@@ -351,9 +350,14 @@ final class Conversions
             return count($from->args) === count($to->args)
                 && array_filter($from->args, fn(Type $t, int $i): bool => !$this->isStandardImplicit($t, $to->args[$i]) && !$this->isExplicit($t, $to->args[$i]), ARRAY_FILTER_USE_BOTH) === [];
         }
-        // (List<int>)query, (IList<int>)sequence, (IList<int>)set: checked when the program runs.
-        if (($from->kind === 'iterable' && ($to->kind === 'iterable' || $to->kind === 'array' || $to->isClass()))
-            || ($from->isClass() && $to->kind === 'iterable')) {
+        // (List<int>)query, (IList<int>)sequence, (IList<int>)set: checked when the program runs. A sealed class (BitArray,
+        // the key collection of a Dictionary) that is no IList is never one: no cast (SP0029), as to other interfaces.
+        if ($from->isClass() && $to->kind === 'iterable') {
+            $symbol = $this->symbols->symbolForType($from);
+
+            return $symbol === null || !($symbol->isSealed || $symbol->isStruct) || $this->isStandardImplicit($from, $to);
+        }
+        if ($from->kind === 'iterable' && ($to->kind === 'iterable' || $to->kind === 'array' || $to->isClass())) {
             return true;
         }
         $fromSymbol = $this->symbols->symbolForType($from);
@@ -494,6 +498,20 @@ final class Conversions
     }
 
     /**
+     * Between sequence interfaces: IEnumerable<T>, ICollection and IList are a (non-generic) IEnumerable, IList an
+     * ICollection; ICollection<T> and IList<T> are no ICollection and IList, and an IEnumerable is no IEnumerable<object>.
+     */
+    private function sequenceConverts(Type $from, Type $to): bool
+    {
+        if ($to->isNonGeneric()) {
+            return $to->collectionInterface() === 'IEnumerable' || ($from->isNonGeneric() && $from->isCollection($to->collectionInterface()));
+        }
+
+        return !$from->isNonGeneric() && $from->isCollection($to->collectionInterface())
+            && $this->argumentConverts($from->element(), $to->element(), self::collectionVariance($to));
+    }
+
+    /**
      * A sequence where a class is expected: as in C#, a List<T> = someEnumerable needs a cast (the
      * value may be a query or another collection), except for a PHP class (not SharpPHP's library),
      * which PHP checks when the value arrives.
@@ -506,6 +524,39 @@ final class Conversions
         $symbol = $this->symbols->symbolForType($to);
 
         return $symbol === null || ($symbol->external && !str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\'));
+    }
+
+    /**
+     * Whether a class is System.Collections' IEnumerable (any sequence is), ICollection or IList: as a project class
+     * declares, as a runtime collection's .NET type does (@sharp-nongeneric; HashSet<T> is no ICollection), as a PHP
+     * class's interfaces allow (Countable, ArrayAccess).
+     *
+     * @param list<Type> $declared the sequences a project class declares
+     */
+    private function implementsNonGeneric(TypeSymbol $symbol, array $declared, string $interface): bool
+    {
+        if ($interface === 'IEnumerable') {
+            return true;
+        }
+        foreach ($declared as $sequence) {
+            if ($sequence->isNonGeneric() && $sequence->isCollection($interface)) {
+                return true;
+            }
+        }
+        $runtime = false;
+        for ($current = $symbol; $current !== null; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
+            if (in_array($interface, $current->nonGenericCollections, true)) {
+                return true;
+            }
+            $runtime = $runtime || str_starts_with($current->fqn, Names::RUNTIME_NAMESPACE . '\\') || !$current->external;
+        }
+        foreach ($this->symbols->interfacesOf($symbol) as $implemented) {
+            if (in_array($interface, $implemented->nonGenericCollections, true)) {
+                return true;
+            }
+        }
+
+        return !$runtime && $this->symbols->isSubtypeOf($symbol->fqn, 'Countable') && ($interface !== 'IList' || $this->symbols->isSubtypeOf($symbol->fqn, 'ArrayAccess'));
     }
 
     /**
@@ -560,6 +611,12 @@ final class Conversions
             }
             $interface = $to->collectionInterface();
             $declared = $fromSymbol !== null && !$fromSymbol->external ? $this->symbols->sequencesOf($fromSymbol) : [];
+            if ($to->isNonGeneric()) {
+                return $fromSymbol === null || $this->implementsNonGeneric($fromSymbol, $declared, $interface);
+            }
+            if ($fromSymbol !== null && $this->symbols->isNonGenericOnly($fromSymbol)) {
+                return false; // an ArrayList is no IEnumerable<object>
+            }
             if ($declared !== [] && !$to->element()->isUnknown()) {
                 foreach ($declared as $sequence) {
                     if ($sequence->isCollection($interface) && $this->argumentConverts($sequence->substitute($fromSymbol->substitutionFor($from))->element(), $to->element(), self::collectionVariance($to))) {

@@ -11,7 +11,7 @@ use SharpPhp\Runtime\System\IFormatProvider;
  *
  *   price.ToString("N", new NumberFormatInfo { NumberGroupSeparator = " ", NumberDecimalSeparator = "," })
  */
-final class NumberFormatInfo implements IFormatProvider
+final class NumberFormatInfo implements IFormatProvider, \SharpPhp\Runtime\System\ICloneable
 {
     public string $NumberDecimalSeparator = '.';
 

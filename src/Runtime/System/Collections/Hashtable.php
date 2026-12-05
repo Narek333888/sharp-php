@@ -20,13 +20,13 @@ use SharpPhp\Runtime\System\Linq\Enumerable;
  * System.Collections.Hashtable: a dictionary of any objects, which gives null for a missing key.
  *
  * @sharp-element DictionaryEntry
- * @sharp-collection ICollection
+ * @sharp-nongeneric ICollection
  * @sharp-inheritable
  *
  * @implements \ArrayAccess<mixed, mixed>
  * @implements \IteratorAggregate<int, DictionaryEntry>
  */
-class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable
+class Hashtable implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable, \SharpPhp\Runtime\System\ICloneable
 {
     /** @use EnumerableMethods<DictionaryEntry> */
     use EnumerableMethods;

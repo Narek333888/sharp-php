@@ -22,6 +22,8 @@ use SharpPhp\Runtime\TypeName;
  *
  * @implements ISet<T>
  * @implements IReadOnlySet<T>
+ *
+ * @sharp-nongeneric ICollection
  */
 class SortedSet implements ISet, IReadOnlySet, \JsonSerializable
 {

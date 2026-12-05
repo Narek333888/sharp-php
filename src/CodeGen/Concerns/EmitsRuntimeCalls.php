@@ -345,8 +345,8 @@ trait EmitsRuntimeCalls
         if (!$runtime && !in_array($member->params[0]->modifier ?? null, ['ref', 'in', 'out'], true)) {
             $target = $this->copied($target);
         }
-        if ($runtime && $target->type->isString() && ($member->params[0] ?? null)?->type->kind === 'iterable') {
-            // "text".ToImmutableHashSet(): of its chars.
+        if ($target->type->isString() && ($member->params[0] ?? null)?->type->kind === 'iterable') {
+            // "text".ToImmutableHashSet(), "text".Count() of an extension method taking an IEnumerable: of its chars.
             $target = Emitted::value($this->runtime('System\\String_') . '::chars(' . $target->code . ')', Type::iterable(Type::char())->withNullable($target->type->nullable));
         }
         $params = array_slice($member->params, 1);

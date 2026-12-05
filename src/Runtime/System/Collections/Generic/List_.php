@@ -24,6 +24,7 @@ use SharpPhp\Runtime\TypeName;
  * @template T
  * @sharp-element T
  * @sharp-collection IList, ICollection, IReadOnlyList, IReadOnlyCollection
+ * @sharp-nongeneric ICollection, IList
  *
  * @implements \ArrayAccess<int, T>
  * @implements \IteratorAggregate<int, T>

@@ -50,6 +50,15 @@ trait EmitsInvocations
         'IList' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo', 'IndexOf', 'Insert', 'RemoveAt'],
     ];
 
+    /** The methods of System.Collections' non-generic ICollection and IList (IList.Add gives an index). */
+    private const NON_GENERIC_METHODS = [
+        'ICollection' => ['CopyTo'],
+        'IList' => ['Add', 'Remove', 'Clear', 'Contains', 'CopyTo', 'IndexOf', 'Insert', 'RemoveAt'],
+    ];
+
+    /** What LINQ has for a non-generic IEnumerable: the methods that make it an IEnumerable<T>. */
+    private const NON_GENERIC_LINQ = ['Cast', 'OfType'];
+
     /**
      * A call, by what is called: a simple name (a method of the class, System.Object's static and instance methods
      * without a receiver, a PHP function, a delegate in a variable), Type.Method(...) and base.Method(...)
@@ -502,7 +511,10 @@ trait EmitsInvocations
             return $indexed;
         }
         if ($name === 'GetEnumerator' && $args === [] && ($t->isString() || $t->kind === 'array' || $t->kind === 'iterable')) {
-            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]));
+            // An array's (System.Array's) and a non-generic IEnumerable's enumerator is the non-generic IEnumerator.
+            $enumerator = $t->kind === 'array' || $t->isNonGeneric() ? Type::class(Type::NONGENERIC_ENUMERATOR_CLASS) : Type::class(Type::ENUMERATOR_CLASS, [$this->elementTypeOf($t)]);
+
+            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", $enumerator);
         }
         if ($t->isString()) {
             $linq = $this->stringAsSequence($target, $callee, $call);
@@ -511,6 +523,19 @@ trait EmitsInvocations
             }
 
             return $this->callHelper('System\\String_', $target, $callee, $call, 'string');
+        }
+        // System.Object's members, which a sequence interface has too.
+        if ($t->kind === 'iterable' && in_array($name, self::OBJECT_METHODS, true)) {
+            $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
+            if ($method !== null) {
+                return $method;
+            }
+        }
+        if ($t->isNonGeneric() && in_array($name, self::NON_GENERIC_METHODS[$t->collectionInterface()] ?? [], true)) {
+            return $this->callHelper('System\\Collections\\ListMethods', $target, $callee, $call, $t->describe());
+        }
+        if ($t->isNonGeneric() && !in_array($name, self::NON_GENERIC_LINQ, true)) {
+            return $this->callExtension($target, $callee, $call) ?? throw $this->noSuchMethod($target, $callee, $t->describe());
         }
         if ($t->kind === 'iterable' && in_array($name, self::COLLECTION_METHODS[$t->collectionInterface()] ?? [], true)) {
             return $this->callHelper('System\\Collections\\Generic\\CollectionMethods', $target, $callee, $call, $t->describe());
@@ -746,10 +771,12 @@ trait EmitsInvocations
         }
         // A collection of the program or the library: its enumerator, and LINQ.
         $element = $this->symbols->elementType($t);
+        // An ArrayList, a Hashtable, a BitArray: the non-generic IEnumerator, and of LINQ only Cast() and OfType().
+        $nonGeneric = $this->symbols->isNonGenericOnly($symbol);
         if ($name === 'GetEnumerator' && $args === [] && $element !== null) {
-            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", Type::class(Type::ENUMERATOR_CLASS, [$element]));
+            return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Enumerator') . "::of($c)", $nonGeneric ? Type::class(Type::NONGENERIC_ENUMERATOR_CLASS) : Type::class(Type::ENUMERATOR_CLASS, [$element]));
         }
-        $linq = $element !== null && (!$symbol->external || self::isRuntimeLibrary($symbol)) ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
+        $linq = $element !== null && (!$symbol->external || self::isRuntimeLibrary($symbol)) && (!$nonGeneric || in_array($name, self::NON_GENERIC_LINQ, true)) ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
         if ($linq !== null && $this->findMethod($linq, $name) !== null) {
             return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
         }

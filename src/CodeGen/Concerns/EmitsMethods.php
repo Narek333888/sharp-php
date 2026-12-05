@@ -95,7 +95,10 @@ trait EmitsMethods
                 if ($async && !$asyncIterator) {
                     $this->asyncBody($member->type, $static, array_map(static fn($p): string => $p->name, $method->params), fn() => $this->methodBody($method, $bodyType));
                 } elseif ($isGenerator) {
-                    $this->iteratorBody($static, array_map(static fn($p): string => $p->name, $method->params), fn() => $this->methodBody($method, $bodyType), match (true) {
+                    $this->iteratorBody($static, array_map(static fn($p): string => $p->name, $method->params), function () use ($method, $bodyType): void {
+                        $this->methodBody($method, $bodyType);
+                        $this->emptyIteratorYield($method->body);
+                    }, match (true) {
                         $member->type->isAsyncSequence() => 'AsyncSequence',
                         $member->type->isClass() => 'Enumerator',
                         default => 'Sequence',
@@ -167,7 +170,7 @@ trait EmitsMethods
         }
         // An iterator returns IEnumerable<T> or IEnumerator<T> (CS1624), not a List<T> or an int.
         $returns = $member->type;
-        if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && $returns->class === Type::ENUMERATOR_CLASS) && !($returns->isAsyncSequence() && $async)) {
+        if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && in_array($returns->class, [Type::ENUMERATOR_CLASS, Type::NONGENERIC_ENUMERATOR_CLASS], true)) && !($returns->isAsyncSequence() && $async)) {
             throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}()' cannot be an iterator block because '{$returns->describe()}' is not an iterator interface type", $method);
         }
     }
@@ -208,6 +211,17 @@ trait EmitsMethods
             if ($this->flow->isUnassigned($this->scope, $name)) {
                 throw $this->error('SP0177', "The out parameter '$name' must be assigned to before control leaves the current method", $at);
             }
+        }
+    }
+
+    /**
+     * An iterator with only "yield break" is empty: PHP makes a function a generator by a yield in it, so one that is
+     * never reached is added.
+     */
+    private function emptyIteratorYield(?Block $body): void
+    {
+        if ($body !== null && !NodeFinder::contains($body, static fn(Node $n): bool => $n instanceof YieldStmt && $n->value !== null)) {
+            $this->w->line('yield from [];');
         }
     }
 

@@ -82,6 +82,16 @@ final class TypeCheck
         };
     }
 
+    /**
+     * "x is IEnumerable" of System.Collections: a collection, or a string.
+     *
+     * @internal
+     */
+    public static function isEnumerable(mixed $value): bool
+    {
+        return is_iterable($value) || is_string($value);
+    }
+
     /** Whether a value is a T, for what T stands for; null is not. */
     public static function isType(mixed $value, ?string $type): bool
     {

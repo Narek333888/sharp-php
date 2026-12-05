@@ -60,6 +60,18 @@ final class TypeSymbol
     /** @var list<string> the collection interfaces of a runtime class: IList, IReadOnlyCollection (@sharp-collection) */
     public array $collections = [];
 
+    /** @var list<string> System.Collections' ICollection and IList, when a runtime class implements them (@sharp-nongeneric) */
+    public array $nonGenericCollections = [];
+
+    /**
+     * The members of the collection interfaces and enumerators that the class implements explicitly, kept also where
+     * the compiler leaves the declaration out: "IEnumerable.GetEnumerator" (non-generic), "IEnumerable<>.GetEnumerator",
+     * "IEnumerator.Current", "ICollection.CopyTo", ...
+     *
+     * @var array<string, true>
+     */
+    public array $explicitSequenceMembers = [];
+
     /** A runtime class whose constructor takes its type arguments, as "of". */
     public bool $takesTypeArguments = false;
 

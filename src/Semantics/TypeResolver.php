@@ -53,6 +53,9 @@ final class TypeResolver
         'IEnumerable', 'ICollection', 'IList', 'IReadOnlyList', 'IReadOnlyCollection',
     ];
 
+    /** The sequence interfaces that System.Collections has without type arguments. */
+    private const NON_GENERIC_SEQUENCES = ['IEnumerable', 'ICollection', 'IList'];
+
     public function __construct(private readonly SymbolTable $symbols) {}
 
     /**
@@ -137,17 +140,9 @@ final class TypeResolver
 
             return Type::closure($args)->withNullable($ref->nullable);
         }
-        $collectionSimple = str_starts_with($simple, 'Collections.Generic.') ? substr($simple, 20) : $simple;
-        if (in_array($collectionSimple, self::SEQUENCE_INTERFACES, true)) {
-            return Type::iterable($args[0] ?? Type::mixed(), $collectionSimple)->withNullable($ref->nullable);
-        }
-
-        // IEnumerator and IEnumerator<T> are one interface.
-        if ($args === [] && in_array($collectionSimple, ['IEnumerator', 'Collections.IEnumerator'], true)) {
-            return Type::class(Type::ENUMERATOR_CLASS, [Type::mixed()], $ref->nullable);
-        }
-        if (str_starts_with($simple, 'Collections.') && in_array(substr($simple, 12), ['IEnumerable', 'ICollection', 'IList'], true)) {
-            return Type::iterable($args[0] ?? Type::mixed(), substr($simple, 12))->withNullable($ref->nullable);
+        $sequence = $this->sequenceType($ref, $ctx, $simple, $args);
+        if ($sequence !== null) {
+            return $sequence->withNullable($ref->nullable);
         }
 
         // A ValueTask is a Task.
@@ -160,6 +155,40 @@ final class TypeResolver
     }
 
     /**
+     * IEnumerable<T>, ICollection<T>, IList<T>, IReadOnlyCollection<T>, IReadOnlyList<T>, and System.Collections'
+     * non-generic IEnumerable, ICollection and IList: by name and arity, as C# finds them. IEnumerable without type
+     * arguments is the non-generic one where System.Collections is imported, and SP0305 elsewhere.
+     *
+     * @param list<Type> $args
+     */
+    private function sequenceType(TypeRef $ref, ResolutionContext $ctx, string $simple, array $args): ?Type
+    {
+        $nonGeneric = str_starts_with($simple, 'Collections.') && !str_starts_with($simple, 'Collections.Generic.') ? substr($simple, 12) : null;
+        if ($nonGeneric !== null) {
+            if (!in_array($nonGeneric, self::NON_GENERIC_SEQUENCES, true)) {
+                return null;
+            }
+            if ($args !== []) {
+                throw CompileError::at('SP0308', "The non-generic type '$ref->name' cannot be used with type arguments", $ctx->file, $ref->line, $ref->column);
+            }
+
+            return Type::nonGeneric($nonGeneric);
+        }
+        $name = str_starts_with($simple, 'Collections.Generic.') ? substr($simple, 20) : $simple;
+        if (!in_array($name, self::SEQUENCE_INTERFACES, true)) {
+            return null;
+        }
+        if (count($args) === 1) {
+            return Type::iterable($args[0], $name);
+        }
+        if ($args === [] && $name === $ref->name && in_array($name, self::NON_GENERIC_SEQUENCES, true) && in_array('System.Collections', $ctx->namespacesInScope(), true)) {
+            return Type::nonGeneric($name);
+        }
+
+        throw CompileError::at('SP0305', "Using the generic type 'System.Collections.Generic.$name<T>' requires 1 type arguments", $ctx->file, $ref->line, $ref->column);
+    }
+
+    /**
      * A class, struct, interface, enum, record or delegate declared in the project or a PHP library: SP0246 when there
      * is none, SP0122 for a private nested type used outside its container, SP0305/SP0308 for the wrong number of
      * type arguments. A nested type of a generic type takes the outer type's arguments (Node in Tree<T>).
@@ -169,7 +198,7 @@ final class TypeResolver
      */
     private function declaredType(TypeRef $ref, ResolutionContext $ctx, array $typeParams, array $args): Type
     {
-        $symbol = $this->findClass($ref->name, $ctx, $ref);
+        $symbol = $this->findClass($ref->name, $ctx, $ref, count($args));
         if ($symbol === null) {
             throw CompileError::at(
                 'SP0246',
@@ -279,7 +308,7 @@ final class TypeResolver
      * Finds a class by C# name using C# lookup rules:
      * enclosing namespaces first, then using directives, then the global namespace.
      */
-    public function findClass(string $dotted, ResolutionContext $ctx, ?Node $at = null): ?TypeSymbol
+    public function findClass(string $dotted, ResolutionContext $ctx, ?Node $at = null, ?int $arity = null): ?TypeSymbol
     {
         $first = explode('.', $dotted, 2)[0];
         if (isset($ctx->aliases[$first])) {
@@ -319,6 +348,11 @@ final class TypeResolver
                 if ($found !== null) {
                     $matches[strtolower($found->fqn)] = $found;
                 }
+            }
+            // IEnumerator and IEnumerator<T> with System.Collections and System.Collections.Generic imported: by arity.
+            $sameArity = $arity !== null && count($matches) > 1 ? array_filter($matches, static fn(TypeSymbol $s): bool => count($s->typeParams) === $arity) : [];
+            if ($sameArity !== []) {
+                $matches = $sameArity;
             }
             if (count($matches) > 1 && $at !== null) {
                 $names = implode("' and '", array_map(static fn(TypeSymbol $s): string => $s->csharpName(), $matches));

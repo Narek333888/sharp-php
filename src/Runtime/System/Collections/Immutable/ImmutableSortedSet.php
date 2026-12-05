@@ -24,6 +24,7 @@ use SharpPhp\Runtime\TypeName;
  * @template T
  * @sharp-element T
  * @sharp-collection IList, ICollection, IReadOnlyList
+ * @sharp-nongeneric ICollection, IList
  * @sharp-builder createRange
  *
  * @implements IReadOnlySet<T>

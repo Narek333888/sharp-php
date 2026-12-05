@@ -29,6 +29,7 @@ use SharpPhp\Runtime\TypeName;
  * @sharp-element T
  * @sharp-struct
  * @sharp-collection IList, ICollection, IReadOnlyList, IReadOnlyCollection
+ * @sharp-nongeneric ICollection, IList
  * @sharp-builder createRange
  *
  * @implements \ArrayAccess<int, T>

@@ -24,6 +24,8 @@ use SharpPhp\Runtime\TypeName;
  *
  * @implements IDictionary<TKey, TValue>
  * @implements IReadOnlyDictionary<TKey, TValue>
+ *
+ * @sharp-nongeneric ICollection
  */
 class SortedDictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
 {

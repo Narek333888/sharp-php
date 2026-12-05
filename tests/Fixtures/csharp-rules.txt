@@ -580,3 +580,56 @@ byte-compound-constant-out-of-range	SP0031: Constant value '1000' cannot be conv
 int-compound-long	SP0266: Cannot implicitly convert type 'long' to 'int'	long l = 1; int i = 0; i += l;	
 nullable-int-compound-double	SP0266: Cannot implicitly convert type 'double' to 'int?'	int? n = 1; n += 1.5;	
 short-compound-int	SP0266: Cannot implicitly convert type 'int' to 'short'	short s = 1; int k = 2; s += k;	
+nongeneric-ng-enumerable-generic-wrong	SP0738	Console.WriteLine("x");	class C : System.Collections.IEnumerable { public IEnumerator<object> GetEnumerator() { yield return 1; } }
+nongeneric-ng-generic-only	SP0738	Console.WriteLine("x");	class C : IEnumerable<int> { public IEnumerator<int> GetEnumerator() { yield return 1; } }
+nongeneric-ng-enumerator-generic-nodispose	SP0535	Console.WriteLine("x");	class E : IEnumerator<int> { public int Current => 0; object System.Collections.IEnumerator.Current => Current; public bool MoveNext() => false; public void Reset() { } }
+nongeneric-ng-no-using	SP0305	Console.WriteLine("x");	class C : IEnumerable { public System.Collections.IEnumerator GetEnumerator() { yield break; } }
+nongeneric-ng-ienumerable-count	SP1061	System.Collections.IEnumerable e = new List<int> { 1 }; Console.WriteLine(e.Count());	
+nongeneric2-ng2-enumerator-int-only	SP0738	Console.WriteLine(1);	class E : IEnumerator<int> { public int Current => 0; public bool MoveNext() => false; public void Reset() { } public void Dispose() { } }
+nongeneric2-ng2-enumerator-ng-int	SP0738	Console.WriteLine(1);	class E : System.Collections.IEnumerator { public int Current => 0; public bool MoveNext() => false; public void Reset() { } }
+nongeneric2-ng2-collection-missing	SP0535	Console.WriteLine(1);	class Col : System.Collections.ICollection { public int Count => 0; public System.Collections.IEnumerator GetEnumerator() { yield break; } }
+nongeneric2-ng2-list-add-void	SP0738	Console.WriteLine(1);	class L : System.Collections.IList { public object? this[int index] { get => null; set { } } public bool IsFixedSize => false; public bool IsReadOnly => false; public int Count => 0; public bool IsSynchronized => false; public object SyncRoot => this; public void Add(object? value) { } public void Clear() { } public bool Contains(object? value) => false; public void CopyTo(Array array, int index) { } public System.Collections.IEnumerator GetEnumerator() { yield break; } public int IndexOf(object? value) => 0; public void Insert(int index, object? value) { } public void Remove(object? value) { } public void RemoveAt(int index) { } }
+nongeneric2-ng2-generic-remove-int	SP0738	Console.WriteLine(1);	class C : ICollection<int> { public int Count => 0; public bool IsReadOnly => false; public void Add(int item) { } public void Clear() { } public bool Contains(int item) => false; public void CopyTo(int[] array, int arrayIndex) { } public int Remove(int item) => 0; public IEnumerator<int> GetEnumerator() { yield break; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+nongeneric2-ng2-generic-count-long	SP0738	Console.WriteLine(1);	class C : IReadOnlyCollection<int> { public long Count => 0; public IEnumerator<int> GetEnumerator() { yield break; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+nongeneric2-ng2-icollection-isreadonly	SP1061	System.Collections.ICollection c = new List<int>(); Console.WriteLine(c.IsReadOnly);	
+nongeneric2-ng2-ilist-to-generic	SP0266	System.Collections.IList l = new List<int>(); IList<int> g = l;	
+nongeneric2-ng2-generic-to-ilist	SP0266	IList<int> g = new List<int>(); System.Collections.IList l = g;	
+nongeneric2-ng2-array-enumerator-using	SP1674	using var e = new[] { 1 }.GetEnumerator();	
+nongeneric2-ng2-overload	SP0128	Console.WriteLine(M(new List<int>()) + " " + M(new System.Collections.ArrayList()) + " " + M(new int[0]) + " " + M("s")); static string M(System.Collections.IEnumerable e) => "ng"; static string M(IEnumerable<int> e) => "g";	
+nongeneric2-ng2-arraylist-select	SP1061	var al = new System.Collections.ArrayList { 1, 2 }; Console.WriteLine(al.Select(x => x).Count());	
+nongeneric2-ng2-arraylist-to-generic	SP0266	IEnumerable<object> e = new System.Collections.ArrayList { 1 };	
+nongeneric2-ng2-cs0305-icollection	SP0305	ICollection c = null;	
+nongeneric2-ng2-cs0305-two-args	SP0305	IReadOnlyList<int, int> r = null;	
+nongeneric2-ng2-explicit-wrong-iface	SP0540	Console.WriteLine(1);	class C : IEnumerable<int> { public IEnumerator<int> GetEnumerator() { yield break; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); void System.Collections.ICollection.CopyTo(Array a, int i) { } }
+nongeneric2-ng2-ng-getenumerator-dispose	SP1061	System.Collections.IEnumerable e = new List<int> { 3 }; var en = e.GetEnumerator(); en.Dispose();	
+ngcoll-ngl-hashtable	SP0266	System.Collections.IList c = new System.Collections.Hashtable(); Console.WriteLine(c.Count);	
+ngcoll-ngl-bitarray	SP0029	System.Collections.IList c = new System.Collections.BitArray(1); Console.WriteLine(c.Count);	
+ngcoll-ngl-dict	SP0266	System.Collections.IList c = new Dictionary<int, int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-dictkeys	SP0029	System.Collections.IList c = new Dictionary<int, int>().Keys; Console.WriteLine(c.Count);	
+ngcoll-ngl-dictvalues	SP0029	System.Collections.IList c = new Dictionary<int, int>().Values; Console.WriteLine(c.Count);	
+ngcoll-ngl-sdict	SP0266	System.Collections.IList c = new SortedDictionary<int, int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-sdictkeys	SP0029	System.Collections.IList c = new SortedDictionary<int, int>().Keys; Console.WriteLine(c.Count);	
+ngcoll-ngl-slist	SP0266	System.Collections.IList c = new SortedList<int, int>(); Console.WriteLine(c.Count);	
+ngcoll-ngc-slistkeys	SP0266	System.Collections.ICollection c = new SortedList<int, int>().Keys; Console.WriteLine(c.Count);	
+ngcoll-ngl-slistkeys	SP0266	System.Collections.IList c = new SortedList<int, int>().Keys; Console.WriteLine(c.Count);	
+ngcoll-ngl-queue	SP0266	System.Collections.IList c = new Queue<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-stack	SP0266	System.Collections.IList c = new Stack<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-linked	SP0266	System.Collections.IList c = new LinkedList<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-sset	SP0266	System.Collections.IList c = new SortedSet<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngc-hset	SP0266	System.Collections.ICollection c = new HashSet<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-hset	SP0266	System.Collections.IList c = new HashSet<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-rodict	SP0266	System.Collections.IList c = new System.Collections.ObjectModel.ReadOnlyDictionary<int, int>(new Dictionary<int, int>()); Console.WriteLine(c.Count);	
+ngcoll-ngl-imhset	SP0029	System.Collections.IList c = System.Collections.Immutable.ImmutableHashSet.Create<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-imdict	SP0029	System.Collections.IList c = System.Collections.Immutable.ImmutableDictionary.Create<int, int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-imsdict	SP0029	System.Collections.IList c = System.Collections.Immutable.ImmutableSortedDictionary.Create<int, int>(); Console.WriteLine(c.Count);	
+ngcoll-ngc-imqueue	SP0029	System.Collections.ICollection c = System.Collections.Immutable.ImmutableQueue<int>.Empty; Console.WriteLine(c.Count);	
+ngcoll-ngl-imqueue	SP0029	System.Collections.IList c = System.Collections.Immutable.ImmutableQueue<int>.Empty; Console.WriteLine(c.Count);	
+ngcoll-ngc-imstack	SP0029	System.Collections.ICollection c = System.Collections.Immutable.ImmutableStack<int>.Empty; Console.WriteLine(c.Count);	
+ngcoll-ngl-imstack	SP0029	System.Collections.IList c = System.Collections.Immutable.ImmutableStack<int>.Empty; Console.WriteLine(c.Count);	
+ngcoll-ngl-cbag	SP0266	System.Collections.IList c = new System.Collections.Concurrent.ConcurrentBag<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-cqueue	SP0266	System.Collections.IList c = new System.Collections.Concurrent.ConcurrentQueue<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-cstack	SP0266	System.Collections.IList c = new System.Collections.Concurrent.ConcurrentStack<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-cdict	SP0266	System.Collections.IList c = new System.Collections.Concurrent.ConcurrentDictionary<int, int>(); Console.WriteLine(c.Count);	
+ngcoll-ngl-blocking	SP0266	System.Collections.IList c = new System.Collections.Concurrent.BlockingCollection<int>(); Console.WriteLine(c.Count);	
+ngcoll-ngc-group	SP0266	System.Collections.ICollection c = new[] { 1 }.GroupBy(x => x).First(); Console.WriteLine(c.Count);	
+ngcoll-ngl-group	SP0266	System.Collections.IList c = new[] { 1 }.GroupBy(x => x).First(); Console.WriteLine(c.Count);	

@@ -918,10 +918,13 @@ final class Declarator
             $member->setter = 'public';
         }
         if ($type->kind === 'iterable') {
-            $implemented = array_filter($this->symbols->sequencesOf($symbol), static fn(Type $s): bool => $s->isCollection($type->collectionInterface())) !== [];
+            // IEnumerable.GetEnumerator of an IEnumerable<T>; ICollection.CopyTo only of a non-generic ICollection.
+            $implemented = array_filter($this->symbols->sequencesOf($symbol), static fn(Type $s): bool => $s->isCollection($type->collectionInterface())
+                && ($type->collectionInterface() === 'IEnumerable' || $s->isNonGeneric() === $type->isNonGeneric())) !== [];
             if (!$implemented) {
                 throw $this->error('SP0540', "'{$symbol->csharpName()}.{$type->describe()}.{$member->name}': containing type does not implement interface '{$type->describe()}'", $ctx->file, $decl);
             }
+            $symbol->explicitSequenceMembers[$type->collectionInterface() . ($type->isNonGeneric() ? '' : '<>') . '.' . $member->name] = true;
             // The public one, or the generic one, is declared.
             $declared = array_filter([...$this->pendingExplicit[$symbol->fqn] ?? [], ...array_values($symbol->members)], static fn(MemberSymbol $m): bool => $m->name === $member->name) !== [];
             $this->pendingExplicit[$symbol->fqn][] = $member;
@@ -940,6 +943,9 @@ final class Declarator
         }
         if (!$this->symbols->isSubtypeOf($symbol->fqn, $interface->fqn)) {
             throw $this->error('SP0540', "'{$symbol->csharpName()}.{$interface->csharpName()}.{$member->name}': containing type does not implement interface '{$interface->csharpName()}'", $ctx->file, $decl);
+        }
+        if (in_array($interface->fqn, [Type::NONGENERIC_ENUMERATOR_CLASS, Type::ENUMERATOR_CLASS], true)) {
+            $symbol->explicitSequenceMembers['IEnumerator' . ($interface->fqn === Type::ENUMERATOR_CLASS ? '<>' : '') . '.' . $member->name] = true;
         }
         // object IEnumerator.Current next to int Current, int IComparable.CompareTo(object) next to CompareTo(T).
         $isRuntime = str_starts_with($interface->fqn, Names::RUNTIME_NAMESPACE . '\\');

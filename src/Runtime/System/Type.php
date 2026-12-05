@@ -360,21 +360,20 @@ final class Type
      */
     public function getInterfaces(): Array_
     {
-        $interfaces = $this->class !== null ? array_values(array_filter(class_implements($this->class) ?: [], static fn(string $i): bool => !str_starts_with($i, 'Stringable') && !in_array($i, ['JsonSerializable', 'ArrayAccess', 'IteratorAggregate', 'Traversable', 'Countable', \SharpPhp\Runtime\ValueType::class, \SharpPhp\Runtime\FlagsEnum::class, 'UnitEnum', 'BackedEnum'], true))) : [];
+        $interfaces = $this->class !== null ? array_values(array_filter(class_implements($this->class) ?: [], static fn(string $i): bool => !str_starts_with($i, 'Stringable') && !in_array($i, ['JsonSerializable', 'ArrayAccess', 'IteratorAggregate', 'Traversable', 'Countable', \SharpPhp\Runtime\ValueType::class, \SharpPhp\Runtime\FlagsEnum::class, \SharpPhp\Runtime\NonGenericCollection::class, \SharpPhp\Runtime\NonGenericList::class, 'UnitEnum', 'BackedEnum'], true))) : [];
         $types = array_map(self::ofClass(...), $interfaces);
         // The collections of the runtime library name their .NET interfaces in a docblock (@sharp-collection IList, ...):
         // IList<T>, ICollection<T>, IEnumerable<T> and the non-generic IList, ICollection, IEnumerable.
-        $doc = $this->class !== null && class_exists($this->class) ? (string) (new \ReflectionClass($this->class))->getDocComment() : '';
-        if (preg_match('/@sharp-collection\s+([\w, ]+)/', $doc, $m) === 1) {
-            $names = array_map('trim', explode(',', $m[1]));
-            $pairs = str_contains($this->FullName, 'Dictionary');
-            foreach ([...$names, 'IEnumerable'] as $name) {
-                $generic = 'System.Collections.Generic.' . $name . (in_array($name, ['IDictionary', 'IReadOnlyDictionary'], true) ? '`2' : '`1');
-                $types[] = self::named($generic);
-                if (in_array($name, ['IList', 'ICollection', 'IEnumerable', 'IDictionary'], true)) {
-                    $types[] = self::named('System.Collections.' . $name);
-                }
-            }
+        // (and @sharp-nongeneric ICollection, IList: System.Collections' ones; an ArrayList has only those), the class's,
+        // its base classes' and its interfaces' (a HashSet<T> is an ISet<T>, which is an ICollection<T>).
+        $runtime = $this->class !== null && class_exists($this->class) && str_starts_with($this->class, 'SharpPhp\\Runtime\\');
+        $generic = $runtime ? \SharpPhp\Runtime\CollectionTypes::ofClass($this->class) : [];
+        $nonGeneric = $runtime ? \SharpPhp\Runtime\CollectionTypes::nonGenericOfClass($this->class) : [];
+        foreach ($generic !== [] ? [...$generic, 'IEnumerable'] : [] as $name) {
+            $types[] = self::named('System.Collections.Generic.' . $name . (in_array($name, ['IDictionary', 'IReadOnlyDictionary'], true) ? '`2' : '`1'));
+        }
+        foreach ($generic !== [] || $nonGeneric !== [] ? [...$nonGeneric, 'IEnumerable'] : [] as $name) {
+            $types[] = self::named('System.Collections.' . $name);
         }
         $unique = [];
         foreach ($types as $type) {

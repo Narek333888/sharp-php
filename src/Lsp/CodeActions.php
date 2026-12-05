@@ -185,7 +185,7 @@ final class CodeActions
         $groups = [];
         $text = $this->typeText($decl, $symbol);
         foreach ($missing as $item) {
-            [$key, $title] = $this->groupOf($item, $text);
+            [$key, $title] = $this->groupOf($item, $symbol, $text);
             $groups[$key]['title'] ??= $title;
             $groups[$key]['items'][] = $item;
         }
@@ -202,21 +202,59 @@ final class CodeActions
     }
 
     /**
+     * The interface the class names that a missing member belongs to, so that "class C : IDictionary<string, int>" has
+     * one action for the members of IDictionary<K, V>, ICollection<KeyValuePair<K, V>>, IEnumerable<T> and IEnumerable;
+     * or the abstract class.
+     *
      * @param Missing $item
      * @return array{0: string, 1: string} the group's key and the action's title
      */
-    private function groupOf(array $item, TypeText $text): array
+    private function groupOf(array $item, TypeSymbol $symbol, TypeText $text): array
     {
-        if ($item['sequence'] !== null) {
-            $name = $text->of($item['sequence']);
+        $symbols = $this->model->symbols;
+        if ($item['abstract'] || $symbols === null) {
+            $owner = $item['interface'] ?? $item['member']?->owner;
+            $name = $owner === null ? '?' : $text->of(Type::class($owner->fqn, array_map(static fn(string $p): Type => $item['subst'][$p] ?? Type::typeParam($p), $owner->typeParams)));
 
-            return [$name, "Implement interface '$name'"];
+            return $item['abstract'] ? ["abstract $name", "Implement abstract class '$name'"] : [$name, "Implement interface '$name'"];
+        }
+        $sequence = $item['sequence'];
+        if ($sequence !== null) {
+            foreach ($symbol->sequences as $declared) {
+                if ($declared->describe() === $sequence->describe() || ($declared->isNonGeneric() === $sequence->isNonGeneric() && $declared->isCollection($sequence->collectionInterface()) && $declared->element()->equals($sequence->element()))) {
+                    $name = $text->of($declared);
+
+                    return [$name, "Implement interface '$name'"];
+                }
+            }
         }
         $owner = $item['interface'] ?? $item['member']?->owner;
-        $args = $owner !== null ? array_map(static fn(string $p): Type => $item['subst'][$p] ?? Type::typeParam($p), $owner->typeParams) : [];
-        $name = $owner === null ? '?' : $text->of(Type::class($owner->fqn, $args));
+        foreach ($symbol->interfaces as $fqn) {
+            $declared = $symbols->find($fqn);
+            if ($declared === null || !$declared->isInterface() || in_array($fqn, ['IteratorAggregate', 'Countable', 'ArrayAccess', 'Traversable'], true)) {
+                continue;
+            }
+            // (IDictionary<K, V> is an ICollection<KeyValuePair<K, V>>: its sequence members are its own.)
+            $covers = $owner !== null
+                ? strcasecmp($fqn, $owner->fqn) === 0 || $symbols->isSubtypeOf($fqn, $owner->fqn)
+                : $sequence !== null && array_filter([$declared, ...$symbols->interfacesOf($declared)], static fn(TypeSymbol $i): bool => $i->collections !== []) !== [];
+            if ($covers) {
+                $name = $text->of($this->written($symbol, $declared));
 
-        return $item['abstract'] ? ["abstract $name", "Implement abstract class '$name'"] : [$name, "Implement interface '$name'"];
+                return [$name, "Implement interface '$name'"];
+            }
+        }
+        $name = $sequence !== null ? $text->of($sequence) : ($owner === null ? '?' : $text->of($this->written($symbol, $owner)));
+
+        return [$name, "Implement interface '$name'"];
+    }
+
+    /** An interface of the class with the type arguments the class gives it: IComparable<Bag>, or IComparable without any. */
+    private function written(TypeSymbol $symbol, TypeSymbol $interface): Type
+    {
+        $arguments = $this->model->symbols?->supertypeArgs($symbol, array_map(static fn(string $p): Type => Type::typeParam($p), $symbol->typeParams), $interface->fqn) ?? [];
+
+        return Type::class($interface->fqn, count($arguments) === count($interface->typeParams) ? $arguments : []);
     }
 
     /**
@@ -278,11 +316,18 @@ final class CodeActions
         $stubs = [];
         $seen = [];
         $indexers = [];
+        // ISet<T>.Add gives a bool, ICollection<T>.Add nothing: the latter is implemented explicitly, as C# needs.
+        $adds = array_filter($items, static fn(array $i): bool => $i['member'] !== null && $i['sequence'] === null && $i['required'] === null && strcasecmp($i['member']->name, 'Add') === 0 && count($i['member']->params) === 1);
         foreach ($items as $item) {
             $member = $item['member'];
-            if ($member !== null && in_array($member->name, ['get_Item', 'set_Item'], true)) {
-                $indexers[$member->name] = $item;
+            // An indexer: of a class of the program (get_Item, set_Item) or of IDictionary<K, V> (offsetGet, offsetSet).
+            $accessor = $member !== null && in_array($member->name, ['get_Item', 'set_Item'], true) ? $member->name : (in_array($item['required'], ['get_Item', 'set_Item'], true) && $member !== null ? $item['required'] : null);
+            if ($accessor !== null) {
+                $indexers[$accessor] = $item;
                 continue;
+            }
+            if ($item['required'] === 'Add' && $item['sequence'] !== null && !$item['sequence']->isNonGeneric() && $adds !== []) {
+                $item['required'] = 'ICollection.Add';
             }
             $code = $item['sequence'] !== null || $member === null
                 ? $this->required($item, $text, $indent, $unit)
@@ -306,8 +351,12 @@ final class CodeActions
         $modifiers = $item['abstract']
             ? ($member->visibility === 'protected' ? 'protected' : 'public') . ' override'
             : 'public' . ($member->isStatic ? ' static' : '');
-        $type = $text->of($member->type->substitute($subst));
+        $type = $text->of($this->stubType($member->type, $subst));
         $name = $member->csharpName ?? $member->name;
+        $signature = $this->runtimeSignature($member, $subst, $text);
+        if ($signature !== null) {
+            return "{$indent}public $signature\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
+        }
         if ($member->isEvent) {
             // As the interface names its type (EventHandler<T>, which is a delegate type to the compiler).
             return "{$indent}public event " . ($this->declaredType($member, $subst, $text) ?? $type) . " $name;";
@@ -323,11 +372,47 @@ final class CodeActions
         }
         $typeParams = $member->typeParams !== [] ? '<' . implode(', ', $member->typeParams) . '>' : '';
         $params = implode(', ', array_map(
-            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($p->type->substitute($subst)) . ' ' . $p->name,
+            fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $text->of($this->stubType($p->type, $subst)) . ' ' . $p->name,
             $member->params,
         ));
 
         return "$indent$modifiers $type $name$typeParams($params)\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
+    }
+
+    /**
+     * A type of an interface member with the class's type arguments put in: the T? of an unconstrained T is a T when T
+     * is int (TryGetValue(string key, out int value) of an IDictionary<string, int>).
+     *
+     * @param array<string, Type> $subst
+     */
+    private function stubType(Type $type, array $subst): Type
+    {
+        $replacement = $type->kind === 'typeparam' && $type->nullable ? $subst[(string) $type->param] ?? null : null;
+        if ($replacement !== null && $replacement->isValueType()) {
+            return $replacement;
+        }
+
+        return $type->substitute($subst);
+    }
+
+    /**
+     * Members of runtime interfaces whose C# signature PHP does not state: ValueTask results (PHP code has Tasks), the
+     * CancellationToken of GetAsyncEnumerator.
+     *
+     * @param array<string, Type> $subst
+     */
+    private function runtimeSignature(MemberSymbol $member, array $subst, TypeText $text): ?string
+    {
+        $runtime = \SharpPhp\Semantics\Names::RUNTIME_NAMESPACE . '\\System\\';
+        $of = fn(string $interface): bool => $this->model->symbols?->isSubtypeOf($member->owner->fqn, $runtime . $interface) ?? false;
+
+        return match (true) {
+            strcasecmp($member->name, 'DisposeAsync') === 0 && $of('IAsyncDisposable') => 'ValueTask DisposeAsync()',
+            strcasecmp($member->name, 'MoveNextAsync') === 0 && $of('Collections\\Generic\\IAsyncEnumerator') => 'ValueTask<bool> MoveNextAsync()',
+            strcasecmp($member->name, 'GetAsyncEnumerator') === 0 && $of('Collections\\Generic\\IAsyncEnumerable') => $text->of(Type::class($runtime . 'Collections\\Generic\\IAsyncEnumerator', [$subst['T'] ?? Type::mixed()]))
+                . ' GetAsyncEnumerator(' . $text->of(Type::class($runtime . 'Threading\\CancellationToken')) . ' cancellationToken = default)',
+            default => null,
+        };
     }
 
     /**
@@ -351,20 +436,48 @@ final class CodeActions
     }
 
     /**
-     * The members of the runtime's collection interfaces, CompareTo of IComparable<T> and Equals of IEquatable<T>.
+     * The members of the collection interfaces (System.Collections' non-generic ones too), CompareTo of IComparable<T>
+     * (and of IComparable) and Equals of IEquatable<T>. An IEnumerable<T> implements IEnumerable.GetEnumerator(), and an
+     * IEnumerator<T> IEnumerator.Current, explicitly: they give what the generic member does.
      *
      * @param Missing $item
      */
     private function required(array $item, TypeText $text, string $indent, string $unit): ?string
     {
-        $element = $item['sequence'] !== null ? $text->of($item['sequence']->element()) : $text->of($item['subst']['T'] ?? Type::mixed());
+        $sequence = $item['sequence'];
+        $nonGeneric = $sequence !== null && $sequence->isNonGeneric();
+        $element = $sequence !== null ? ($nonGeneric ? 'object?' : $text->of($sequence->element())) : $text->of($item['subst']['T'] ?? Type::mixed());
         $method = static fn(string $signature): string => "{$indent}public $signature\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}";
+        $enumerator = $text->of(Type::class(Type::NONGENERIC_ENUMERATOR_CLASS));
+        if ($nonGeneric) {
+            return match ($item['required']) {
+                'GetEnumerator' => $method("$enumerator GetEnumerator()"),
+                'Count' => "{$indent}public int Count { get; }",
+                'IsSynchronized' => "{$indent}public bool IsSynchronized { get; }",
+                'SyncRoot' => "{$indent}public object SyncRoot { get; }",
+                'IsFixedSize' => "{$indent}public bool IsFixedSize { get; }",
+                'IsReadOnly' => "{$indent}public bool IsReadOnly { get; }",
+                'CopyTo' => $method('void CopyTo(Array array, int index)'),
+                'Add' => $method('int Add(object? value)'),
+                'Clear' => $method('void Clear()'),
+                'Contains' => $method('bool Contains(object? value)'),
+                'IndexOf' => $method('int IndexOf(object? value)'),
+                'Insert' => $method('void Insert(int index, object? value)'),
+                'Remove' => $method('void Remove(object? value)'),
+                'RemoveAt' => $method('void RemoveAt(int index)'),
+                'get_Item' => "{$indent}public object? this[int index]\n$indent{\n$indent{$unit}get => throw new NotImplementedException();\n$indent{$unit}set => throw new NotImplementedException();\n$indent}",
+                default => null,
+            };
+        }
 
         return match ($item['required']) {
             'GetEnumerator' => $method("IEnumerator<$element> GetEnumerator()"),
+            'IEnumerable.GetEnumerator' => "$indent$enumerator {$text->of(Type::nonGeneric())}.GetEnumerator() => GetEnumerator();",
+            'IEnumerator.Current' => "{$indent}object $enumerator.Current => Current;",
             'Count' => "{$indent}public int Count { get; }",
             'IsReadOnly' => "{$indent}public bool IsReadOnly { get; }",
             'Add' => $method("void Add($element item)"),
+            'ICollection.Add' => "{$indent}void ICollection<$element>.Add($element item)\n$indent{\n$indent$unit" . self::NOT_IMPLEMENTED . "\n$indent}",
             'Clear' => $method('void Clear()'),
             'Contains' => $method("bool Contains($element item)"),
             'CopyTo' => $method("void CopyTo({$element}[] array, int arrayIndex)"),
@@ -374,7 +487,8 @@ final class CodeActions
             'RemoveAt' => $method('void RemoveAt(int index)'),
             'get_Item' => "{$indent}public $element this[int index]\n$indent{\n$indent{$unit}get => throw new NotImplementedException();" . ($this->hasSetter($item) ? "\n$indent{$unit}set => throw new NotImplementedException();" : '') . "\n$indent}",
             'set_Item' => null, // with get_Item
-            'CompareTo' => $method("int CompareTo($element? other)"),
+            // (The non-generic IComparable: CompareTo(object? obj).)
+            'CompareTo' => $method(isset($item['subst']['T']) ? "int CompareTo($element? other)" : 'int CompareTo(object? obj)'),
             'Equals' => $method("bool Equals($element? other)"),
             default => null,
         };
@@ -400,7 +514,7 @@ final class CodeActions
         $params = $get !== null ? $member->params : array_slice($member->params, 0, -1);
         $value = end($member->params);
         $type = $get !== null ? $member->type : ($value !== false ? $value->type : Type::mixed());
-        $list = implode(', ', array_map(static fn(ParameterSymbol $p): string => $text->of($p->type->substitute($subst)) . ' ' . $p->name, $params));
+        $list = implode(', ', array_map(fn(ParameterSymbol $p): string => $text->of($this->stubType($p->type, $subst)) . ' ' . ($p->name === 'offset' ? 'key' : $p->name), $params));
         $unit = $this->indentUnit();
         $lines = ["{$indent}public {$text->of($type->substitute($subst))} this[$list]", "$indent{"];
         if ($get !== null) {

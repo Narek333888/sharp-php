@@ -176,6 +176,9 @@ final class Type
 
     public const string ENUMERATOR_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\IEnumerator';
 
+    /** System.Collections.IEnumerator, which IEnumerator<T> extends: its Current is an object. */
+    public const string NONGENERIC_ENUMERATOR_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\IEnumerator';
+
     /**
      * (int x, string): the types of a tuple's elements, and their names.
      *
@@ -284,6 +287,21 @@ final class Type
     public static function iterable(?Type $element = null, string $interface = 'IEnumerable'): self
     {
         return new self('iterable', null, [$element ?? self::mixed()], false, $interface === 'IEnumerable' ? null : $interface);
+    }
+
+    /**
+     * System.Collections' IEnumerable, ICollection or IList: a sequence of objects that is not IEnumerable<object>.
+     * IEnumerable<T> extends IEnumerable; ICollection<T> and IList<T> do not extend ICollection and IList.
+     */
+    public static function nonGeneric(string $interface = 'IEnumerable'): self
+    {
+        return new self('iterable', null, [], false, $interface === 'IEnumerable' ? null : $interface);
+    }
+
+    /** Whether this is one of System.Collections' non-generic IEnumerable, ICollection and IList. */
+    public function isNonGeneric(): bool
+    {
+        return $this->kind === 'iterable' && $this->args === [];
     }
 
     /** "IEnumerable", "IList", ... for a sequence type. */
@@ -516,7 +534,7 @@ final class Type
             'mixed' => 'object',
             'null' => 'null',
             'array' => $this->isPhpArray() ? 'array' : $this->describeArray(),
-            'iterable' => $this->collectionInterface() . '<' . $this->element()->describe() . '>',
+            'iterable' => $this->collectionInterface() . ($this->args === [] ? '' : '<' . $this->element()->describe() . '>'),
             'closure' => $this->delegateName(),
             'typeparam' => (string) $this->param,
             'class' => $this->isTuple() ? $this->describeTuple() : Names::csharpName((string) $this->class) . ($this->args !== []

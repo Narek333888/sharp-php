@@ -20,6 +20,7 @@ use SharpPhp\Runtime\TypeName;
  * @template T
  * @sharp-element T
  * @sharp-collection ICollection
+ * @sharp-nongeneric ICollection
  * @sharp-builder create
  *
  * @implements IReadOnlySet<T>

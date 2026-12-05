@@ -1,0 +1,155 @@
+== nongeneric-ng-enumerable-ok
+1 a 
+== nongeneric-ng-generic-both
+1,2 3
+== nongeneric-ng-generic-both-using
+1,2
+== nongeneric-ng-enumerator-impl
+123
+== nongeneric-ng-enumerator-generic-impl
+123
+== nongeneric-ng-comparable
+1
+== nongeneric-ng-collection
+0 False
+== nongeneric-ng-cloneable
+3 False
+== nongeneric-ng-ilist-use
+1 2 2 True
+== nongeneric-ng-ienumerable-use
+12 3 2
+== nongeneric-ng-ienumerator-current-obj
+5
+== nongeneric-ng-icomparer-generic
+3,2,1
+== nongeneric-ng-idict-generic
+0
+== nongeneric2-ng2-collection-explicit
+0 False
+== nongeneric2-ng2-list-impl
+0 1 2 b True 1
+zb False
+== nongeneric2-ng2-ilist-to-icollection
+1
+== nongeneric2-ng2-array-enumerator
+12
+== nongeneric2-ng2-is-ienumerable-string
+True False False
+== nongeneric2-ng2-is-icollection
+False True True True False True
+== nongeneric2-ng2-cast-oftype
+3 1
+== nongeneric2-ng2-foreach-int
+24
+== nongeneric2-ng2-param
+2 3 1 1
+== nongeneric2-ng2-extension
+2 1 3
+== nongeneric2-ng2-arraylist-cast
+3
+== nongeneric2-ng2-base-explicit
+45 2
+== nongeneric2-ng2-generic-bag
+6 2,3
+== nongeneric2-ng2-ng-getenumerator
+3
+== nongeneric2-ng2-yield-ienumerator
+1b
+== nongeneric2-ng2-icollection-copyto
+0,1,2
+== nongeneric2-ng2-ilist-indexer-set
+x
+== nongeneric2-ng2-enumerable-tostring
+System.Collections.Generic.List`1[System.Int32] True
+== nongeneric2-ng2-is-user
+True False True False True True True True False
+== ngcoll-ngc-list
+0
+== ngcoll-ngl-list
+0
+== ngcoll-ngc-arraylist
+0
+== ngcoll-ngl-arraylist
+0
+== ngcoll-ngc-hashtable
+0
+== ngcoll-ngc-bitarray
+1
+== ngcoll-ngc-dict
+0
+== ngcoll-ngc-dictkeys
+0
+== ngcoll-ngc-dictvalues
+0
+== ngcoll-ngc-sdict
+0
+== ngcoll-ngc-sdictkeys
+0
+== ngcoll-ngc-slist
+0
+== ngcoll-ngc-queue
+0
+== ngcoll-ngc-stack
+0
+== ngcoll-ngc-linked
+0
+== ngcoll-ngc-sset
+0
+== ngcoll-ngc-coll
+0
+== ngcoll-ngl-coll
+0
+== ngcoll-ngc-rocoll
+0
+== ngcoll-ngl-rocoll
+0
+== ngcoll-ngc-obs
+0
+== ngcoll-ngl-obs
+0
+== ngcoll-ngc-rodict
+0
+== ngcoll-ngc-imarr
+0
+== ngcoll-ngl-imarr
+0
+== ngcoll-ngc-imlist
+0
+== ngcoll-ngl-imlist
+0
+== ngcoll-ngc-imhset
+0
+== ngcoll-ngc-imsset
+0
+== ngcoll-ngl-imsset
+0
+== ngcoll-ngc-imdict
+0
+== ngcoll-ngc-imsdict
+0
+== ngcoll-ngc-cbag
+0
+== ngcoll-ngc-cqueue
+0
+== ngcoll-ngc-cstack
+0
+== ngcoll-ngc-cdict
+0
+== ngcoll-ngc-blocking
+0
+== ngcoll-ngc-fset
+1
+== ngcoll-ngc-fdict
+0
+== ngcoll-ngc-odict
+0
+== ngcoll-ngl-odict
+0
+== ngcoll-ngc-array
+1
+== ngcoll-ngl-array
+1
+== ngcoll-ngc-sysarray
+1
+== ngcoll-ngl-sysarray
+1

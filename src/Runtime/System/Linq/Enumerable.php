@@ -1079,6 +1079,7 @@ final class Enumerable
      * @sharp-template TResult
      * @sharp-type TResult $type
      * @param iterable<mixed>|null $source
+     * @sharp-param IEnumerable|null $source
      * @return iterable<mixed>
      * @sharp-return iterable<TResult>
      */
@@ -1102,6 +1103,7 @@ final class Enumerable
      * @sharp-template TResult
      * @sharp-type TResult $type
      * @param iterable<mixed>|null $source
+     * @sharp-param IEnumerable|null $source
      * @return iterable<mixed>
      * @sharp-return iterable<TResult>
      */

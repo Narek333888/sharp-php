@@ -18,6 +18,7 @@ use SharpPhp\Syntax\Node;
 use SharpPhp\Syntax\Pattern;
 use SharpPhp\Syntax\PredefinedTypeExpr;
 use SharpPhp\Syntax\SwitchExpr;
+use SharpPhp\Syntax\TypeRef;
 
 /**
  * Pattern matching: "is" expressions, switch expressions and switch statement labels.
@@ -128,6 +129,10 @@ trait EmitsPatterns
             case 'constant':
                 if ($p->expr instanceof NameExpr && $this->scope->lookup($p->expr->name) === null && isset($this->typeParamsInScope()[$p->expr->name])) {
                     return $this->typeTest($this->typeParamsInScope()[$p->expr->name], $subject(), null);
+                }
+                $library = $this->patternLibraryType($p->expr);
+                if ($library !== null) {
+                    return $this->typeTest($library, $subject(), null);
                 }
                 if ($this->patternExprIsType($p->expr)) {
                     return $this->typeTest($this->target($p->expression())->type, $subject(), null);
@@ -298,9 +303,12 @@ trait EmitsPatterns
 
         return match ($type->kind) {
             // A string is an IEnumerable<char>.
-            'iterable' => $type->collectionInterface() === 'IEnumerable'
-                ? Emitted::value($type->element()->isChar() ? $this->runtime('TypeCheck') . "::isChars($operand)" : "\\is_iterable($operand)", Type::bool())
-                : Emitted::value($this->runtime('Op') . "::isCollection($operand, '{$type->collectionInterface()}')", Type::bool()),
+            // (A string is an IEnumerable too, of System.Collections, and no ICollection.)
+            'iterable' => match (true) {
+                $type->isNonGeneric() && $type->collectionInterface() === 'IEnumerable' => Emitted::value($this->runtime('TypeCheck') . "::isEnumerable($operand)", Type::bool()),
+                $type->collectionInterface() === 'IEnumerable' => Emitted::value($type->element()->isChar() ? $this->runtime('TypeCheck') . "::isChars($operand)" : "\\is_iterable($operand)", Type::bool()),
+                default => Emitted::value($this->runtime('Op') . "::isCollection($operand, '" . ($type->isNonGeneric() ? 'Collections.' : '') . "{$type->collectionInterface()}')", Type::bool()),
+            },
             'int', 'float', 'string', 'bool' => Emitted::value("\\is_{$type->kind}($operand)", Type::bool()),
             'array' => Emitted::value($type->isPhpArray() ? "\\is_array($operand)" : $this->runtime('TypeCheck') . "::matches($operand, " . PhpLiteral::string($type->runtimeSpec()) . ')', Type::bool()),
             'char' => Emitted::value($this->runtime('TypeCheck') . "::matches($operand, 'char')", Type::bool()),
@@ -318,9 +326,35 @@ trait EmitsPatterns
         };
     }
 
+    /**
+     * A constant pattern that names a type of .NET that is no class to the compiler: "o is System.Collections.IEnumerable",
+     * "o is IList", "o is Int32".
+     */
+    private function patternLibraryType(?Expr $expr): ?Type
+    {
+        $parts = [];
+        for ($e = $expr; $e instanceof MemberAccessExpr && $e->typeArgs === [] && !$e->nullConditional; $e = $e->target) {
+            array_unshift($parts, $e->name);
+        }
+        if (!$e instanceof NameExpr || $e->typeArgs !== [] || $this->scope->lookup($e->name) !== null) {
+            return null;
+        }
+        array_unshift($parts, $e->name);
+        try {
+            $type = $this->resolveType((new TypeRef(implode('.', $parts), [], false))->at($expr));
+        } catch (CompileError) {
+            return null;
+        }
+
+        return $type->isClass() ? null : $type;
+    }
+
     /** Whether a constant pattern like "Circle" actually names a type. */
     private function patternExprIsType(?Expr $expr): bool
     {
+        if ($this->patternLibraryType($expr) !== null) {
+            return true;
+        }
         if (!($expr instanceof NameExpr || $expr instanceof MemberAccessExpr || $expr instanceof PredefinedTypeExpr)) {
             return false;
         }

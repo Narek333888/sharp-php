@@ -15,6 +15,7 @@ use SharpPhp\Runtime\System\Linq\Enumerable;
  * @template T
  * @sharp-element T
  * @sharp-collection ICollection, IReadOnlyCollection
+ * @sharp-nongeneric ICollection
  *
  * @implements \IteratorAggregate<int, T>
  */

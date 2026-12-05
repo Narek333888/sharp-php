@@ -147,6 +147,27 @@ trait EmitsDeclarations
     }
 
     /**
+     * System.Collections' ICollection and IList that a class or an interface of the program declares: PHP marker
+     * interfaces, for "x is ICollection" (an ICollection<T> is a PHP Countable too).
+     *
+     * @return list<string>
+     */
+    private function nonGenericMarkers(TypeSymbol $symbol): array
+    {
+        $markers = [];
+        foreach ($symbol->sequences as $sequence) {
+            if ($sequence->isNonGeneric() && $sequence->collectionInterface() !== 'IEnumerable') {
+                $markers[$sequence->collectionInterface() === 'IList' ? 'NonGenericList' : 'NonGenericCollection'] = true;
+            }
+        }
+        if (isset($markers['NonGenericList'])) {
+            unset($markers['NonGenericCollection']);
+        }
+
+        return array_map(fn(string $m): string => $this->runtime($m), array_keys($markers));
+    }
+
+    /**
      * The header of a class: abstract, or final for a sealed or static class and a struct; its base class; its
      * interfaces, \JsonSerializable for a record that serializes itself, ValueType for a struct, and \ArrayAccess for
      * the indexers that PHP code can use. Also returns those indexers.
@@ -165,7 +186,7 @@ trait EmitsDeclarations
         if ($symbol->baseClass !== null) {
             $header .= ' extends ' . $this->classRef($symbol->baseClass);
         }
-        $implements = array_map(fn(string $i): string => $this->classRef($i), $symbol->interfaces);
+        $implements = [...array_map(fn(string $i): string => $this->classRef($i), $symbol->interfaces), ...$this->nonGenericMarkers($symbol)];
         if ($this->recordSerializesItself($symbol)) {
             $implements[] = '\\JsonSerializable';
         }
@@ -346,8 +367,9 @@ trait EmitsDeclarations
     private function emitInterface(TypeDecl $decl, TypeSymbol $symbol): void
     {
         $header = 'interface ' . Names::shortName($symbol->fqn);
-        if ($symbol->interfaces !== []) {
-            $header .= ' extends ' . implode(', ', array_map(fn(string $i): string => $this->classRef($i), $symbol->interfaces));
+        $extends = [...array_map(fn(string $i): string => $this->classRef($i), $symbol->interfaces), ...$this->nonGenericMarkers($symbol)];
+        if ($extends !== []) {
+            $header .= ' extends ' . implode(', ', $extends);
         }
         $this->emitDoc($decl, $decl->typeParams);
         $this->w->line($header);

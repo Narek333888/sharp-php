@@ -289,6 +289,28 @@ final class SymbolTable
         return null;
     }
 
+    /**
+     * Whether a class of the runtime library is a collection of System.Collections only (ArrayList, Hashtable,
+     * BitArray): no IEnumerable<T>, so LINQ needs Cast<T>() first, as in .NET.
+     */
+    public function isNonGenericOnly(TypeSymbol $type): bool
+    {
+        $nonGeneric = false;
+        for ($current = $type; $current !== null; $current = $current->baseClass !== null ? $this->find($current->baseClass) : null) {
+            if ($current->collections !== []) {
+                return false;
+            }
+            $nonGeneric = $nonGeneric || $current->nonGenericCollections !== [];
+        }
+        foreach ($nonGeneric ? $this->interfacesOf($type) : [] as $interface) {
+            if ($interface->collections !== []) {
+                return false;
+            }
+        }
+
+        return $nonGeneric;
+    }
+
     /** @return list<Type> the collection interfaces a type of the project implements, inherited ones too */
     public function sequencesOf(TypeSymbol $type): array
     {
@@ -670,6 +692,10 @@ final class SymbolTable
         // "@sharp-collection IList, IReadOnlyList": the collection interfaces that a runtime class implements.
         if (preg_match('/@sharp-collection\s+([^\r\n*]+)/', $doc, $m)) {
             $symbol->collections = array_map(trim(...), explode(',', $m[1]));
+        }
+        // "@sharp-nongeneric ICollection, IList": System.Collections' interfaces that it implements.
+        if (preg_match('/@sharp-nongeneric\s+([^\r\n*]+)/', $doc, $m)) {
+            $symbol->nonGenericCollections = array_map(trim(...), explode(',', $m[1]));
         }
         $symbol->collectionBuilder = preg_match('/@sharp-builder\s+(\w+)/', $doc, $m) === 1 ? $m[1] : null;
         // "@implements IDictionary<TKey, TValue>": the type arguments of the base class and interfaces.
@@ -1259,6 +1285,10 @@ final class SymbolTable
         if (str_starts_with($s, '?')) {
             $nullable = true;
             $s = substr($s, 1);
+        }
+        // "@sharp-param IEnumerable $source": System.Collections' non-generic IEnumerable (ICollection, IList).
+        if (in_array($s, ['IEnumerable', 'ICollection', 'IList'], true)) {
+            return Type::nonGeneric($s)->withNullable($nullable);
         }
 
         if (str_ends_with($s, '[]')) {

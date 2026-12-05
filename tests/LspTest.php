@@ -400,8 +400,44 @@ final class LspTest extends TestCase
         $this->assertStringContainsString('public IEnumerator<string> GetEnumerator()', $code);
         $this->assertStringContainsString("public string this[int index]\n    {\n        get => throw new NotImplementedException();\n    }", $code);
         $this->assertStringContainsString('public int CompareTo(Bag? other)', $code);
+        // An IEnumerable<T> is an IEnumerable: the non-generic GetEnumerator(), explicitly, with its using.
+        $this->assertStringContainsString('IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();', $code);
+        $this->assertStringStartsWith("using System.Collections;\n\nnamespace App;", $code);
         file_put_contents($path, $code);
         $this->assertSame([], array_merge(...array_values($this->service->diagnostics())));
+    }
+
+    public function testImplementNonGenericAndRuntimeInterfaces(): void
+    {
+        $root = dirname($this->program, 2);
+        $path = "$root/src/Old.sphp";
+        $cases = [
+            // System.Collections' IEnumerable: IEnumerator GetEnumerator(), not IEnumerator<object>.
+            'IEnumerable' => ["Implement interface 'IEnumerable'", ['public IEnumerator GetEnumerator()'], ['IEnumerator<object>']],
+            'IEnumerator' => ["Implement interface 'IEnumerator'", ['public object Current { get; }', 'public void Reset()'], ['Dispose']],
+            'IEnumerator<int>' => ["Implement interface 'IEnumerator<int>'", ['public int Current { get; }', 'public void Dispose()', 'object IEnumerator.Current => Current;'], ['public object Current']],
+            'IList' => ["Implement interface 'IList'", ['public int Add(object? value)', 'public void Remove(object? value)', 'public void CopyTo(Array array, int index)', 'public object SyncRoot { get; }', 'public object? this[int index]'], ['<object>']],
+            'IComparable' => ["Implement interface 'IComparable'", ['public int CompareTo(object? obj)'], []],
+            'IComparer<int>' => ["Implement interface 'IComparer<int>'", ['public int Compare(int x, int y)'], []],
+            'IDictionary<string, int>' => ["Implement interface 'IDictionary<string, int>'", ['public bool TryGetValue(string key, out int value)', "public int this[string key]\n    {\n        get => throw new NotImplementedException();\n        set => throw new NotImplementedException();\n    }"], ['TKey', 'TValue']],
+            'ISet<int>' => ["Implement interface 'ISet<int>'", ['public bool Add(int item)', 'void ICollection<int>.Add(int item)'], []],
+            'IAsyncDisposable' => ["Implement interface 'IAsyncDisposable'", ['public ValueTask DisposeAsync()'], []],
+        ];
+        foreach ($cases as $header => [$title, $present, $absent]) {
+            file_put_contents($path, "using System.Collections;\n\nnamespace App;\n\npublic class Old : $header { }\n");
+            $actions = $this->service->codeActions($path, 4, 4, []);
+            $this->assertSame([$title], array_column($actions, 'title'), $header);
+            $code = $this->applied((string) file_get_contents($path), $actions[0]);
+            foreach ($present as $text) {
+                $this->assertStringContainsString($text, $code, $header);
+            }
+            foreach ($absent as $text) {
+                $this->assertStringNotContainsString($text, $code, $header);
+            }
+            file_put_contents($path, $code);
+            $this->assertSame([], array_merge(...array_values($this->service->diagnostics())), $header);
+        }
+        unlink($path);
     }
 
     public function testAddUsing(): void

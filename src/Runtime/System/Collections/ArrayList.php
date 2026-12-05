@@ -17,13 +17,13 @@ use SharpPhp\Runtime\System\Type;
  * System.Collections.ArrayList: a list of any objects.
  *
  * @sharp-element mixed
- * @sharp-collection IList, ICollection
+ * @sharp-nongeneric ICollection, IList
  * @sharp-inheritable
  *
  * @implements \ArrayAccess<int, mixed>
  * @implements \IteratorAggregate<int, mixed>
  */
-class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable
+class ArrayList implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable, \SharpPhp\Runtime\System\ICloneable
 {
     /** @use CollectionMembers<mixed> */
     use CollectionMembers;

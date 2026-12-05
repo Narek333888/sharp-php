@@ -16,12 +16,12 @@ use SharpPhp\Runtime\System\InvalidOperationException;
  * System.Collections.BitArray: an array of bits.
  *
  * @sharp-element bool
- * @sharp-collection ICollection
+ * @sharp-nongeneric ICollection
  *
  * @implements \ArrayAccess<int, bool>
  * @implements \IteratorAggregate<int, bool>
  */
-final class BitArray implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable
+final class BitArray implements \ArrayAccess, \IteratorAggregate, \Countable, \JsonSerializable, \SharpPhp\Runtime\System\ICloneable
 {
     /** @use CollectionMembers<bool> */
     use CollectionMembers;

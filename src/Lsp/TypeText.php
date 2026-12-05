@@ -36,13 +36,23 @@ final class TypeText
             'mixed', 'null' => 'object',
             'typeparam' => (string) $type->param,
             'array' => $type->isPhpArray() ? 'array' : $this->array($type),
-            'iterable' => $type->collectionInterface() . '<' . $this->of($type->element()) . '>',
+            'iterable' => $type->isNonGeneric() ? $this->nonGeneric($type->collectionInterface()) : $type->collectionInterface() . '<' . $this->of($type->element()) . '>',
             'closure' => $this->delegate($type),
             'class' => $type->isTuple() ? $this->tuple($type) : $this->class($type),
             default => $type->describe(),
         };
 
         return $type->nullable && $type->kind !== 'mixed' && $type->kind !== 'null' ? $text . '?' : $text;
+    }
+
+    /** IEnumerable, ICollection, IList of System.Collections (imported with a using, as for a class). */
+    private function nonGeneric(string $name): string
+    {
+        if (!isset($this->inScope['System.Collections'])) {
+            $this->needed['System.Collections'] = true;
+        }
+
+        return $name;
     }
 
     private function array(Type $type): string

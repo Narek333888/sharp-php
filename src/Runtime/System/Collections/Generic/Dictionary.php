@@ -26,6 +26,8 @@ use SharpPhp\Runtime\TypeName;
  *
  * @implements IDictionary<TKey, TValue>
  * @implements IReadOnlyDictionary<TKey, TValue>
+ *
+ * @sharp-nongeneric ICollection
  */
 class Dictionary implements IDictionary, IReadOnlyDictionary, \JsonSerializable
 {

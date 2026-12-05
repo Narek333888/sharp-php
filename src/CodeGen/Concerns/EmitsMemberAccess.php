@@ -230,7 +230,17 @@ trait EmitsMemberAccess
             if ($name === 'Count' && ($t->isCollection('ICollection') || $t->isCollection('IReadOnlyCollection'))) {
                 return $this->nullSafe($target, $nc, static fn(string $c): string => "\\count($c)", Type::int());
             }
-            if ($name === 'IsReadOnly' && $t->isCollection('ICollection')) {
+            // System.Collections' ICollection: IsSynchronized and SyncRoot; its IList: IsFixedSize and IsReadOnly.
+            $nonGeneric = $t->isNonGeneric() ? match ($name) {
+                'IsSynchronized' => Type::bool(),
+                'SyncRoot' => Type::mixed(),
+                'IsFixedSize', 'IsReadOnly' => $t->isCollection('IList') ? Type::bool() : null,
+                default => null,
+            } : null;
+            if ($nonGeneric !== null) {
+                return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('System\\Collections\\ListMethods') . '::' . lcfirst($name) . "($c)", $nonGeneric);
+            }
+            if ($name === 'IsReadOnly' && !$t->isNonGeneric() && $t->isCollection('ICollection')) {
                 return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('System\\Collections\\Generic\\CollectionMethods') . "::isReadOnly($c)", Type::bool());
             }
 

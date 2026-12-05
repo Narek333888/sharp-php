@@ -1,0 +1,1243 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // nongeneric-ng-enumerable-ok
+        public static void Run()
+        {
+foreach (var x in new C()) Console.Write(x + " "); Console.WriteLine();
+        }
+
+    }
+class C : System.Collections.IEnumerable { public System.Collections.IEnumerator GetEnumerator() { yield return 1; yield return "a"; } }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // nongeneric-ng-generic-both
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", new C()) + " " + new C().Sum());
+        }
+
+    }
+class C : IEnumerable<int> { public IEnumerator<int> GetEnumerator() { yield return 1; yield return 2; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // nongeneric-ng-generic-both-using
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", new C()));
+        }
+
+    }
+class C : IEnumerable<int> { public IEnumerator<int> GetEnumerator() { yield return 1; yield return 2; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); } }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // nongeneric-ng-enumerator-impl
+        public static void Run()
+        {
+var e = new E(); while (e.MoveNext()) Console.Write(e.Current); Console.WriteLine();
+        }
+
+    }
+class E : System.Collections.IEnumerator { int i = 0; public object Current => i; public bool MoveNext() => ++i <= 3; public void Reset() => i = 0; }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // nongeneric-ng-enumerator-generic-impl
+        public static void Run()
+        {
+var e = new E(); while (e.MoveNext()) Console.Write(e.Current); Console.WriteLine();
+        }
+
+    }
+class E : IEnumerator<int> { int i; public int Current => i; object System.Collections.IEnumerator.Current => Current; public bool MoveNext() => ++i <= 3; public void Reset() => i = 0; public void Dispose() { } }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // nongeneric-ng-comparable
+        public static void Run()
+        {
+var l = new List<P> { new P { V = 2 }, new P { V = 1 } }; l.Sort(); Console.WriteLine(l[0].V);
+        }
+
+    }
+class P : IComparable { public int V; public int CompareTo(object? obj) => V.CompareTo(((P)obj!).V); }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // nongeneric-ng-collection
+        public static void Run()
+        {
+var c = new Col(); Console.WriteLine(c.Count + " " + c.IsSynchronized);
+        }
+
+    }
+class Col : System.Collections.ICollection { public int Count => 0; public bool IsSynchronized => false; public object SyncRoot => this; public void CopyTo(Array array, int index) { } public System.Collections.IEnumerator GetEnumerator() { yield break; } }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // nongeneric-ng-cloneable
+        public static void Run()
+        {
+var c = new C { V = 3 }; var d = (C)c.Clone(); Console.WriteLine(d.V + " " + ReferenceEquals(c, d));
+        }
+
+    }
+class C : ICloneable { public int V; public object Clone() => new C { V = V }; }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // nongeneric-ng-ilist-use
+        public static void Run()
+        {
+System.Collections.IList l = new List<int> { 1 }; Console.WriteLine(l.Add(2) + " " + l.Count + " " + l[1] + " " + l.Contains(2));
+        }
+
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // nongeneric-ng-ienumerable-use
+        public static void Run()
+        {
+System.Collections.IEnumerable e = new List<int> { 1, 2 }; foreach (object x in e) Console.Write(x); Console.WriteLine(" " + e.Cast<int>().Sum() + " " + e.OfType<int>().Count());
+        }
+
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // nongeneric-ng-ienumerator-current-obj
+        public static void Run()
+        {
+System.Collections.IEnumerator en = new List<int> { 5 }.GetEnumerator(); en.MoveNext(); object x = en.Current; Console.WriteLine(x);
+        }
+
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // nongeneric-ng-icomparer-generic
+        public static void Run()
+        {
+var a = new[] { 1, 3, 2 }; Array.Sort(a, new Rev()); Console.WriteLine(string.Join(",", a));
+        }
+
+    }
+class Rev : IComparer<int> { public int Compare(int x, int y) => y.CompareTo(x); }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // nongeneric-ng-idict-generic
+        public static void Run()
+        {
+var d = new D(); Console.WriteLine(d.Count);
+        }
+
+    }
+class D : IDictionary<string, int> { Dictionary<string, int> inner = new(); public int this[string key] { get => inner[key]; set => inner[key] = value; } public ICollection<string> Keys => inner.Keys; public ICollection<int> Values => inner.Values; public int Count => inner.Count; public bool IsReadOnly => false; public void Add(string key, int value) => inner.Add(key, value); public void Add(KeyValuePair<string, int> item) => inner.Add(item.Key, item.Value); public void Clear() => inner.Clear(); public bool Contains(KeyValuePair<string, int> item) => inner.ContainsKey(item.Key); public bool ContainsKey(string key) => inner.ContainsKey(key); public void CopyTo(KeyValuePair<string, int>[] array, int arrayIndex) { } public IEnumerator<KeyValuePair<string, int>> GetEnumerator() => inner.GetEnumerator(); public bool Remove(string key) => inner.Remove(key); public bool Remove(KeyValuePair<string, int> item) => inner.Remove(item.Key); public bool TryGetValue(string key, out int value) => inner.TryGetValue(key, out value); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-collection-explicit
+        public static void Run()
+        {
+var c = new Col(); Console.WriteLine(c.Count + " " + ((System.Collections.ICollection)c).IsSynchronized);
+        }
+
+    }
+class Col : System.Collections.ICollection { public int Count => 0; bool System.Collections.ICollection.IsSynchronized => false; object System.Collections.ICollection.SyncRoot => this; void System.Collections.ICollection.CopyTo(Array a, int i) { } public System.Collections.IEnumerator GetEnumerator() { yield break; } }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-list-impl
+        public static void Run()
+        {
+System.Collections.IList l = new L(); Console.WriteLine(l.Add("a") + " " + l.Add("b") + " " + l.Count + " " + l[1] + " " + l.Contains("a") + " " + l.IndexOf("b")); l.Remove("a"); l.Insert(0, "z"); foreach (var x in l) Console.Write(x); Console.WriteLine(" " + l.IsFixedSize);
+        }
+
+    }
+class L : System.Collections.IList { List<object?> items = new(); public object? this[int index] { get => items[index]; set => items[index] = value; } public bool IsFixedSize => false; public bool IsReadOnly => false; public int Count => items.Count; public bool IsSynchronized => false; public object SyncRoot => this; public int Add(object? value) { items.Add(value); return items.Count - 1; } public void Clear() => items.Clear(); public bool Contains(object? value) => items.Contains(value); public void CopyTo(Array array, int index) { } public System.Collections.IEnumerator GetEnumerator() => items.GetEnumerator(); public int IndexOf(object? value) => items.IndexOf(value); public void Insert(int index, object? value) => items.Insert(index, value); public void Remove(object? value) => items.Remove(value); public void RemoveAt(int index) => items.RemoveAt(index); }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-ilist-to-icollection
+        public static void Run()
+        {
+System.Collections.IList l = new List<int> { 1 }; System.Collections.ICollection c = l; System.Collections.IEnumerable e = c; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-array-enumerator
+        public static void Run()
+        {
+var e = new[] { 1, 2 }.GetEnumerator(); while (e.MoveNext()) Console.Write(e.Current); Console.WriteLine();
+        }
+
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-is-ienumerable-string
+        public static void Run()
+        {
+object o = "ab"; Console.WriteLine((o is System.Collections.IEnumerable) + " " + (o is System.Collections.ICollection) + " " + (5 is System.Collections.IEnumerable));
+        }
+
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-is-icollection
+        public static void Run()
+        {
+object h = new HashSet<int>(); object l = new List<int>(); object a = new int[1]; object d = new Dictionary<int, int>(); Console.WriteLine((h is System.Collections.ICollection) + " " + (l is System.Collections.IList) + " " + (a is System.Collections.IList) + " " + (d is System.Collections.ICollection) + " " + (d is System.Collections.IList) + " " + (h is ICollection<int>));
+        }
+
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-cast-oftype
+        public static void Run()
+        {
+System.Collections.IEnumerable e = new List<object> { 1, "a", 2 }; Console.WriteLine(e.OfType<int>().Sum() + " " + e.OfType<string>().Count());
+        }
+
+    }
+
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-foreach-int
+        public static void Run()
+        {
+System.Collections.IEnumerable e = new List<int> { 1, 2 }; foreach (int x in e) Console.Write(x * 2); Console.WriteLine();
+        }
+
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-param
+        public static void Run()
+        {
+Console.WriteLine(N(new[] { 1, 2 }) + " " + N("abc") + " " + N(new List<int> { 1 }) + " " + N(new Dictionary<int, int> { [1] = 1 })); static int N(System.Collections.IEnumerable e) { int n = 0; foreach (var _ in e) n++; return n; }
+        }
+
+    }
+
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-extension
+        public static void Run()
+        {
+Console.WriteLine(new List<int> { 1, 2 }.N() + " " + new[] { 1 }.N() + " " + "abc".N());
+        }
+
+    }
+static class X { public static int N(this System.Collections.IEnumerable e) { int n = 0; foreach (var _ in e) n++; return n; } }
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-arraylist-cast
+        public static void Run()
+        {
+var al = new System.Collections.ArrayList { 1, 2 }; Console.WriteLine(al.Cast<int>().Sum());
+        }
+
+    }
+
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-base-explicit
+        public static void Run()
+        {
+foreach (var x in new D()) Console.Write(x); Console.WriteLine(" " + new D().Count());
+        }
+
+    }
+abstract class B<T> : IEnumerable<T> { public abstract IEnumerator<T> GetEnumerator(); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); } class D : B<int> { public override IEnumerator<int> GetEnumerator() { yield return 4; yield return 5; } }
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-generic-bag
+        public static void Run()
+        {
+var b = new Bag<int> { 1, 2, 3 }; Console.WriteLine(b.Sum() + " " + string.Join(",", b.Where(x => x > 1)));
+        }
+
+    }
+class Bag<T> : IEnumerable<T> { List<T> items = new(); public void Add(T x) => items.Add(x); public IEnumerator<T> GetEnumerator() => items.GetEnumerator(); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-ng-getenumerator
+        public static void Run()
+        {
+System.Collections.IEnumerable e = new List<int> { 3 }; var en = e.GetEnumerator(); en.MoveNext(); Console.WriteLine(en.Current);
+        }
+
+    }
+
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-yield-ienumerator
+        public static void Run()
+        {
+var e = G(); while (e.MoveNext()) Console.Write(e.Current); Console.WriteLine(); static System.Collections.IEnumerator G() { yield return 1; yield return "b"; }
+        }
+
+    }
+
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-icollection-copyto
+        public static void Run()
+        {
+System.Collections.ICollection c = new List<int> { 1, 2 }; var a = new int[3]; c.CopyTo(a, 1); Console.WriteLine(string.Join(",", a));
+        }
+
+    }
+
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-ilist-indexer-set
+        public static void Run()
+        {
+System.Collections.IList l = new List<object> { 1 }; l[0] = "x"; Console.WriteLine(l[0]);
+        }
+
+    }
+
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-enumerable-tostring
+        public static void Run()
+        {
+IEnumerable<int> g = new List<int>(); Console.WriteLine(g.ToString() + " " + g.Equals(g));
+        }
+
+    }
+
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // nongeneric2-ng2-is-user
+        public static void Run()
+        {
+object a = new Col(); object b = new G(); object c = new E(); object d = new Sub(); object l = new Li(); Console.WriteLine((a is System.Collections.ICollection) + " " + (b is System.Collections.ICollection) + " " + (b is ICollection<int>) + " " + (c is System.Collections.ICollection) + " " + (c is System.Collections.IEnumerable) + " " + (d is System.Collections.ICollection) + " " + (l is System.Collections.ICollection) + " " + (l is System.Collections.IList) + " " + (a is System.Collections.IList));
+        }
+
+    }
+interface IMine : System.Collections.ICollection { } class Sub : Col { } class Li : List<int> { } class Col : IMine { public int Count => 0; bool System.Collections.ICollection.IsSynchronized => false; object System.Collections.ICollection.SyncRoot => this; void System.Collections.ICollection.CopyTo(Array a, int i) { } public System.Collections.IEnumerator GetEnumerator() { yield break; } } class G : ICollection<int> { public int Count => 0; public bool IsReadOnly => false; public void Add(int x) { } public void Clear() { } public bool Contains(int x) => false; public void CopyTo(int[] a, int i) { } public bool Remove(int x) => false; public IEnumerator<int> GetEnumerator() { yield break; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); } class E : IEnumerable<int> { public IEnumerator<int> GetEnumerator() { yield break; } System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator(); }
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // ngcoll-ngc-list
+        public static void Run()
+        {
+System.Collections.ICollection c = new List<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // ngcoll-ngl-list
+        public static void Run()
+        {
+System.Collections.IList c = new List<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // ngcoll-ngc-arraylist
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.ArrayList(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // ngcoll-ngl-arraylist
+        public static void Run()
+        {
+System.Collections.IList c = new System.Collections.ArrayList(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // ngcoll-ngc-hashtable
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.Hashtable(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // ngcoll-ngc-bitarray
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.BitArray(1); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // ngcoll-ngc-dict
+        public static void Run()
+        {
+System.Collections.ICollection c = new Dictionary<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // ngcoll-ngc-dictkeys
+        public static void Run()
+        {
+System.Collections.ICollection c = new Dictionary<int, int>().Keys; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // ngcoll-ngc-dictvalues
+        public static void Run()
+        {
+System.Collections.ICollection c = new Dictionary<int, int>().Values; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // ngcoll-ngc-sdict
+        public static void Run()
+        {
+System.Collections.ICollection c = new SortedDictionary<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // ngcoll-ngc-sdictkeys
+        public static void Run()
+        {
+System.Collections.ICollection c = new SortedDictionary<int, int>().Keys; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // ngcoll-ngc-slist
+        public static void Run()
+        {
+System.Collections.ICollection c = new SortedList<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // ngcoll-ngc-queue
+        public static void Run()
+        {
+System.Collections.ICollection c = new Queue<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // ngcoll-ngc-stack
+        public static void Run()
+        {
+System.Collections.ICollection c = new Stack<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // ngcoll-ngc-linked
+        public static void Run()
+        {
+System.Collections.ICollection c = new LinkedList<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // ngcoll-ngc-sset
+        public static void Run()
+        {
+System.Collections.ICollection c = new SortedSet<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // ngcoll-ngc-coll
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.ObjectModel.Collection<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // ngcoll-ngl-coll
+        public static void Run()
+        {
+System.Collections.IList c = new System.Collections.ObjectModel.Collection<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // ngcoll-ngc-rocoll
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.ObjectModel.ReadOnlyCollection<int>(new List<int>()); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // ngcoll-ngl-rocoll
+        public static void Run()
+        {
+System.Collections.IList c = new System.Collections.ObjectModel.ReadOnlyCollection<int>(new List<int>()); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // ngcoll-ngc-obs
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.ObjectModel.ObservableCollection<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // ngcoll-ngl-obs
+        public static void Run()
+        {
+System.Collections.IList c = new System.Collections.ObjectModel.ObservableCollection<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // ngcoll-ngc-rodict
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.ObjectModel.ReadOnlyDictionary<int, int>(new Dictionary<int, int>()); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // ngcoll-ngc-imarr
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Immutable.ImmutableArray.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // ngcoll-ngl-imarr
+        public static void Run()
+        {
+System.Collections.IList c = System.Collections.Immutable.ImmutableArray.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // ngcoll-ngc-imlist
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Immutable.ImmutableList.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // ngcoll-ngl-imlist
+        public static void Run()
+        {
+System.Collections.IList c = System.Collections.Immutable.ImmutableList.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // ngcoll-ngc-imhset
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Immutable.ImmutableHashSet.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // ngcoll-ngc-imsset
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Immutable.ImmutableSortedSet.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // ngcoll-ngl-imsset
+        public static void Run()
+        {
+System.Collections.IList c = System.Collections.Immutable.ImmutableSortedSet.Create<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // ngcoll-ngc-imdict
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Immutable.ImmutableDictionary.Create<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // ngcoll-ngc-imsdict
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Immutable.ImmutableSortedDictionary.Create<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // ngcoll-ngc-cbag
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.Concurrent.ConcurrentBag<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // ngcoll-ngc-cqueue
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.Concurrent.ConcurrentQueue<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // ngcoll-ngc-cstack
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.Concurrent.ConcurrentStack<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // ngcoll-ngc-cdict
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.Concurrent.ConcurrentDictionary<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // ngcoll-ngc-blocking
+        public static void Run()
+        {
+System.Collections.ICollection c = new System.Collections.Concurrent.BlockingCollection<int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // ngcoll-ngc-fset
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Frozen.FrozenSet.ToFrozenSet(new[] { 1 }); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // ngcoll-ngc-fdict
+        public static void Run()
+        {
+System.Collections.ICollection c = System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<int, int>()); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // ngcoll-ngc-odict
+        public static void Run()
+        {
+System.Collections.ICollection c = new OrderedDictionary<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // ngcoll-ngl-odict
+        public static void Run()
+        {
+System.Collections.IList c = new OrderedDictionary<int, int>(); Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // ngcoll-ngc-array
+        public static void Run()
+        {
+System.Collections.ICollection c = new int[1]; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // ngcoll-ngl-array
+        public static void Run()
+        {
+System.Collections.IList c = new int[1]; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // ngcoll-ngc-sysarray
+        public static void Run()
+        {
+System.Collections.ICollection c = (Array)new int[1]; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // ngcoll-ngl-sysarray
+        public static void Run()
+        {
+System.Collections.IList c = (Array)new int[1]; Console.WriteLine(c.Count);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== nongeneric-ng-enumerable-ok");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-generic-both");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-generic-both-using");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-enumerator-impl");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-enumerator-generic-impl");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-comparable");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-collection");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-cloneable");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-ilist-use");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-ienumerable-use");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-ienumerator-current-obj");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-icomparer-generic");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric-ng-idict-generic");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-collection-explicit");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-list-impl");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-ilist-to-icollection");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-array-enumerator");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-is-ienumerable-string");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-is-icollection");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-cast-oftype");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-foreach-int");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-param");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-extension");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-arraylist-cast");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-base-explicit");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-generic-bag");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-ng-getenumerator");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-yield-ienumerator");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-icollection-copyto");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-ilist-indexer-set");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-enumerable-tostring");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== nongeneric2-ng2-is-user");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-list");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-list");
+        try { N33.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-arraylist");
+        try { N34.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-arraylist");
+        try { N35.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-hashtable");
+        try { N36.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-bitarray");
+        try { N37.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-dict");
+        try { N38.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-dictkeys");
+        try { N39.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-dictvalues");
+        try { N40.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-sdict");
+        try { N41.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-sdictkeys");
+        try { N42.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-slist");
+        try { N43.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-queue");
+        try { N44.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-stack");
+        try { N45.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-linked");
+        try { N46.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-sset");
+        try { N47.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-coll");
+        try { N48.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-coll");
+        try { N49.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-rocoll");
+        try { N50.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-rocoll");
+        try { N51.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-obs");
+        try { N52.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-obs");
+        try { N53.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-rodict");
+        try { N54.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-imarr");
+        try { N55.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-imarr");
+        try { N56.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-imlist");
+        try { N57.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-imlist");
+        try { N58.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-imhset");
+        try { N59.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-imsset");
+        try { N60.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-imsset");
+        try { N61.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-imdict");
+        try { N62.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-imsdict");
+        try { N63.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-cbag");
+        try { N64.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-cqueue");
+        try { N65.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-cstack");
+        try { N66.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-cdict");
+        try { N67.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-blocking");
+        try { N68.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-fset");
+        try { N69.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-fdict");
+        try { N70.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-odict");
+        try { N71.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-odict");
+        try { N72.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-array");
+        try { N73.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-array");
+        try { N74.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngc-sysarray");
+        try { N75.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== ngcoll-ngl-sysarray");
+        try { N76.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

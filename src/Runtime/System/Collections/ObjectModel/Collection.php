@@ -21,6 +21,7 @@ use SharpPhp\Runtime\TypeName;
  * @template T
  * @sharp-element T
  * @sharp-collection IList, ICollection, IReadOnlyList, IReadOnlyCollection
+ * @sharp-nongeneric ICollection, IList
  * @sharp-inheritable
  *
  * @implements \ArrayAccess<int, T>

@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.21.0
+
+`System.Collections`' non-generic interfaces as C# has them, each checked against .NET 10. "Implement interface" for
+`class C : IEnumerable` wrote `public IEnumerator<object> GetEnumerator()`, which C# rejects (CS0738): `IEnumerable`
+without type arguments was taken as `IEnumerable<object>`, and the generic and non-generic interfaces were one.
+
+- `IEnumerable`, `ICollection` and `IList` without type arguments are `System.Collections`' (with
+  `using System.Collections`, or written `System.Collections.IList`), `IEnumerator` the non-generic enumerator. Each
+  has its own members: `GetEnumerator()` of an `IEnumerable` is an `IEnumerator` (`object Current`, `MoveNext`, `Reset`,
+  no `Dispose`), of LINQ only `Cast<T>()` and `OfType<T>()` apply (`Count()` is SP1061); `ICollection` has `Count`,
+  `CopyTo(Array, int)`, `IsSynchronized` and `SyncRoot`; `IList` `object this[int]`, `int Add(object)`, `void
+  Remove(object)`, `Contains`, `IndexOf`, `Insert`, `RemoveAt`, `Clear`, `IsFixedSize` and `IsReadOnly`
+- Conversions as .NET's: an `IEnumerable<T>` is an `IEnumerable`, a string and any collection too; an `ICollection` or an
+  `IList` is what implements it in .NET (a `List<T>`, an array, an `ArrayList` an `IList`; a `Dictionary`, a `Queue`, a
+  `SortedSet` an `ICollection`; a `HashSet<T>` neither). From a non-generic interface to a generic one takes a cast
+  (SP0266). `x is IEnumerable`, `is ICollection` and `is IList` test the same at run time (a string is an
+  `IEnumerable`), and `typeof(...).GetInterfaces()` names them
+- `ArrayList`, `Hashtable` and `BitArray` are only non-generic collections: `list.Select(...)` is SP1061 (write
+  `list.Cast<object>().Select(...)`), and they are no `IEnumerable<object>` (SP0266); `foreach` and `GetEnumerator()`
+  give `object`s
+- A class implementing a collection interface is checked as C# checks it: `IEnumerable<T>` also needs
+  `IEnumerator IEnumerable.GetEnumerator()` (SP0535, or SP0738 when the public `GetEnumerator()` has another type),
+  `IEnumerable` an `IEnumerator GetEnumerator()`, `IEnumerator<T>` `object IEnumerator.Current`, and the members of an
+  `ICollection<T>`, `IList<T>`, `ICollection` or `IList` their types (`int Count`, `bool Remove(T)`, `int Add(object)`:
+  SP0738). "Implement interface" writes those members, the explicit ones too, and adds `using System.Collections`
+  when needed; its stubs of `IDictionary`, `ISet`, `IAsyncEnumerable`, `IAsyncEnumerator` and `IAsyncDisposable` are
+  what C# accepts
+- `IEnumerator` and `System.Collections.IEnumerator` are iterator return types; an iterator with only `yield break` is
+  empty (its PHP was invalid)
+- `ICloneable`: arrays, `ArrayList`, `Hashtable`, `BitArray`, `CultureInfo` and `NumberFormatInfo` implement it, and
+  classes of the program can
+- A string given to an extension method of the program that takes an `IEnumerable<char>` or an `IEnumerable` is a
+  sequence of its chars (it was a PHP `TypeError`). `ToString()`, `Equals` and `GetHashCode` of an `IEnumerable<T>`
+  compile (SP1061)
+- Breaking for code that relied on the old behaviour: `IEnumerable` without type arguments needs
+  `using System.Collections` (SP0305), a class implementing `IEnumerable<T>` needs `IEnumerator
+  IEnumerable.GetEnumerator() => GetEnumerator();` and one implementing `IEnumerator<T>` `object IEnumerator.Current
+  => Current;`, `array.GetEnumerator()` is the non-generic `IEnumerator`, and LINQ on an `ArrayList`, a `Hashtable` or
+  a `BitArray` starts with `Cast<T>()`. `SharpPhp\Runtime\System\Collections\Generic\IEnumerator` extends the new
+  `SharpPhp\Runtime\System\Collections\IEnumerator`
+- `SharpPhp\Runtime\System\Collections\ListMethods`, `TypeCheck::isEnumerable()` and
+  `CollectionTypes::nonGeneric()` (internal) for compiled code; a class or an interface of the program that implements
+  `ICollection` or `IList` also implements the PHP marker interface `SharpPhp\Runtime\NonGenericCollection` or
+  `NonGenericList` (internal), so that `x is ICollection` tells it from an `ICollection<T>`
+
 ## 0.20.0
 
 Null arguments and NaN as .NET has them, each checked against .NET 10 (the fixtures `net_null_args` and `net_nan`,

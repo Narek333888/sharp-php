@@ -23,6 +23,8 @@ use SharpPhp\Runtime\TypeName;
  *
  * @implements IDictionary<TKey, TValue>
  * @implements IReadOnlyDictionary<TKey, TValue>
+ *
+ * @sharp-nongeneric ICollection
  */
 class SortedList implements IDictionary, IReadOnlyDictionary, \JsonSerializable
 {

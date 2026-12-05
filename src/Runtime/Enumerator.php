@@ -37,12 +37,8 @@ final class Enumerator implements IEnumerator
     /** @param \Iterator<mixed, T>|null $iterator */
     public function __construct(private ?\Iterator $iterator) {}
 
-    /**
-     * collection.GetEnumerator()
-     *
-     * @return IEnumerator<mixed>
-     */
-    public static function of(mixed $source): IEnumerator
+    /** collection.GetEnumerator(): the collection's own enumerator, which may be a non-generic IEnumerator. */
+    public static function of(mixed $source): System\Collections\IEnumerator
     {
         if ($source === null) {
             throw new NullReferenceException();
@@ -58,7 +54,7 @@ final class Enumerator implements IEnumerator
         }
         if (is_object($source) && method_exists($source, 'getEnumerator')) {
             $enumerator = $source->getEnumerator();
-            if ($enumerator instanceof IEnumerator) {
+            if ($enumerator instanceof System\Collections\IEnumerator) {
                 return $enumerator;
             }
         }

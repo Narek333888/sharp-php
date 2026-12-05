@@ -173,10 +173,13 @@ trait EmitsStatements
                 $this->w->indent();
             }
             try {
-                $params = $this->inFunction($inner, function () use ($function, $bodyType, $member): string {
+                $params = $this->inFunction($inner, function () use ($function, $bodyType, $member, $isGenerator): string {
                     $params = $this->withReified($this->parameters($function->params), $member->reified);
                     $this->emitParamConversions();
                     $this->methodBody($function, $bodyType);
+                    if ($isGenerator) {
+                        $this->emptyIteratorYield($function->body);
+                    }
                     $this->requireOutParamsAssigned($function);
                     if ($function->body !== null && $bodyType->kind !== 'void') {
                         $this->requireReturnOnAllPaths($function->body, "'{$function->name}'", $function);
@@ -937,7 +940,8 @@ trait EmitsStatements
             return;
         }
         $returns = $this->currentFunction()->returnType;
-        $element = $returns->isClass() && ($returns->class === Type::ENUMERATOR_CLASS || $returns->isAsyncSequence()) ? $returns->args[0] ?? Type::mixed() : $returns->element();
+        // (An IEnumerator, as an IEnumerable, yields objects.)
+        $element = $returns->isClass() && ($returns->class === Type::ENUMERATOR_CLASS || $returns->class === Type::NONGENERIC_ENUMERATOR_CLASS || $returns->isAsyncSequence()) ? $returns->args[0] ?? Type::mixed() : $returns->element();
         $this->w->line('yield ' . $this->convert($s->value, $element)->code . ';');
     }
 

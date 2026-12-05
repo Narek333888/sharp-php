@@ -24,6 +24,7 @@ use SharpPhp\Runtime\TypeName;
  * @template TValue
  * @sharp-element KeyValuePair<TKey, TValue>
  * @sharp-collection ICollection
+ * @sharp-nongeneric ICollection
  *
  * @implements IReadOnlyDictionary<TKey, TValue>
  */

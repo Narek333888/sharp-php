@@ -12,7 +12,7 @@ use SharpPhp\Runtime\System\IFormatProvider;
  *
  *   price.ToString("F2", CultureInfo.InvariantCulture)
  */
-final class CultureInfo implements IFormatProvider
+final class CultureInfo implements IFormatProvider, \SharpPhp\Runtime\System\ICloneable
 {
     /** "en-US"; empty for the invariant culture. */
     public private(set) string $Name;

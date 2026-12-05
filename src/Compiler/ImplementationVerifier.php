@@ -36,6 +36,13 @@ final class ImplementationVerifier
         'IList' => ['GetEnumerator', 'Count', 'IsReadOnly', 'Add', 'Clear', 'Contains', 'CopyTo', 'Remove', 'IndexOf', 'Insert', 'RemoveAt', 'get_Item', 'set_Item'],
     ];
 
+    /** What System.Collections' non-generic IEnumerable, ICollection and IList ask for. */
+    private const NON_GENERIC_MEMBERS = [
+        'IEnumerable' => ['GetEnumerator'],
+        'ICollection' => ['GetEnumerator', 'Count', 'IsSynchronized', 'SyncRoot', 'CopyTo'],
+        'IList' => ['GetEnumerator', 'Count', 'IsSynchronized', 'SyncRoot', 'CopyTo', 'get_Item', 'set_Item', 'Add', 'Clear', 'Contains', 'IndexOf', 'Insert', 'Remove', 'RemoveAt', 'IsFixedSize', 'IsReadOnly'],
+    ];
+
     /** Runtime interfaces that do not declare their method in PHP (see IComparable), with the method C# requires. */
     private const IMPLIED_INTERFACE_METHODS = [
         Names::RUNTIME_NAMESPACE . '\\System\\IComparable' => 'CompareTo',
@@ -216,6 +223,7 @@ final class ImplementationVerifier
         foreach ($this->symbols->interfacesOf($symbol) as $interface) {
             $this->verifyInterface($decl, $symbol, $file, $interface, $base);
         }
+        $this->verifyEnumerator($decl, $symbol, $file, $base);
     }
 
     /**
@@ -245,26 +253,204 @@ final class ImplementationVerifier
 
     /**
      * The members C#'s collection interfaces require of a class that implements IEnumerable<T>, ICollection<T>,
-     * IList<T>, ... (SP0535), unless a PHP base class makes it Traversable already.
+     * IList<T>, ... or System.Collections' IEnumerable, ICollection, IList (SP0535), unless a PHP base class makes it
+     * Traversable already. An IEnumerable<T> is an IEnumerable: it has both GetEnumerator() methods (verifyGetEnumerator()).
      */
     private function verifySequenceMembers(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, ?TypeSymbol $base): void
     {
         $name = $symbol->csharpName();
         foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, 'Traversable') ? [] : $this->symbols->sequencesOf($symbol) as $sequence) {
-            foreach (self::SEQUENCE_MEMBERS[$sequence->collectionInterface()] ?? [] as $required) {
-                if ($this->mostDerived($symbol, $required) === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null) {
+            $nonGeneric = $sequence->isNonGeneric();
+            foreach (($nonGeneric ? self::NON_GENERIC_MEMBERS : self::SEQUENCE_MEMBERS)[$sequence->collectionInterface()] ?? [] as $required) {
+                if ($required === 'GetEnumerator') {
+                    $this->verifyGetEnumerator($decl, $symbol, $file, $sequence, $sequence);
+                    continue;
+                }
+                $explicit = array_filter(Type::COLLECTION_INTERFACES[$sequence->collectionInterface()], fn(string $i): bool => $this->hasExplicit($symbol, $i . ($nonGeneric ? '' : '<>') . '.' . $required));
+                $found = $this->mostDerived($symbol, $required);
+                if ($found !== null && $explicit === [] && $this->collected === null) {
+                    $this->verifySequenceMember($decl, $symbol, $file, $sequence, $required, $found);
+                }
+                if ($found === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null && $explicit === []) {
                     if ($this->collect(null, null, [], sequence: $sequence, required: $required)) {
                         continue;
                     }
                     $shown = match ($required) {
-                        'get_Item' => 'this[int]',
-                        'Count', 'IsReadOnly' => $required,
+                        'get_Item', 'set_Item' => 'this[int]',
+                        'Count', 'IsReadOnly', 'IsSynchronized', 'SyncRoot', 'IsFixedSize' => $required,
                         default => $required . '()',
                     };
                     throw $this->error('SP0535', "'$name' does not implement interface member '{$sequence->describe()}.$shown'", $file, $decl);
                 }
             }
+            if (!$nonGeneric) {
+                $this->verifyGetEnumerator($decl, $symbol, $file, Type::nonGeneric(), $sequence);
+            }
         }
+    }
+
+    /**
+     * The type of a member of a collection interface, as C# compares it (SP0738): int Count, bool Remove(T) of an
+     * ICollection<T>, int Add(object) and void Remove(object) of a non-generic IList. Of the methods of that name, the
+     * one with the interface's parameters counts; without one, the member is missing (SP0535).
+     */
+    private function verifySequenceMember(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, Type $sequence, string $required, MemberSymbol $found): void
+    {
+        $nonGeneric = $sequence->isNonGeneric();
+        $element = $nonGeneric ? Type::mixed() : $sequence->element();
+        [$params, $type] = match ($required) {
+            'Count' => [null, Type::int()],
+            'IsReadOnly', 'IsSynchronized', 'IsFixedSize' => [null, Type::bool()],
+            'SyncRoot' => [null, Type::mixed()],
+            'get_Item' => [[Type::int()], $element],
+            'Add' => [[$element], $nonGeneric ? Type::int() : Type::void()],
+            'Remove' => [[$element], $nonGeneric ? Type::void() : Type::bool()],
+            'Contains' => [[$element], Type::bool()],
+            'IndexOf' => [[$element], Type::int()],
+            'Insert' => [[Type::int(), $element], Type::void()],
+            'RemoveAt' => [[Type::int()], Type::void()],
+            'Clear' => [[], Type::void()],
+            'CopyTo' => [[$nonGeneric ? Type::class(Type::ARRAY_CLASS) : Type::array($element), Type::int()], Type::void()],
+            default => [null, null],
+        };
+        if ($type === null) {
+            return;
+        }
+        $same = fn(Type $have, MemberSymbol $m, Type $want): bool => $this->sameType($have, $want) || $this->sameType($have->substitute($this->ownArguments($symbol, $m)), $want)
+            || self::hasTypeParam($have) || self::hasTypeParam($want) || $have->isUnknown() && $want->isUnknown();
+        $candidates = $params === null ? [$found] : array_values(array_filter([$found, ...$found->overloads], static fn(MemberSymbol $m): bool => $m->kind === 'method' && count($m->params) === count($params)));
+        $candidates = $params === null ? $candidates : array_values(array_filter($candidates, static function (MemberSymbol $m) use ($params, $same): bool {
+            foreach ($params as $i => $param) {
+                if (!$same($m->params[$i]->type, $m, $param)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+        $label = $sequence->describe() . '.' . match (true) {
+            $required === 'get_Item' => 'this[int]',
+            $params === null => $required,
+            default => $required . '(' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), $params)) . ')',
+        };
+        $missing = "'{$symbol->csharpName()}' does not implement interface member '$label'";
+        if ($candidates === []) {
+            throw $this->error('SP0535', $missing, $file, $decl);
+        }
+        foreach ($candidates as $candidate) {
+            if ($same($candidate->type, $candidate, $type)) {
+                return;
+            }
+        }
+
+        throw $this->error('SP0738', "$missing. '{$candidates[0]->displayName()}' cannot implement '$label' because it does not have the matching return type of '{$type->describe()}'.", $file, $decl);
+    }
+
+    /**
+     * GetEnumerator() of IEnumerable<T> (an IEnumerator<T>) or of the non-generic IEnumerable (an IEnumerator): the
+     * public method with that result type, or an explicit implementation; SP0738 for a public one of another type
+     * (IEnumerator<object> GetEnumerator() is no IEnumerable.GetEnumerator()), SP0535 without one. A class has one
+     * public GetEnumerator(): an IEnumerable<T> implements the other explicitly.
+     *
+     * @param Type $sequence the interface whose method this is
+     * @param Type $of the interface the class declares (IEnumerable<T> for IEnumerable.GetEnumerator)
+     */
+    private function verifyGetEnumerator(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, Type $sequence, Type $of): void
+    {
+        $nonGeneric = $sequence->isNonGeneric();
+        if ($this->hasExplicit($symbol, $nonGeneric ? 'IEnumerable.GetEnumerator' : 'IEnumerable<>.GetEnumerator')) {
+            return;
+        }
+        $public = $this->mostDerived($symbol, 'GetEnumerator');
+        $public = $public !== null && $public->kind === 'method' && $public->params === [] && !$public->isStatic ? $public : null;
+        $wanted = $nonGeneric ? Type::class(Type::NONGENERIC_ENUMERATOR_CLASS) : Type::class(Type::ENUMERATOR_CLASS, [$sequence->element()]);
+        $type = $public?->type->substitute($this->ownArguments($symbol, $public));
+        if ($type !== null && $type->isClass() && $type->class === $wanted->class && ($nonGeneric || $this->sameType($type, $wanted) || self::hasTypeParam($type) || self::hasTypeParam($wanted))) {
+            return;
+        }
+        // (A class of the program left out the explicit IEnumerable.GetEnumerator() before 0.21: one is written.)
+        if ($this->collect(null, null, [], sequence: $of, required: $nonGeneric && !$of->isNonGeneric() ? 'IEnumerable.GetEnumerator' : 'GetEnumerator')) {
+            return;
+        }
+        $wantedName = ($nonGeneric ? 'IEnumerable' : "IEnumerable<{$sequence->element()->describe()}>") . '.GetEnumerator()';
+        $missing = "'{$symbol->csharpName()}' does not implement interface member '$wantedName'";
+        if ($public !== null && $type !== null) {
+            throw $this->error('SP0738', "$missing. '{$public->displayName()}' cannot implement '$wantedName' because it does not have the matching return type of '{$wanted->describe()}'.", $file, $decl);
+        }
+
+        throw $this->error('SP0535', $missing, $file, $decl);
+    }
+
+    /**
+     * An IEnumerator's Current is an object, an IEnumerator<T>'s a T: an enumerator of ints has "public int Current"
+     * and "object IEnumerator.Current" (SP0738 for a Current of another type, as PHP would allow it).
+     */
+    private function verifyEnumerator(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, ?TypeSymbol $base): void
+    {
+        if (!$this->symbols->isSubtypeOf($symbol->fqn, Type::NONGENERIC_ENUMERATOR_CLASS) || ($base !== null && $this->symbols->isSubtypeOf($base->fqn, Type::NONGENERIC_ENUMERATOR_CLASS))) {
+            return;
+        }
+        $generic = $this->symbols->find(Type::ENUMERATOR_CLASS);
+        $element = $generic !== null && $this->symbols->isSubtypeOf($symbol->fqn, $generic->fqn) ? ($this->argumentsFor($symbol, $generic)['T'] ?? Type::mixed()) : null;
+        $current = $this->mostDerived($symbol, 'Current');
+        $current = $current !== null && $current->kind === 'property' && !$current->isStatic ? $current : null;
+        $type = $current?->type->substitute($this->ownArguments($symbol, $current));
+        $wanted = ['IEnumerator' => Type::mixed()] + ($element !== null ? ["IEnumerator<{$element->describe()}>" => $element] : []);
+        foreach ($wanted as $interface => $currentType) {
+            if ($this->hasExplicit($symbol, ($interface === 'IEnumerator' ? 'IEnumerator' : 'IEnumerator<>') . '.Current') || ($type !== null && $this->sameType($type, $currentType))) {
+                continue;
+            }
+            if ($this->collected !== null) {
+                // object IEnumerator.Current next to the T Current that the editor writes.
+                if ($interface === 'IEnumerator' && $element !== null) {
+                    $this->collect(null, $generic, ['T' => $element], required: 'IEnumerator.Current');
+                }
+                continue;
+            }
+            $missing = "'{$symbol->csharpName()}' does not implement interface member '$interface.Current'";
+            if ($current !== null && $type !== null) {
+                throw $this->error('SP0738', "$missing. '{$current->displayName()}' cannot implement '$interface.Current' because it does not have the matching return type of '{$currentType->describe()}'.", $file, $decl);
+            }
+
+            throw $this->error('SP0535', $missing, $file, $decl);
+        }
+    }
+
+    /** Whether the class or a base class implements a member of a collection interface explicitly ("IEnumerable.GetEnumerator"). */
+    private function hasExplicit(TypeSymbol $symbol, string $member): bool
+    {
+        for ($current = $symbol; $current !== null; $current = $this->baseOf($current)) {
+            if (isset($current->explicitSequenceMembers[$member])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The type arguments that $symbol gives the class declaring $member: B<T>.GetEnumerator() of a class C : B<int>
+     * gives an IEnumerator<int>.
+     *
+     * @return array<string, Type>
+     */
+    private function ownArguments(TypeSymbol $symbol, ?MemberSymbol $member): array
+    {
+        if ($member === null || $member->owner === $symbol) {
+            return [];
+        }
+        $arguments = $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $member->owner->fqn) ?? [];
+        $own = [];
+        foreach ($member->owner->typeParams as $i => $param) {
+            $own[$param] = $arguments[$i] ?? Type::mixed();
+        }
+
+        return $own;
+    }
+
+    private static function hasTypeParam(Type $type): bool
+    {
+        return $type->kind === 'typeparam' || array_filter($type->args, self::hasTypeParam(...)) !== [];
     }
 
     /**
@@ -277,9 +463,11 @@ final class ImplementationVerifier
         $name = $symbol->csharpName();
         $implied = self::IMPLIED_INTERFACE_METHODS[$interface->fqn] ?? null;
         // object.Equals(object) is not IEquatable<T>.Equals(T): the class (not a record) declares it.
+        // (The non-generic IComparable: CompareTo(object? obj).)
+        $declared = $implied !== null ? $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $interface->fqn) ?? [] : [];
         if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null
-            && !$this->collect(null, $interface, $this->argumentsFor($symbol, $interface), required: $implied)) {
-            throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}<T>.$implied(T)'", $file, $decl);
+            && !$this->collect(null, $interface, $declared === [] ? [] : $this->argumentsFor($symbol, $interface), required: $implied)) {
+            throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}" . ($declared === [] ? ".$implied(object?)'" : "<T>.$implied(T)'"), $file, $decl);
         }
         foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
             if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
@@ -297,6 +485,10 @@ final class ImplementationVerifier
             if ($member->isStatic || !in_array($member->kind, ['method', 'property'], true)) {
                 continue;
             }
+            // IEnumerator.Current of an IEnumerator<T>: verifyEnumerator().
+            if ($interface->fqn === Type::NONGENERIC_ENUMERATOR_CLASS && $member->name === 'Current' && $this->symbols->isSubtypeOf($symbol->fqn, Type::ENUMERATOR_CLASS)) {
+                continue;
+            }
             if ($this->isGenerated($symbol, $member) || $member->default !== null || $member->explicitOf !== null) {
                 continue;
             }
@@ -306,6 +498,11 @@ final class ImplementationVerifier
             // What IDictionary<K, V> has for PHP code: the indexer of the class, and what the compiler adds.
             if (in_array($member->name, ['offsetExists', 'offsetGet', 'offsetSet', 'offsetUnset', 'getIterator'], true)) {
                 $accessor = ['offsetGet' => 'get_Item', 'offsetSet' => 'set_Item'][$member->name] ?? null;
+                // (The editor writes the indexer: get_Item for offsetGet, set_Item for offsetSet.)
+                if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null && $this->collected !== null) {
+                    $this->collect($member, $interface, $this->argumentsFor($symbol, $interface), required: $accessor);
+                    continue;
+                }
                 if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null && $this->collected === null) {
                     throw $this->error('SP0535', "'$name' does not implement interface member '{$interface->csharpName()}.this[" . ParameterSymbol::describeTypes(array_slice($member->params, 0, 1)) . "]'", $file, $decl);
                 }
@@ -325,7 +522,7 @@ final class ImplementationVerifier
             if ($arguments === null || ($implementation !== null && $implementation->owner->external)) {
                 // A PHP interface (Countable), or one implemented by a PHP or runtime base class: as PHP checks it.
                 if ($implementation === null || !$this->matches($implementation, $member, phpInterface: $interface->external)) {
-                    if ($this->collect($member, $interface, $arguments === null ? [] : $this->argumentsFor($symbol, $interface))) {
+                    if ($this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
                         continue;
                     }
                     throw $this->error('SP0535', "'$name' does not implement interface member '{$member->displayName()}'", $file, $decl);

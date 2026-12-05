@@ -979,6 +979,18 @@ final class Op
         if (is_array($value)) {
             return true;
         }
+        // System.Collections' ICollection and IList ("Collections.IList"): HashSet<T> is no ICollection.
+        if (str_starts_with($interface, 'Collections.')) {
+            $name = substr($interface, 12);
+
+            // The library's collections say so in a docblock (@sharp-nongeneric), a program's by a marker interface.
+            return match (true) {
+                $value instanceof System\Array_ => true,
+                $name === 'IList' && $value instanceof NonGenericList, $name === 'ICollection' && $value instanceof NonGenericCollection => true,
+                is_object($value) => in_array($name, CollectionTypes::nonGeneric($value), true),
+                default => false,
+            };
+        }
         $implements = match (true) {
             $value instanceof System\Array_ => ['IList', 'ICollection', 'IReadOnlyList', 'IReadOnlyCollection'],
             is_object($value) && ($collections = CollectionTypes::of($value)) !== [] => $collections,
