@@ -84,6 +84,15 @@ final class FunctionContext
     public array $argumentTypes = [];
 
     /**
+     * What overload resolution found each argument to be, on its own, by the argument's node and modifier: found once
+     * in the function, as a call in an argument is resolved again by each call that holds it (Math.Max(1, Math.Max(2,
+     * ...)) took 2^n). An argument that does not compile keeps its error.
+     *
+     * @var array<string, Emitted|\SharpPhp\Compiler\CompileError|null>
+     */
+    public array $argumentValues = [];
+
+    /**
      * @param array<string, Type> $typeParams
      */
     public function __construct(

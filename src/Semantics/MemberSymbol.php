@@ -143,6 +143,13 @@ final class MemberSymbol
     public ?string $csharpName = null;
 
     /**
+     * A runtime method's C# overloads ("@sharp-overload") have the PHP method itself here: what a call with a dynamic
+     * argument binds to, as C# binds such a call at run time (Math.Round(d) of a dynamic d is Round(double) when d is
+     * a double), its result dynamic.
+     */
+    public ?MemberSymbol $dynamic = null;
+
+    /**
      * A static method of the runtime library that implements a C# operator, from its "@sharp-operator"
      * tag: "+" or "-" (date + span, end - start; a one-parameter "-" is the negation -span), or
      * "compare" for <, >, <=, >=, == and != (the method returns negative, zero or positive).

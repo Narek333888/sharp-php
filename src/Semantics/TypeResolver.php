@@ -136,6 +136,9 @@ final class TypeResolver
                 $args = [Type::mixed(), $args[0] ?? Type::class(Names::RUNTIME_NAMESPACE . '\\System\\EventArgs'), Type::void()];
             } elseif ($simple === 'Predicate') {
                 $args[] = Type::bool();
+            } elseif ($simple === 'Comparison' && count($args) === 1) {
+                // int Comparison<T>(T x, T y)
+                $args = [$args[0], $args[0], Type::int()];
             }
 
             return Type::closure($args)->withNullable($ref->nullable);

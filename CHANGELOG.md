@@ -1,5 +1,46 @@
 # Changelog
 
+## Unreleased
+
+.NET's overloads for `Math` and `Console.Write`/`WriteLine`, picked as C# picks them, and delegates checked as C#
+checks them; each case checked against .NET 10. 671 of 691 C# programs of the rules corpus get .NET's errors exactly.
+
+- `Math.Abs`, `Max`, `Min`, `Clamp`, `Sign`, `Floor`, `Ceiling`, `Truncate` and `Round` have .NET's overloads, so a
+  call has C#'s type and errors: `Math.Abs(5u)` is a `long`, `Math.Abs((byte)1)` a `short`, `Math.Max(1.1f, 0f)` a
+  `float` that prints `1.1` (it printed `1.100000023841858`), `Math.Max(1L, 1ul)` a `ulong`; `Math.Round(5)`,
+  `Math.Floor(5)` and `Math.Sign(5ul)` are ambiguous (SP0121, they compiled), naming the two methods C# names
+- `Console.Write` and `WriteLine` have .NET's overloads: `Console.WriteLine(chars, 1, 2)` writes those chars (it
+  wrote `System.Char[]`), with .NET's exceptions for a range outside the array; `Console.WriteLine(null)` is SP0121,
+  `Console.WriteLine(1.5f, 1)` and `Console.WriteLine(1, 2, 3)` SP1503 with C#'s types (they compiled)
+- Their parameters have .NET's names for named arguments: `Math.Max(val1: 1, val2: 2)`, `Console.WriteLine(format:
+  "{0}", arg0: 1)` (they were SP1739); `Math.Max(a: 1, b: 2)` is SP1739, as in C# (the PHP names compiled)
+- An array of a value type is one argument of `params object[]`, as in C#: `Console.WriteLine("{0}", new[] { 1, 2 })`
+  writes `System.Int32[]` (it wrote `1`)
+- A method group converts to a delegate as in C#: the overload the delegate's parameters pick
+  (`list.ForEach(Console.Write)`, `Action<char[], int, int> w = Console.Write`), never by boxing or a numeric
+  conversion: `Action<Guid> w = Console.WriteLine` and `Action<short> w = F` of `F(int)` are SP0123, naming the method
+  C# names (`'Console.WriteLine(object?)'`, `'X.F(int)'`); delegates in these messages are named as C# names them
+  (`'Action<List<int>>'`)
+- A lambda has as many parameters as its delegate: `Func<int, int> f = (a, b) => 1`, `Action<int> a = () => { }` and
+  `Action a = delegate (int x) { }` are SP1593 (they compiled); `delegate { }` without a parameter list fits any
+- The value of an expression-bodied lambda converts to what the delegate returns, as a `return` does: `Func<int, int>
+  f = x => "s"` is SP0029 (it compiled), and `Func<int, decimal> f = x => x` returns a decimal
+- `Comparison<T>` is `(T, T) => int` (it was a delegate without parameters, so its lambda's parameters had no type)
+- A `dynamic` argument binds a runtime method at run time, as in C#: `Math.Round(d)` of a `dynamic d`
+- Constants convert as in C#: an argument out of its parameter's range is SP1503 (`F(1000)` of `F(byte b)`; a
+  declaration stays SP0031), a `long` constant converts to `ulong` (`ulong u = 1L`), and `ulong` to `decimal`
+- `int? n; decimal d = n;` is SP0266 (it compiled): a lifted conversion gives a nullable; `decimal? d = n` is fine
+- `new object()` is an `object`, not `dynamic`: `throw new object()` is SP0266 and `using (var s = new object())`
+  SP1674 (they failed at run time)
+- A call reports every argument that does not convert, as C# does (`Math.Max("a", 1000)`: both), and an ambiguous
+  call (SP0121) names the two candidates C# names
+- A value of an unconstrained type parameter converts to `object` only: `Console.WriteLine(item)` of a `T item` is
+  `WriteLine(object?)`
+- Helper methods of the runtime library that are no .NET members (`@internal`) cannot be called from C# code
+- Editor: parameter info shows .NET's overload for the arguments typed so far (`object? arg1` of
+  `Console.WriteLine("{0} {1}", 1, `)
+- Compiling nested calls of overloaded runtime methods (`Math.Max(a, Math.Max(b, ...))`) looks at each argument once
+
 ## 0.25.0
 
 Compiler errors as Roslyn reports them, each checked against .NET 10: where C# puts them, its wording and names, and

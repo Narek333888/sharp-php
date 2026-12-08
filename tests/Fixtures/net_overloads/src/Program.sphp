@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+// Math: .NET's overloads, by the types of the arguments, and their result types.
+{
+    byte b = 3; sbyte sb = -3; short s = -3; long l = -3; float f = -1.5f; uint ui = 3; ulong ul = 3; ushort us = 3; char c = 'a';
+    var a1 = Math.Abs(b); var a2 = Math.Abs(sb); var a3 = Math.Abs(s); var a4 = Math.Abs(l); var a5 = Math.Abs(f); var a6 = Math.Abs(c); var a7 = Math.Abs(ui);
+    var x1 = Math.Max(b, b); var x2 = Math.Max(1, 2L); var x3 = Math.Max(1, 2.5); var x4 = Math.Max(f, 1); var x5 = Math.Max(ui, 1); var x6 = Math.Max(c, c); var x7 = Math.Max(us, b); var x8 = Math.Max(ul, 1);
+    var c1 = Math.Clamp(5, 1, 10); var c2 = Math.Clamp(b, b, b); var c3 = Math.Clamp(1.5, 1, 2);
+    var g1 = Math.Sign(b); var g2 = Math.Sign(f); var g3 = Math.Sign(c);
+    Console.WriteLine($"{a1.GetType()} {a2.GetType()} {a3.GetType()} {a4.GetType()} {a5.GetType()} {a6.GetType()} {a7.GetType()}");
+    Console.WriteLine($"{x1.GetType()} {x2.GetType()} {x3.GetType()} {x4.GetType()} {x5.GetType()} {x6.GetType()} {x7.GetType()} {x8.GetType()}");
+    Console.WriteLine($"{c1.GetType()} {c2.GetType()} {c3.GetType()} {g1} {g2} {g3}");
+    Console.WriteLine(Math.Round(2.5) + " " + Math.Round(2.5m) + " " + Math.Round(1.25, 1) + " " + Math.Round(1.25m, 1) + " " + Math.Floor(2.7) + " " + Math.Ceiling(2.1m) + " " + Math.Truncate(-2.7) + " " + Math.Sign(-2.5m));
+    Console.WriteLine(Math.Max(1.1f, 0f) + " " + Math.Abs(-5L) + " " + Math.Max(1L, 1ul) + " " + Math.Clamp(15u, 1, 10) + " " + Math.Min(-0.0, 0.0) + " " + Math.Max(3, 2.5) + " " + Math.Round(2.5, MidpointRounding.AwayFromZero));
+    ulong big = 1L; decimal fromUlong = 9223372036854775807ul; Console.WriteLine(big + " " + fromUlong + " " + Math.Sign((decimal)5ul));
+}
+// A dynamic argument binds at run time.
+{
+    dynamic d = -5; dynamic e = 2.5;
+    Console.WriteLine(Math.Abs(d)); Console.WriteLine(Math.Max(d, e)); Console.WriteLine(Math.Round(e)); Console.WriteLine(Math.Sign(string.Compare(d.ToString(), "x", StringComparison.Ordinal)));
+}
+// Console.Write and WriteLine: .NET's overloads.
+{
+    char[] cs = { 'a', 'b', 'c' };
+    Console.WriteLine(cs); Console.WriteLine(cs, 1, 2); Console.Write(cs); Console.WriteLine(); Console.Write(cs, 0, 1); Console.WriteLine();
+    Console.WriteLine(new int[] { 1 });
+    byte b = 200; Console.WriteLine(b); float f = 0.1f; Console.WriteLine(f);
+    Console.WriteLine("{0}", f); Console.WriteLine("{0} {1}", 1.5f, 2.5); Console.WriteLine('x'); Console.WriteLine(1.0 / 3); Console.WriteLine(10m / 3);
+    Console.WriteLine(5u); Console.WriteLine((short)7); Console.WriteLine("x", "y", "z", "w", "v");
+    string? s = null; Console.WriteLine(s); object? o = null; Console.WriteLine(o); Console.WriteLine("{0}", (object?)null); Console.WriteLine("{0}{1}", "a", null);
+    char[]? n = null; Console.WriteLine(n); Console.WriteLine("|");
+    Console.WriteLine("{0}", new int[] { 1, 2 }); Console.WriteLine("{0} {1}", new object[] { 1, 2 }); Console.WriteLine("{0}", new string[] { "a", "b" }); Console.WriteLine("{0}|", null);
+    Console.WriteLine("abc".AsSpan()); Console.WriteLine(5m); Console.WriteLine((byte)1); Console.WriteLine(2ul); Console.WriteLine(-3L); Console.WriteLine(true);
+    Console.Write("{0}{1}{2}{3}\n", 1, 2, 3, 4); Console.WriteLine(1.5f + 0.1f); Console.WriteLine("{0}", 1.1f); Console.WriteLine(new List<int> { 1 }); Console.WriteLine((char)65); Console.WriteLine(int.MaxValue + 1L);
+    try { Console.WriteLine(new[] { 'a' }, 1, 5); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+    try { Console.WriteLine(new[] { 'a' }, -1, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name); }
+    try { char[]? z = null; Console.WriteLine(z!, 0, 0); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+    // Format arguments keep their C# types.
+    sbyte sa = -1; short sh = -2;
+    Console.WriteLine("{0:X2}|{1:B}", sa, sh); Console.WriteLine("{0:F2}|{1:F1}|{2:X}", 1.5f, 2.25, (short)-1); Console.Write("{0:F2}\n", 1.5m);
+    Console.WriteLine("{0} {1} {2} {3}", 0.1f, 0.1 + 0.2, 1.1f, 2m); Console.Out.WriteLine("{0:X}", (sbyte)-1);
+    // A method group is the overload the delegate's parameters pick.
+    new List<int> { 1, 2 }.ForEach(Console.Write); Console.WriteLine();
+    Action<string> line = Console.WriteLine; line("group"); Action<char[], int, int> range = Console.Write; range(cs, 1, 1); Console.WriteLine(); Action<char[]> chars = Console.WriteLine; chars(cs); Action<object> any = Console.WriteLine; any(cs);
+    G.P(1.5); G.P("t"); G.P(cs);
+    // Named arguments of .NET's parameters.
+    Console.WriteLine(format: "{0}|{1}", arg0: 5, arg1: 6); Console.WriteLine(value: 7); Console.WriteLine(arg0: 1, format: "{0}"); Console.Write(format: "{0}\n", arg0: "w");
+    Console.WriteLine(Math.Max(val2: 1, val1: 2) + " " + Math.Round(d: 2.5m, decimals: 0) + " " + Math.Clamp(min: 0, max: 5, value: 9));
+}
+// Delegates: Comparison<T>, and the value of a lambda converted to what the delegate returns.
+{
+    Comparison<string> c = (a, b) => b.Length - a.Length; var l = new List<string> { "a", "ccc", "bb" }; l.Sort(c); Console.WriteLine(string.Join(",", l)); Console.WriteLine(c("x", "yy"));
+    Comparison<int> d = (x, y) => y.CompareTo(x); var arr = new[] { 1, 3, 2 }; Array.Sort(arr, d); Console.WriteLine(string.Join(",", arr));
+    Converter<int, string> cv = i => "n" + i; Console.WriteLine(string.Join(",", l.ConvertAll(s => s.Length)) + cv(5)); Predicate<int> p = x => x > 1; Console.WriteLine(Array.FindAll(arr, p).Length);
+    Func<int, decimal> f = x => x; Func<int, double> g = x => x; Func<int, long> h = x => x; Func<int, float> s = x => x / 2; Func<int, int?> n = x => x; Func<int, IEnumerable<int>> e = x => new List<int> { x }; Func<Task<int>> a = async () => 5;
+    Console.WriteLine(f(3) / 2); Console.WriteLine(g(3) / 2); Console.WriteLine(h(3) / 2); Console.WriteLine(s(3)); Console.WriteLine(n(1) + e(2).First() + a().Result);
+    Console.WriteLine(f(1).GetType() + " " + g(1).GetType() + " " + h(1).GetType() + " " + s(1).GetType());
+}
+
+static class G { public static void P<T>(T x) { Console.WriteLine(x); } }

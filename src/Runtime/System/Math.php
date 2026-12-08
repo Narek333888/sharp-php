@@ -15,7 +15,16 @@ final class Math
 
     /**
      * Math.Abs(x): an int stays an int, a double a double (-0.0 gives 0.0). No OverflowException as in .NET:
-     * Math.Abs(int.MinValue) is 2147483648, and Math.Abs(long.MinValue) a double.
+     * Math.Abs(int.MinValue) is 2147483648, and Math.Abs(long.MinValue) a double. The overloads are .NET's, in its
+     * order (that of C#'s errors); a decimal's are decimal's own.
+     *
+     * @sharp-overload fn(decimal $value): decimal
+     * @sharp-overload fn(double $value): double
+     * @sharp-overload fn(short $value): short
+     * @sharp-overload fn(int32 $value): int32
+     * @sharp-overload fn(long $value): long
+     * @sharp-overload fn(sbyte $value): sbyte
+     * @sharp-overload fn(single $value): single
      */
     public static function abs(int|float $value): int|float
     {
@@ -42,7 +51,21 @@ final class Math
         throw new OverflowException('Negating the minimum value of a twos complement number is invalid.');
     }
 
-    /** As .NET: NaN when either is NaN, and 0.0 is larger than -0.0. */
+    /**
+     * As .NET: NaN when either is NaN, and 0.0 is larger than -0.0.
+     *
+     * @sharp-overload fn(byte $val1, byte $val2): byte
+     * @sharp-overload fn(decimal $val1, decimal $val2): decimal
+     * @sharp-overload fn(double $val1, double $val2): double
+     * @sharp-overload fn(short $val1, short $val2): short
+     * @sharp-overload fn(int32 $val1, int32 $val2): int32
+     * @sharp-overload fn(long $val1, long $val2): long
+     * @sharp-overload fn(sbyte $val1, sbyte $val2): sbyte
+     * @sharp-overload fn(single $val1, single $val2): single
+     * @sharp-overload fn(ushort $val1, ushort $val2): ushort
+     * @sharp-overload fn(uint $val1, uint $val2): uint
+     * @sharp-overload fn(ulong $val1, ulong $val2): ulong
+     */
     public static function max(int|float $a, int|float $b): int|float
     {
         if (is_int($a) && is_int($b)) {
@@ -58,7 +81,21 @@ final class Math
         return $a > $b ? $a : $b;
     }
 
-    /** As .NET: NaN when either is NaN, and -0.0 is smaller than 0.0. */
+    /**
+     * As .NET: NaN when either is NaN, and -0.0 is smaller than 0.0.
+     *
+     * @sharp-overload fn(byte $val1, byte $val2): byte
+     * @sharp-overload fn(decimal $val1, decimal $val2): decimal
+     * @sharp-overload fn(double $val1, double $val2): double
+     * @sharp-overload fn(short $val1, short $val2): short
+     * @sharp-overload fn(int32 $val1, int32 $val2): int32
+     * @sharp-overload fn(long $val1, long $val2): long
+     * @sharp-overload fn(sbyte $val1, sbyte $val2): sbyte
+     * @sharp-overload fn(single $val1, single $val2): single
+     * @sharp-overload fn(ushort $val1, ushort $val2): ushort
+     * @sharp-overload fn(uint $val1, uint $val2): uint
+     * @sharp-overload fn(ulong $val1, ulong $val2): ulong
+     */
     public static function min(int|float $a, int|float $b): int|float
     {
         if (is_int($a) && is_int($b)) {
@@ -74,7 +111,21 @@ final class Math
         return $a < $b ? $a : $b;
     }
 
-    /** ArgumentException when min > max, as in .NET; a NaN value stays NaN. */
+    /**
+     * ArgumentException when min > max, as in .NET; a NaN value stays NaN.
+     *
+     * @sharp-overload fn(byte $value, byte $min, byte $max): byte
+     * @sharp-overload fn(decimal $value, decimal $min, decimal $max): decimal
+     * @sharp-overload fn(double $value, double $min, double $max): double
+     * @sharp-overload fn(short $value, short $min, short $max): short
+     * @sharp-overload fn(int32 $value, int32 $min, int32 $max): int32
+     * @sharp-overload fn(long $value, long $min, long $max): long
+     * @sharp-overload fn(sbyte $value, sbyte $min, sbyte $max): sbyte
+     * @sharp-overload fn(single $value, single $min, single $max): single
+     * @sharp-overload fn(ushort $value, ushort $min, ushort $max): ushort
+     * @sharp-overload fn(uint $value, uint $min, uint $max): uint
+     * @sharp-overload fn(ulong $value, ulong $min, ulong $max): ulong
+     */
     public static function clamp(int|float $value, int|float $min, int|float $max): int|float
     {
         if ($min > $max) {
@@ -121,19 +172,34 @@ final class Math
         return $value < 0 ? -$root : $root;
     }
 
-    /** Math.Floor(x): the largest whole number not above x (Floor(-2.5) is -3); NaN and ∞ are unchanged. */
+    /**
+     * Math.Floor(x): the largest whole number not above x (Floor(-2.5) is -3); NaN and ∞ are unchanged.
+     *
+     * @sharp-overload fn(decimal $d): decimal
+     * @sharp-overload fn(double $d): double
+     */
     public static function floor(float $value): float
     {
         return floor($value);
     }
 
-    /** Math.Ceiling(x): the smallest whole number not below x (Ceiling(-2.5) is -2); NaN and ∞ are unchanged. */
+    /**
+     * Math.Ceiling(x): the smallest whole number not below x (Ceiling(-2.5) is -2); NaN and ∞ are unchanged.
+     *
+     * @sharp-overload fn(decimal $d): decimal
+     * @sharp-overload fn(double $a): double
+     */
     public static function ceiling(float $value): float
     {
         return ceil($value);
     }
 
-    /** Math.Truncate(x): x without its fraction, toward zero (Truncate(-2.7) is -2); NaN and ∞ are unchanged. */
+    /**
+     * Math.Truncate(x): x without its fraction, toward zero (Truncate(-2.7) is -2); NaN and ∞ are unchanged.
+     *
+     * @sharp-overload fn(decimal $d): decimal
+     * @sharp-overload fn(double $d): double
+     */
     public static function truncate(float $value): float
     {
         return $value < 0 ? ceil($value) : floor($value);
@@ -143,6 +209,15 @@ final class Math
      * Banker's rounding by default, like C#: Round(2.5) is 2. Round(x, digits), Round(x, mode),
      * Round(x, digits, mode) with a MidpointRounding (AwayFromZero: Round(2.5) is 3). A double is multiplied by
      * 10^digits, rounded and divided again, as in .NET; a decimal ($decimal) rounds its decimal digits.
+     *
+     * @sharp-overload fn(decimal $d): decimal
+     * @sharp-overload fn(decimal $d, int32 $decimals): decimal
+     * @sharp-overload fn(decimal $d, int32 $decimals, MidpointRounding $mode): decimal
+     * @sharp-overload fn(decimal $d, MidpointRounding $mode): decimal
+     * @sharp-overload fn(double $a): double
+     * @sharp-overload fn(double $value, int32 $digits): double
+     * @sharp-overload fn(double $value, int32 $digits, MidpointRounding $mode): double
+     * @sharp-overload fn(double $value, MidpointRounding $mode): double
      */
     public static function round(float $value, int|MidpointRounding $digitsOrMode = 0, ?MidpointRounding $mode = null, bool $decimal = false): float
     {
@@ -171,7 +246,17 @@ final class Math
         };
     }
 
-    /** Math.Sign(x): -1, 0 or 1 (0 for -0.0); ArithmeticException for NaN, as in .NET. */
+    /**
+     * Math.Sign(x): -1, 0 or 1 (0 for -0.0); ArithmeticException for NaN, as in .NET.
+     *
+     * @sharp-overload fn(decimal $value): int32
+     * @sharp-overload fn(double $value): int32
+     * @sharp-overload fn(short $value): int32
+     * @sharp-overload fn(int32 $value): int32
+     * @sharp-overload fn(long $value): int32
+     * @sharp-overload fn(sbyte $value): int32
+     * @sharp-overload fn(single $value): int32
+     */
     public static function sign(int|float $value): int
     {
         if (is_float($value) && is_nan($value)) {

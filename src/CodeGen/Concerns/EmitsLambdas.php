@@ -16,6 +16,7 @@ use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
 use SharpPhp\Syntax\Block;
+use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\LambdaExpr;
 use SharpPhp\Syntax\Node;
 
@@ -27,10 +28,23 @@ use SharpPhp\Syntax\Node;
  */
 trait EmitsLambdas
 {
+    /**
+     * Func<int, int> f = (a, b) => 1: a lambda has as many parameters as the delegate it converts to (CS1593);
+     * delegate { } without a parameter list fits any. Not asked of the runtime library's delegates, whose PHP
+     * closures may take more than .NET's (an index after the element).
+     */
+    private function requireLambdaArity(Expr $e, Type $delegate): void
+    {
+        if ($e instanceof LambdaExpr && $delegate->kind === 'closure' && $delegate->args !== [] && !$e->anyParameters && count($e->params) !== count($delegate->args) - 1) {
+            throw $this->error('SP1593', "Delegate '{$this->delegateDisplayName($delegate)}' does not take " . count($e->params) . ' arguments', $e);
+        }
+    }
+
     private function lambda(LambdaExpr $e, ?Type $expected): Emitted
     {
         $context = new LambdaContext();
         $expectedParams = $expected !== null && $expected->kind === 'closure' ? array_slice($expected->args, 0, -1) : [];
+
         $expectedReturn = $expected !== null && $expected->kind === 'closure' && $expected->args !== [] ? $expected->closureReturn() : null;
         // async () => ...: the body returns the T of the Task<T> the delegate returns.
         if ($e->isAsync && $expectedReturn !== null) {
@@ -130,7 +144,15 @@ trait EmitsLambdas
                 $code = 'function (' . $paramCode . ')' . $this->useClause($context) . " {\n" . $body . "\n}";
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : ($this->bestCommonType($function->returned) ?? Type::mixed());
             } else {
-                $value = $this->inFunction($function, fn(): Emitted => $this->copied($this->expr($e->body, $expectedReturn)));
+                $value = $this->inFunction($function, function () use ($e, $expectedReturn): Emitted {
+                    $value = $this->expr($e->body, $expectedReturn);
+                    // Func<int, int> f = x => "s": the value converts to what the delegate returns, as a return
+                    // statement's does (CS0029).
+                    $checked = $expectedReturn !== null && $expectedReturn->kind !== 'void' && !$expectedReturn->isUnknown()
+                        && !self::mentionsTypeParam($expectedReturn) && !$e->body instanceof \SharpPhp\Syntax\ThrowExpr;
+
+                    return $this->copied($checked ? $this->converted($value, $expectedReturn, $e->body) : $value);
+                });
                 $returnType = $expectedReturn !== null && !$expectedReturn->isUnknown() ? $expectedReturn : $value->type;
                 $byReference = in_array(true, $context->captures, true) || $variadic !== null;
                 $valueCode = $e->isAsync ? $task . '::async(' . ($static ? 'static ' : '') . 'fn () => ' . $value->code . ')' : $value->code;
@@ -354,6 +376,17 @@ trait EmitsLambdas
     /** Func<int, string> / Action<int> for a closure type. */
     private function delegateName(Type $closure): string
     {
-        return $closure->args === [] ? 'Action' : $closure->delegateName();
+        if ($closure->kind !== 'closure' || $closure->args === []) {
+            return $closure->args === [] ? 'Action' : $closure->delegateName();
+        }
+        // Its type arguments as C#'s messages name them, without namespaces: "Action<List<int>>", "Func<Guid>".
+        $return = $closure->closureReturn();
+        $args = array_slice($closure->args, 0, -1);
+        if ($return->kind !== 'void') {
+            $args[] = $return;
+        }
+        $base = $return->kind === 'void' ? 'Action' : 'Func';
+
+        return $args === [] ? $base : $base . '<' . implode(', ', array_map(static fn(Type $t): string => $t->display(), $args)) . '>';
     }
 }

@@ -148,6 +148,18 @@ final class Decimal implements \JsonSerializable, \Stringable, IComparable, IEqu
     }
 
     /**
+     * decimal d = 5UL: a ulong (0 to long.MaxValue in PHP) converts as well, as in C#.
+     *
+     * @internal
+     * @sharp-implicit
+     * @sharp-param ulong $value
+     */
+    public static function fromUInt64(int $value): self
+    {
+        return new self($value);
+    }
+
+    /**
      * decimal d = 'A';
      *
      * @internal

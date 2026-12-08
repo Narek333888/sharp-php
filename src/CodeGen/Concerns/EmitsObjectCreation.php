@@ -46,7 +46,7 @@ trait EmitsObjectCreation
                 throw $this->error('SP1729', "'object' does not contain a constructor that takes " . count($e->args) . ' arguments', $e->type);
             }
 
-            return Emitted::value('new \\stdClass()', Type::mixed());
+            return Emitted::value('new \\stdClass()', Type::object());
         }
         $type = $e->type !== null ? $this->resolveType($e->type) : $expected?->withNullable(false);
         // new ValueTask<int>(5): a completed task.

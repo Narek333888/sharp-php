@@ -118,10 +118,10 @@ trait EmitsInvocations
      */
     private function asRuntimeOverload(InvocationExpr $e, MemberAccessExpr $callee): InvocationExpr
     {
-        // Math.Round(price, 2), Math.Abs(d) of a decimal: decimal's own.
+        // Math.Round(price, 2), Math.Max(1, d) of a decimal: the overload of decimals, which is decimal's own.
         if ($e->args !== [] && in_array($callee->name, ['Abs', 'Round', 'Floor', 'Ceiling', 'Truncate', 'Max', 'Min', 'Sign', 'Clamp'], true)
             && $callee->target instanceof NameExpr && $callee->target->name === 'Math' && $this->scope->lookup('Math') === null
-            && $this->trial(fn(): Emitted => $this->expr($e->args[0]->value))->type->withNullable(false)->isDecimal()) {
+            && $this->mathOverload($callee->name, $e)?->params[0]->type->isDecimal() === true) {
             $decimal = (new PredefinedTypeExpr('decimal'))->at($callee->target);
             $callee = (new MemberAccessExpr($decimal, $callee->name, false, []))->at($callee);
             $e = (new InvocationExpr($callee, $e->args))->at($e);
@@ -133,6 +133,21 @@ trait EmitsInvocations
         }
 
         return $e;
+    }
+
+    /** The overload of System.Math's method that a call means, null when none fits. */
+    private function mathOverload(string $name, InvocationExpr $e): ?MemberSymbol
+    {
+        $math = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Math');
+        $member = $math?->members[$name] ?? null;
+        if ($math === null || $member === null) {
+            return null;
+        }
+        try {
+            return $this->trial(fn(): MemberSymbol => $this->overload($member, $e->args, $math, [], [], $e));
+        } catch (CompileError) {
+            return null;
+        }
     }
 
     /**
@@ -342,6 +357,12 @@ trait EmitsInvocations
             $code = $values[0]->type->element()->isChar()
                 ? "\\implode('', " . $this->itemsOf($values[0]) . ' ?? [])'
                 : $this->runtime('Op') . "::arrayName({$values[0]->code}, " . PhpLiteral::string($this->netTypeName($values[0]->type)) . ')';
+        }
+        // Console.Write(chars, index, count): those chars (C#'s char[] overload), not a format.
+        if (count($values) === 3 && in_array($member->name, ['Write', 'WriteLine'], true) && isset($values[0], $values[1], $values[2])
+            && strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Console') === 0
+            && $values[0]->type->isArray() && $values[0]->type->element()->isChar()) {
+            $code = $this->runtime('System\\Console') . "::charRange({$values[0]->code}, {$values[1]->code}, {$values[2]->code})";
         }
         // Console.WriteLine(x) of a double or a float: written as its type writes it (see asString()).
         if (count($values) === 1 && in_array($member->name, ['Write', 'WriteLine'], true) && isset($values[0])
@@ -624,7 +645,7 @@ trait EmitsInvocations
             // spans, for which a null array is empty (Enumerable's throw ArgumentNullException).
             $span = $t->kind === 'array' && !$t->isPhpArray() ? $this->spanMethod($callee->name, $call) : null;
             $enumerable = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable');
-            $member = $span !== null && $enumerable !== null ? $this->findMethod($enumerable, $span) : null;
+            $member = $span !== null && $enumerable !== null ? $this->symbols->findHelper($enumerable, $span) : null;
             if ($member !== null) {
                 return $this->callWithReceiver($this->runtime('System\\Linq\\Enumerable'), $member, $target, $callee, $call, $t->display(), runtime: true);
             }
@@ -653,7 +674,7 @@ trait EmitsInvocations
         // internal static methods of its type's runtime class (Int32) tagged "@sharp-receiver", which take the
         // value first.
         $own = ($t->nullable && !$callee->nullConditional) || $name === lcfirst($name) ? null : $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\' . str_replace('.', '\\', $this->netTypeName($t->withNullable(false))));
-        $method = $own !== null ? $this->findMethod($own, lcfirst($name)) : null;
+        $method = $own !== null ? $this->findMethod($own, lcfirst($name)) ?? $this->symbols->findHelper($own, lcfirst($name)) : null;
         if ($own !== null && $method !== null && $method->isStatic && str_contains((string) $method->doc, '@sharp-receiver')) {
             return $this->callWithReceiver($this->classRef($own->fqn), $method, $target, $callee, $call, $t->withNullable(false)->display(), runtime: true);
         }

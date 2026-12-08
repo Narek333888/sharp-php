@@ -75,13 +75,19 @@ trait ResolvesOverloads
         /** @var list<Emitted|null> $values */
         $values = [];
         $failed = null;
+        $failedArg = null;
         foreach ($args as $arg) {
             try {
-                $values[] = $this->trial(fn(): ?Emitted => $this->argumentValue($arg));
+                $values[] = $this->argumentValueOnce($arg);
             } catch (CompileError $error) {
                 $failed ??= $error;
+                $failedArg ??= $arg;
                 $values[] = null;
             }
+        }
+        // A dynamic argument (not object): C# binds the call at run time, which the PHP method does with the value.
+        if ($candidates[0]->dynamic !== null && array_filter($values, static fn(?Emitted $v): bool => $v !== null && $v->type->kind === 'mixed' && !$v->type->isObject()) !== []) {
+            return $candidates[0]->dynamic;
         }
         $applicable = [];
         $countFits = null;
@@ -115,6 +121,12 @@ trait ResolvesOverloads
             if ($countFits !== null) {
                 return $countFits; // the call reports what does not fit (CS1503)
             }
+            // Math.Max(a: 1, b: 2): a name that no overload's parameter has (CS1739).
+            foreach ($args as $arg) {
+                if ($arg->name !== null && array_filter($candidates, static fn(MemberSymbol $m): bool => array_filter($m->params, static fn(ParameterSymbol $p): bool => $p->name === $arg->name) !== []) === []) {
+                    throw $failed ?? $this->error('SP1739', "The best overload for '$name' does not have a parameter named '{$arg->name}'", $arg);
+                }
+            }
             throw $failed ?? $this->error('SP1501', "No overload for method '$name' takes " . count($args) . ' arguments', $at);
         }
         // Methods of a derived class win over those of its bases.
@@ -132,7 +144,25 @@ trait ResolvesOverloads
             }
         }
 
-        throw $failed ?? $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$applicable[0]['member']->displayName()}' and '{$applicable[1]['member']->displayName()}'", $at);
+        // C# names the first two of those that no other one is better than: Math.Sign(5ul) is Sign(decimal) or
+        // Sign(float), Sign(double) being worse than Sign(float).
+        $unbeaten = array_values(array_filter($applicable, function (array $a) use ($applicable, $args, $values): bool {
+            foreach ($applicable as $b) {
+                if ($b !== $a && $this->betterOverload($b, $a, $args, $values)) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+        [$first, $second] = count($unbeaten) >= 2 ? $unbeaten : $applicable;
+        // An argument in error itself: its error, from the argument emitted in earnest, so the editor's model has
+        // what is in it (the call in Console.WriteLine(title.PadLeft(|).
+        if ($failedArg !== null) {
+            $this->argumentValue($failedArg);
+        }
+
+        throw $failed ?? $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$first['member']->displayName()}' and '{$second['member']->displayName()}'", $at);
     }
 
     /**
@@ -324,6 +354,11 @@ trait ResolvesOverloads
         if ($this->mentions($expected, $method->typeParams)) {
             return $this->fitsGeneric($type, $expected);
         }
+        // A value of an unconstrained type parameter converts to object only (and to a type parameter): Console.WriteLine(
+        // item) of a T item is WriteLine(object?).
+        if ($type->kind === 'typeparam' && $type->class === null && !$expected->isUnknown()) {
+            return false;
+        }
 
         if ($type->kind === 'closure' && $expected->kind === 'closure' && $value->kind === 'method') {
             return true;
@@ -374,8 +409,33 @@ trait ResolvesOverloads
             return $expected->isClass() && $this->conversions->isEnum($expected) && $arg->value instanceof \SharpPhp\Syntax\LiteralExpr && $arg->value->value === 0;
         }
         [$min, $max] = Type::INTEGRAL_RANGES[$expected->withNullable(false)->integralName()] ?? [0, -1];
+        // C#'s implicit constant conversions: of an int constant to a smaller type that holds it, of a long one to ulong.
+        $source = $value->type->isInt() ? $value->type->integralName() : null;
+        $converts = in_array($source, ['int', Type::UNSIZED], true) || ($source === 'long' && $expected->withNullable(false)->integralName() === 'ulong');
 
-        return $value->type->isInt() && $value->intValue !== null && $value->intValue >= $min && $value->intValue <= $max;
+        return $converts && $value->intValue !== null && $value->intValue >= $min && $value->intValue <= $max;
+    }
+
+    /** argumentValue(), found once in a function (see FunctionContext::$argumentValues). */
+    private function argumentValueOnce(Argument $arg): ?Emitted
+    {
+        if ($this->fn === null) {
+            return $this->trial(fn(): ?Emitted => $this->argumentValue($arg));
+        }
+        $key = spl_object_id($arg->value) . ':' . ($arg->modifier ?? '');
+        if (!array_key_exists($key, $this->fn->argumentValues)) {
+            try {
+                $this->fn->argumentValues[$key] = $this->trial(fn(): ?Emitted => $this->argumentValue($arg));
+            } catch (CompileError $error) {
+                $this->fn->argumentValues[$key] = $error;
+            }
+        }
+        $value = $this->fn->argumentValues[$key];
+        if ($value instanceof CompileError) {
+            throw $value;
+        }
+
+        return $value;
     }
 
     /** An argument on its own: null when it takes its type from the parameter. */

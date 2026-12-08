@@ -144,7 +144,7 @@ trait EmitsRuntimeCalls
             $args = $style !== null ? [...$args, $style] : $args;
             $name .= 'Style';
             $class = $this->classRef($class);
-            $member = $receiver->symbol !== null ? $this->symbols->findMember($receiver->symbol, lcfirst($name)) : null;
+            $member = $receiver->symbol !== null ? $this->symbols->findMember($receiver->symbol, lcfirst($name)) ?? $this->symbols->findHelper($receiver->symbol, lcfirst($name)) : null;
             $call = fn(): Emitted => $member === null
                 ? throw new \LogicException('Number types parse with styles')
                 : $this->callMember("$class::", $member, (new InvocationExpr($callee, $args))->at($e), null, [], null, $callee);

@@ -56,102 +56,122 @@ trait EmitsArguments
         $values = [];
         $outDefaults = [];
         $inferred = $subst;
+        $failed = [];
 
         foreach ($args as $i => $arg) {
-            $alone = $isParamsArray = $isNullArray = false;
-            $param = $this->parameterOf($arg, $i, $params);
-            if ($param !== null && !$phpCode) {
-                $this->requireDeclaredModifier($arg, $param, $i + 1);
+            // C# reports each argument that does not convert (Math.Max("a", 1000): both): the ones after the first go on.
+            if ($failed !== [] && $arg->value instanceof LambdaExpr) {
+                continue; // its parameters may come from an argument that failed
             }
-            $expected = $param === null ? null : $param->type->substitute($param->type->kind === 'closure' ? $inferred : $subst);
-            $declared = $param === null ? null : ($param->modifier === 'params' ? $param->type->element() : $param->type);
-            $collection = $expected;
-            // A params parameter: $param, and so $expected, is known.
-            if ($param?->modifier === 'params' && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null)) {
-                $expected = $this->elementTypeOf($expected);
-            } elseif ($param?->modifier === 'params' && $expected->kind === 'array') {
-                $expected = $expected->element();
-            }
-            if ($arg->value instanceof LambdaExpr && $elementHint !== null && count($arg->value->params) === 1
-                && ($expected === null || $expected->kind !== 'closure' || $expected->args === [] || $expected->args[0]->isUnknown())) {
-                $expected = Type::closure([$elementHint, $expected?->closureReturn() ?? Type::mixed()]);
-            }
+            try {
+                $alone = $isParamsArray = $isNullArray = false;
+                $param = $this->parameterOf($arg, $i, $params);
+                if ($param !== null && !$phpCode) {
+                    $this->requireDeclaredModifier($arg, $param, $i + 1);
+                }
+                $expected = $param === null ? null : $param->type->substitute($param->type->kind === 'closure' ? $inferred : $subst);
+                $declared = $param === null ? null : ($param->modifier === 'params' ? $param->type->element() : $param->type);
+                $collection = $expected;
+                // A params parameter: $param, and so $expected, is known.
+                if ($param?->modifier === 'params' && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null)) {
+                    $expected = $this->elementTypeOf($expected);
+                } elseif ($param?->modifier === 'params' && $expected->kind === 'array') {
+                    $expected = $expected->element();
+                }
+                if ($arg->value instanceof LambdaExpr && $elementHint !== null && count($arg->value->params) === 1
+                    && ($expected === null || $expected->kind !== 'closure' || $expected->args === [] || $expected->args[0]->isUnknown())) {
+                    $expected = Type::closure([$elementHint, $expected?->closureReturn() ?? Type::mixed()]);
+                }
 
-            if ($arg->value instanceof DeclarationExpr || $arg->modifier === 'ref' || $arg->modifier === 'out') {
-                $value = $this->variableArgument($arg, $expected);
-            } else {
-                $value = $this->argumentExpr($arg, $expected, $elementHint);
-                $value = $this->phpInteropArgument($value, $arg, $expected, $phpCode);
-                // string.Format("{0}", 0.1 + 0.2), sb.Append(price): a number the method writes as text keeps
-                // its C# type, which a PHP float does not know.
-                if ($runtime && $param?->typedNumbers !== null) {
-                    $value = $this->typedNumbers($value, $param->typedNumbers === 'elements', $param->modifier === 'params');
+                if ($arg->value instanceof DeclarationExpr || $arg->modifier === 'ref' || $arg->modifier === 'out') {
+                    $value = $this->variableArgument($arg, $expected);
+                } else {
+                    if (!$runtime && !$phpCode && $expected !== null) {
+                        $this->requireLambdaArity($arg->value, $expected);
+                    }
+                    $value = $this->argumentExpr($arg, $expected, $elementHint);
+                    $value = $this->phpInteropArgument($value, $arg, $expected, $phpCode);
+                    // string.Format("{0}", 0.1 + 0.2), sb.Append(price): a number the method writes as text keeps
+                    // its C# type, which a PHP float does not know.
+                    if ($runtime && $param?->typedNumbers !== null) {
+                        $value = $this->typedNumbers($value, $param->typedNumbers === 'elements', $param->modifier === 'params' || $param->typedNumbers === 'format');
+                    }
+                    // Sum(numbers) for Sum(params int[] xs): an array passed alone is the params array itself (C#'s normal
+                    // form), when it converts to the array type (an int[] is one element of params object[]), and so is null.
+                    $alone = $param?->modifier === 'params' && $arg->name === null && count($args) === count($params) && $i === count($params) - 1;
+                    // A runtime method's variadic parameter may stand for C# overloads (string.Compare(a, null)): null is
+                    // its array only where it is C#'s params (an "@sharp-null-params" checked against .NET's method).
+                    $isNullArray = $alone && !$phpCode && $value->type->isNull() && ($runtime ? $param->ifNullArray !== [] : in_array($collection->kind, ['array', 'iterable'], true));
+                    // An array of a value type is no object[] (string.Format("{0}", new[] { 1, 2 }) writes System.Int32[]).
+                    $boxedArray = !$value->type->isPhpArray() && $collection?->kind === 'array' && $collection->element()->kind === 'mixed'
+                        && (!$runtime || $collection->element()->isObject()) && $this->isValueType($value->type->element());
+                    $isParamsArray = $alone && $value->type->kind === 'array' && !$boxedArray
+                        && ($runtime || $phpCode || $value->type->isPhpArray() || $this->conversions->isStandardImplicit($value->type, $collection));
+                    // Total(list) of Total(params List<int> xs).
+                    $isParamsCollection = !$isParamsArray && !$runtime && $param?->modifier === 'params' && $arg->name === null && !$collection->isArray()
+                        && count($args) === count($params) && $i === count($params) - 1 && $this->conversions->isStandardImplicit($value->type, $collection) && !$value->type->isNull();
+                    if ($isParamsCollection) {
+                        $value = Emitted::value('...' . $this->wrap($value, Prec::UNARY), Type::phpArray($expected));
+                    } elseif ($isNullArray) {
+                        // text.Trim(null): no elements, no argument.
+                        $value = Emitted::value('...' . ($this->paramsArrayElements(null, $param, $runtime) ?? '[]'), Type::phpArray($expected));
+                    } elseif ($isParamsArray) {
+                        // text.Trim(chars): the runtime library takes chars as one-character strings.
+                        $element = $runtime && $expected->isString() && $value->type->element()->isChar() ? Type::char() : $expected;
+                        $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
+                        $value = Emitted::value('...' . ($phpCode ? $this->itemsOf($array) : $this->paramsArrayElements($array, $param, $runtime, $value->type)), Type::phpArray($element));
+                    } elseif ($expected !== null) {
+                        [$value, $expected] = $this->convertedArgument($value, $arg, $i + 1, $expected, $declared, $runtime, $subst, $infer);
+                    }
+                    if ($param?->numeric) {
+                        $value = $this->charToInt($value);
+                    }
+                    if ($expected === null) {
+                        $value = $this->copied($value);
+                    }
                 }
-                // Sum(numbers) for Sum(params int[] xs): an array passed alone is the params array itself (C#'s normal
-                // form), when it converts to the array type (an int[] is one element of params object[]), and so is null.
-                $alone = $param?->modifier === 'params' && $arg->name === null && count($args) === count($params) && $i === count($params) - 1;
-                // A runtime method's variadic parameter may stand for C# overloads (string.Compare(a, null)): null is
-                // its array only where it is C#'s params (an "@sharp-null-params" checked against .NET's method).
-                $isNullArray = $alone && !$phpCode && $value->type->isNull() && ($runtime ? $param->ifNullArray !== [] : in_array($collection->kind, ['array', 'iterable'], true));
-                $isParamsArray = $alone && $value->type->kind === 'array'
-                    && ($runtime || $phpCode || $value->type->isPhpArray() || ($this->conversions->isStandardImplicit($value->type, $collection)
-                        && !($collection->element()->kind === 'mixed' && $this->isValueType($value->type->element()))));
-                // Total(list) of Total(params List<int> xs).
-                $isParamsCollection = !$isParamsArray && !$runtime && $param?->modifier === 'params' && $arg->name === null && !$collection->isArray()
-                    && count($args) === count($params) && $i === count($params) - 1 && $this->conversions->isStandardImplicit($value->type, $collection) && !$value->type->isNull();
-                if ($isParamsCollection) {
-                    $value = Emitted::value('...' . $this->wrap($value, Prec::UNARY), Type::phpArray($expected));
-                } elseif ($isNullArray) {
-                    // text.Trim(null): no elements, no argument.
-                    $value = Emitted::value('...' . ($this->paramsArrayElements(null, $param, $runtime) ?? '[]'), Type::phpArray($expected));
-                } elseif ($isParamsArray) {
-                    // text.Trim(chars): the runtime library takes chars as one-character strings.
-                    $element = $runtime && $expected->isString() && $value->type->element()->isChar() ? Type::char() : $expected;
-                    $array = $this->converted($value, $value->type->isPhpArray() ? Type::phpArray($element) : Type::array($element), $arg->value, $i + 1, $runtime);
-                    $value = Emitted::value('...' . ($phpCode ? $this->itemsOf($array) : $this->paramsArrayElements($array, $param, $runtime, $value->type)), Type::phpArray($element));
-                } elseif ($expected !== null) {
-                    [$value, $expected] = $this->convertedArgument($value, $arg, $i + 1, $expected, $declared, $runtime, $subst, $infer);
+                if (!$phpCode && $expected !== null && in_array($arg->modifier, ['out', 'ref'], true) && !$this->mentions($expected, $infer) && !$this->samePlace($value->type, $expected)) {
+                    throw $this->startError('SP1503', 'Argument ' . ($i + 1) . ": cannot convert from '{$arg->modifier} {$value->type->qualified()}' to '{$arg->modifier} {$expected->qualified()}'", $arg->value);
                 }
-                if ($param?->numeric) {
-                    $value = $this->charToInt($value);
+                if ($runtime && $arg->modifier === 'out') {
+                    array_push($outDefaults, ...$this->outDefaultsOf($value));
                 }
-                if ($expected === null) {
-                    $value = $this->copied($value);
-                }
-            }
-            if (!$phpCode && $expected !== null && in_array($arg->modifier, ['out', 'ref'], true) && !$this->mentions($expected, $infer) && !$this->samePlace($value->type, $expected)) {
-                throw $this->startError('SP1503', 'Argument ' . ($i + 1) . ": cannot convert from '{$arg->modifier} {$value->type->qualified()}' to '{$arg->modifier} {$expected->qualified()}'", $arg->value);
-            }
-            if ($runtime && $arg->modifier === 'out') {
-                array_push($outDefaults, ...$this->outDefaultsOf($value));
-            }
 
-            // A method of the runtime library takes the PHP array in a C# array, or any sequence.
-            $code = match (true) {
-                !$runtime || !$value->type->isArray() || $arg->modifier !== null => $value->code,
-                // text.Split(separators) of null separators: a parameter that takes null gets it.
-                $param?->rawArray === 'null' && $value->items === null => $value->code === 'null' ? 'null' : $this->wrap($value, Prec::ATOM) . '?->items',
-                $param !== null && $param->rawArray !== false => $this->itemsOf($value),
-                $value->items !== null && $expected?->kind === 'iterable' => $value->items,
-                default => $value->code,
-            };
-            // new HashSet<int>(items) of null items, string.Join(",", sequence) of a null sequence: .NET's
-            // ArgumentNullException, where the runtime method reads null as no argument.
-            $notNull = $runtime && $param !== null && $arg->modifier === null && $this->mayBeNull($value, $arg->value)
-                ? ($param->notNull ? $param->name : ($alone && !$isParamsArray && !$isNullArray ? $this->sequenceRule($param, $value->type) : null))
-                : null;
-            if ($notNull !== null) {
-                $code = $param->rawArray !== false && $value->type->isArray() && !$value->type->isPhpArray()
-                    ? $this->classRef(Type::ARRAY_CLASS) . '::elements(' . $value->code . ', ' . PhpLiteral::string($notNull) . ')'
-                    : $this->runtime('Op') . "::notNull($code, " . PhpLiteral::string($notNull) . ')';
+                // A method of the runtime library takes the PHP array in a C# array, or any sequence.
+                $code = match (true) {
+                    !$runtime || !$value->type->isArray() || $arg->modifier !== null => $value->code,
+                    // text.Split(separators) of null separators: a parameter that takes null gets it.
+                    $param?->rawArray === 'null' && $value->items === null => $value->code === 'null' ? 'null' : $this->wrap($value, Prec::ATOM) . '?->items',
+                    $param !== null && $param->rawArray !== false => $this->itemsOf($value),
+                    $value->items !== null && $expected?->kind === 'iterable' => $value->items,
+                    default => $value->code,
+                };
+                // new HashSet<int>(items) of null items, string.Join(",", sequence) of a null sequence: .NET's
+                // ArgumentNullException, where the runtime method reads null as no argument.
+                $notNull = $runtime && $param !== null && $arg->modifier === null && $this->mayBeNull($value, $arg->value)
+                    ? ($param->notNull ? $param->name : ($alone && !$isParamsArray && !$isNullArray ? $this->sequenceRule($param, $value->type) : null))
+                    : null;
+                if ($notNull !== null) {
+                    $code = $param->rawArray !== false && $value->type->isArray() && !$value->type->isPhpArray()
+                        ? $this->classRef(Type::ARRAY_CLASS) . '::elements(' . $value->code . ', ' . PhpLiteral::string($notNull) . ')'
+                        : $this->runtime('Op') . "::notNull($code, " . PhpLiteral::string($notNull) . ')';
+                }
+                $values[$i] = $value;
+                if ($code !== '...[]') {
+                    $codes[] = ($arg->name !== null ? ($param->phpName ?? $arg->name) . ': ' : '') . $code;
+                }
+                if ($infer !== [] && $param !== null) {
+                    $this->inferTypeArguments($param->modifier === 'params' && $value->type->kind !== 'array' ? $param->type->element() : $param->type, $value->type, $infer, $inferred);
+                }
+            } catch (CompileError $error) {
+                if ($failed === [] && $error->diagnostic->code !== 'SP1503') {
+                    throw $error;
+                }
+                $failed[] = $error;
             }
-            $values[$i] = $value;
-            if ($code !== '...[]') {
-                $codes[] = ($arg->name !== null ? ($param->phpName ?? $arg->name) . ': ' : '') . $code;
-            }
-            if ($infer !== [] && $param !== null) {
-                $this->inferTypeArguments($param->modifier === 'params' && $value->type->kind !== 'array' ? $param->type->element() : $param->type, $value->type, $infer, $inferred);
-            }
+        }
+        if ($failed !== []) {
+            throw CompileError::all($failed);
         }
         $codes = [...$codes, ...$this->callerInfoArguments($args, $params)];
         $this->lastOutDefaults = $outDefaults;
@@ -440,7 +460,10 @@ trait EmitsArguments
 
     /**
      * string.Join(separator: ",", values: words): a named argument of a params parameter, which PHP cannot pass by name,
-     * puts the arguments in the order of the parameters (when that changes nothing: they have no side effects).
+     * puts the arguments in the order of the parameters (when that changes nothing: they have no side effects). So does
+     * one of a parameter that stands in a runtime method's variadic one (Console.WriteLine(format: "{0}", arg0: 1)):
+     * in the order of the parameters already they only lose their names, and in another order with side effects they
+     * are SP1010, as PHP has no way to pass them.
      *
      * @param list<Argument> $args
      * @param list<ParameterSymbol> $params
@@ -449,7 +472,9 @@ trait EmitsArguments
     private function positionalForParams(array $args, array $params): array
     {
         $last = $params === [] ? null : $params[count($params) - 1];
-        if ($last?->modifier !== 'params' || array_filter($args, static fn(Argument $a): bool => $a->name === $last->name) === []) {
+        $inVariadic = array_filter($args, static fn(Argument $a): bool => $a->name !== null
+            && array_filter($params, static fn(ParameterSymbol $p): bool => $p->phpVariadic && $p->name === $a->name) !== []);
+        if ($inVariadic === [] && ($last?->modifier !== 'params' || array_filter($args, static fn(Argument $a): bool => $a->name === $last->name) === [])) {
             return $args;
         }
         $simple = static function (Expr $e) use (&$simple): bool {
@@ -462,6 +487,8 @@ trait EmitsArguments
             };
         };
         $byPosition = [];
+        $inOrder = true;
+        $allSimple = true;
         foreach ($args as $i => $arg) {
             $position = $i;
             if ($arg->name !== null) {
@@ -470,10 +497,20 @@ trait EmitsArguments
                     $position = $param->name === $arg->name ? $p : $position;
                 }
             }
-            if ($position === null || isset($byPosition[$position]) || !$simple($arg->value)) {
+            if ($position === null || isset($byPosition[$position])) {
                 return $args;
             }
+            $inOrder = $inOrder && $position === $i;
+            $allSimple = $allSimple && $simple($arg->value);
             $byPosition[$position] = (new Argument(null, $arg->modifier, $arg->value, $arg->text))->at($arg);
+        }
+        if (!$inOrder && !$allSimple) {
+            if ($inVariadic !== []) {
+                $first = $inVariadic[array_key_first($inVariadic)];
+                throw $this->error('SP1010', "The named argument '{$first->name}' in another order than the method's parameters is not supported here: pass the arguments in the order of the parameters", $first->value);
+            }
+
+            return $args;
         }
         ksort($byPosition);
 

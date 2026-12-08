@@ -22,15 +22,22 @@ final class ParameterSymbol
          * "@sharp-typed-numbers $name": the method writes the argument as text, which for a double, float
          * or decimal depends on its C# type: it gets the number's text, or, for a params parameter
          * (composite format arguments, which "{0:F2}" formats), the number with its type (a TypedNumber).
-         * 'elements': also the elements of a sequence, as text (string.Join, string.Concat).
+         * 'elements': also the elements of a sequence, as text (string.Join, string.Concat). 'format': a
+         * composite format argument that is no params parameter (arg0 of .NET's Console.WriteLine(string format,
+         * object? arg0)), which gets the number with its type too.
          *
-         * @var 'value'|'elements'|null
+         * @var 'value'|'elements'|'format'|null
          */
         public readonly ?string $typedNumbers = null,
         /** A runtime method's parameter that takes the PHP array in a C# array ('null': null for a null array, "@sharp-null-array"). */
         public readonly bool|string $rawArray = false,
         /** The PHP name of a runtime method's parameter, where the C# overload calls it otherwise. */
         public readonly ?string $phpName = null,
+        /**
+         * A parameter of a runtime method's C# overload in place of the PHP method's variadic one (arg0 of
+         * Console.WriteLine(string format, object? arg0) of writeLine($value, ...$args)): PHP cannot pass it by name.
+         */
+        public readonly bool $phpVariadic = false,
     ) {}
 
     /** The default value as C# writes it ("null", "1", "\" \""), for editors; null when it is not known. */

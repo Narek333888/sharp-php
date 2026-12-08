@@ -306,6 +306,14 @@ final class SymbolTable
                 $symbol->hidden[ucfirst($method->getName())] = true;
             } elseif (str_contains((string) $method->getDocComment(), '@sharp-hidden')) {
                 $symbol->hidden[ucfirst($method->getName())] = true;
+            } elseif (preg_match('/@internal\b/', (string) $method->getDocComment()) === 1
+                && preg_match('/@sharp-(name|implicit|explicit|operator|property|receiver)\b/', (string) $method->getDocComment()) !== 1) {
+                // A helper the compiler calls (String_::lower()): .NET's type has no such member ("abc".lower() is
+                // CS1061, as in C#); the compiler finds it with findHelper().
+                $symbol->hidden[$method->getName()] = true;
+                if (isset($symbol->members[$method->getName()])) {
+                    $symbol->helpers[$method->getName()] = $symbol->members[$method->getName()];
+                }
             }
         }
         foreach ($class->getProperties(ReflectionProperty::IS_PUBLIC) as $property) {
@@ -322,6 +330,12 @@ final class SymbolTable
     public function findMember(TypeSymbol $type, string $name): ?MemberSymbol
     {
         return $this->lookupMember($type, $name);
+    }
+
+    /** A runtime class's helper that C# does not see (see TypeSymbol::$helpers), for the compiler's own calls. */
+    public function findHelper(TypeSymbol $type, string $name): ?MemberSymbol
+    {
+        return $type->helpers[$name] ?? null;
     }
 
     /** The element type of a collection type: int for a List<int> and for a class that implements IEnumerable<int>. */
@@ -999,8 +1013,10 @@ final class SymbolTable
         }
         // The C# overloads that one PHP method answers, or (with "@sharp-name") several.
         $overloads = [];
+        $original = $member;
         foreach ($this->isRuntime($symbol) ? $this->docOverloads($method, $symbol) : [] as [$overloadParams, $overloadType]) {
             $overload = clone $member;
+            $overload->dynamic = $original;
             $overload->params = $overloadParams;
             $overload->type = $overloadType ?? $member->type;
             // Only the type parameters it uses: C# infers each of an overload's.
@@ -1092,7 +1108,8 @@ final class SymbolTable
             }
             $type = ($m['type'] ?? '') !== '' ? $this->docType($m['type'], $self) : Type::mixed();
             $modifier = ($m['out'] ?? '') !== '' ? trim($m['out']) : (($m['ref'] ?? '') !== '' ? 'ref' : (($m['variadic'] ?? '') !== '' ? 'params' : null));
-            if ($modifier === 'params') {
+            // "list<object|null>|null ...$arg" is the array itself (C#'s params object?[]? arg); "object ...$arg" its elements.
+            if ($modifier === 'params' && !($type->kind === 'array' && preg_match('/^\??list</', trim($m['type'] ?? '')) === 1)) {
                 $type = Type::array($type);
             } elseif ($modifier === 'ref' && ($m['out'] ?? '') === '') {
                 $type = Type::mixed();
@@ -1150,10 +1167,22 @@ final class SymbolTable
         $names = array_map(static fn(\ReflectionParameter $p): string => $p->getName(), $method->getParameters());
         $arrays = array_map(static fn(\ReflectionParameter $p): bool|string => !$p->isVariadic() && preg_match('/\barray\b/', (string) $p->getType()) === 1 ? (self::takesNullArray($method, $p->getName()) ? 'null' : true) : false, $method->getParameters());
         $overloads = [];
+        // The parameters after the PHP method's last, a variadic one, stand for it too (Console.WriteLine(format,
+        // arg0, arg1) of writeLine($value, ...$args)).
+        $variadic = $method->getNumberOfParameters() > 0 && $method->getParameters()[$method->getNumberOfParameters() - 1]->isVariadic();
         foreach ($m as $match) {
             $params = [];
             foreach ($this->docParams($match['params'], $self) as $i => $param) {
-                $params[] = new ParameterSymbol($param->name, $param->type, $param->modifier, $param->optional, rawArray: $arrays[$i] ?? false, phpName: $names[$i] ?? null);
+                if ($variadic && $i >= count($names)) {
+                    $i = count($names) - 1;
+                }
+                // A parameter in place of the PHP method's variadic one is a composite format argument there.
+                $inVariadic = $variadic && $i === count($names) - 1;
+                $formatArgument = $inVariadic && $param->modifier !== 'params';
+                // "@sharp-typed-numbers $value" of the PHP parameter in its place, for an object (Console.WriteLine(format,
+                // object? arg0)): a number keeps its C# type there, which a typed parameter (float value) has itself.
+                $typed = isset($names[$i]) && ($param->modifier === 'params' ? $param->type->element() : $param->type)->isUnknown() && preg_match('/@sharp-typed-numbers\s+\$' . $names[$i] . '\b(\s+elements)?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') !== '' ? 'elements' : ($formatArgument ? 'format' : 'value')) : null;
+                $params[] = new ParameterSymbol($param->name, $param->type, $param->modifier, $param->optional, typedNumbers: $typed, rawArray: $arrays[$i] ?? false, phpName: $names[$i] ?? null, phpVariadic: $inVariadic);
                 if ($param->modifier === 'params') {
                     end($params)->ifNullArray = self::nullParamsRules($method);
                 }

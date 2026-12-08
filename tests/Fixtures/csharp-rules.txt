@@ -780,3 +780,45 @@ typeparams-e-t-struct-plus	SP0019	_ = 0;	static class G { public static T M<T>(T
 typeparams-e-as-int	SP0077	object o = 1; var x = o as int;	
 typeparams-e-as-struct	SP0077	object o = 1; var x = o as DateTime;	
 typeparams-e-t-as-iface	SP0413	_ = 0;	static class G { public static T M<T>(object o) where T : IComparable => o as T; }
+# .NET overloads of the runtime library (Math, Console), method groups and lambdas as delegates: checked against .NET 10.
+math-sign-ulong-ambiguous	SP0121: The call is ambiguous between the following methods or properties: 'Math.Sign(decimal)' and 'Math.Sign(float)'	var s = Math.Sign(5ul);	
+math-round-int-ambiguous	SP0121: The call is ambiguous between the following methods or properties: 'Math.Round(decimal)' and 'Math.Round(double)'	var r = Math.Round(5);	
+math-floor-int-ambiguous	SP0121	var r = Math.Floor(5);	
+ok-math-result-types	compiles	short a = Math.Abs((byte)1); long b = Math.Abs(5u); int c = Math.Abs('a'); float d = Math.Max(1.5f, 1); uint e = Math.Max(5u, 1); ulong f = Math.Max(1L, 1ul); decimal g = Math.Round(1.5m, 1); float h = Math.Clamp(1.5f, 0, 1);	
+math-abs-uint-not-int	SP0266: Cannot implicitly convert type 'long' to 'int'	int a = Math.Abs(5u);	
+math-max-both-arguments	SP1503: Argument 1: cannot convert from 'string' to 'byte'	var m = Math.Max("a", 1000);	
+const-argument-out-of-range	SP1503: Argument 1: cannot convert from 'int' to 'byte'	X.F(1000);	static class X { public static void F(byte b) { } }
+ok-ulong-from-long-constant	compiles	ulong u = 1L; decimal d = 5ul; decimal e = u;	
+nullable-int-to-decimal	SP0266: Cannot implicitly convert type 'int?' to 'decimal'	int? n = 3; decimal d = n;	
+ok-nullable-int-to-nullable-decimal	compiles	int? n = 3; decimal? d = n; long? l = n;	
+throw-object	SP0266: Cannot implicitly convert type 'object' to 'System.Exception'	throw new object();	
+using-object	SP1674: 'object': type used in a using statement must implement 'System.IDisposable'	using (var s = new object()) { }	
+ok-console-overloads	compiles	char[] cs = { 'a', 'b' }; Console.WriteLine(cs, 0, 1); Console.Write(1u); Console.Write(2.5m); Console.WriteLine("{0}{1}{2}{3}", 1, 2, 3, 4); Console.WriteLine("abc".AsSpan()); Console.WriteLine(); Console.Out.WriteLine(1);	
+console-null-ambiguous	SP0121: The call is ambiguous between the following methods or properties: 'Console.WriteLine(char[]?)' and 'Console.WriteLine(string?)'	Console.WriteLine(null);	
+console-format-not-number	SP1503: Argument 1: cannot convert from 'float' to 'string'	float f = 1; Console.WriteLine(f, 1);	
+console-three-ints	SP1503: Argument 1: cannot convert from 'int' to 'char[]'	Console.WriteLine(1, 2, 3);	
+ok-method-group-overload	compiles	new List<int> { 1 }.ForEach(Console.Write); Action<string> w = Console.WriteLine; Action<char[], int, int> r = Console.Write;	
+ok-method-group-reference	compiles	Action<List<int>> w = Console.WriteLine;	
+method-group-boxing	SP0123: No overload for 'Console.WriteLine(object?)' matches delegate 'Action<Guid>'	Action<Guid> w = Console.WriteLine;	
+method-group-widening	SP0123: No overload for 'Console.Write(int)' matches delegate 'Action<short>'	Action<short> w = Console.Write;	
+ok-generic-value-to-object	compiles	G.P(1); G.P("x");	static class G { public static void P<T>(T x) { Console.WriteLine(x); Console.Write(x); } }
+ok-dynamic-runtime-arguments	compiles	dynamic d = 2.5; var r = Math.Round(d); var m = Math.Max(d, 1); Console.WriteLine(Math.Abs(d));	
+method-group-project-widening	SP0123: No overload for 'X.F(int)' matches delegate 'Action<short>'	Action<short> a = X.F;	static class X { public static void F(int a) { } }
+method-group-project-none	SP0123: No overload for 'F' matches delegate 'Action<string>'	Action<string> b = X.F;	static class X { public static void F(int a) { } }
+method-group-display	SP0123: No overload for 'F' matches delegate 'Action<List<int>>'	Action<List<int>> w = X.F;	static class X { public static void F(int a) { } }
+method-group-argument-none	SP1503: Argument 1: cannot convert from 'method group' to 'System.Action<string>'	Y.H(X.F);	static class X { public static void F(int a) { } } static class Y { public static void H(Action<string> a) { } }
+method-group-argument-widening	SP0123: No overload for 'X.F(int)' matches delegate 'Action<short>'	Y.H(X.F);	static class X { public static void F(int a) { } } static class Y { public static void H(Action<short> a) { } }
+method-group-argument-boxing	SP0123: No overload for 'Console.Write(object?)' matches delegate 'Action<Guid>'	Y.H(Console.Write);	static class Y { public static void H(Action<Guid> a) { } }
+lambda-too-many-parameters	SP1593: Delegate 'Func<int, int>' does not take 2 arguments	Func<int, int> f = (a, b) => 1;	
+lambda-argument-too-many-parameters	SP1593: Delegate 'Func<int, int>' does not take 2 arguments	Y.H((a, b) => 1);	static class Y { public static void H(Func<int, int> f) { } }
+anonymous-method-parameters	SP1593: Delegate 'Action' does not take 1 arguments	Action a = delegate (int x) { };	
+lambda-too-few-parameters	SP1593: Delegate 'Action<int>' does not take 0 arguments	Action<int> a = () => { };	
+ok-anonymous-method-any-parameters	compiles	Action<int> a = delegate { }; Func<int, int, int> f = delegate { return 1; };	
+lambda-expression-result	SP0029: Cannot implicitly convert type 'string' to 'int'	Func<int, int> f = x => "s";	
+lambda-argument-expression-result	SP0029: Cannot implicitly convert type 'string' to 'int'	Y.H(x => "s");	static class Y { public static void H(Func<int, int> f) { } }
+ok-lambda-expression-conversions	compiles	Func<int, decimal> f = x => x; Func<int, double> g = x => x; Func<int, object> o = x => x; Func<string> t = () => throw new Exception(); Func<int, int?> n = x => x; Func<int, IEnumerable<int>> e = x => new List<int> { x }; Func<Task<int>> a = async () => 5;	
+comparison-parameters	SP1593	Comparison<int> c = x => 1;	
+comparison-result	SP0029: Cannot implicitly convert type 'string' to 'int'	Comparison<int> c = (x, y) => "s";	
+ok-comparison	compiles	Comparison<string> c = (a, b) => b.Length - a.Length; var l = new List<string> { "a" }; l.Sort(c); int r = c("x", "yy"); Array.Sort(new[] { 1 }, (x, y) => y.CompareTo(x));	
+ok-named-arguments-net-names	compiles	Console.WriteLine(format: "{0}", arg0: 1); var m = Math.Max(val1: 1, val2: 2); var r = Math.Round(d: 2.5m, decimals: 0); Console.WriteLine(value: 7);	
+named-argument-not-net-name	SP1739: The best overload for 'Max' does not have a parameter named 'a'	var m = Math.Max(a: 1, b: 2);	

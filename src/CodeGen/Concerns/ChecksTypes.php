@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\Compiler\CompileError;
+use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\Expr;
 use SharpPhp\Syntax\Node;
@@ -26,6 +28,9 @@ trait ChecksTypes
      */
     private function convert(Expr $e, Type $target, ?int $argument = null, bool $runtimeParameter = false): Emitted
     {
+        if (!$runtimeParameter) {
+            $this->requireLambdaArity($e, $target);
+        }
         $hint = $this->delegateHint;
         $converting = $this->converting;
         $this->delegateHint = $target->kind === 'closure' ? $target : null;
@@ -45,14 +50,20 @@ trait ChecksTypes
     {
         if ($value->group !== null) {
             $this->requireGroupConversion($value, $target, $at, $argument);
+            $value = $this->runtimeGroupAs($value, $target, $at, $argument) ?? $value;
         }
         $isZero = $value->type->isInt() && $value->intValue === 0;
-        // byte b = 200: an int constant converts to a smaller integral type that holds it (CS0031 otherwise).
+        // byte b = 200: an int constant converts to a smaller integral type that holds it (CS0031 otherwise); ulong u =
+        // 1L: a long one to ulong.
         if ($value->type->isInt() && $value->intValue !== null && $target->kind === 'int'
-            && !$this->conversions->isImplicit($value->type, $target) && $value->type->integralName() === 'int') {
+            && !$this->conversions->isImplicit($value->type, $target)
+            && ($value->type->integralName() === 'int' || ($value->type->integralName() === 'long' && $target->integralName() === 'ulong' && $value->intValue >= 0))) {
             [$min, $max] = Type::INTEGRAL_RANGES[$target->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
             if ($value->intValue < $min || $value->intValue > $max) {
-                throw $this->error('SP0031', "Constant value '{$value->intValue}' cannot be converted to a '{$target->withNullable(false)->display()}'", $at);
+                // F(1000) of F(byte b): as any argument that does not convert (CS1503), byte b = 1000 CS0031.
+                throw $argument !== null
+                    ? $this->conversionError($value, $target, $at, $argument)
+                    : $this->error('SP0031', "Constant value '{$value->intValue}' cannot be converted to a '{$target->withNullable(false)->display()}'", $at);
             }
 
             return new Emitted($value->code, $target, $value->prec, intValue: $value->intValue);
@@ -263,18 +274,147 @@ trait ChecksTypes
         if ($fits && $returns) {
             return;
         }
+        throw $this->groupConversionError($group, $target, $at, $argument);
+    }
+
+    /**
+     * The error of a method group that does not convert to a delegate, as C# reports it: the method that a call with
+     * the delegate's parameter types picks has the wrong return type (CS0407) or parameters it takes only by a boxing
+     * or a numeric conversion (CS0123, naming it: 'Console.Write(int)' for an Action<short>); with no such method,
+     * an argument does not convert (CS1503), or no overload matches (CS0123, naming the group).
+     */
+    private function groupConversionError(MemberSymbol $group, Type $target, Node $at, ?int $argument): CompileError
+    {
         $delegate = $this->delegateDisplayName($target);
-        throw match (true) {
-            $argument !== null => $this->error('SP1503', "Argument $argument: cannot convert from 'method group' to '$delegate'", $at),
-            $fits => $this->error('SP0407', "'{$group->type->display()} {$group->displayName()}' has the wrong return type", $at),
-            default => $this->error('SP0123', "No overload for '{$group->name}' matches delegate '$delegate'", $at),
-        };
+        $wanted = array_slice($target->args, 0, -1);
+        $result = $target->closureReturn();
+        $picked = $this->pickedForDelegate($group, $wanted);
+        if ($picked !== null) {
+            $fits = true;
+            foreach ($picked->params as $i => $param) {
+                $fits = $fits && $this->convertsAsDelegate($wanted[$i], $param->type, exactObject: $picked->dynamic !== null);
+            }
+            if ($fits && !($result->kind === 'void' ? $picked->type->kind === 'void' : $picked->type->kind !== 'void' && $this->convertsAsDelegate($picked->type, $result))) {
+                return $this->error('SP0407', "'{$picked->type->display()} {$picked->displayName()}' has the wrong return type", $at);
+            }
+
+            return $this->error('SP0123', "No overload for '{$picked->displayName()}' matches delegate '$delegate'", $at);
+        }
+
+        return $argument !== null
+            ? $this->error('SP1503', "Argument $argument: cannot convert from 'method group' to '{$target->qualified()}'", $at)
+            : $this->error('SP0123', "No overload for '{$group->name}' matches delegate '$delegate'", $at);
+    }
+
+    /**
+     * The method of a group that a call with arguments of $wanted types picks (C#'s overload resolution, for
+     * converting the group to a delegate): the one that takes them by implicit conversions and is better than the
+     * others for each. Null when none is, or when that is not one method.
+     *
+     * @param list<Type> $wanted
+     */
+    private function pickedForDelegate(MemberSymbol $group, array $wanted): ?MemberSymbol
+    {
+        $applicable = [];
+        foreach ($this->signatures->methods($group->owner, $group->name) as $candidate) {
+            $fits = $candidate->typeParams === [] && count($candidate->params) === count($wanted);
+            foreach ($fits ? $candidate->params : [] as $i => $param) {
+                $fits = $fits && $param->modifier === null && $this->conversions->isImplicit($wanted[$i], $param->type);
+            }
+            if ($fits) {
+                $applicable[] = $candidate;
+            }
+        }
+        foreach ($applicable as $a) {
+            $best = true;
+            foreach ($applicable as $b) {
+                if ($a === $b) {
+                    continue;
+                }
+                $better = false;
+                foreach ($a->params as $i => $param) {
+                    $comparison = $this->betterConversion($wanted[$i], $param->type, $b->params[$i]->type);
+                    $best = $best && $comparison >= 0;
+                    $better = $better || $comparison > 0;
+                }
+                $best = $best && $better;
+            }
+            if ($best) {
+                return $a;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A method group of a runtime method with .NET's overloads as a delegate: the overload whose parameters the
+     * delegate's are (list.ForEach(Console.Write) is Write(int) for an Action<int>), so the group is of the delegate's
+     * type; SP0123 when none is. Null for other groups.
+     */
+    private function runtimeGroupAs(Emitted $value, Type $target, Node $at, ?int $argument): ?Emitted
+    {
+        $group = $value->group;
+        if ($group === null || !$group->owner->external || $target->kind !== 'closure' || $target->args === [] || $group->typeParams !== [] || $group->dynamic === null) {
+            return null;
+        }
+        $wanted = array_slice($target->args, 0, -1);
+        $result = $target->args[array_key_last($target->args)];
+        foreach ($this->signatures->methods($group->owner, $group->name) as $candidate) {
+            $fits = count($candidate->params) === count($wanted) && $candidate->typeParams === [];
+            foreach ($fits ? $candidate->params : [] as $i => $param) {
+                $fits = $fits && $param->modifier === null && $this->convertsAsDelegate($wanted[$i], $param->type, exactObject: true);
+            }
+            $returns = $result->kind === 'void' || ($candidate->type->kind !== 'void' && $this->convertsAsDelegate($candidate->type, $result));
+            if ($fits && $returns) {
+                $chars = $this->consoleCharsGroup($candidate);
+
+                return $chars !== null ? Emitted::value($chars, $target, \SharpPhp\CodeGen\Prec::LOWEST) : new Emitted($value->code, $target, $value->prec);
+            }
+        }
+
+        throw $this->groupConversionError($group, $target, $at, $argument);
+    }
+
+    /**
+     * Console.Write and WriteLine as a delegate of their char[] overloads (Action<char[], int, int> w = Console.Write):
+     * a closure that writes the chars, as a call of them does (see argumentsByType()). Null for another overload.
+     */
+    private function consoleCharsGroup(MemberSymbol $candidate): ?string
+    {
+        $first = $candidate->params[0] ?? null;
+        if ($first === null || strcasecmp($candidate->owner->fqn, \SharpPhp\Semantics\Names::RUNTIME_NAMESPACE . '\\System\\Console') !== 0
+            || !$first->type->isArray() || !$first->type->element()->isChar() || !in_array(count($candidate->params), [1, 3], true)) {
+            return null;
+        }
+        $console = $this->runtime('System\\Console');
+        $name = $candidate->emittedName();
+
+        return count($candidate->params) === 3
+            ? "static fn (\$buffer, \$index, \$count) => $console::$name($console::charRange(\$buffer, \$index, \$count))"
+            : "static fn (\$buffer) => $console::$name(\\implode('', \$buffer->items ?? []))";
     }
 
     /** What a delegate's parameter or result may be for a method's: the same type, or a reference type it converts to. */
-    private function convertsAsDelegate(Type $from, Type $to): bool
+    private function convertsAsDelegate(Type $from, Type $to, bool $exactObject = false): bool
     {
-        if ($from->isUnknown() || $to->isUnknown() || $this->signatures->identity($from) === $this->signatures->identity($to)) {
+        // (A PHP number of no known size, of a runtime method's int or float, is an int or a double.)
+        $sized = static fn(Type $t): Type => match (true) {
+            $t->isInt() && $t->integralName() === Type::UNSIZED => Type::int()->withNullable($t->nullable),
+            $t->kind === 'float' && $t->floatingName() === Type::UNSIZED => Type::float()->withNullable($t->nullable),
+            default => $t,
+        };
+        [$from, $to] = [$sized($from), $sized($to)];
+        if ($this->signatures->identity($from) === $this->signatures->identity($to)) {
+            return true;
+        }
+        // $exactObject: $to is .NET's own object (a parameter of a runtime method's C# overload), which takes a
+        // reference only: an Action<Guid> is no Console.Write(object?), which would box. (Elsewhere the runtime
+        // library's "mixed" stands for any type.)
+        if ($exactObject && $to->isObject() && !$from->isUnknown()) {
+            return !$this->isValueType($from);
+        }
+        if ($from->isUnknown() || $to->isUnknown()) {
             return true;
         }
 

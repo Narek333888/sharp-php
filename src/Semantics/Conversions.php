@@ -66,6 +66,10 @@ final class Conversions
      */
     public function userConversion(Type $from, Type $to, bool $explicit = false): ?MemberSymbol
     {
+        // A lifted operator converts S? to T? only: int? is no decimal (CS0266), as long? is no long.
+        if (!$explicit && $from->nullable && !$to->nullable && $this->isValueType($from) && $this->isValueType($to)) {
+            return null;
+        }
         $from = $from->withNullable(false);
         $to = $to->withNullable(false);
         $candidates = [];

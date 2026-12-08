@@ -57,8 +57,27 @@ final class Console
     // ---- writing and reading -----------------------------------------------------------------------------------
 
     /**
-     * Console.WriteLine(value) or Console.WriteLine("{0} + {1}", a, b)
+     * Console.WriteLine(value) or Console.WriteLine("{0} + {1}", a, b). The overloads are .NET's, in its order.
      *
+     * @sharp-overload fn()
+     * @sharp-overload fn(bool $value)
+     * @sharp-overload fn(char $value)
+     * @sharp-overload fn(char[]|null $buffer)
+     * @sharp-overload fn(char[] $buffer, int32 $index, int32 $count)
+     * @sharp-overload fn(decimal $value)
+     * @sharp-overload fn(double $value)
+     * @sharp-overload fn(int32 $value)
+     * @sharp-overload fn(long $value)
+     * @sharp-overload fn(object|null $value)
+     * @sharp-overload fn(single $value)
+     * @sharp-overload fn(string|null $value)
+     * @sharp-overload fn(ReadOnlySpan<char> $value)
+     * @sharp-overload fn(string $format, object|null $arg0)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(string $format, list<object|null>|null ...$arg)
+     * @sharp-overload fn(uint $value)
+     * @sharp-overload fn(ulong $value)
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
      * @sharp-null-params [null, null]
@@ -74,6 +93,26 @@ final class Console
     }
 
     /**
+     * Console.Write(value) or Console.Write("{0} + {1}", a, b). The overloads are .NET's, in its order.
+     *
+     * @sharp-overload fn(bool $value)
+     * @sharp-overload fn(char $value)
+     * @sharp-overload fn(char[]|null $buffer)
+     * @sharp-overload fn(char[] $buffer, int32 $index, int32 $count)
+     * @sharp-overload fn(decimal $value)
+     * @sharp-overload fn(double $value)
+     * @sharp-overload fn(int32 $value)
+     * @sharp-overload fn(long $value)
+     * @sharp-overload fn(object|null $value)
+     * @sharp-overload fn(single $value)
+     * @sharp-overload fn(string|null $value)
+     * @sharp-overload fn(ReadOnlySpan<char> $value)
+     * @sharp-overload fn(string $format, object|null $arg0)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(string $format, list<object|null>|null ...$arg)
+     * @sharp-overload fn(uint $value)
+     * @sharp-overload fn(ulong $value)
      * @sharp-typed-numbers $value
      * @sharp-typed-numbers $args
      * @sharp-null-params [null, null]
@@ -86,6 +125,27 @@ final class Console
             return;
         }
         echo self::text($value, array_values($args));
+    }
+
+    /**
+     * Console.Write(buffer, index, count): the chars of buffer from index on, which .NET checks as StreamWriter does.
+     *
+     * @param Array_<string>|null $buffer the chars, as one-character strings
+     *
+     * @internal
+     */
+    public static function charRange(?Array_ $buffer, int $index, int $count): string
+    {
+        if ($buffer === null) {
+            throw new ArgumentNullException('buffer');
+        }
+        ArgumentOutOfRangeException::throwIfNegative($index, 'index');
+        ArgumentOutOfRangeException::throwIfNegative($count, 'count');
+        if (count($buffer->items) - $index < $count) {
+            throw new ArgumentException('Offset and length were out of bounds for the array or count is greater than the number of elements from index to the end of the source collection.');
+        }
+
+        return implode('', array_slice($buffer->items, $index, $count));
     }
 
     /** The next line of input, without its line break; null at the end of input, and in a web request. */

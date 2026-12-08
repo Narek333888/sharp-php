@@ -150,7 +150,8 @@ final class LspTest extends TestCase
         $this->assertStringStartsWith('string string.PadLeft(int totalWidth, ', $padLeft[0] ?? '', 'a string helper, without its receiver parameter');
         $this->assertStringStartsWith('string paddingChar', $padLeft[1] ?? '', 'the second argument');
         $this->assertSame('int totalWidth', $this->signature('        Console.WriteLine(title.PadLeft(')[1] ?? null, 'the innermost call');
-        $this->assertSame('params object[] args', $this->signature('        Console.WriteLine("{0} {1}", 1, ')[1] ?? null, 'arguments past params');
+        $this->assertSame('object? arg1', $this->signature('        Console.WriteLine("{0} {1}", 1, ')[1] ?? null, ".NET's overload for the arguments");
+        $this->assertSame('params object?[]? arg', $this->signature('        Console.WriteLine("{0} {1} {2} {3}", 1, 2, 3, ')[1] ?? null, 'arguments past params');
 
         $this->assertNull($this->signature('        Console.WriteLine(1); '), 'after the call');
         $this->assertNull($this->signature('        var s = "Greet('), 'in a string');

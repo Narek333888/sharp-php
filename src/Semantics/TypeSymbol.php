@@ -22,6 +22,14 @@ final class TypeSymbol
      */
     public array $hidden = [];
 
+    /**
+     * A runtime class's public methods tagged "@internal" that the compiler calls (int.Parse(text, styles) through
+     * parseStyle()): C# does not see them, as .NET's type has no such member.
+     *
+     * @var array<string, MemberSymbol>
+     */
+    public array $helpers = [];
+
     public ?string $baseClass = null;
 
     /** @var list<string> */
