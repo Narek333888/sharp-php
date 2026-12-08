@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.0
 
 .NET's overloads for `Math` and `Console.Write`/`WriteLine`, picked as C# picks them, and delegates checked as C#
 checks them; each case checked against .NET 10. 671 of 691 C# programs of the rules corpus get .NET's errors exactly.
