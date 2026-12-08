@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.25.0
 
 Compiler errors as Roslyn reports them, each checked against .NET 10: where C# puts them, its wording and names, and
 checks that were missing. 670 of 691 C# programs of the rules corpus get .NET's errors exactly (667 before).
