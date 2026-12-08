@@ -16,4 +16,14 @@ final class MemberAccessExpr extends Expr
         /** @var list<TypeRef> */
         public readonly array $typeArgs,
     ) {}
+
+    /** Where the "?." of o?.Length is, its dot (where C# reports what it does not find). */
+    public int $dotLine = 0;
+    public int $dotColumn = 0;
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->target->line > 0 ? $this->target->start() : [$this->line, $this->column];
+    }
 }

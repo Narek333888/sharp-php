@@ -191,7 +191,7 @@ trait EmitsInvocations
         if ($target->kind === 'base') {
             $member = $target->symbol !== null ? $this->findMethod($target->symbol, $callee->name) : null;
             if ($member === null) {
-                throw $this->error('SP0117', "'{$target->type->describe()}' does not contain a definition for '{$callee->name}'", $callee);
+                throw $this->error('SP0117', "'{$target->type->display()}' does not contain a definition for '{$callee->name}'", $callee);
             }
             $this->requireAccessible($member, $callee);
 
@@ -215,12 +215,12 @@ trait EmitsInvocations
         if ($member === null) {
             $other = $this->symbols->findMember($symbol, $callee->name);
             throw $other !== null
-                ? $this->error('SP1955', "Non-invocable member '{$symbol->csharpName()}.{$callee->name}' cannot be used like a method", $callee)
-                : $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$callee->name}'", $callee);
+                ? $this->error('SP1955', "Non-invocable member '{$symbol->displayName()}.{$callee->name}' cannot be used like a method", $callee)
+                : $this->error('SP0117', "'{$symbol->displayName()}' does not contain a definition for '{$callee->name}'", $callee);
         }
         $member = $this->anyOverload($member, static: true);
         if (!$member->isStatic && !$magic) {
-            throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.{$callee->name}'", $callee);
+            throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->displayName()}.{$callee->name}'", $callee);
         }
         $this->requireAccessible($member, $callee);
 
@@ -257,7 +257,7 @@ trait EmitsInvocations
         }
 
         $this->callerLine = $call->line;
-        [$code, $values] = $this->arguments($args, $member->params, $subst, $elementHint, $runtime, phpCode: self::isPhpCode($member->owner), infer: array_values(array_diff($member->typeParams, array_keys($subst))));
+        [$code, $values] = $this->inferring($member, $at, fn(): array => $this->arguments($args, $member->params, $subst, $elementHint, $runtime, phpCode: self::isPhpCode($member->owner), infer: array_values(array_diff($member->typeParams, array_keys($subst)))));
         $code = $this->argumentsByType($member, $code, $values, count($args));
 
         foreach ($member->params as $i => $param) {
@@ -305,7 +305,7 @@ trait EmitsInvocations
         $this->requireAccessible($chosen, $at);
         if ($chosen->isStatic !== $member->isStatic && !in_array($prefix, ['self::', '$this->', 'parent::'], true)) {
             throw $chosen->isStatic
-                ? $this->error('SP0176', "Member '{$chosen->displayName()}' cannot be accessed with an instance reference; qualify it with a type name instead", $at)
+                ? $this->startError('SP0176', "Member '{$chosen->displayName()}' cannot be accessed with an instance reference; qualify it with a type name instead", $at)
                 : $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$chosen->displayName()}'", $at);
         }
         if ($prefix === 'self::' && !$chosen->isStatic) {
@@ -401,6 +401,7 @@ trait EmitsInvocations
     {
         // (The out variables of this call, not of calls that typing its result emits.)
         $outDefaults = $this->lastOutDefaults;
+        $this->lastCalled = $member;
         $result = $this->arrayResult($member, Emitted::value($call, $this->resultType($member, $subst, $values, $elementHint)));
         $this->lastOutDefaults = $outDefaults;
         $result = $this->linqAggregate($member, $this->withOutDefaults($result), $elementHint, $values);
@@ -473,7 +474,7 @@ trait EmitsInvocations
         $async = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\AsyncEnumerable');
         if ($async !== null && $t->isClass() && $this->symbols->isSubtypeOf((string) $t->class, Type::ASYNC_SEQUENCE_CLASS) && $this->findMethod($async, $name) !== null
             && ($this->symbolForType($t) === null || $this->findMethod($this->symbolForType($t), $name) === null)) {
-            return $this->callHelper('System\\Linq\\AsyncEnumerable', $target, $callee, $call, $t->describe());
+            return $this->callHelper('System\\Linq\\AsyncEnumerable', $target, $callee, $call, $t->display());
         }
         $symbol = $this->symbolForType($t);
         if ($symbol !== null) {
@@ -507,14 +508,14 @@ trait EmitsInvocations
     private function requireObjectMethod(Emitted $target, MemberAccessExpr $callee, array $args): void
     {
         $name = $callee->name;
-        $what = $target->type->withNullable(false)->describe();
+        $what = $target->type->withNullable(false)->display();
         if (($name === 'Equals' && count($args) === 2) || $name === 'ReferenceEquals') {
-            throw $this->error('SP0176', "Member 'object.$name(object?, object?)' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
+            throw $this->startError('SP0176', "Member 'object.$name(object?, object?)' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
         }
         $arity = ['ToString' => 0, 'Equals' => 1, 'GetHashCode' => 0][$name] ?? null;
         if ($arity === null) {
             throw $this->rejectingExtension($target, $callee, $what)
-                ?? $this->error('SP1061', "'$what' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '$what' could be found", $callee);
+                ?? $this->noDefinition($what, $name, $callee);
         }
         if (count($args) !== $arity) {
             throw $this->error('SP1501', "No overload for method '$name' takes " . count($args) . ' arguments', $callee);
@@ -581,13 +582,13 @@ trait EmitsInvocations
             }
         }
         if ($t->isNonGeneric() && in_array($name, self::NON_GENERIC_METHODS[$t->collectionInterface()] ?? [], true)) {
-            return $this->callHelper($t->collectionInterface() === 'IDictionary' ? 'System\\Collections\\DictionaryMethods' : 'System\\Collections\\ListMethods', $target, $callee, $call, $t->describe());
+            return $this->callHelper($t->collectionInterface() === 'IDictionary' ? 'System\\Collections\\DictionaryMethods' : 'System\\Collections\\ListMethods', $target, $callee, $call, $t->display());
         }
         if ($t->isNonGeneric() && !in_array($name, self::NON_GENERIC_LINQ, true)) {
-            return $this->callExtension($target, $callee, $call) ?? throw $this->noSuchMethod($target, $callee, $t->describe());
+            return $this->callExtension($target, $callee, $call) ?? throw $this->noSuchMethod($target, $callee, $t->display());
         }
         if ($t->kind === 'iterable' && in_array($name, self::COLLECTION_METHODS[$t->collectionInterface()] ?? [], true)) {
-            return $this->callHelper('System\\Collections\\Generic\\CollectionMethods', $target, $callee, $call, $t->describe());
+            return $this->callHelper('System\\Collections\\Generic\\CollectionMethods', $target, $callee, $call, $t->display());
         }
         // Members of System.Array: numbers.CopyTo(other, 0), numbers.GetLength(0).
         $arrayMethod = $t->isArray() ? $this->arrayMethod($name) : null;
@@ -625,10 +626,10 @@ trait EmitsInvocations
             $enumerable = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable');
             $member = $span !== null && $enumerable !== null ? $this->findMethod($enumerable, $span) : null;
             if ($member !== null) {
-                return $this->callWithReceiver($this->runtime('System\\Linq\\Enumerable'), $member, $target, $callee, $call, $t->describe(), runtime: true);
+                return $this->callWithReceiver($this->runtime('System\\Linq\\Enumerable'), $member, $target, $callee, $call, $t->display(), runtime: true);
             }
 
-            return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
+            return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->display());
         }
 
         return null;
@@ -654,7 +655,7 @@ trait EmitsInvocations
         $own = ($t->nullable && !$callee->nullConditional) || $name === lcfirst($name) ? null : $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\' . str_replace('.', '\\', $this->netTypeName($t->withNullable(false))));
         $method = $own !== null ? $this->findMethod($own, lcfirst($name)) : null;
         if ($own !== null && $method !== null && $method->isStatic && str_contains((string) $method->doc, '@sharp-receiver')) {
-            return $this->callWithReceiver($this->classRef($own->fqn), $method, $target, $callee, $call, $t->withNullable(false)->describe(), runtime: true);
+            return $this->callWithReceiver($this->classRef($own->fqn), $method, $target, $callee, $call, $t->withNullable(false)->display(), runtime: true);
         }
         $extension = $this->callExtension($target, $callee, $call);
         if ($extension !== null) {
@@ -663,7 +664,7 @@ trait EmitsInvocations
         // Nullable<T>'s Equals and GetHashCode: of no value, whether the other is null, and 0. It has no CompareTo.
         if ($t->nullable && !$callee->nullConditional) {
             if ($name === 'CompareTo') {
-                throw $this->noSuchMethod($target, $callee, $t->describe());
+                throw $this->noSuchMethod($target, $callee, $t->display());
             }
             $method = $this->objectMethod(Emitted::value($target->code, Type::mixed()), $name, $args);
             if ($method !== null) {
@@ -672,7 +673,7 @@ trait EmitsInvocations
         }
         // Dyn::call() answers System.Object's methods of a number, a bool or a char; C# knows no other.
         if (!in_array($name, ['Equals', 'CompareTo', 'GetHashCode'], true)) {
-            throw $this->noSuchMethod($target, $callee, $this->receiverType($target, $callee)->describe());
+            throw $this->noSuchMethod($target, $callee, $this->receiverType($target, $callee)->display());
         }
         [$code] = $this->arguments($args, []);
         $dyn = $this->runtime('Dyn');
@@ -811,10 +812,10 @@ trait EmitsInvocations
         if ($member !== null && ($applicable || (!$member->isLinq && !$this->extends($target, $callee, $symbol)))) {
             $member = $this->anyOverload($member, static: false);
             if ($this->onlyInInterface($member, $symbol, $t)) {
-                throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $callee);
+                throw $this->noDefinition($t->withNullable(false)->display(), $name, $callee);
             }
             if ($member->isStatic) {
-                throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
+                throw $this->startError('SP0176', "Member '{$symbol->displayName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $callee);
             }
             $this->requireAccessible($member, $callee);
             $this->requireQualifier($member, $target, $symbol, $callee);
@@ -823,7 +824,7 @@ trait EmitsInvocations
         }
         $property = $this->symbols->findMember($symbol, $name);
         if ($property !== null && $property->isValue() && $property->type->kind === 'closure') {
-            $this->requireEventAccess($property, $callee);
+            $this->requireEventAccess($property, $callee, $t);
 
             return $this->callClosure(Emitted::value("$recv$arrow$name", $property->type), $args, $callee);
         }
@@ -840,11 +841,11 @@ trait EmitsInvocations
         }
         $linq = $element !== null && (!$symbol->external || self::isRuntimeLibrary($symbol)) && (!$nonGeneric || in_array($name, self::NON_GENERIC_LINQ, true)) ? $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable') : null;
         if ($linq !== null && $this->findMethod($linq, $name) !== null) {
-            return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->describe());
+            return $this->callHelper('System\\Linq\\Enumerable', $target, $callee, $call, $t->display());
         }
         // SharpPHP's own library is known in full: list.Foo() is an error, as in C#, not a PHP call.
         if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__call')) {
-            throw $this->noSuchMethod($target, $callee, $symbol->csharpName());
+            throw $this->noSuchMethod($target, $callee, $t->withNullable(false)->display());
         }
         // A PHP class answers any name through __call (a SharpPHP class too when it inherits __call).
         $code = $this->untypedPhpArguments($args);
@@ -933,8 +934,41 @@ trait EmitsInvocations
      */
     private function noSuchMethod(Emitted $target, MemberAccessExpr $callee, string $what): CompileError
     {
+        // (Only without extension methods of the name, which C# would have looked for: CS1061 then.)
+        $value = $this->nonInvocable($target->type, $callee->name);
+        $enumerable = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable');
+        if ($value !== null && !$this->extensions->anyNamed($this->ctx, $callee->name) && ($enumerable === null || $this->findMethod($enumerable, $callee->name) === null)) {
+            return $this->error('SP1955', "Non-invocable member '$value' cannot be used like a method.", $callee);
+        }
+
         return $this->rejectingExtension($target, $callee, $what)
-            ?? $this->error('SP1061', "'$what' does not contain a definition for '{$callee->name}'", $callee);
+            ?? $this->noDefinition($what, $callee->name, $callee);
+    }
+
+    /**
+     * The field or property (not of a delegate) $name of $type, as C# names it ("string.Length", "C.Count"), which
+     * cannot be called (CS1955); null when $type has none.
+     */
+    private function nonInvocable(Type $type, string $name): ?string
+    {
+        $type = $type->withNullable(false);
+        if ($type->isString()) {
+            return $name === 'Length' ? 'string.Length' : null;
+        }
+        if ($type->kind === 'array') {
+            return in_array($name, ['Length', 'LongLength', 'Rank'], true) ? "Array.$name" : null;
+        }
+        if ($type->kind === 'iterable') {
+            return $name === 'Count' && ($type->isCollection('ICollection') || $type->isCollection('IReadOnlyCollection')) ? "{$type->display()}.Count" : null;
+        }
+        $symbol = $this->symbolForType($type);
+        $member = $symbol !== null ? $this->symbols->findMember($symbol, $name) : null;
+        if ($member === null || !$member->isValue() || $member->type->kind === 'closure' || $member->type->isUnknown()) {
+            return null;
+        }
+        $owner = $member->owner === $symbol && $symbol->typeParams !== [] ? $type->display() : $member->owner->displayName();
+
+        return "$owner.$name";
     }
 
     /**

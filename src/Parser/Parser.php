@@ -211,13 +211,47 @@ final class Parser
     }
 
     /** @phpstan-impure reads the parser position */
+    /** The token $value, else C#'s error for a missing one: "; expected" (CS1002), ") expected" (CS1026), ... */
     private function expect(string $value): Token
     {
         if (!$this->check($value)) {
-            throw $this->error("'$value' expected", $this->current(), 'SP1002');
+            [$code, $message] = match ($value) {
+                ';' => ['SP1002', '; expected'],
+                ')' => ['SP1026', ') expected'],
+                '}' => ['SP1513', '} expected'],
+                '{' => ['SP1514', '{ expected'],
+                default => ['SP1003', "Syntax error, '$value' expected"],
+            };
+            throw $this->error($message, $this->missingAt(), $code);
         }
 
         return $this->advance();
+    }
+
+    /**
+     * Where C# reports a missing token: right after the token before it when a line break follows that token
+     * ("var x = 1" with no ";" at the end of its line), else at the token found instead.
+     */
+    private function missingAt(): Node
+    {
+        $current = $this->current();
+        $at = new \SharpPhp\Syntax\EmptyStmt();
+        [$at->line, $at->column] = [$current->line, $current->column];
+        $previous = $this->tokens[$this->pos - 1] ?? null;
+        if ($previous === null) {
+            return $at;
+        }
+        $end = $previous->offset + $previous->length;
+        if (!str_contains(substr($this->file->text, $end, max(0, $current->offset - $end)), "\n")) {
+            return $at;
+        }
+        $text = substr($this->file->text, $previous->offset, $previous->length);
+        $lines = explode("\n", $text);
+        $last = (string) end($lines);
+        $at->line = $previous->line + count($lines) - 1;
+        $at->column = (count($lines) > 1 ? 1 : $previous->column) + (int) preg_match_all('/[^\x80-\xBF]/', $last);
+
+        return $at;
     }
 
     private function expectIdentifier(string $what = 'identifier'): Token
@@ -265,9 +299,25 @@ final class Parser
         }
     }
 
-    private function error(string $message, Token $token, string $code = 'SP1002'): CompileError
+    private function error(string $message, Token|Node $token, string $code = 'SP1002'): CompileError
     {
         return CompileError::at($code, $message, $this->file, $token->line, $token->column);
+    }
+
+    /** Where a declaration's name is ("count" of "int count;"), else where it starts. */
+    private function nameOf(Node $node): Node
+    {
+        $at = $node instanceof \SharpPhp\Syntax\FieldDecl && $node->declarators !== [] ? $node->declarators[0] : $node;
+        $name = new \SharpPhp\Syntax\EmptyStmt();
+        [$name->line, $name->column] = $at->nameLine > 0 ? [$at->nameLine, $at->nameColumn] : [$at->line, $at->column];
+
+        return $name;
+    }
+
+    /** The source text from $first to $last, both included: "case 1:". */
+    private function textBetween(Token $first, Token $last): string
+    {
+        return substr($this->file->text, $first->offset, $last->offset + $last->length - $first->offset);
     }
 
     private function errorAt(string $message, Node $node, string $code): CompileError

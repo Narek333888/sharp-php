@@ -8,7 +8,6 @@ use SharpPhp\CodeGen\CaptureAnalysis;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\FunctionContext;
 use SharpPhp\Semantics\MemberSymbol;
-use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\Block;
 use SharpPhp\Syntax\LiteralExpr;
@@ -108,8 +107,7 @@ trait EmitsMethods
                 }
                 $this->requireOutParamsAssigned($method);
                 if ($method->body !== null && $bodyType->kind !== 'void') {
-                    $params = ParameterSymbol::describeTypes($member->params);
-                    $this->requireReturnOnAllPaths($method->body, "'{$this->class?->csharpName()}.{$method->name}($params)'", $method);
+                    $this->requireReturnOnAllPaths($method->body, "'{$member->displayName()}'", $method);
                 }
                 $this->w->outdent();
                 $this->w->line('}');
@@ -129,7 +127,7 @@ trait EmitsMethods
             $this->w->line('#[\\Override]');
         } elseif (!in_array($method->name, ['ToString', 'Equals', 'GetHashCode'], true)) {
             // ToString/Equals/GetHashCode override System.Object, which has no PHP counterpart.
-            throw $this->error('SP0115', "'{$this->currentClass()->csharpName()}.{$method->name}()': no suitable method found to override", $method);
+            throw $this->error('SP0115', "'{$this->currentClass()->displayName()}.{$method->name}()': no suitable method found to override", $this->nameAt($method));
         }
     }
 
@@ -141,17 +139,17 @@ trait EmitsMethods
     private function asyncMethodResult(MethodDecl $method, MemberSymbol $member, bool $isGenerator, bool $withoutBody): Type
     {
         $bodyType = $this->asyncResultType($member->type)
-            ?? throw $this->error('SP1983', "The return type of an async method must be void, Task or Task<T>", $method);
+            ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task, Task<T>, a task-like type, IAsyncEnumerable<T>, or IAsyncEnumerator<T>', $this->nameAt($method));
         foreach ($method->params as $param) {
             if (in_array($param->modifier, ['ref', 'out', 'in'], true)) {
-                throw $this->error('SP1988', 'Async methods cannot have ref, in or out parameters', $param);
+                throw $this->error('SP1988', 'Async methods cannot have ref, in or out parameters', $this->nameAt($param));
             }
         }
         if ($isGenerator) {
-            throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}' cannot be an iterator block because 'Task' is not an iterator interface type", $method);
+            throw $this->error('SP1624', "The body of '{$member->displayName()}' cannot be an iterator block because 'Task' is not an iterator interface type", $this->nameAt($method));
         }
         if ($withoutBody) {
-            throw $this->error('SP1994', "The 'async' modifier can only be used in methods that have a body", $method);
+            throw $this->error('SP1994', "The 'async' modifier can only be used in methods that have a body", $this->nameAt($method));
         }
 
         return $bodyType;
@@ -165,13 +163,13 @@ trait EmitsMethods
     {
         foreach ($method->params as $param) {
             if (in_array($param->modifier, ['ref', 'out', 'in'], true)) {
-                throw $this->error('SP1623', 'Iterators cannot have ref, in or out parameters', $param);
+                throw $this->error('SP1623', 'Iterators cannot have ref, in or out parameters', $this->nameAt($param));
             }
         }
         // An iterator returns IEnumerable<T> or IEnumerator<T> (CS1624), not a List<T> or an int.
         $returns = $member->type;
         if (!$returns->isUnknown() && !($returns->kind === 'iterable' && $returns->collectionInterface() === 'IEnumerable') && !($returns->isClass() && in_array($returns->class, [Type::ENUMERATOR_CLASS, Type::NONGENERIC_ENUMERATOR_CLASS], true)) && !($returns->isAsyncSequence() && $async)) {
-            throw $this->error('SP1624', "The body of '{$this->currentClass()->csharpName()}.{$method->name}()' cannot be an iterator block because '{$returns->describe()}' is not an iterator interface type", $method);
+            throw $this->error('SP1624', "The body of '{$member->displayName()}' cannot be an iterator block because '{$returns->display()}' is not an iterator interface type", $method);
         }
     }
 
@@ -209,7 +207,8 @@ trait EmitsMethods
         }
         foreach ($this->currentFunction()->outParams as $name) {
             if ($this->flow->isUnassigned($this->scope, $name)) {
-                throw $this->error('SP0177', "The out parameter '$name' must be assigned to before control leaves the current method", $at);
+                // (At the method's name when its end is reached, else at the return.)
+                throw $this->error('SP0177', "The out parameter '$name' must be assigned to before control leaves the current method", $this->nameAt($at));
             }
         }
     }
@@ -230,7 +229,7 @@ trait EmitsMethods
     {
         $isIterator = NodeFinder::contains($body, static fn(Node $n): bool => $n instanceof YieldStmt);
         if ($this->flow->isReachable() && !$isIterator) {
-            throw $this->error('SP0161', "$what: not all code paths return a value", $at);
+            throw $this->error('SP0161', "$what: not all code paths return a value", $this->nameAt($at));
         }
     }
 

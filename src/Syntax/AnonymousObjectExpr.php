@@ -16,4 +16,7 @@ final class AnonymousObjectExpr extends Expr
         /** @var list<Expr> */
         public readonly array $values,
     ) {}
+
+    /** @var list<array{int, int}> where each member starts ("Id" of "Id = 1"), where C# reports what is wrong with it */
+    public array $starts = [];
 }

@@ -47,7 +47,7 @@ trait EmitsCasts
             || ($t->kind === 'typeparam' && !isset($this->typeParamsInScope()[(string) $t->param]));
         foreach ([[$source, $target], [$target, $source]] as [$param, $other]) {
             if ($this->isUnconstrainedParam($param) && !$open($other) && !($other->kind === 'typeparam' && $other->param === $param->param)) {
-                throw $this->error('SP0030', "Cannot convert type '{$source->describe()}' to '{$target->describe()}'", $e);
+                throw $this->startError('SP0030', "Cannot convert type '{$source->qualified()}' to '{$target->qualified()}'", $e);
             }
         }
     }
@@ -60,7 +60,7 @@ trait EmitsCasts
             return Emitted::value('null', $target->withNullable(), Prec::ATOM);
         }
         if ($source->isNull() && $target->kind !== 'typeparam' && !$target->isUnknown()) {
-            throw $this->error('SP0037', "Cannot convert null to '{$target->describe()}' because it is a non-nullable value type", $e);
+            throw $this->startError('SP0037', "Cannot convert null to '{$target->display()}' because it is a non-nullable value type", $e);
         }
         $this->requireParamCast($source, $target, $e);
         $sourceSymbol = $this->symbolForType($source);
@@ -82,7 +82,7 @@ trait EmitsCasts
         if ((($number || $target->isBool()) && $source->isString())
             || ($number && $source->isBool())
             || ($target->isBool() && ($source->isInt() || $source->isFloat() || $source->isChar() || $sourceSymbol?->isEnum() === true))) {
-            throw $this->error('SP0030', "Cannot convert type '{$source->describe()}' to '{$target->describe()}'", $e);
+            throw $this->startError('SP0030', "Cannot convert type '{$source->qualified()}' to '{$target->qualified()}'", $e);
         }
 
         // (int[])o: checked at run time, as any downcast.
@@ -122,7 +122,7 @@ trait EmitsCasts
                 if ($source->isUnknown() || $source->kind === 'typeparam' || ($sourceSymbol !== null && $sourceSymbol->external && !self::isRuntimeLibrary($sourceSymbol))) {
                     return Emitted::value($this->runtime('Op') . '::cast(' . $value->code . ", 'string')", $target);
                 }
-                throw $this->error('SP0030', "Cannot convert type '{$source->describe()}' to 'string'", $e);
+                throw $this->startError('SP0030', "Cannot convert type '{$source->qualified()}' to 'string'", $e);
             case 'class':
                 $symbol = $this->symbols->find((string) $target->class);
                 if ($symbol !== null && $symbol->isEnum() && $source->isNumeric()) {
@@ -162,7 +162,7 @@ trait EmitsCasts
         [$min, $max] = Type::INTEGRAL_RANGES[$name] ?? [PHP_INT_MIN, PHP_INT_MAX];
         $whole = \SharpPhp\Runtime\System\Decimal::truncate($decimal);
         if (\SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $min)) < 0 || \SharpPhp\Runtime\System\Decimal::compare($whole, \SharpPhp\Runtime\System\Decimal::lit((string) $max)) > 0) {
-            throw $this->error('SP0031', "Constant value '{$decimal->invariantText()}' cannot be converted to a '{$target->withNullable(false)->describe()}'", $e);
+            throw $this->error('SP0031', "Constant value '{$decimal->invariantText()}' cannot be converted to a '{$target->withNullable(false)->display()}'", $e);
         }
     }
 
@@ -181,7 +181,7 @@ trait EmitsCasts
             if ($number->intValue !== null) {
                 [$min, $max] = Type::INTEGRAL_RANGES[$plain->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
                 if ($number->intValue < $min || $number->intValue > $max) {
-                    throw $this->error('SP0221', "Constant value '{$number->intValue}' cannot be converted to a '{$plain->describe()}' (use 'unchecked' syntax to override)", $e);
+                    throw $this->error('SP0221', "Constant value '{$number->intValue}' cannot be converted to a '{$plain->display()}' (use 'unchecked' syntax to override)", $e);
                 }
 
                 return new Emitted($number->code, $target, $number->prec, intValue: $number->intValue);
@@ -203,7 +203,9 @@ trait EmitsCasts
             [$min, $max] = Type::INTEGRAL_RANGES[$plain->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
             $whole = $constant < 0 ? ceil($constant) : floor($constant);
             if ($whole < $min || $whole > $max || !is_finite($constant)) {
-                throw $this->error('SP0221', "Constant value '" . \SharpPhp\Runtime\Op::shortest($constant) . "' cannot be converted to a '{$plain->describe()}' (use 'unchecked' syntax to override)", $e);
+                // (A float as a float shows: 3.4028235E+38.)
+                $shown = $source->param === 'float' ? \SharpPhp\Runtime\Op::singleText($constant) : \SharpPhp\Runtime\Op::shortest($constant);
+                throw $this->error('SP0221', "Constant value '$shown' cannot be converted to a '{$plain->display()}' (use 'unchecked' syntax to override)", $e);
             }
             $folded = (int) $whole;
 
@@ -239,7 +241,7 @@ trait EmitsCasts
             return;
         }
         if ($never || ($to->isInterface() && $closed($from)) || ($from->isInterface() && $closed($to))) {
-            throw $this->error($code, "Cannot convert type '{$source->describe()}' to '{$target->describe()}'" . ($code === 'SP0039' ? ' via a reference conversion, boxing conversion, unboxing conversion, wrapping conversion, or null type conversion' : ''), $e);
+            throw $this->error($code, "Cannot convert type '{$source->qualified()}' to '{$target->qualified()}'" . ($code === 'SP0039' ? ' via a reference conversion, boxing conversion, unboxing conversion, wrapping conversion, or null type conversion' : ''), $e);
         }
     }
 
@@ -256,7 +258,7 @@ trait EmitsCasts
                 throw $this->error('SP0413', "The type parameter '{$type->param}' cannot be used with the 'as' operator because it does not have a class type constraint nor a 'class' constraint", $e);
             }
         } elseif (!$type->nullable && $this->isValueType($type)) {
-            throw $this->error('SP0077', "The as operator must be used with a reference type or nullable type ('{$type->describe()}' is a non-nullable value type)", $e);
+            throw $this->error('SP0077', "The as operator must be used with a reference type or nullable type ('{$type->display()}' is a non-nullable value type)", $e);
         }
         $this->requireReferenceConvertible($value->type, $type, 'SP0039', $e);
 

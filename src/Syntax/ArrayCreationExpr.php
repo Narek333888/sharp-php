@@ -21,4 +21,8 @@ final class ArrayCreationExpr extends Expr
         /** { ... } without new inside another initializer. */
         public readonly bool $isNested = false,
     ) {}
+
+    /** Where the { of the initializer of new int[3] { ... } is (C# reports a wrong length there). */
+    public int $braceLine = 0;
+    public int $braceColumn = 0;
 }

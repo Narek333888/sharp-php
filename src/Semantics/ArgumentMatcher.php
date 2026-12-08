@@ -32,7 +32,7 @@ final class ArgumentMatcher
                 continue;
             }
             if (!$this->hasParameter($params, $arg->name)) {
-                return new Violation('SP1739', "The best overload for '$name' does not have a parameter named '{$arg->name}'", $arg->value);
+                return new Violation('SP1739', "The best overload for '$name' does not have a parameter named '{$arg->name}'", $arg);
             }
             $named[$arg->name] = true;
         }

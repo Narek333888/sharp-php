@@ -27,11 +27,14 @@ trait ChecksTypes
     private function convert(Expr $e, Type $target, ?int $argument = null, bool $runtimeParameter = false): Emitted
     {
         $hint = $this->delegateHint;
+        $converting = $this->converting;
         $this->delegateHint = $target->kind === 'closure' ? $target : null;
+        $this->converting = [$e, $target];
         try {
             $value = $this->expr($e, $target);
         } finally {
             $this->delegateHint = $hint;
+            $this->converting = $converting;
         }
 
         return $this->converted($value, $target, $e, $argument, $runtimeParameter);
@@ -40,13 +43,16 @@ trait ChecksTypes
     /** Like convert(), for a value that has already been emitted. */
     private function converted(Emitted $value, Type $target, Node $at, ?int $argument = null, bool $runtimeParameter = false): Emitted
     {
+        if ($value->group !== null) {
+            $this->requireGroupConversion($value, $target, $at, $argument);
+        }
         $isZero = $value->type->isInt() && $value->intValue === 0;
         // byte b = 200: an int constant converts to a smaller integral type that holds it (CS0031 otherwise).
         if ($value->type->isInt() && $value->intValue !== null && $target->kind === 'int'
             && !$this->conversions->isImplicit($value->type, $target) && $value->type->integralName() === 'int') {
             [$min, $max] = Type::INTEGRAL_RANGES[$target->integralName()] ?? [PHP_INT_MIN, PHP_INT_MAX];
             if ($value->intValue < $min || $value->intValue > $max) {
-                throw $this->error('SP0031', "Constant value '{$value->intValue}' cannot be converted to a '{$target->withNullable(false)->describe()}'", $at);
+                throw $this->error('SP0031', "Constant value '{$value->intValue}' cannot be converted to a '{$target->withNullable(false)->display()}'", $at);
             }
 
             return new Emitted($value->code, $target, $value->prec, intValue: $value->intValue);
@@ -55,7 +61,7 @@ trait ChecksTypes
         if ($value->type->kind === 'float' && $value->type->floatingName() === 'double' && is_numeric($value->code)
             && ($target->isDecimal() || ($target->kind === 'float' && $target->floatingName() === 'float'))) {
             $suffix = $target->isDecimal() ? 'M' : 'F';
-            throw $this->error('SP0664', "Literal of type double cannot be implicitly converted to type '{$target->withNullable(false)->describe()}'; use an '$suffix' suffix to create a literal of this type", $at);
+            throw $this->error('SP0664', "Literal of type double cannot be implicitly converted to type '{$target->withNullable(false)->display()}'; use an '$suffix' suffix to create a literal of this type", $at);
         }
         $this->requireParamConversion($value, $target, $at, $argument);
         if (!$this->conversions->isStandardImplicit($value->type, $target, $isZero, $runtimeParameter)) {
@@ -206,28 +212,101 @@ trait ChecksTypes
             || ($target->kind === 'typeparam' && ($target->param === $value->type->param || !isset($this->typeParamsInScope()[(string) $target->param])))) {
             return;
         }
-        $from = $value->type->describe();
-        $to = $target->describe();
+        $from = $value->type->qualified();
+        $to = $target->qualified();
         if ($argument !== null) {
-            throw $this->error('SP1503', "Argument $argument: cannot convert from '$from' to '$to'", $at);
+            throw $this->startError('SP1503', "Argument $argument: cannot convert from '$from' to '$to'", $at);
         }
         if ($target->isClass() && $this->symbolForType($target)?->isInterface() === true) {
-            throw $this->error('SP0266', "Cannot implicitly convert type '$from' to '$to'. An explicit conversion exists (are you missing a cast?)", $at);
+            throw $this->startError('SP0266', "Cannot implicitly convert type '$from' to '$to'. An explicit conversion exists (are you missing a cast?)", $at);
         }
-        throw $this->error('SP0029', "Cannot implicitly convert type '$from' to '$to'", $at);
+        throw $this->startError('SP0029', "Cannot implicitly convert type '$from' to '$to'", $at);
+    }
+
+    /**
+     * A method group converts to a delegate whose parameters it takes and whose result it gives, as they are or as
+     * references (CS0123, CS0407: no int for a Func<long>), not to another type (CS0428); to object only when it is
+     * one method, whose delegate type C# infers (CS8917).
+     */
+    private function requireGroupConversion(Emitted $value, Type $target, Node $at, ?int $argument): void
+    {
+        $group = $value->group ?? throw new \LogicException('A method group');
+        if ($target->kind !== 'closure') {
+            $natural = $target->isUnknown() || $target->isObject()
+                || in_array($target->class, ['System\\Delegate', 'System\\MulticastDelegate', \SharpPhp\Semantics\Names::RUNTIME_NAMESPACE . '\\System\\Delegate'], true);
+            if ($natural && $value->overloads > 1) {
+                throw $this->error('SP8917', 'The delegate type could not be inferred.', $at);
+            }
+            if (!$natural) {
+                throw $argument !== null
+                    ? $this->error('SP1503', "Argument $argument: cannot convert from 'method group' to '{$target->qualified()}'", $at)
+                    : $this->error('SP0428', "Cannot convert method group '{$group->name}' to non-delegate type '{$target->display()}'. Did you intend to invoke the method?", $at);
+            }
+
+            return;
+        }
+        // (The runtime's methods stand for .NET's overloads; generic ones would need their type arguments.)
+        if ($group->owner->external || $group->typeParams !== [] || $group->owner->typeParams !== [] || $target->args === []) {
+            return;
+        }
+        $wanted = array_slice($target->args, 0, -1);
+        $result = $target->args[array_key_last($target->args)];
+        $types = [...$wanted, $result, $group->type, ...array_map(static fn(\SharpPhp\Semantics\ParameterSymbol $p): Type => $p->type, $group->params)];
+        if (array_filter($types, static fn(Type $t): bool => self::mentionsTypeParam($t)) !== []) {
+            return;
+        }
+        $fits = count($group->params) === count($wanted);
+        foreach ($fits ? $group->params : [] as $i => $param) {
+            $fits = $fits && $this->convertsAsDelegate($wanted[$i], $param->type);
+        }
+        $returns = $result->kind === 'void' ? $group->type->kind === 'void' : $group->type->kind !== 'void' && $this->convertsAsDelegate($group->type, $result);
+        if ($fits && $returns) {
+            return;
+        }
+        $delegate = $this->delegateDisplayName($target);
+        throw match (true) {
+            $argument !== null => $this->error('SP1503', "Argument $argument: cannot convert from 'method group' to '$delegate'", $at),
+            $fits => $this->error('SP0407', "'{$group->type->display()} {$group->displayName()}' has the wrong return type", $at),
+            default => $this->error('SP0123', "No overload for '{$group->name}' matches delegate '$delegate'", $at),
+        };
+    }
+
+    /** What a delegate's parameter or result may be for a method's: the same type, or a reference type it converts to. */
+    private function convertsAsDelegate(Type $from, Type $to): bool
+    {
+        if ($from->isUnknown() || $to->isUnknown() || $this->signatures->identity($from) === $this->signatures->identity($to)) {
+            return true;
+        }
+
+        return !$this->isValueType($from) && !$this->isValueType($to) && $this->conversions->isImplicit($from, $to);
+    }
+
+    /** Whether a type parameter is in $type (T, List<T>, Func<T, int>). */
+    private static function mentionsTypeParam(Type $type): bool
+    {
+        if ($type->kind === 'typeparam') {
+            return true;
+        }
+        foreach ($type->args as $arg) {
+            if (self::mentionsTypeParam($arg)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function conversionError(Emitted $value, Type $target, Node $at, ?int $argument): \SharpPhp\Compiler\CompileError
     {
         // A declared delegate (Summer) and an anonymous one (var f = Sum of Sum(params int[] xs)) by their names.
-        $from = $value->type->delegateShape() !== null ? $this->delegateDisplayName($value->type) : $value->type->describe();
-        $to = $target->delegateShape() !== null ? $this->delegateDisplayName($target) : $target->describe();
+        $from = $value->type->delegateShape() !== null ? $this->delegateDisplayName($value->type) : $value->type->qualified();
+        $to = $target->delegateShape() !== null ? $this->delegateDisplayName($target) : $target->qualified();
 
         return match (true) {
-            $argument !== null => $this->error('SP1503', "Argument $argument: cannot convert from '$from' to '$to'", $at),
-            $value->type->isNull() => $this->error('SP0037', "Cannot convert null to '$to' because it is a non-nullable value type", $at),
-            $this->conversions->isExplicit($value->type, $target) => $this->error('SP0266', "Cannot implicitly convert type '$from' to '$to'. An explicit conversion exists (are you missing a cast?)", $at),
-            default => $this->error('SP0029', "Cannot implicitly convert type '$from' to '$to'", $at),
+            $argument !== null => $this->startError('SP1503', "Argument $argument: cannot convert from '$from' to '$to'", $at),
+            $value->type->isNull() => $this->startError('SP0037', "Cannot convert null to '{$target->display()}' because it is a non-nullable value type", $at),
+            $this->conversions->isExplicit($value->type, $target) => $this->startError('SP0266', "Cannot implicitly convert type '$from' to '$to'. An explicit conversion exists (are you missing a cast?)", $at),
+            default => $this->startError('SP0029', "Cannot implicitly convert type '$from' to '$to'", $at),
         };
     }
 }

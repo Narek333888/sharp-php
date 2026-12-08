@@ -43,7 +43,7 @@ trait EmitsObjectCreation
         // new object(): a plain object (a lock, a sentinel, a key of a ConditionalWeakTable).
         if ($e->type !== null && in_array($e->type->name, ['object', 'Object', 'System.Object'], true) && $e->type->args === []) {
             if ($e->args !== [] || $e->initializer !== null) {
-                throw $this->error('SP1729', "'object' does not contain a constructor that takes " . count($e->args) . ' arguments', $e);
+                throw $this->error('SP1729', "'object' does not contain a constructor that takes " . count($e->args) . ' arguments', $e->type);
             }
 
             return Emitted::value('new \\stdClass()', Type::mixed());
@@ -67,18 +67,20 @@ trait EmitsObjectCreation
         if ($type === null || !$type->isClass()) {
             throw $this->error('SP8754', $type === null
                 ? "There is no target type for 'new()'"
-                : "Cannot create an instance of '{$type->describe()}'", $e);
+                : "Cannot create an instance of '{$type->display()}'", $e);
         }
         $symbol = $this->creatableClass($e, $type);
+        // (C# reports what the constructor call breaks at the type: "Q" of new Q(1, 2).)
+        $named = $e->type ?? $e;
 
         $class = $this->classRef($symbol->fqn);
         $inaccessible = $this->access->constructorViolation($symbol, $this->class);
         if ($inaccessible !== null) {
-            throw $this->violation($inaccessible, $e);
+            throw $this->violation($inaccessible, $named);
         }
         $ctorParams = $this->symbols->constructorParams($symbol);
         $parameterless = array_filter($symbol->constructors, static fn(MemberSymbol $c): bool => $c->params === []) !== [];
-        $overload = $symbol->isStruct && $e->args === [] && !$parameterless ? null : $this->constructorOverload($symbol, $e->args, $e, $type);
+        $overload = $symbol->isStruct && $e->args === [] && !$parameterless ? null : $this->constructorOverload($symbol, $e->args, $named, $type);
         if ($overload !== null) {
             $ctorParams = $overload[0]->params;
         }
@@ -95,8 +97,8 @@ trait EmitsObjectCreation
                 : $this->initialized($default->code, $type, $symbol, $e->initializer);
         }
         if ($ctorParams !== null) {
-            $name = $symbol->csharpName();
-            $this->checkArguments($e->args, $ctorParams, $name, $this->signature("$name.{$symbol->shortName()}", $ctorParams), $e, constructor: true, runtime: self::isRuntimeLibrary($symbol));
+            $name = $symbol->displayName();
+            $this->checkArguments($e->args, $ctorParams, $name, $this->signature("$name.{$symbol->shortName()}", $ctorParams), $named, constructor: true, runtime: self::isRuntimeLibrary($symbol));
         }
         $this->requireMembers($symbol, $overload[0] ?? $symbol->constructors[0] ?? null, $e);
         $args = $this->constructorArguments($e, $symbol, $type, $ctorParams ?? [], $overload);
@@ -148,16 +150,16 @@ trait EmitsObjectCreation
     {
         $symbol = $this->symbols->find((string) $type->class);
         if ($symbol === null) {
-            throw $this->error('SP0246', "The type '{$type->describe()}' could not be found", $e);
+            throw $this->error('SP0246', "The type '{$type->display()}' could not be found", $e);
         }
         if ($symbol->isInterface() || $symbol->isAbstract) {
-            throw $this->error('SP0144', "Cannot create an instance of the abstract type or interface '{$symbol->csharpName()}'", $e);
+            throw $this->error('SP0144', "Cannot create an instance of the abstract type or interface '{$type->withNullable(false)->display()}'", $e);
         }
         if ($symbol->isEnum()) {
-            throw $this->error('SP0144', "Cannot create an instance of the enum type '{$symbol->csharpName()}'", $e);
+            throw $this->error('SP0144', "Cannot create an instance of the enum type '{$type->withNullable(false)->display()}'", $e);
         }
         if ($symbol->isStatic) {
-            throw $this->error('SP0712', "Cannot create an instance of the static class '{$symbol->csharpName()}'", $e);
+            throw $this->error('SP0712', "Cannot create an instance of the static class '{$symbol->displayName()}'", $e);
         }
 
         return $symbol;
@@ -227,7 +229,7 @@ trait EmitsObjectCreation
         $set = array_map(static fn(InitializerItem $item): ?string => $item->kind === 'member' && $item->nested === null ? $item->name : null, $e->initializer->items ?? []);
         foreach ($this->symbols->requiredMembers($symbol) as $member) {
             if (!in_array($member->name, $set, true)) {
-                throw $this->error('SP9035', "Required member '{$member->owner->csharpName()}.{$member->name}' must be set in the object initializer or attribute constructor.", $e);
+                throw $this->error('SP9035', "Required member '{$member->owner->displayName()}.{$member->name}' must be set in the object initializer or attribute constructor.", $e->type ?? $e);
             }
         }
     }
@@ -255,7 +257,10 @@ trait EmitsObjectCreation
         }
         $kinds = array_unique(array_map(static fn(InitializerItem $i): string => $i->kind, $items));
         if (count($kinds) > 1) {
-            throw $this->error('SP0747', 'Invalid initializer member declarator: object and collection initializers cannot be mixed', $initializer);
+            // { 1, Capacity = 2 }: with an assignment it is an object initializer, and C# reports its first element.
+            $assigns = array_filter($items, static fn(InitializerItem $i): bool => in_array($i->kind, ['member', 'index'], true));
+            $element = array_filter($items, static fn(InitializerItem $i): bool => !in_array($i->kind, ['member', 'index'], true));
+            throw $this->error('SP0747', 'Invalid initializer member declarator', $assigns !== [] && $element !== [] ? reset($element) : $initializer);
         }
         $op = $this->runtime('Op');
         $kind = $kinds[0];
@@ -266,7 +271,7 @@ trait EmitsObjectCreation
             foreach ($items as $item) {
                 $member = $this->symbols->findMember($symbol, (string) $item->name);
                 if ($member === null && !$symbol->external) {
-                    throw $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$item->name}'", $item);
+                    throw $this->error('SP0117', "'{$symbol->displayName()}' does not contain a definition for '{$item->name}'", $item);
                 }
                 if ($member !== null) {
                     // new Person { Name = name }: Name, for find usages and rename.
@@ -281,8 +286,12 @@ trait EmitsObjectCreation
                     // Items = { "a", "b" } adds to the list the member already holds; Address = { City = "X" }
                     // sets members of the object it holds. The member is read, not assigned.
                     $memberSymbol = $this->symbolForType($memberType);
+                    if ($memberSymbol === null && $member !== null && $memberType->isValueType()) {
+                        $kind = $member->kind === 'field' ? 'field' : 'property';
+                        throw $this->error('SP1918', "Members of $kind '{$member->owner->displayName()}.{$member->name}' of type '{$memberType->display()}' cannot be assigned with an object initializer because it is of a value type", $item);
+                    }
                     if ($memberSymbol === null) {
-                        throw $this->error('SP1918', "Members of '{$item->name}' cannot be initialized with an object or collection initializer: its type '{$memberType->describe()}' is not a class", $item);
+                        throw $this->error('SP1918', "Members of '{$item->name}' cannot be initialized with an object or collection initializer: its type '{$memberType->display()}' is not a class", $item);
                     }
                     if ($item->nested->items === []) {
                         continue; // Items = { } does nothing
@@ -299,7 +308,7 @@ trait EmitsObjectCreation
         }
 
         if ($kind !== 'index' && self::isRuntimeLibrary($symbol) && $this->findMethod($symbol, 'Add') === null && $this->extensions->best($type, $this->ctx, 'Add') === []) {
-            throw $this->error('SP1061', "'{$type->describe()}' does not contain a definition for 'Add'", $initializer);
+            throw $this->noDefinition($type->display(), 'Add', $items[0]);
         }
         $keyType = $type->args[0] ?? Type::mixed();
         $valueType = $type->args[1] ?? Type::mixed();
@@ -358,7 +367,7 @@ trait EmitsObjectCreation
         $symbol = $this->symbolForType($target->type);
         $anonymous = $target->type->isAnonymous();
         if ($symbol === null && !$target->type->isUnknown() || $symbol !== null && !$symbol->isRecord && !$symbol->isStruct && !$anonymous) {
-            throw $this->error('SP8858', "The receiver type '{$target->type->describe()}' is not a valid record type and is not a struct type.", $e);
+            throw $this->error('SP8858', "The receiver type '{$target->type->display()}' is not a valid record type and is not a struct type.", $e);
         }
 
         $pairs = [];
@@ -367,7 +376,7 @@ trait EmitsObjectCreation
             if ($symbol !== null) {
                 $member = $this->symbols->findMember($symbol, (string) $item->name);
                 if ($member === null || !$member->isValue()) {
-                    throw $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '{$item->name}'", $item);
+                    throw $this->error('SP0117', "'{$symbol->displayName()}' does not contain a definition for '{$item->name}'", $item);
                 }
                 $this->requireAccessible($member, $item);
                 if (!$anonymous) {
@@ -393,13 +402,19 @@ trait EmitsObjectCreation
         $numbers = [];
         foreach ($e->names as $i => $name) {
             $node = $e->values[$i];
+            // (C# reports a member at its start: "X" of "X = null".)
+            $member = $node;
+            if (isset($e->starts[$i])) {
+                $member = new \SharpPhp\Syntax\EmptyStmt();
+                [$member->line, $member->column] = $e->starts[$i];
+            }
             if ($node instanceof LambdaExpr) {
-                throw $this->error('SP0828', 'Cannot assign lambda expression to anonymous type property', $node);
+                throw $this->error('SP0828', "Cannot assign 'lambda expression' to anonymous type property", $member);
             }
             $value = $this->expr($node);
             if ($value->type->isNull() || $value->type->kind === 'void') {
                 $what = $value->type->isNull() ? '<null>' : 'void';
-                throw $this->error('SP0828', "Cannot assign '$what' to anonymous type property", $node);
+                throw $this->error('SP0828', "Cannot assign '$what' to anonymous type property", $member);
             }
             $properties[$name] = $value->type;
             $items[] = PhpLiteral::string($name) . ' => ' . $value->code;

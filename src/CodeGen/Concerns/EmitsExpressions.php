@@ -258,7 +258,7 @@ trait EmitsExpressions
                 || $this->conversions->isImplicit($else->type, $then->type, $else->type->isInt() && $else->intValue === 0);
         }
         if (!$ok) {
-            throw $this->error('SP0173', "Type of conditional expression cannot be determined because there is no implicit conversion between '{$then->type->describe()}' and '{$else->type->describe()}'", $at);
+            throw $this->error('SP0173', "Type of conditional expression cannot be determined because there is no implicit conversion between '{$then->type->qualified()}' and '{$else->type->qualified()}'", $at);
         }
     }
 
@@ -350,9 +350,9 @@ trait EmitsExpressions
         $exception = $value->type->kind === 'class' && $this->symbols->isThrowable((string) $value->type->class);
         if ($kind !== null && !$exception) {
             if ($this->conversions->isExplicit($value->type, Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Exception'))) {
-                throw $this->error('SP0266', "Cannot implicitly convert type '{$value->type->describe()}' to 'System.Exception'. An explicit conversion exists (are you missing a cast?)", $at);
+                throw $this->startError('SP0266', "Cannot implicitly convert type '{$value->type->qualified()}' to 'System.Exception'. An explicit conversion exists (are you missing a cast?)", $at);
             }
-            throw $this->error('SP0029', "Cannot implicitly convert type '{$value->type->describe()}' to 'System.Exception'", $at);
+            throw $this->startError('SP0029', "Cannot implicitly convert type '{$value->type->qualified()}' to 'System.Exception'", $at);
         }
 
         return $value;
@@ -376,11 +376,12 @@ trait EmitsExpressions
         $task = $this->expr($e->operand);
         $type = $task->type;
         $result = match (true) {
-            $this->hasObjectMembersOnly($type) => throw $this->error('SP1061', "'{$type->withNullable(false)->describe()}' does not contain a definition for 'GetAwaiter' and no accessible extension method 'GetAwaiter' accepting a first argument of type '{$type->withNullable(false)->describe()}' could be found", $e),
+            $this->hasObjectMembersOnly($type) => throw $this->noDefinition($type->withNullable(false)->display(), 'GetAwaiter', $e),
             $type->isUnknown() => Type::mixed(),
             $type->kind === 'class' && (strcasecmp((string) $type->class, self::TASK_CLASS) === 0 || $this->symbols->isSubtypeOf((string) $type->class, self::TASK_CLASS)) => $type->args[0] ?? Type::void(),
             $type->kind === 'void' => throw $this->error('SP4008', "Cannot await 'void'", $e),
-            default => throw $this->error('SP1061', "'{$type->describe()}' does not contain a definition for 'GetAwaiter' (only tasks can be awaited)", $e),
+            // (A class of its own with GetAwaiter() C# awaits: SharpPHP awaits tasks.)
+            default => throw $this->noDefinition($type->display(), 'GetAwaiter', $e, isset($this->symbolForType($type)?->members['GetAwaiter']) ? ' (SharpPHP awaits tasks only)' : ''),
         };
 
         return Emitted::value($this->classRef(self::TASK_CLASS) . '::await(' . $task->code . ')', $result);

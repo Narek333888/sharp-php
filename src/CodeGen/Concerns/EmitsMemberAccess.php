@@ -6,8 +6,10 @@ namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\Prec;
+use SharpPhp\Compiler\CompileError;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
+use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
@@ -80,7 +82,7 @@ trait EmitsMemberAccess
             case 'base':
                 $member = $target->symbol !== null ? $this->symbols->findMember($target->symbol, $e->name) : null;
                 if ($member === null) {
-                    throw $this->error('SP0117', "'{$target->type->describe()}' does not contain a definition for '{$e->name}'", $e);
+                    throw $this->error('SP0117', "'{$target->type->display()}' does not contain a definition for '{$e->name}'", $e);
                 }
                 $this->requireAccessible($member, $e);
                 if ($member->kind === 'method') {
@@ -125,10 +127,10 @@ trait EmitsMemberAccess
 
                 return new Emitted($this->classRef($getter->owner->fqn) . "::{$getter->emittedName()}()", $getter->type, Prec::ATOM, member: $getter);
             }
-            throw $this->error('SP0117', "'{$symbol->csharpName()}' does not contain a definition for '$name'", $e);
+            throw $this->error('SP0117', "'{$symbol->displayName()}' does not contain a definition for '$name'", $e);
         }
         if (!$member->isStatic) {
-            throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.$name'", $e);
+            throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->displayName()}.$name'", $e);
         }
         $this->requireAccessible($member, $e);
         $this->requireEventAccess($member, $e);
@@ -179,7 +181,7 @@ trait EmitsMemberAccess
             return $this->nullSafe($target, true, static fn(string $c): string => "{$c}->items[$index]", $t->args[$index]);
         }
         if ($t->isTuple() && !in_array($name, ['HasValue', 'Value'], true) && $this->extensionPropertyAccess($target, $e) === null) {
-            throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$t->describe()}' could be found", $e);
+            throw $this->noDefinition($t->display(), $name, $e);
         }
         $symbol = $this->symbolForType($t);
         if ($symbol !== null) {
@@ -188,10 +190,10 @@ trait EmitsMemberAccess
         // object (and T without constraints) has no properties: an extension property of it, or SP1061 (dynamic binds any
         // name when it runs).
         if ($this->hasObjectMembersOnly($t)) {
-            $what = $t->withNullable(false)->describe();
+            $what = $t->withNullable(false)->display();
 
             return $this->extensionPropertyAccess($target, $e)
-                ?? throw $this->error('SP1061', "'$what' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '$what' could be found", $e);
+                ?? throw $this->noDefinition($what, $name, $e);
         }
 
         if (in_array($name, self::DYNAMIC_MEMBERS, true)) {
@@ -219,7 +221,7 @@ trait EmitsMemberAccess
             }
 
             return $this->extensionPropertyAccess($target, $e)
-                ?? throw $this->error('SP1061', "'string' does not contain a definition for '$name'", $e);
+                ?? throw $this->builtInGroup($target, $e) ?? $this->noDefinition('string', $name, $e);
         }
         if ($t->kind === 'array') {
             if ($name === 'Length' || $name === 'LongLength') {
@@ -230,7 +232,7 @@ trait EmitsMemberAccess
             }
 
             return $this->extensionPropertyAccess($target, $e)
-                ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
+                ?? throw $this->builtInGroup($target, $e) ?? $this->noDefinition($t->display(), $name, $e);
         }
         if ($t->kind === 'iterable') {
             // ICollection<T>, IReadOnlyCollection<T> and the lists have a Count; an IEnumerable<T> has
@@ -258,7 +260,7 @@ trait EmitsMemberAccess
             }
 
             return $this->extensionPropertyAccess($target, $e)
-                ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
+                ?? throw $this->builtInGroup($target, $e) ?? $this->noDefinition($t->display(), $name, $e);
         }
         // handler.Method, handler.Target, handler.HasSingleTarget of a delegate.
         if ($t->kind === 'closure' && in_array($name, ['Method', 'Target', 'HasSingleTarget'], true)) {
@@ -273,10 +275,52 @@ trait EmitsMemberAccess
         }
         if ($t->isNumeric() || $t->isBool() || $t->isChar() || $t->kind === 'closure' || $t->isNull()) {
             return $this->extensionPropertyAccess($target, $e)
-                ?? throw $this->error('SP1061', "'{$t->describe()}' does not contain a definition for '$name'", $e);
+                ?? throw $this->builtInGroup($target, $e) ?? $this->noDefinition($t->display(), $name, $e);
         }
 
         return null;
+    }
+
+    /**
+     * s.Trim, items.Count without a call: a method of a string, an array, a sequence (LINQ's) or a number, or an
+     * extension method, used as a value. C#'s error for what it is converted to: CS0428 for a type that is no
+     * delegate, CS8917 for "var" or object when there are several methods of the name; SP1010 otherwise (SharpPHP
+     * makes no delegate of them: call them in a lambda). Null when there is no such method.
+     */
+    private function builtInGroup(Emitted $target, MemberAccessExpr $e): ?CompileError
+    {
+        $t = $target->type->withNullable(false);
+        $methods = [];
+        if ($t->isString()) {
+            $string = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\String_');
+            // (The runtime's helpers take the string first: String_::trim($s, ...$chars).)
+            $own = $string !== null ? $this->findMethod($string, $e->name) : null;
+            $methods = $own !== null ? [$own] : [];
+        }
+        if ($methods === [] && ($t->isString() || in_array($t->kind, ['array', 'iterable'], true))) {
+            $enumerable = $this->symbols->find(Names::RUNTIME_NAMESPACE . '\\System\\Linq\\Enumerable');
+            $linq = $enumerable !== null ? $this->findMethod($enumerable, $e->name) : null;
+            $methods = $linq !== null && $linq->isStatic ? [$linq] : [];
+        }
+        if ($methods === []) {
+            $methods = array_values(array_filter($this->extensions->applicable($t, $this->ctx, $e->name), static fn(MemberSymbol $m): bool => $m->extensionProperty === null));
+        }
+        if ($methods === []) {
+            return null;
+        }
+        // (A runtime method stands for .NET's overloads by its optional parameters, string.Trim(params char[]), or
+        // declares them: Enumerable.Count(source) and Count(source, predicate).)
+        $several = count($methods) > 1 || $methods[0]->overloads !== [] || array_filter($methods[0]->params, static fn(ParameterSymbol $p): bool => $p->optional || $p->modifier === 'params') !== [];
+        [$node, $to] = $this->converting ?? [null, null];
+        $natural = $node === $e && ($to === null || $to->isObject());
+        if ($natural && $several) {
+            return $to === null ? $this->startError('SP8917', 'The delegate type could not be inferred.', $e) : $this->error('SP8917', 'The delegate type could not be inferred.', $e);
+        }
+        if ($node === $e && $to !== null && !$natural && $to->kind !== 'closure' && !$to->isUnknown()) {
+            return $this->error('SP0428', "Cannot convert method group '{$e->name}' to non-delegate type '{$to->display()}'. Did you intend to invoke the method?", $e);
+        }
+
+        return $this->error('SP1010', "A method of '{$t->display()}' used as a delegate ({$e->name} without a call) is not supported; call it in a lambda instead", $e);
     }
 
     /**
@@ -300,7 +344,7 @@ trait EmitsMemberAccess
         $this->requireNotNullableStruct($t, $symbol, $name, $nc, $e);
         $member = $this->symbols->findMember($symbol, $name);
         if ($member !== null && $this->onlyInInterface($member, $symbol, $t)) {
-            throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '{$symbol->csharpName()}' could be found", $e);
+            throw $this->noDefinition($t->withNullable(false)->display(), $name, $e);
         }
         if ($member !== null && $member->isValue()) {
             return $this->fieldOrProperty($target, $e, $symbol, $member);
@@ -312,10 +356,10 @@ trait EmitsMemberAccess
             $this->requireQualifier($method, $target, $symbol, $e);
             $this->model?->reference($this->file, $e, $name, 'method', $method->type, $method);
 
-            return Emitted::value($this->paramsDelegate($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', $method), Type::closure());
+            return $this->grouped(Emitted::value($this->paramsDelegate($this->wrap($target, Prec::ATOM) . '->' . $method->emittedName() . '(...)', $method), Type::closure()), $method, $symbol);
         }
         if ($member !== null) {
-            throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
+            throw $this->startError('SP0176', "Member '{$symbol->displayName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
         }
         $extension = $this->extensionPropertyAccess($target, $e);
         if ($extension !== null) {
@@ -324,7 +368,7 @@ trait EmitsMemberAccess
         // A PHP class may answer any name (__get); so does a SharpPHP class derived from one that
         // does, such as a model's attributes: post.title.
         if ((!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__get') && !$this->answersAnyName($symbol, '__set')) {
-            throw $this->error('SP1061', "'{$symbol->csharpName()}' does not contain a definition for '$name'", $e);
+            throw $this->noDefinition($t->withNullable(false)->display(), $name, $e);
         }
 
         return Emitted::value($this->wrap($target, Prec::ATOM) . "$arrow$name", Type::mixed());
@@ -341,11 +385,11 @@ trait EmitsMemberAccess
         $nc = $e->nullConditional;
         $t = $target->type;
         if ($member->isStatic) {
-            throw $this->error('SP0176', "Member '{$symbol->csharpName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
+            throw $this->startError('SP0176', "Member '{$symbol->displayName()}.$name' cannot be accessed with an instance reference; qualify it with a type name instead", $e);
         }
         $this->requireAccessible($member, $e);
         $this->requireQualifier($member, $target, $symbol, $e);
-        $this->requireEventAccess($member, $e);
+        $this->requireEventAccess($member, $e, $t);
         $type = $member->type->substitute($this->symbols->typeArguments($member->owner, $t));
         if (!$nc && self::isDefaultable($member) && $this->isValueType($type)) {
             // set.Min of a SortedSet<int> without items: 0.

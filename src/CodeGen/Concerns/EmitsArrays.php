@@ -12,6 +12,7 @@ use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\ArrayCreationExpr;
 use SharpPhp\Syntax\CollectionExpr;
 use SharpPhp\Syntax\Expr;
+use SharpPhp\Syntax\Node;
 use SharpPhp\Syntax\SpreadExpr;
 
 /**
@@ -67,7 +68,7 @@ trait EmitsArrays
             return $this->multiArrayInitializer($e, $elementType, $rank, $sizes);
         }
         if (isset($sizes[0]) && $sizes[0]->intValue !== null && $sizes[0]->intValue !== count($e->elements)) {
-            throw $this->error('SP0847', "An array initializer of length '{$sizes[0]->intValue}' is expected", $e);
+            throw $this->error('SP0847', "An array initializer of length '{$sizes[0]->intValue}' is expected", $this->braceOf($e));
         }
         [$elements, $type] = $this->arrayElements($e->elements, $elementType);
 
@@ -102,6 +103,18 @@ trait EmitsArrays
         return [$elements, $elementType ?? Type::mixed()];
     }
 
+    /** Where the "{" of an array's initializer is: new int[3] { ... } starts at "new", { ... } inside another at "{". */
+    private function braceOf(ArrayCreationExpr $e): Node
+    {
+        if ($e->braceLine === 0) {
+            return $e;
+        }
+        $brace = new \SharpPhp\Syntax\EmptyStmt();
+        [$brace->line, $brace->column] = [$e->braceLine, $e->braceColumn];
+
+        return $brace;
+    }
+
     /**
      * { { 1, 2 }, { 3, 4 } } of an int[,]: its elements in one list, with the length of each dimension.
      *
@@ -109,13 +122,16 @@ trait EmitsArrays
      */
     private function multiArrayInitializer(ArrayCreationExpr $e, ?Type $elementType, int $rank, array $sizes): Emitted
     {
-        $lengths = [];
+        // (The sizes given, else the first initializer of each dimension, say how long the others must be; C# reports
+        // each that is not, at its "{".)
+        $lengths = array_map(static fn(Emitted $size): ?int => $size->intValue, $sizes);
+        $lengths = array_filter($lengths, static fn(?int $length): bool => $length !== null);
         $leaves = [];
         $collect = function (ArrayCreationExpr $level, int $depth) use (&$collect, &$lengths, &$leaves, $rank): void {
             $elements = $level->elements ?? [];
             $lengths[$depth] ??= count($elements);
             if ($lengths[$depth] !== count($elements)) {
-                throw $this->error('SP0847', "An array initializer of length '{$lengths[$depth]}' is expected", $level);
+                throw $this->error('SP0847', "An array initializer of length '{$lengths[$depth]}' is expected", $this->braceOf($level));
             }
             foreach ($elements as $element) {
                 $nested = $element instanceof ArrayCreationExpr && $element->elementType === null && $element->sizes === [] && $element->isNested;
@@ -136,7 +152,7 @@ trait EmitsArrays
         ksort($lengths);
         foreach ($sizes as $i => $size) {
             if ($size->intValue !== null && $size->intValue !== $lengths[$i]) {
-                throw $this->error('SP0847', "An array initializer of length '{$size->intValue}' is expected", $e);
+                throw $this->error('SP0847', "An array initializer of length '{$size->intValue}' is expected", $this->braceOf($e));
             }
         }
         [$elements, $type] = $this->arrayElements($leaves, $elementType);
@@ -207,7 +223,7 @@ trait EmitsArrays
                 $this->requireEnumerable($items, $element->value);
                 $type = $this->elementTypeOf($items->type);
                 if ($elementType !== null && !$this->conversions->isImplicit($type, $elementType)) {
-                    throw $this->error('SP0029', "Cannot implicitly convert type '{$type->describe()}' to '{$elementType->describe()}'", $element);
+                    throw $this->startError('SP0029', "Cannot implicitly convert type '{$type->qualified()}' to '{$elementType->qualified()}'", $element->value);
                 }
                 $elementType ??= $type;
                 $elements[] = '...' . match (true) {
@@ -245,7 +261,7 @@ trait EmitsArrays
         }
 
         if ($expected?->isArray() === true && $expected->rank() > 1) {
-            throw $this->error('SP9174', "Cannot initialize type '{$expected->describe()}' with a collection expression because the type is not constructible.", $e);
+            throw $this->error('SP9174', "Cannot initialize type '{$expected->display()}' with a collection expression because the type is not constructible.", $e);
         }
         if ($expected !== null && ($expected->kind === 'iterable' || $expected->isPhpArray())) {
             return new Emitted($this->newArray($array, $elementType)->code, Type::array($elementType), items: $array);

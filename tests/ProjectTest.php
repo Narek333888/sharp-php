@@ -102,7 +102,7 @@ final class ProjectTest extends TestCase
         $result = $this->runProject(['Program.sphp' => "class P {\n    static void Main() { int x = \"a\" }\n}"]);
 
         $this->assertSame(1, $result['exit']);
-        $this->assertStringContainsString("src/Program.sphp(2,38): error SP1002: ';' expected", $result['stderr']);
+        $this->assertStringContainsString("src/Program.sphp(2,38): error SP1002: ; expected", $result['stderr']);
         $this->assertStringContainsString('Build FAILED. 1 error(s).', $result['stderr']);
     }
 }

@@ -15,6 +15,16 @@ final class SwitchLabel extends Node
     ) {}
 
     /** "case 1:" / "case Color.Red:": a single constant, which cannot make a switch cover every value. */
+    /** The label as written ("case 1:"), which C# shows in CS0163. */
+    public string $text = '';
+
+    public function written(string $text): static
+    {
+        $this->text = $text;
+
+        return $this;
+    }
+
     public function isConstantCase(): bool
     {
         return $this->pattern !== null && $this->pattern->kind === 'constant';

@@ -50,7 +50,7 @@ trait EmitsOperators
         $op = $e->operator;
         // n?.Count++ is not C# 14's null-conditional assignment, which takes = and compound operators only.
         if (self::hasConditionalAccess($e->operand)) {
-            throw $this->error('SP1059', 'The operand of an increment or decrement operator must be a variable, property or indexer', $e);
+            throw $this->startError('SP1059', 'The operand of an increment or decrement operator must be a variable, property or indexer', $e->operand);
         }
         $update = $this->collectionElementUpdate($e->operand, $op === '++' ? '+' : '-', null, $e, $this->givesOldValue($e));
         if ($update !== null) {
@@ -206,7 +206,7 @@ trait EmitsOperators
         }
         if ($operand->type->kind === 'typeparam' && !$operand->type->nullable && in_array($op, ['-', '+', '~'], true)) {
             if (!in_array($op === '~' ? '~' : "u$op", $this->operatorsOfParam((string) $operand->type->param), true)) {
-                throw $this->error('SP0023', "Operator '$op' cannot be applied to operand of type '{$operand->type->describe()}'", $e);
+                throw $this->error('SP0023', "Operator '$op' cannot be applied to operand of type '{$operand->type->display()}'", $e);
             }
 
             return $op === '+' ? $operand : Emitted::value($this->runtime('Numbers') . "::operate('" . ($op === '-' ? '-' : '^') . "', " . ($op === '-' ? '0' : '-1') . ", {$operand->code})", $operand->type);
@@ -496,7 +496,7 @@ trait EmitsOperators
     {
         if ($l->type->isString() || $r->type->isString()) {
             // "n = " + list.Count, where Count is a method (list.Count()): C#'s CS0019, not a delegate's name.
-            $describe = static fn(Emitted $x): string => self::isMethodGroup($x) ? 'method group' : $x->type->describe();
+            $describe = static fn(Emitted $x): string => self::isMethodGroup($x) ? 'method group' : $x->type->display();
             if (self::isMethodGroup($l) || self::isMethodGroup($r)) {
                 throw $this->error('SP0019', "Operator '+' cannot be applied to operands of type '{$describe($l)}' and '{$describe($r)}'", $at);
             }
@@ -667,7 +667,7 @@ trait EmitsOperators
         if ($op === '??') {
             // The left operand must be able to be null: not an int, a bool, an enum or a struct.
             if (in_array($a, ['number', 'char', 'bool', 'enum', 'struct'], true) && !$l->type->nullable && $b !== null) {
-                throw $this->error('SP0019', "Operator '??' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+                throw $this->error('SP0019', "Operator '??' cannot be applied to operands of type '{$l->type->display()}' and '{$r->type->display()}'", $at);
             }
 
             return;
@@ -684,7 +684,7 @@ trait EmitsOperators
                 default => false,
             };
             if (!$ok) {
-                throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+                throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->display()}' and '{$r->type->display()}'", $at);
             }
 
             return;
@@ -717,7 +717,7 @@ trait EmitsOperators
             default => true,
         };
         if (!$ok) {
-            throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+            throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->display()}' and '{$r->type->display()}'", $at);
         }
     }
 
@@ -736,7 +736,7 @@ trait EmitsOperators
             default => true,
         };
         if (!$ok) {
-            throw $this->error('SP0023', "Operator '$op' cannot be applied to operand of type '{$operand->type->describe()}'", $at);
+            throw $this->error('SP0023', "Operator '$op' cannot be applied to operand of type '{$operand->type->display()}'", $at);
         }
     }
 

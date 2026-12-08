@@ -57,7 +57,7 @@ trait EmitsNames
         if ($this->scope->isDeclaredLater($name) && $mode !== 'target') {
             $field = $this->class !== null ? $this->symbols->findMember($this->class, $name) : null;
             if ($field !== null && in_array($field->kind, ['field', 'property'], true)) {
-                throw $this->error('SP0844', "Cannot use local variable '$name' before it is declared. The declaration of the local variable hides the field '{$field->owner->csharpName()}.$name'.", $e);
+                throw $this->error('SP0844', "Cannot use local variable '$name' before it is declared. The declaration of the local variable hides the field '{$field->owner->displayName()}.$name'.", $e);
             }
             throw $this->error('SP0841', "Cannot use local variable '$name' before it is declared", $e);
         }
@@ -268,7 +268,7 @@ trait EmitsNames
             'value' => $result,
             'method' => $this->methodGroup($result, $at instanceof NameExpr || $at instanceof MemberAccessExpr ? $at->typeArgs : []),
             'function' => Emitted::value($result->code . '(...)', Type::closure()),
-            'type' => throw $this->error('SP0119', "'" . ($result->symbol?->csharpName() ?? $result->code) . "' is a type, which is not valid in the given context", $at),
+            'type' => throw $this->error('SP0119', "'" . ($result->symbol?->displayName() ?? $result->code) . "' is a type, which is not valid in the given context", $at),
             'namespace' => throw $this->namespaceError((string) $result->namespace, $at),
             default => throw $this->error('SP0175', "Use of keyword 'base' is not valid in this context", $at),
         };
@@ -379,7 +379,7 @@ trait EmitsNames
             $member = $this->symbols->findMember($symbol, $name);
             if ($member !== null && !$member->owner->external) {
                 if (!$this->anyOverload($member, static: true)->isStatic) {
-                    throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->csharpName()}.$name'", $e);
+                    throw $this->error('SP0120', "An object reference is required for the non-static field, method, or property '{$symbol->displayName()}.$name'", $e);
                 }
                 $this->model?->reference($this->file, $e, $name, $member->kind, $member->type, $member);
 

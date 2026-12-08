@@ -14,4 +14,10 @@ final class UnaryExpr extends Expr
         public readonly Expr $operand,
         public readonly bool $postfix,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->postfix ? $this->operand->start() : [$this->line, $this->column];
+    }
 }

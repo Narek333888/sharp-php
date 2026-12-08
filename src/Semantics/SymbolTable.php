@@ -96,6 +96,12 @@ final class SymbolTable
 
             return $symbol !== null && ($symbol->isStruct || $symbol->isEnum());
         });
+        // Messages name types without their namespaces (Type::display()).
+        Type::displayNamesBy(function (string $class): ?array {
+            $symbol = $this->find($class);
+
+            return $symbol !== null ? [$symbol->displayName(typeParams: false), $symbol->outerTypeParams] : null;
+        });
     }
 
     public function declare(TypeSymbol $symbol): ?TypeSymbol
@@ -197,7 +203,14 @@ final class SymbolTable
         if (isset($this->missing[$fqn])) {
             return null;
         }
-        $symbol = $this->load($fqn);
+        // (A class loaded while another one's method is read, as a message's type name may load one, leaves the
+        // type parameters of that method and the file its docblock's names are resolved in alone.)
+        [$templates, $docFile] = [$this->methodTemplates, $this->docFile];
+        try {
+            $symbol = $this->load($fqn);
+        } finally {
+            [$this->methodTemplates, $this->docFile] = [$templates, $docFile];
+        }
         if ($symbol === null) {
             $this->missing[$fqn] = true;
 
@@ -689,6 +702,7 @@ final class SymbolTable
             $symbol->location = [$class->getFileName(), (int) $class->getStartLine(), 1];
         }
         $this->loadTypeInfo($class, $symbol);
+        $this->nestRuntimeType($symbol);
         $this->loadConstructor($class, $symbol);
         // A runtime class that is a struct in .NET (DateTime, TimeSpan): a value type to C# code.
         $symbol->isStruct = str_contains((string) $class->getDocComment(), '@sharp-struct');
@@ -707,6 +721,24 @@ final class SymbolTable
         }
 
         return $symbol;
+    }
+
+    /**
+     * A runtime class nested in another one in .NET (Dictionary<TKey, TValue>.KeyCollection, ImmutableList<T>.Builder),
+     * a class of the namespace named after it: shown as C# names it, with the type arguments of the outer class.
+     */
+    private function nestRuntimeType(TypeSymbol $symbol): void
+    {
+        $slash = strrpos($symbol->fqn, '\\');
+        if (!$this->isRuntime($symbol) || $slash === false || $symbol->typeParams === []) {
+            return;
+        }
+        $outer = $this->find(substr($symbol->fqn, 0, $slash));
+        if ($outer === null || $outer->typeParams === [] || array_slice($symbol->typeParams, 0, count($outer->typeParams)) !== $outer->typeParams) {
+            return;
+        }
+        $symbol->namespace = $outer->namespace ?? $outer->csharpNamespace();
+        $symbol->outerTypeParams = count($outer->typeParams);
     }
 
     /**
@@ -972,7 +1004,8 @@ final class SymbolTable
             $overload->params = $overloadParams;
             $overload->type = $overloadType ?? $member->type;
             // Only the type parameters it uses: C# infers each of an overload's.
-            $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn(string $t): bool => preg_match('/\b' . $t . '\b/', ParameterSymbol::describeTypes($overloadParams) . ' ' . $overload->type->describe()) === 1));
+            $used = implode(', ', array_map(static fn(ParameterSymbol $p): string => $p->type->describe(), $overloadParams)) . ' ' . $overload->type->describe();
+            $overload->typeParams = array_values(array_filter($this->methodTemplates, static fn(string $t): bool => preg_match('/\b' . $t . '\b/', $used) === 1));
             $overloads[] = $overload;
         }
         if ($overloads !== []) {

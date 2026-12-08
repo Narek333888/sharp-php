@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased
+
+Compiler errors as Roslyn reports them, each checked against .NET 10: where C# puts them, its wording and names, and
+checks that were missing. 670 of 691 C# programs of the rules corpus get .NET's errors exactly (667 before).
+
+- Errors are where C# reports them: a declaration at its name (`F` of `int F()`, the `T` of `void Put(T item)` that
+  breaks variance, a destructor's name after `~`, an operator at `operator +`, a conversion at its type), an
+  expression where it starts (`a + b`, `x.Y = 1`, `"x".Size = 2`), a member access at the member's name (`?.` at its
+  dot), `new T(...)` at `T`, a lambda that does not return a value at its `=>`, a missing `;` right after the token
+  before it when a line break follows (`var x = 1` at the end of `1`), the implicit `base()` of a constructor at its
+  name, an extension method outside a static class at the class, and more (CS0128, CS0136, CS0159, CS0516, CS0768,
+  CS0822, CS0847, CS1059, CS1061 of `Add`, CS1674, CS8127, CS8173, CS8980, ...)
+- Messages name types as C# does: without their namespaces (`'List<int>' does not contain a definition for ...`,
+  `'Dictionary<string, int>.KeyCollection'`), with the namespaces in conversion errors (`Cannot implicitly convert
+  type 'System.Func<Animal>' to 'System.Func<Dog>'`), methods with their parameters' modifiers and without `this` of
+  an extension method's receiver, the values of duplicate case labels as .NET prints them (`'a'`, `"a"`, `True`)
+- C#'s wording: `; expected` (SP1002), `) expected` (SP1026), `} expected` (SP1513), `{ expected` (SP1514), `Syntax
+  error, ',' expected` (SP1003), `Invalid expression term` (SP1525, it was SP1003); `'B' does not implement inherited
+  abstract member 'A.Size.get'`; CS0736, CS1983, CS1997 (`Since 'P.F()' is an async method ...`), CS0127 (`Since
+  'P.Main()' returns void ...`), CS0411 naming the method, CS1918, CS0200 of an extension property
+  (`'E.extension(string).Size'`), CS0828 (`'lambda expression'`), CS0117 for a property pattern (`{ Z: 1 }`), the
+  extension block errors CS9282, CS9283 and CS9303
+- A method group (a method named without a call) is checked as C# does: `Action<int> a = F` of `int F()` is SP0123
+  (it compiled), `Func<string> g = F` SP0407, `int n = F` SP0428 (it was SP0029 with a delegate type), `var f = F` of
+  several methods `F` SP8917, `M(F)` names `'method group'` in SP1503; `s.Trim` and `items.Count` of a string or a
+  sequence without a call get C#'s errors too (SP1010 where C# would make a delegate of them); `s.Length()` and
+  `c.Name()` of a property or a field are SP1955 (they were SP1061)
+- `(Func<Dog>)f` of a `Func<Animal>` is an explicit conversion, as in C#: SP0266 without the cast (it was SP0029)
+- A `switch` whose last section falls out of it is SP8070, as C#'s CS8070 (it was SP0163); `goto case 5` without such
+  a label names it: `No such label 'case 5:' ...`
+- The members a class leaves out of a collection interface are reported in C#'s order, each with the interface that
+  declares it (`ICollection.Count` of an `IList`, `ICollection<KeyValuePair<string, int>>.Clear()` of an
+  `IDictionary<string, int>`), its parameters (`ICollection.CopyTo(Array, int)`, `IList.Add(object?)`) and an indexer
+  once; all of them at the type of the base list
+- More errors of one file are reported at once (statements, members, the cases of a `switch`)
+- A library class that was loaded while another one's method was read made that method lose its type parameters:
+  `ImmutableHashSet.Create(1, 2)` was an `ImmutableHashSet<TItem>` in messages
+
 ## 0.24.0
 
 Classes that implement the interfaces of the library as C# has them, each checked against .NET 10 (the fixture

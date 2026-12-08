@@ -9,6 +9,7 @@ use SharpPhp\CodeGen\Emitted;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\Type;
+use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\AwaitExpr;
 use SharpPhp\Syntax\AssignExpr;
 use SharpPhp\Syntax\RefExpr;
@@ -86,7 +87,8 @@ trait EmitsStatements
         $mark = $this->w->mark();
         $writer = $this->w;
         foreach ($statements as $statement) {
-            $this->tolerating(fn() => $this->statement($statement));
+            // A return or throw with an error still ends the code that follows: no "not all code paths return a value".
+            $this->tolerating(fn() => $this->statement($statement), $statement instanceof ReturnStmt || $statement instanceof ThrowStmt);
         }
         if ($functions !== []) {
             // Now that the variables of the block are known. The closures come first, as they may be called anywhere.
@@ -154,7 +156,7 @@ trait EmitsStatements
         $async = in_array('async', $function->modifiers, true);
         $isGenerator = $function->body !== null && NodeFinder::contains($function->body, static fn(\SharpPhp\Syntax\Node $n): bool => $n instanceof YieldStmt);
         $asyncIterator = $async && $isGenerator && $member->type->isAsyncSequence();
-        $bodyType = $async && !$asyncIterator ? $this->asyncResultType($member->type) ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task or Task<T>', $function) : $member->type;
+        $bodyType = $async && !$asyncIterator ? $this->asyncResultType($member->type) ?? throw $this->error('SP1983', 'The return type of an async method must be void, Task, Task<T>, a task-like type, IAsyncEnumerable<T>, or IAsyncEnumerator<T>', $this->nameAt($function)) : $member->type;
         $context = new LambdaContext();
         $typeParams = $this->declarator->typeParamsOf($function, $this->ctx, $outer->typeParams);
         $inner = new FunctionContext($outer->isStatic, $bodyType, $typeParams, $outer);
@@ -182,7 +184,7 @@ trait EmitsStatements
                     }
                     $this->requireOutParamsAssigned($function);
                     if ($function->body !== null && $bodyType->kind !== 'void') {
-                        $this->requireReturnOnAllPaths($function->body, "'{$function->name}'", $function);
+                        $this->requireReturnOnAllPaths($function->body, "'{$member->displayName()}'", $function);
                     }
 
                     return $params;
@@ -275,12 +277,12 @@ trait EmitsStatements
     private function localDeclaration(LocalDecl $s, ?string $kind = null): void
     {
         if ($s->isConst && $s->type?->name === 'var' && $s->type->args === [] && $this->resolver->findClass('var', $this->ctx, $s) === null) {
-            throw $this->error('SP0822', 'Implicitly-typed variables cannot be constant', $s);
+            throw $this->error('SP0822', 'Implicitly-typed variables cannot be constant', $s->type);
         }
         $declared = $s->type !== null ? $this->resolveType($s->type) : null;
         $kind = $s->isConst ? 'const' : $kind;
         if ($declared !== null && $declared->kind === 'class' && $this->symbolForType($declared)?->isStatic === true) {
-            throw $this->error('SP0723', "Cannot declare a variable of static type '{$declared->describe()}'", $s->type ?? $s);
+            throw $this->error('SP0723', "Cannot declare a variable of static type '{$declared->display()}'", $s->type ?? $s);
         }
 
         foreach ($s->isRef ? $s->declarators : [] as $declarator) {
@@ -290,7 +292,7 @@ trait EmitsStatements
             }
             $variable = $this->variable($declarator->init);
             if ($declared !== null && $this->signatures->identity($declared) !== $this->signatures->identity($variable->type) && !$variable->type->isUnknown()) {
-                throw $this->error('SP8173', "The expression must be of type '{$declared->describe()}' because it is being assigned by reference", $declarator->init);
+                throw $this->error('SP8173', "The expression must be of type '{$declared->display()}' because it is being assigned by reference", $declarator->init->target);
             }
             $this->declareLocal($declarator->name, $declared ?? $variable->type, $declarator);
             $this->w->line("\${$declarator->name} = &{$variable->code};");
@@ -301,7 +303,7 @@ trait EmitsStatements
                 throw $this->error('SP0145', 'A const field requires a value to be provided', $declarator);
             }
             if ($s->isConst && !$this->isCSharpConstant($declarator->init)) {
-                throw $this->error('SP0133', "The expression being assigned to '{$declarator->name}' must be constant", $declarator->init);
+                throw $this->startError('SP0133', "The expression being assigned to '{$declarator->name}' must be constant", $declarator->init);
             }
             if ($declarator->init === null) {
                 if ($declared === null) {
@@ -312,7 +314,22 @@ trait EmitsStatements
             }
 
             try {
-                $value = $declared !== null ? $this->convert($declarator->init, $declared) : $this->copied($this->expr($declarator->init));
+                if ($declared !== null) {
+                    $value = $this->convert($declarator->init, $declared);
+                } else {
+                    $converting = $this->converting;
+                    $this->converting = [$declarator->init, null];
+                    try {
+                        $value = $this->expr($declarator->init);
+                    } finally {
+                        $this->converting = $converting;
+                    }
+                    // var f = F of several methods F: C# cannot tell which (CS8917).
+                    if ($value->group !== null && $value->overloads > 1) {
+                        throw $this->startError('SP8917', 'The delegate type could not be inferred.', $declarator->init);
+                    }
+                    $value = $this->copied($value);
+                }
             } catch (\SharpPhp\Compiler\CompileError $e) {
                 // Analysis mode goes on after the error: later uses of the variable still resolve.
                 if ($this->model !== null && !$this->scope->declaresLocally($declarator->name)) {
@@ -603,7 +620,7 @@ trait EmitsStatements
     {
         $symbol = $collection->type->isClass() ? $this->symbolForType($collection->type) : null;
         if ($symbol === null || !$this->symbols->isSubtypeOf($symbol->fqn, Type::ASYNC_SEQUENCE_CLASS)) {
-            throw $this->error('SP8411', "Asynchronous foreach statement cannot operate on variables of type '{$collection->type->describe()}' because '{$collection->type->describe()}' does not contain a suitable public instance or extension definition for 'GetAsyncEnumerator'", $s->collection);
+            throw $this->error('SP8411', "Asynchronous foreach statement cannot operate on variables of type '{$collection->type->display()}' because '{$collection->type->display()}' does not contain a suitable public instance or extension definition for 'GetAsyncEnumerator'", $s->collection);
         }
         $arguments = $this->symbols->supertypeArgs($symbol, $collection->type->args, Type::ASYNC_SEQUENCE_CLASS);
 
@@ -626,7 +643,7 @@ trait EmitsStatements
         $enumeratorSymbol = $enumerator->isClass() ? $this->symbolForType($enumerator) : null;
         $current = $enumeratorSymbol !== null ? $this->symbols->findMember($enumeratorSymbol, 'Current') : null;
         if ($enumeratorSymbol === null || $current === null || $this->findMethod($enumeratorSymbol, 'MoveNext') === null) {
-            throw $this->error('SP0202', "foreach requires that the return type '{$enumerator->describe()}' of '{$symbol->csharpName()}.GetEnumerator()' must have a suitable public 'MoveNext' method and public 'Current' property", $s->collection);
+            throw $this->error('SP0202', "foreach requires that the return type '{$enumerator->display()}' of '{$symbol->displayName()}.GetEnumerator()' must have a suitable public 'MoveNext' method and public 'Current' property", $s->collection);
         }
         $element = $current->type->substitute($current->owner->substitutionFor($enumerator));
 
@@ -728,7 +745,8 @@ trait EmitsStatements
             $this->w->line("foreach ($source as $target) {");
             // foreach (int x in doubles): each element is cast to the declared type.
             if ($s->type !== null) {
-                $element = $this->castValue(Emitted::value($target, $elementType), $this->resolveType($s->type), $s->type);
+                // (C# reports an element that cannot be cast at the foreach.)
+                $element = $this->castValue(Emitted::value($target, $elementType), $this->resolveType($s->type), $s);
             } else {
                 $element = Emitted::value($target, $elementType);
             }
@@ -758,7 +776,7 @@ trait EmitsStatements
         }
         foreach ($previous as $earlier) {
             if ($this->symbols->isSubtypeOf((string) $type->class, (string) $earlier->class)) {
-                throw $this->error('SP0160', "A previous catch clause already catches all exceptions of this or of a super type ('{$earlier->describe()}')", $catch->type);
+                throw $this->error('SP0160', "A previous catch clause already catches all exceptions of this or of a super type ('{$earlier->display()}')", $catch->type);
             }
         }
         if ($catch->when === null) {
@@ -775,6 +793,37 @@ trait EmitsStatements
         }
     }
 
+    /** The value of a member of an enum of the program (B of "enum E { A = 5, B }" is 6), or null. */
+    private function enumMemberValue(TypeSymbol $enum, string $name): ?int
+    {
+        $decl = $this->declarator->declarationOf($enum);
+        if ($decl === null) {
+            return null;
+        }
+        $saved = $this->enumValues;
+        $this->enumValues = [];
+        try {
+            $next = 0;
+            foreach ($decl->enumMembers as $member) {
+                if ($member->value !== null) {
+                    $value = $member->value instanceof LiteralExpr && $member->value->kind === 'char' ? mb_ord($member->value->stringValue(), 'UTF-8') : $this->evaluateConstant($member->value);
+                    if (!is_int($value)) {
+                        return null;
+                    }
+                    $next = $value;
+                }
+                if ($member->name === $name) {
+                    return $next;
+                }
+                $this->enumValues[$member->name] = $next++;
+            }
+
+            return null;
+        } finally {
+            $this->enumValues = $saved;
+        }
+    }
+
     /** C#'s CS0152: two labels of a switch statement with the same constant value, or two defaults. */
     private function requireDistinctLabels(SwitchStmt $s): void
     {
@@ -784,23 +833,11 @@ trait EmitsStatements
                 if ($label->pattern === null) {
                     [$key, $text] = ['default', 'default'];
                 } elseif ($label->isConstantCase() && $label->when === null && $label->pattern->expr !== null) {
-                    $expr = $label->pattern->expr;
-                    $value = $this->evaluateConstant($expr);
-                    if ($value !== self::notConstant()) {
-                        $key = match (true) {
-                            is_int($value), is_float($value) => 'number:' . (float) $value,
-                            is_bool($value) => 'bool:' . var_export($value, true),
-                            $value === null => 'null',
-                            default => 'text:' . \SharpPhp\Runtime\Op::str($value),
-                        };
-                        $text = is_string($value) ? $value : \SharpPhp\Runtime\Op::str($value);
-                    } elseif ($expr instanceof \SharpPhp\Syntax\MemberAccessExpr && $expr->target instanceof \SharpPhp\Syntax\NameExpr) {
-                        // An enum member (or another constant of a type): E.A
-                        $key = 'member:' . $expr->target->name . '.' . $expr->name;
-                        $text = $expr->target->name . '.' . $expr->name;
-                    } else {
+                    $shown = $this->caseValue($label->pattern->expr);
+                    if ($shown === null) {
                         continue;
                     }
+                    [$key, $text] = $shown;
                 } else {
                     continue;
                 }
@@ -813,6 +850,47 @@ trait EmitsStatements
     }
 
     /**
+     * The value of a case label: a key that is the same for equal values, and the value as C#'s messages show it ("a"
+     * of a string in quotes, a char without, True, 0.1 of a float, an enum member by its number); null when it is no
+     * constant.
+     *
+     * @return array{string, string}|null
+     */
+    private function caseValue(Expr $expr): ?array
+    {
+        $value = $this->evaluateConstant($expr);
+        if ($value !== self::notConstant()) {
+            $key = match (true) {
+                is_int($value), is_float($value) => 'number:' . (float) $value,
+                is_bool($value) => 'bool:' . var_export($value, true),
+                $value === null => 'null',
+                default => 'text:' . \SharpPhp\Runtime\Op::str($value),
+            };
+            $text = match (true) {
+                $expr instanceof LiteralExpr && $expr->kind === 'char' => \SharpPhp\Runtime\Op::str($value),
+                is_string($value) => '"' . $value . '"',
+                is_bool($value) => $value ? 'True' : 'False',
+                $value === null => 'null',
+                is_float($value) && $expr instanceof LiteralExpr && $expr->floating === 'float' => \SharpPhp\Runtime\Op::singleText($value),
+                is_float($value) => \SharpPhp\Runtime\Op::shortest($value),
+                default => \SharpPhp\Runtime\Op::str($value),
+            };
+
+            return [$key, $text];
+        }
+        if ($expr instanceof \SharpPhp\Syntax\MemberAccessExpr && $expr->target instanceof \SharpPhp\Syntax\NameExpr) {
+            // An enum member (or another constant of a type): E.A, shown by its value as C# does.
+            $enum = $this->resolver->findClass($expr->target->name, $this->ctx, $expr);
+
+            $number = $enum !== null && $enum->isEnum() ? $this->enumMemberValue($enum, $expr->name) : null;
+
+            return ['member:' . $expr->target->name . '.' . $expr->name, $number !== null ? (string) $number : $expr->target->name . '.' . $expr->name];
+        }
+
+        return null;
+    }
+
+    /**
      * C#'s CS1579: foreach needs a GetEnumerator(): not a number, bool, char, enum or struct, nor a class of
      * the program or the library without one. Values of PHP classes and of unknown types are not checked.
      */
@@ -820,7 +898,7 @@ trait EmitsStatements
     {
         $kind = $this->hasObjectMembersOnly($collection->type) ? 'object' : $this->operandKind($collection->type);
         if ($collection->type->isAsyncSequence()) {
-            throw $this->error('SP8414', "foreach statement cannot operate on variables of type '{$collection->type->describe()}' because '{$collection->type->describe()}' does not contain a public instance or extension definition for 'GetEnumerator'. Did you mean 'await foreach' rather than 'foreach'?", $at);
+            throw $this->error('SP8414', "foreach statement cannot operate on variables of type '{$collection->type->display()}' because '{$collection->type->display()}' does not contain a public instance or extension definition for 'GetEnumerator'. Did you mean 'await foreach' rather than 'foreach'?", $at);
         }
         if ($kind === null || $kind === 'string' || $kind === 'null' || $collection->type->kind === 'array') {
             return;
@@ -833,8 +911,8 @@ trait EmitsStatements
                 return;
             }
         }
-        $type = $collection->type->describe();
-        throw $this->error('SP1579', "foreach statement cannot operate on variables of type '$type' because '$type' does not contain a public instance or extension definition for 'GetEnumerator'", $at);
+        $type = $collection->type->display();
+        throw $this->startError('SP1579', "foreach statement cannot operate on variables of type '$type' because '$type' does not contain a public instance or extension definition for 'GetEnumerator'", $at);
     }
 
     private function elementTypeOf(Type $type): Type
@@ -925,8 +1003,11 @@ trait EmitsStatements
                     $this->w->outdent();
                 });
                 if ($this->flow->isReachable()) {
-                    // PHP would silently fall through into the next case.
-                    throw $this->error('SP0163', 'Control cannot fall through from one case label to another; end the section with break, return or throw', $section->labels[array_key_last($section->labels)] ?? $section);
+                    // PHP would silently fall through into the next case; out of the last one C# says so (CS8070).
+                    $last = $section->labels[array_key_last($section->labels)] ?? null;
+                    throw $section === $s->sections[array_key_last($s->sections)]
+                        ? $this->error('SP8070', "Control cannot fall out of switch from final case label ('" . ($last->text ?? '') . "')", $last ?? $section)
+                        : $this->error('SP0163', "Control cannot fall through from one case label ('" . ($last->text ?? '') . "') to another", $last ?? $section);
                 }
             }
             $this->w->outdent();
@@ -966,10 +1047,12 @@ trait EmitsStatements
     {
         $gate = $this->expr($s->target);
         if ($gate->type->isNumeric() || $gate->type->isBool() || $gate->type->isChar() || ($gate->type->isClass() && $this->isValueType($gate->type))) {
-            throw $this->error('SP0185', "'{$gate->type->describe()}' is not a reference type as required by the lock statement", $s->target);
+            throw $this->error('SP0185', "'{$gate->type->display()}' is not a reference type as required by the lock statement", $s->target);
         }
-        if (NodeFinder::contains($s->body, static fn(Node $n): bool => $n instanceof AwaitExpr)) {
-            throw $this->error('SP1996', 'Cannot await in the body of a lock statement', $s);
+        $await = NodeFinder::find($s->body, static fn(Node $n): bool => $n instanceof AwaitExpr);
+        if ($await !== null) {
+            // (At the await, as C# reports it.)
+            throw $this->error('SP1996', 'Cannot await in the body of a lock statement', $await);
         }
         $this->w->line($this->runtime('Op') . '::lockTarget(' . $gate->code . ');');
         $this->w->line('{');
@@ -991,9 +1074,15 @@ trait EmitsStatements
         if ($s->value === null) {
             $this->w->line('return;');
         } elseif ($this->currentFunction()->returnType->kind === 'void') {
-            throw $this->currentFunction()->isAsync
-                ? $this->error('SP1997', "Since this is an async method that returns 'Task', a return keyword must not be followed by an object expression. Did you intend to return 'Task<T>'?", $s)
-                : $this->error('SP0127', 'Since this method returns void, a return keyword must not be followed by an object expression', $s);
+            $member = $this->currentFunction()->member;
+            // (A lambda has no member, but a function around it: C#'s CS8030 and CS8031.)
+            $lambda = $member === null && $this->currentFunction()->parent !== null;
+            throw match (true) {
+                $lambda && $this->currentFunction()->isAsync => $this->error('SP8031', "Async lambda expression converted to a 'Task' returning delegate cannot return a value. Did you intend to return 'Task<T>'?", $s),
+                $lambda => $this->error('SP8030', 'Anonymous function converted to a void returning delegate cannot return a value', $s),
+                $this->currentFunction()->isAsync => $this->error('SP1997', 'Since ' . ($member !== null ? "'{$member->displayName()}'" : 'this') . " is an async method that returns 'Task', a return keyword must not be followed by an object expression", $s),
+                default => $this->error('SP0127', 'Since ' . ($member !== null ? "'{$member->displayName()}'" : 'this method') . ' returns void, a return keyword must not be followed by an object expression', $s),
+            };
         } else {
             $value = $this->convert($s->value, $this->currentFunction()->returnType);
             $this->currentFunction()->returned[] = $value->type;
@@ -1008,7 +1097,7 @@ trait EmitsStatements
     {
         if ($s->label !== null) {
             if (!in_array($s->label, $this->currentFunction()->root()->labels, true)) {
-                throw $this->error('SP0159', "No such label '{$s->label}' within the scope of the goto statement", $s);
+                throw $this->error('SP0159', "No such label '{$s->label}' within the scope of the goto statement", $this->nameAt($s));
             }
             $this->w->line("goto label_{$s->label};");
             $this->flow->markUnreachable();
@@ -1029,7 +1118,8 @@ trait EmitsStatements
                 }
             }
         }
-        throw $this->error('SP0159', 'No such label ' . ($s->default ? "'default:'" : 'case') . ' within the scope of the goto statement', $s);
+        $label = $s->default ? 'default:' : 'case ' . ($s->case !== null ? $this->caseValue($s->case)[1] ?? '' : '') . ':';
+        throw $this->error('SP0159', "No such label '$label' within the scope of the goto statement", $s);
     }
 
     private function labelStatement(LabelStmt $s): void
@@ -1047,7 +1137,7 @@ trait EmitsStatements
         if ($e->target instanceof InvocationExpr) {
             $call = $this->expr($e->target);
             if ($call->member?->returnsRef !== true) {
-                throw $this->error('SP1510', 'A ref or out value must be an assignable variable', $e);
+                throw $this->startError('SP1510', 'A ref or out value must be an assignable variable', $e->target);
             }
 
             return $call;
@@ -1114,11 +1204,13 @@ trait EmitsStatements
         } elseif ($s->expression !== null) {
             $resources[] = $s->expression;
         }
-        $this->inScope(fn() => $this->usingResources($resources, $body, $s->isAwait));
+        // (C# reports a resource that is not disposable at its declaration, "using var" at the statement.)
+        $declaredAt = $s->isDeclaration ? $s : $s->declaration;
+        $this->inScope(fn() => $this->usingResources($resources, $body, $s->isAwait, $declaredAt));
     }
 
     /** @param list<LocalDecl|Expr> $resources */
-    private function usingResources(array $resources, Stmt $body, bool $await = false): void
+    private function usingResources(array $resources, Stmt $body, bool $await = false, ?Node $declaredAt = null): void
     {
         if ($resources === []) {
             $body instanceof Block ? $this->statements($body->statements) : $this->statement($body);
@@ -1126,9 +1218,11 @@ trait EmitsStatements
             return;
         }
         $resource = array_shift($resources);
+        $reported = $resource;
         if ($resource instanceof LocalDecl) {
             $this->localDeclaration($resource, 'using');
             $at = $resource->declarators[0];
+            $reported = $declaredAt ?? $at;
             $name = $at->name;
             $type = $this->scope->lookup($name)[0] ?? Type::mixed();
         } else {
@@ -1141,10 +1235,10 @@ trait EmitsStatements
         }
         $disposable = Type::class(Names::RUNTIME_NAMESPACE . '\\System\\' . ($await ? 'IAsyncDisposable' : 'IDisposable'));
         if ($await && !$type->isNull() && !$this->conversions->isImplicit($type, $disposable)) {
-            throw $this->error('SP8410', "'{$type->describe()}': type used in an asynchronous using statement must be implicitly convertible to 'System.IAsyncDisposable' or implement a suitable 'DisposeAsync' method.", $at);
+            throw $this->error('SP8410', "'{$type->display()}': type used in an asynchronous using statement must implement 'System.IAsyncDisposable' or implement a suitable 'DisposeAsync' method.", $reported);
         }
         if (!$await && !$type->isNull() && !$this->conversions->isImplicit($type, $disposable)) {
-            throw $this->error('SP1674', "'{$type->describe()}': type used in a using statement must be implicitly convertible to 'System.IDisposable'", $at);
+            throw $this->error('SP1674', "'{$type->display()}': type used in a using statement must implement 'System.IDisposable'.", $reported);
         }
 
         $dispose = (new ExprStmt((new InvocationExpr(
@@ -1155,7 +1249,7 @@ trait EmitsStatements
             $task = $this->classRef(self::TASK_CLASS);
             $dispose = (new EmitStep(fn() => $this->w->line("if (\$$name !== null) {\n    $task::await(\${$name}->disposeAsync());\n}")))->at($at);
         }
-        $rest = (new EmitStep(fn() => $this->usingResources($resources, $body, $await)))->at($body);
+        $rest = (new EmitStep(fn() => $this->usingResources($resources, $body, $await, $declaredAt)))->at($body);
         $this->tryStatement((new TryStmt((new Block([$rest]))->at($body), [], (new Block([$dispose]))->at($at)))->at($at));
     }
 

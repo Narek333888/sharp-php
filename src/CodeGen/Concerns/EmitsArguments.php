@@ -7,6 +7,8 @@ namespace SharpPhp\CodeGen\Concerns;
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
+use SharpPhp\Compiler\CompileError;
+use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Semantics\TypeSymbol;
@@ -118,7 +120,7 @@ trait EmitsArguments
                 }
             }
             if (!$phpCode && $expected !== null && in_array($arg->modifier, ['out', 'ref'], true) && !$this->mentions($expected, $infer) && !$this->samePlace($value->type, $expected)) {
-                throw $this->error('SP1503', 'Argument ' . ($i + 1) . ": cannot convert from '{$arg->modifier} {$value->type->describe()}' to '{$arg->modifier} {$expected->describe()}'", $arg->value);
+                throw $this->startError('SP1503', 'Argument ' . ($i + 1) . ": cannot convert from '{$arg->modifier} {$value->type->qualified()}' to '{$arg->modifier} {$expected->qualified()}'", $arg->value);
             }
             if ($runtime && $arg->modifier === 'out') {
                 array_push($outDefaults, ...$this->outDefaultsOf($value));
@@ -285,7 +287,7 @@ trait EmitsArguments
         }
         $value = $this->place($arg->value, reference: true);
         if ($value->setter !== null) {
-            throw $this->error('SP0206', 'A property or indexer may not be passed as an out or ref parameter', $arg->value);
+            throw $this->startError('SP0206', 'A non ref-returning property or indexer may not be used as an out or ref value', $arg->value);
         }
         if ($arg->modifier === 'out') {
             $this->markAssigned($arg->value);
@@ -334,6 +336,24 @@ trait EmitsArguments
     }
 
     /**
+     * The arguments of a call of $member, whose type arguments they tell: C#'s CS0411 names the method, at its name.
+     *
+     * @param callable(): array{0: string, 1: array<int, Emitted>} $arguments
+     * @return array{0: string, 1: array<int, Emitted>}
+     */
+    private function inferring(MemberSymbol $member, Node $at, callable $arguments): array
+    {
+        try {
+            return $arguments();
+        } catch (CompileError $e) {
+            if ($e->diagnostic->code !== 'SP0411') {
+                throw $e;
+            }
+            throw $this->error('SP0411', "The type arguments for method '{$member->displayName()}' cannot be inferred from the usage. Try specifying the type arguments explicitly.", $at);
+        }
+    }
+
+    /**
      * An argument converted to its parameter's type, which the argument may tell type arguments of first
      * (IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says); C#'s CS0411 for a delegate whose type
      * arguments would come from something else than a lambda or a method. Also returns the type converted to.
@@ -346,7 +366,7 @@ trait EmitsArguments
     {
         // A delegate's type arguments come from a lambda or a method, not from a number: C#'s CS0411.
         if ($declared?->kind === 'closure' && $this->mentions($declared, $infer) && !$value->type->isUnknown() && !in_array($value->type->kind, ['closure', 'null', 'typeparam'], true)) {
-            throw $this->error('SP0411', 'The type arguments for the method cannot be inferred from the usage. Try specifying the type arguments explicitly.', $arg->value);
+            throw $this->startError('SP0411', 'The type arguments for the method cannot be inferred from the usage. Try specifying the type arguments explicitly.', $arg->value);
         }
         if ($infer !== [] && $declared !== null && $declared->args !== [] && $declared->kind !== 'closure') {
             // IEnumerable<KeyValuePair<K, V>>: K and V are what the argument says.
@@ -481,37 +501,40 @@ trait EmitsArguments
      *
      * @param array<string, list<string|Type>> $constraints
      * @param array<string, Type> $subst the type arguments by type parameter
+     * @param array<string, Node> $argumentsAt where the type arguments are written, by type parameter
      */
-    private function requireConstraints(array $constraints, array $subst, string $what, Node $at): void
+    private function requireConstraints(array $constraints, array $subst, string $what, Node $at, array $argumentsAt = []): void
     {
         foreach ($constraints as $param => $list) {
             $argument = $subst[$param] ?? null;
             if ($argument === null || $argument->isUnknown() || $argument->kind === 'typeparam') {
                 continue;
             }
+            $where = $argumentsAt[$param] ?? $at;
             $kind = $this->operandKind($argument);
             $valueType = in_array($kind, ['number', 'bool', 'char', 'enum', 'struct'], true);
-            $name = $argument->describe();
+            $name = $argument->display();
             foreach ($list as $constraint) {
                 if ($constraint === 'class' && ($valueType || ($argument->nullable && $argument->isValueType()))) {
-                    throw $this->error('SP0452', "The type '$name' must be a reference type in order to use it as parameter '$param' in the generic type or method '$what'", $at);
+                    throw $this->error('SP0452', "The type '$name' must be a reference type in order to use it as parameter '$param' in the generic type or method '$what'", $where);
                 }
                 if ($constraint === 'struct' && $kind !== null && (!$valueType || $argument->nullable)) {
-                    throw $this->error('SP0453', "The type '$name' must be a non-nullable value type in order to use it as parameter '$param' in the generic type or method '$what'", $at);
+                    throw $this->error('SP0453', "The type '$name' must be a non-nullable value type in order to use it as parameter '$param' in the generic type or method '$what'", $where);
                 }
                 if ($constraint === 'new()' && !$valueType && $kind !== null) {
                     $symbol = $kind === 'class' ? $this->symbolForType($argument) : null;
                     $parameterless = $symbol !== null && !$symbol->isAbstract && !$symbol->isInterface()
                         && (($symbol->constructorParams ?? []) === []) && in_array($symbol->constructorVisibility ?? 'public', ['public'], true);
                     if (!$parameterless && !($symbol !== null && $symbol->external && !self::isRuntimeLibrary($symbol))) {
-                        throw $this->error('SP0310', "'$name' must be a non-abstract type with a public parameterless constructor in order to use it as parameter '$param' in the generic type or method '$what'", $at);
+                        throw $this->error('SP0310', "'$name' must be a non-abstract type with a public parameterless constructor in order to use it as parameter '$param' in the generic type or method '$what'", $where);
                     }
                 }
                 if ($constraint instanceof Type && $kind !== null) {
                     $target = $constraint->substitute($subst);
                     if (!$target->isUnknown() && $target->kind !== 'typeparam' && !$this->conversions->isImplicit($argument, $target) && !$this->conversions->meetsNumeric($argument, $target)) {
                         $conversion = $valueType ? 'boxing conversion' : 'implicit reference conversion';
-                        throw $this->error($valueType ? 'SP0315' : 'SP0311', "The type '$name' cannot be used as type parameter '$param' in the generic type or method '$what'. There is no $conversion from '$name' to '{$target->describe()}'.", $at);
+                        // (Both types qualified, as C# shows the types of a conversion.)
+                        throw $this->error($valueType ? 'SP0315' : 'SP0311', "The type '{$argument->qualified()}' cannot be used as type parameter '$param' in the generic type or method '$what'. There is no $conversion from '{$argument->qualified()}' to '{$target->qualified()}'.", $where);
                     }
                 }
             }

@@ -142,7 +142,7 @@ trait EmitsMemberMetadata
         }
         $value = $this->expr($e);
         if (preg_match('/::from\(([\w\\\\:]+)\)$/', $value->code, $m) !== 1) {
-            throw $this->error('SP0133', 'The expression being assigned must be constant', $e);
+            throw $this->startError('SP0133', 'The expression being assigned must be constant', $e);
         }
 
         return $m[1];

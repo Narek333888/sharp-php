@@ -98,8 +98,9 @@ trait ParsesPatterns
 
         if ($token->isIdentifier('var') && $this->peek(1)->isIdentifier()) {
             $this->advance();
+            $name = $this->advance();
 
-            return (new Pattern('var', null, null, $this->advance()->text(), null, []))->at($token);
+            return (new Pattern('var', null, null, $name->text(), null, []))->at($token)->named($name);
         }
 
         $isKeywordType = $token->type === TokenType::Keyword && in_array($token->value, self::PREDEFINED_TYPES, true) && !$this->peek(1)->is('.');
@@ -119,9 +120,10 @@ trait ParsesPatterns
                 // A generic or array type (x is IList<int>, x is Point[]) cannot be a constant.
                 $onlyAType = $type->args !== [] || str_starts_with($type->name, '[');
                 if ($hasDesignation || $isKeywordType || $onlyAType) {
-                    $designation = $hasDesignation ? $this->advance()->text() : null;
+                    $name = $hasDesignation ? $this->advance() : null;
+                    $pattern = (new Pattern('type', null, $type, $name?->text(), null, []))->at($token);
 
-                    return (new Pattern('type', null, $type, $designation, null, []))->at($token);
+                    return $name !== null ? $pattern->named($name) : $pattern;
                 }
             }
             $this->pos = $start;
@@ -184,8 +186,10 @@ trait ParsesPatterns
             }
         }
         $this->expect(']');
-        if (count(array_filter($patterns, static fn(Pattern $p): bool => $p->kind === 'slice')) > 1) {
-            throw $this->error('Slice patterns may only be used once and directly inside a list pattern.', $start, 'SP8980');
+        $slices = array_values(array_filter($patterns, static fn(Pattern $p): bool => $p->kind === 'slice'));
+        if (count($slices) > 1) {
+            // (At the second one, as C# reports it.)
+            throw $this->errorAt('Slice patterns may only be used once and directly inside a list pattern.', $slices[1], 'SP8980');
         }
 
         return (new Pattern('list', null, null, $this->patternDesignation(), null, $patterns))->at($start);

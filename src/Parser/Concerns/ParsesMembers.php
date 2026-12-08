@@ -100,7 +100,7 @@ trait ParsesMembers
                 throw $this->error('An extension block cannot be declared inside another one', $token, 'SP9282');
             }
             if ($modifiers !== []) {
-                throw $this->error("The modifier '{$modifiers[0]}' is not valid for this item", $start, 'SP0106');
+                throw $this->error("The modifier '{$modifiers[0]}' is not valid for this item", $token, 'SP0106');
             }
 
             return $this->parseExtensionBlock($typeName);
@@ -112,7 +112,7 @@ trait ParsesMembers
             return (new ExtensionBlock([]))->at($start);
         }
         if ($token->is('event')) {
-            return $this->parseEvent($start, $modifiers);
+            return $this->parseEvent($start, $modifiers, $typeName);
         }
         if ($token->is('implicit') || $token->is('explicit')) {
             $this->advance();
@@ -149,13 +149,13 @@ trait ParsesMembers
      *
      * @param list<string> $modifiers
      */
-    private function parseEvent(Token $start, array $modifiers): ExtensionBlock|FieldDecl
+    private function parseEvent(Token $start, array $modifiers, string $typeName): ExtensionBlock|FieldDecl
     {
         $this->advance();
         $eventType = $this->parseType();
         $nameToken = $this->expectIdentifier('event name');
         if ($this->check('{')) {
-            return $this->parseEventAccessors($start, $modifiers, $eventType, $nameToken);
+            return $this->parseEventAccessors($start, $modifiers, $eventType, $nameToken, $typeName);
         }
         $declarators = $this->parseFieldDeclarators($nameToken, 'event name');
         $this->expect(';');
@@ -175,8 +175,10 @@ trait ParsesMembers
         $params = $this->parseParameterList();
         $initializer = null;
         $initializerArgs = [];
+        $colon = $this->current();
+        $keyword = null;
         if ($this->accept(':')) {
-            $kind = $this->current();
+            $kind = $keyword = $this->current();
             if (!$kind->is('base') && !$kind->is('this')) {
                 throw $this->error("'base' or 'this' expected", $kind);
             }
@@ -187,7 +189,13 @@ trait ParsesMembers
         [$body, $exprBody] = $this->parseMethodBody();
         $kind = in_array('static', $modifiers, true) ? 'static_constructor' : 'constructor';
 
-        return (new MethodDecl($modifiers, null, $typeName, [], $params, $body, $exprBody, $kind, $initializer, $initializerArgs, []))->at($start)->named($nameToken);
+        $constructor = (new MethodDecl($modifiers, null, $typeName, [], $params, $body, $exprBody, $kind, $initializer, $initializerArgs, []))->at($start)->named($nameToken);
+        if ($initializer !== null) {
+            $constructor->initializerColon = $colon;
+            $constructor->initializerKeyword = $keyword;
+        }
+
+        return $constructor;
     }
 
     /**
@@ -338,15 +346,16 @@ trait ParsesMembers
     private function parseFinalizer(Token $start, array $modifiers, string $typeName, string $typeKind): MethodDecl
     {
         $tilde = $this->advance();
-        if ($modifiers !== []) {
-            throw $this->error("The modifier '{$modifiers[0]}' is not valid for this item", $start, 'SP0106');
-        }
         $name = $this->expectIdentifier('type name');
+        // (C# reports a finalizer at its name, after the "~".)
+        if ($modifiers !== []) {
+            throw $this->error("The modifier '{$modifiers[0]}' is not valid for this item", $name, 'SP0106');
+        }
         if ($name->text() !== $typeName) {
             throw $this->error('Name of destructor must match name of type', $name, 'SP0574');
         }
         if ($typeKind === 'struct' || $typeKind === 'interface') {
-            throw $this->error('Only class types can contain destructors', $tilde, 'SP0575');
+            throw $this->error('Only class types can contain destructors', $name, 'SP0575');
         }
         $this->expect('(');
         if (!$this->check(')')) {
@@ -355,7 +364,7 @@ trait ParsesMembers
         $this->expect(')');
         [$body, $exprBody] = $this->parseMethodBody();
 
-        return (new MethodDecl([], null, '~' . $typeName, [], [], $body, $exprBody, 'finalizer', null, [], []))->at($tilde);
+        return (new MethodDecl([], null, '~' . $typeName, [], [], $body, $exprBody, 'finalizer', null, [], []))->at($tilde)->named($name);
     }
 
     /** "IShape." or "IEnumerable<int>." before the name of a member: the interface it implements explicitly. */
@@ -386,13 +395,13 @@ trait ParsesMembers
      */
     private function parseIndexer(Token $start, array $modifiers, TypeRef $type, string $typeKind): ExtensionBlock
     {
-        $this->expect('this');
+        $keyword = $this->expect('this');
         $params = $this->parseParameterList('[', ']');
         if ($params === []) {
             throw $this->error('Indexers must have at least one parameter', $start, 'SP1551');
         }
         if (in_array('static', $modifiers, true)) {
-            throw $this->error("The modifier 'static' is not valid for this item", $start, 'SP0106');
+            throw $this->error("The modifier 'static' is not valid for this item", $keyword, 'SP0106');
         }
         if ($this->accept('=>')) {
             $expression = $this->parseExpression();
@@ -425,7 +434,7 @@ trait ParsesMembers
     }
 
     /** @param list<string> $modifiers */
-    private function parseEventAccessors(Token $start, array $modifiers, TypeRef $type, Token $name): ExtensionBlock
+    private function parseEventAccessors(Token $start, array $modifiers, TypeRef $type, Token $name, string $typeName): ExtensionBlock
     {
         $this->expect('{');
         $members = [(new EventDecl($modifiers, $type, $name->text()))->at($name)->named($name)];
@@ -441,7 +450,7 @@ trait ParsesMembers
         }
         $this->expect('}');
         if (count($members) < 3) {
-            throw $this->error("'{$name->text()}': event property must have both add and remove accessors", $name, 'SP0065');
+            throw $this->error("'$typeName.{$name->text()}': event property must have both add and remove accessors", $name, 'SP0065');
         }
 
         return (new ExtensionBlock($members))->at($start);
@@ -455,6 +464,8 @@ trait ParsesMembers
     private function parseOperator(Token $start, array $modifiers, ?string $conversion, TypeRef $type, string $typeName, string $typeKind): MethodDecl
     {
         $token = $this->current();
+        // (Where C# reports an error of the operator: at its token, a conversion's at its type.)
+        $at = $conversion === null ? $token : $type;
         $symbol = '';
         if ($conversion === null) {
             $symbol = $this->advance()->text();
@@ -472,7 +483,8 @@ trait ParsesMembers
         }
         $shown = $conversion === null ? $symbol : 'conversion';
         if (!in_array('static', $modifiers, true) || (!in_array('public', $modifiers, true) && $typeKind !== 'interface')) {
-            throw $this->error("User-defined operator '$typeName.operator $shown' must be declared static and public", $start, 'SP0558');
+            $signature = $conversion === null ? '(' . implode(', ', array_map(static fn(Parameter $p): string => $p->type?->text() ?? '', $params)) . ')' : '';
+            throw $this->error("User-defined operator '$typeName.operator $shown$signature' must be declared static and public", $at, 'SP0558');
         }
         foreach ($params as $param) {
             if ($param->modifier !== null && $param->modifier !== 'in') {
@@ -483,12 +495,15 @@ trait ParsesMembers
         $mentions = $typeKind === 'interface' || array_filter($params, static fn(Parameter $p): bool => $own($p->type)) !== [];
         if (!$mentions && !($conversion !== null && $own($type))) {
             throw $conversion !== null
-                ? $this->error('User-defined conversion must convert to or from the enclosing type', $start, 'SP0556')
-                : $this->error('One of the parameters of a ' . (count($params) === 1 ? 'unary' : 'binary') . ' operator must be the containing type', $start, count($params) === 1 ? 'SP0562' : 'SP0563');
+                ? $this->error('User-defined conversion must convert to or from the enclosing type', $at, 'SP0556')
+                : $this->error(count($params) === 1 ? 'The parameter of a unary operator must be the containing type' : 'One of the parameters of a binary operator must be the containing type', $at, count($params) === 1 ? 'SP0562' : 'SP0563');
         }
         [$body, $exprBody] = $this->parseMethodBody();
 
-        return (new MethodDecl($modifiers, $type, $name, [], $params, $body, $exprBody, 'method', null, [], []))->at($start);
+        $method = (new MethodDecl($modifiers, $type, $name, [], $params, $body, $exprBody, 'method', null, [], []))->at($start);
+        [$method->nameLine, $method->nameColumn] = [$at->line, $at->column];
+
+        return $method;
     }
 
     /**
@@ -508,7 +523,10 @@ trait ParsesMembers
         $members = [];
         while (!$this->check('}') && !$this->atEnd()) {
             $member = $this->parseMember($typeName, 'extension');
-            $members[] = $this->lowerExtensionMember($member, $receiverType, $receiverName, $typeParams, $constraints);
+            $lowered = $this->lowerExtensionMember($member, $receiverType, $receiverName, $typeParams, $constraints);
+            [$lowered->nameLine, $lowered->nameColumn] = [$member->nameLine, $member->nameColumn];
+            $lowered->extensionKeyword = $keyword;
+            $members[] = $lowered;
         }
         $this->expect('}');
 
@@ -542,7 +560,8 @@ trait ParsesMembers
                     throw $this->errorAt("Extension properties with a '{$accessor->kind}' accessor are not supported; declare a method instead", $accessor, 'SP1010');
                 }
                 if ($accessor->body === null && $accessor->exprBody === null) {
-                    throw $this->errorAt('An extension property must have a get accessor with a body: it has no storage for an auto-property', $member, 'SP9282');
+                    // (An auto-property, which would need storage.)
+                    throw $this->error('This member is not allowed in an extension block', $this->nameOf($member), 'SP9282');
                 }
                 [$body, $exprBody] = [$accessor->body, $accessor->exprBody];
             }
@@ -556,13 +575,14 @@ trait ParsesMembers
             return (new MethodDecl($modifiers, $member->type, 'get_' . $member->name, $typeParams, $params, $body, $exprBody, 'method', null, [], $constraints, $static ? $receiverType : null, $member->name))->at($member);
         }
 
-        throw $this->errorAt('Only methods and properties can be declared in an extension block', $member, 'SP9282');
+        throw $this->error('This member is not allowed in an extension block', $this->nameOf($member), 'SP9282');
     }
 
     private function extensionReceiver(TypeRef $type, ?string $name, Node $member): Parameter
     {
         if ($name === null) {
-            throw $this->errorAt('An extension block without a receiver name can only declare static members: extension(Type name) { ... }', $member, 'SP9303');
+            $shown = $member instanceof MethodDecl || $member instanceof PropertyDecl ? $member->name : '';
+            throw $this->error("'$shown': cannot declare instance members in an extension block with an unnamed receiver parameter", $this->nameOf($member), 'SP9303');
         }
 
         return (new Parameter($name, $type, null, 'this'))->at($type);

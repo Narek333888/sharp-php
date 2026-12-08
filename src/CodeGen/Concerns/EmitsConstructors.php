@@ -71,11 +71,16 @@ trait EmitsConstructors
             $this->w->blank();
             $this->emitConstructor($constructor, $decl, $symbol, $constructor?->initializer === 'this' ? [] : $instanceInits, "private function construct$i");
         }
-        // : this(...) must end at a constructor without one.
-        foreach ($constructors as $i => $constructor) {
-            for ($next = $i, $steps = 0; isset($this->constructorCalls[$next]); $next = $this->constructorCalls[$next]) {
-                if (++$steps > count($constructors)) {
-                    throw $this->error('SP0768', "Constructor '{$decl->name}.{$decl->name}(" . ParameterSymbol::describeTypes($symbol->constructors[$i]->params) . ")' cannot call itself through another constructor", $constructor ?? $decl);
+        // : this(...) must end at a constructor without one. C# reports a cycle at the constructor that closes it, going
+        // from the first one: at the ": this(...)" of P(int) for "P() : this(1)" and "P(int x) : this()".
+        foreach (array_keys($constructors) as $i) {
+            $seen = [];
+            for ($at = $i; isset($this->constructorCalls[$at]); $at = $next) {
+                $seen[$at] = true;
+                $next = $this->constructorCalls[$at];
+                if (isset($seen[$next])) {
+                    $closing = $constructors[$at];
+                    throw $this->error('SP0768', "Constructor '{$symbol->constructors[$at]->displayName()}' cannot call itself through another constructor", $closing->initializerColon ?? $closing ?? $decl);
                 }
             }
         }
@@ -89,6 +94,7 @@ trait EmitsConstructors
     {
         $this->w->sourceLine = $constructor->line ?? $decl->line;
         $context = new FunctionContext(false, Type::void(), $symbol->typeParamTypes, isConstructor: true);
+        $context->member = $constructor !== null ? $this->declarator->memberOf($constructor) : null;
         $context->memberName = '.ctor';
         $context->doc = $constructor->doc ?? $decl->doc;
         CaptureAnalysis::analyze($context, [$constructor]);
@@ -173,14 +179,15 @@ trait EmitsConstructors
 
         $this->w->sourceLine = $constructor->line ?? $decl->line;
         if ($constructor?->initializer === 'this') {
+            $itself = 'Constructor \'' . ($this->declarator->memberOf($constructor) ?? throw new \LogicException('A declared constructor'))->displayName() . "' cannot call itself";
             [$target, $number] = $this->constructorOverload($symbol, $constructor->initializerArgs, $constructor)
-                ?? throw $this->error('SP0516', "Constructor '{$decl->name}' cannot call itself", $constructor);
+                ?? throw $this->error('SP0516', $itself, $constructor->initializerKeyword ?? $constructor);
             $own = (int) array_search($this->declarator->memberOf($constructor), $symbol->constructors, true);
             if ($number === $own) {
-                throw $this->error('SP0516', "Constructor '{$decl->name}.{$decl->name}(" . ParameterSymbol::describeTypes($target->params) . ")' cannot call itself", $constructor);
+                throw $this->error('SP0516', $itself, $constructor->initializerKeyword ?? $constructor);
             }
             $this->constructorCalls[$own] = $number;
-            $this->checkArguments($constructor->initializerArgs, $target->params, $symbol->csharpName(), $this->signature($symbol->csharpName() . '.' . $decl->name, $target->params), $constructor, constructor: true);
+            $this->checkArguments($constructor->initializerArgs, $target->params, $symbol->displayName(), $this->signature($symbol->displayName() . '.' . $decl->name, $target->params), $constructor, constructor: true);
             [$args] = $this->arguments($constructor->initializerArgs, $target->params);
             $this->w->line("\$this->construct$number($args);");
             $this->methodBody($constructor, Type::void());
@@ -210,12 +217,14 @@ trait EmitsConstructors
         } elseif ($symbol->baseClass !== null && ($this->symbols->hasConstructor($symbol->baseClass) || $this->passesTypes($symbol))) {
             $baseParams = $this->baseConstructorParams($symbol);
             $baseSymbol = $this->symbols->find($symbol->baseClass);
-            $overload = $baseSymbol !== null ? $this->constructorOverload($baseSymbol, [], $constructor ?? $decl, $this->baseType($symbol)) : null;
+            // (The implicit base() of a constructor is reported at its name, of the default constructor at the class's.)
+            $implicitAt = $this->nameAt($constructor ?? $decl);
+            $overload = $baseSymbol !== null ? $this->constructorOverload($baseSymbol, [], $implicitAt, $this->baseType($symbol)) : null;
             if ($overload !== null) {
                 $baseParams = $overload[0]->params;
             }
             if ($baseParams !== null) {
-                $this->checkArguments([], $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $constructor ?? $decl, constructor: true);
+                $this->checkArguments([], $baseParams, Names::csharpName((string) $symbol->baseClass), $this->baseConstructorSignature($symbol, $baseParams), $implicitAt, constructor: true);
             }
             $this->w->line('parent::__construct(' . ltrim(($overload !== null && !$overload[0]->owner->external ? "overload: {$overload[1]}" : '') . $this->baseTypeArguments($symbol), ', ') . ');');
         }

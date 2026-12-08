@@ -312,6 +312,7 @@ trait ParsesStatements
         $type = null;
         $variable = null;
         $deconstruction = null;
+        $name = null;
 
         if ($this->current()->isIdentifier('var') && $this->peek(1)->is('(')) {
             $this->advance();
@@ -324,14 +325,17 @@ trait ParsesStatements
             } else {
                 $type = $this->parseType();
             }
-            $variable = $this->expectIdentifier('variable name')->text();
+            $name = $this->expectIdentifier('variable name');
+            $variable = $name->text();
         }
 
         $this->expect('in');
         $collection = $this->parseExpression();
         $this->expect(')');
 
-        return (new ForeachStmt($type, $variable, $deconstruction, $collection, $this->parseEmbeddedStatement()))->at($token);
+        $foreach = (new ForeachStmt($type, $variable, $deconstruction, $collection, $this->parseEmbeddedStatement()))->at($token);
+
+        return $name !== null ? $foreach->named($name) : $foreach;
     }
 
     /** (int a, var b) in a foreach; null, with the position restored, when it is the type of one variable. */
@@ -374,8 +378,8 @@ trait ParsesStatements
             while ($this->check('case') || ($this->check('default') && $this->peek(1)->is(':'))) {
                 $labelToken = $this->advance();
                 if ($labelToken->value === 'default') {
-                    $this->expect(':');
-                    $labels[] = (new SwitchLabel(null, null))->at($labelToken);
+                    $colon = $this->expect(':');
+                    $labels[] = (new SwitchLabel(null, null))->at($labelToken)->written($this->textBetween($labelToken, $colon));
                     continue;
                 }
                 $pattern = $this->parsePattern();
@@ -384,8 +388,8 @@ trait ParsesStatements
                     $this->advance();
                     $when = $this->parseExpression();
                 }
-                $this->expect(':');
-                $labels[] = (new SwitchLabel($pattern, $when))->at($labelToken);
+                $colon = $this->expect(':');
+                $labels[] = (new SwitchLabel($pattern, $when))->at($labelToken)->written($this->textBetween($labelToken, $colon));
             }
             if ($labels === []) {
                 throw $this->error("'case' or 'default' expected", $this->current());
@@ -418,10 +422,12 @@ trait ParsesStatements
             $catchToken = $this->advance();
             $type = null;
             $variable = null;
+            $name = null;
             if ($this->accept('(')) {
                 $type = $this->parseType();
                 if ($this->current()->isIdentifier()) {
-                    $variable = $this->advance()->text();
+                    $name = $this->advance();
+                    $variable = $name->text();
                 }
                 $this->expect(')');
             }
@@ -432,7 +438,8 @@ trait ParsesStatements
                 $when = $this->parseExpression();
                 $this->expect(')');
             }
-            $catches[] = (new CatchClause($type, $variable, $this->parseBlock(), $when))->at($catchToken);
+            $catch = (new CatchClause($type, $variable, $this->parseBlock(), $when))->at($catchToken);
+            $catches[] = $name !== null ? $catch->named($name) : $catch;
         }
         $finally = $this->accept('finally') ? $this->parseBlock() : null;
         if ($catches === [] && $finally === null) {
@@ -450,7 +457,8 @@ trait ParsesStatements
         } elseif ($this->accept('case')) {
             $goto = new GotoStmt(null, $this->parseExpression());
         } else {
-            $goto = new GotoStmt($this->expectIdentifier('label')->text());
+            $label = $this->expectIdentifier('label');
+            $goto = (new GotoStmt($label->text()))->named($label);
         }
         $this->expect(';');
 

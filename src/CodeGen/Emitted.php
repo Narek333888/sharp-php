@@ -65,6 +65,14 @@ final class Emitted
      */
     public bool $notNull = false;
 
+    /**
+     * A method used as a value (a method group, "F" of "Func<int> f = F"): the method meant, for C#'s checks of what it
+     * converts to (CS0123, CS0407, CS0428), and how many methods it may mean (CS8917 for "var f = F" of several).
+     */
+    public ?MemberSymbol $group = null;
+
+    public int $overloads = 1;
+
     public static function value(string $code, Type $type, int $prec = Prec::ATOM, ?string $local = null): self
     {
         return new self($code, $type, $prec, 'value', null, null, null, $local);

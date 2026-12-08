@@ -53,14 +53,14 @@ final class Compiler
             try {
                 $units[] = Parser::parseFile($file);
             } catch (CompileError $e) {
-                $diagnostics[] = $e->diagnostic;
+                array_push($diagnostics, ...$e->diagnostics);
             }
         }
 
         try {
             $units = $lowering->lower($units);
         } catch (CompileError $e) {
-            $diagnostics[] = $e->diagnostic;
+            array_push($diagnostics, ...$e->diagnostics);
             $units = [];
         }
         $declarator->useGlobalUsings($units);
@@ -79,14 +79,19 @@ final class Compiler
         }
 
         $generated = [];
+        /** @var array<string, list<Diagnostic>> $failed the files whose code has an error, with it */
+        $failed = [];
         foreach ($units as $unit) {
             try {
                 array_push($generated, ...(new Emitter($symbols, $resolver, $declarator))->emit($unit));
             } catch (CompileError $e) {
-                $diagnostics[] = $e->diagnostic;
+                $failed[$unit->file->path] = $e->diagnostics;
             }
         }
 
+        if ($failed !== []) {
+            array_push($diagnostics, ...$this->everyError($files, $failed));
+        }
         if ($diagnostics !== []) {
             throw new CompilationFailed($diagnostics);
         }
@@ -114,13 +119,13 @@ final class Compiler
             try {
                 $units[] = Parser::parseFile($file);
             } catch (CompileError $e) {
-                $diagnostics[] = $e->diagnostic;
+                array_push($diagnostics, ...$e->diagnostics);
             }
         }
         try {
             $units = $lowering->lower($units);
         } catch (CompileError $e) {
-            $diagnostics[] = $e->diagnostic;
+            array_push($diagnostics, ...$e->diagnostics);
         }
         $declarator->useGlobalUsings($units);
         $units = $this->each($units, $diagnostics, $declarator->register(...));
@@ -146,11 +151,44 @@ final class Compiler
             try {
                 (new Emitter($symbols, $resolver, $declarator, $model))->emit($unit);
             } catch (CompileError $e) {
-                $diagnostics[] = $e->diagnostic;
+                array_push($diagnostics, ...$e->diagnostics);
             }
         }
 
         return ['symbols' => $symbols, 'diagnostics' => [...$diagnostics, ...$model->errors]];
+    }
+
+    /**
+     * The errors of the code of each file in $failed, in the order they come in it: code generation stops a file at its
+     * first error, the analysis the editor makes goes on after it (with the next statement or member), so that a build
+     * reports all of them, as C#'s compiler does.
+     *
+     * @param list<SourceFile> $files
+     * @param array<string, list<Diagnostic>> $failed the files whose code has an error, with it
+     * @return list<Diagnostic>
+     */
+    private function everyError(array $files, array $failed): array
+    {
+        try {
+            $found = $this->analyze($files, new SemanticModel())['diagnostics'];
+        } catch (\Throwable) {
+            $found = [];
+        }
+        $key = static fn(Diagnostic $d): string => "{$d->line}:{$d->column}:{$d->code}:{$d->message}";
+        $out = [];
+        foreach ($failed as $path => $first) {
+            $errors = [];
+            foreach ([...$first, ...$found] as $diagnostic) {
+                if ($diagnostic->file?->path === $path) {
+                    $errors[$key($diagnostic)] ??= $diagnostic;
+                }
+            }
+            $errors = array_values($errors);
+            usort($errors, static fn(Diagnostic $a, Diagnostic $b): int => [$a->line, $a->column] <=> [$b->line, $b->column]);
+            array_push($out, ...$errors);
+        }
+
+        return $out;
     }
 
     /**
@@ -168,7 +206,7 @@ final class Compiler
                 $phase($unit);
                 $ok[] = $unit;
             } catch (CompileError $e) {
-                $diagnostics[] = $e->diagnostic;
+                array_push($diagnostics, ...$e->diagnostics);
             }
         }
 

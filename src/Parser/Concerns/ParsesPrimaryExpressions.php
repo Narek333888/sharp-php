@@ -46,7 +46,7 @@ trait ParsesPrimaryExpressions
      * A primary expression: a literal (an integer typed by its value and suffix, a real number as float, decimal or
      * double by its suffix), an interpolated string, nameof(...), the variables a deconstruction declares
      * (var (a, b)), a name with optional type arguments, a keyword expression, a parenthesized expression or tuple, or
-     * a collection expression ([1, 2, ..rest]); anything else is SP1003 ("Invalid expression term").
+     * a collection expression ([1, 2, ..rest]); anything else is SP1525 ("Invalid expression term").
      */
     private function parsePrimary(): Expr
     {
@@ -104,7 +104,7 @@ trait ParsesPrimaryExpressions
                 throw $this->error('Unexpected end of file', $token);
         }
 
-        throw $this->error("Invalid expression term {$token->describe()}", $token, 'SP1003');
+        throw $this->error("Invalid expression term {$token->describe()}", $token, 'SP1525');
     }
 
     /** A real number literal, as float (1.5f), decimal (1.5m) or double (1.5) by its suffix. */
@@ -193,7 +193,7 @@ trait ParsesPrimaryExpressions
      * A primary expression that starts with a keyword: true, false, null, this, base (only before "." or "["), new,
      * stackalloc, checked(...) and unchecked(...), sizeof(T), typeof(T) (typeof(void) and typeof(List<>) too), default
      * and default(T), a predefined type as a receiver (int.Parse, string.Empty) or an anonymous method
-     * (delegate { ... }); any other keyword is SP1003.
+     * (delegate { ... }); any other keyword is SP1525.
      */
     private function parseKeywordPrimary(Token $token): Expr
     {
@@ -280,7 +280,7 @@ trait ParsesPrimaryExpressions
             return $this->parseAnonymousMethod($token, false);
         }
 
-        throw $this->error("Invalid expression term '{$token->text()}'", $token, 'SP1003');
+        throw $this->error("Invalid expression term '{$token->text()}'", $token, 'SP1525');
     }
 
     /**
@@ -321,8 +321,9 @@ trait ParsesPrimaryExpressions
         }
         if ($token->isIdentifier('var') && $this->peek(1)->isIdentifier() && ($this->peek(2)->is(',') || $this->peek(2)->is(')'))) {
             $this->advance();
+            $name = $this->advance();
 
-            return (new Argument(null, null, (new DeclarationExpr(null, $this->advance()->text()))->at($token)))->at($token);
+            return (new Argument(null, null, (new DeclarationExpr(null, $name->text()))->at($token)->named($name)))->at($token);
         }
         if ($token->isIdentifier('var') && $this->peek(1)->is('(')) {
             $this->advance();
@@ -333,7 +334,9 @@ trait ParsesPrimaryExpressions
             $start = $this->pos;
             $type = $this->tryParseType();
             if ($type !== null && $this->current()->isIdentifier() && ($this->peek(1)->is(',') || $this->peek(1)->is(')'))) {
-                return (new Argument(null, null, (new DeclarationExpr($type, $this->advance()->text()))->at($token)))->at($token);
+                $name = $this->advance();
+
+                return (new Argument(null, null, (new DeclarationExpr($type, $name->text()))->at($token)->named($name)))->at($token);
             }
             $this->pos = $start;
         }
@@ -347,9 +350,10 @@ trait ParsesPrimaryExpressions
         while ($this->accept(',')) {
             $elements[] = $this->parseTupleElement();
         }
-        $this->expect(')');
+        $close = $this->expect(')');
         if (count($elements) === 1) {
-            throw $this->error('Tuple must contain at least two elements.', $at, 'SP8124');
+            // (At the ")", where C# expects a second element.)
+            throw $this->error('Tuple must contain at least two elements.', $close, 'SP8124');
         }
 
         return (new TupleExpr($elements))->at($at);
@@ -438,9 +442,12 @@ trait ParsesPrimaryExpressions
                 throw $this->error("Invalid rank specifier: expected ',' or ']'", $this->peek(1), 'SP0178');
             }
             $element = $this->arrayOf($type, $ranks, $token);
+            $brace = $this->current();
             $elements = $this->check('{') ? $this->parseArrayInitializer() : null;
+            $array = (new ArrayCreationExpr($element, $sizes, $elements, count($sizes)))->at($token);
+            [$array->braceLine, $array->braceColumn] = [$brace->line, $brace->column];
 
-            return (new ArrayCreationExpr($element, $sizes, $elements, count($sizes)))->at($token);
+            return $array;
         }
 
         $open = $this->current();
@@ -461,8 +468,10 @@ trait ParsesPrimaryExpressions
         $this->expect('{');
         $names = [];
         $values = [];
+        $starts = [];
         while (!$this->check('}')) {
             $token = $this->current();
+            $starts[] = [$token->line, $token->column];
             if ($token->isIdentifier() && $this->peek(1)->is('=')) {
                 $this->advance();
                 $this->advance();
@@ -487,7 +496,10 @@ trait ParsesPrimaryExpressions
         }
         $this->expect('}');
 
-        return (new AnonymousObjectExpr($names, $values))->at($new);
+        $anonymous = (new AnonymousObjectExpr($names, $values))->at($new);
+        $anonymous->starts = $starts;
+
+        return $anonymous;
     }
 
     private function parseVariableInitializer(): Expr

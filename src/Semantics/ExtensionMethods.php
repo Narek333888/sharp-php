@@ -158,6 +158,12 @@ final class ExtensionMethods
         return $a !== null && $a === $b;
     }
 
+    /** Whether an extension method named $name is in scope, whatever it extends. */
+    public function anyNamed(ResolutionContext $context, string $name): bool
+    {
+        return $this->named($context, $name, null) !== [];
+    }
+
     /**
      * The extension methods named $name (all when null) in a namespace the file sees; with explicit type
      * arguments, the ones with that many type parameters.

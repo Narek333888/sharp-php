@@ -49,9 +49,16 @@ trait EmitsTuples
                 $names[$i] = null;
             }
         }
-        $explicit = array_filter(array_map(static fn(Argument $a): ?string => $a->name, $e->elements));
-        if (count($explicit) !== count(array_unique($explicit))) {
-            throw $this->error('SP8127', 'Tuple element names must be unique.', $e);
+        $seen = [];
+        foreach ($e->elements as $element) {
+            if ($element->name === null) {
+                continue;
+            }
+            if (isset($seen[$element->name])) {
+                // (At the name that repeats, as C# reports it.)
+                throw $this->error('SP8127', 'Tuple element names must be unique.', $element);
+            }
+            $seen[$element->name] = true;
         }
         if ($targets !== []) {
             $names = $expected->tupleNames();
@@ -66,7 +73,7 @@ trait EmitsTuples
         $changes = [];
         foreach ($e->initializer->items as $item) {
             $index = $tuple->type->tupleIndex((string) $item->name)
-                ?? throw $this->error('SP0117', "'{$tuple->type->describe()}' does not contain a definition for '{$item->name}'", $item);
+                ?? throw $this->error('SP0117', "'{$tuple->type->display()}' does not contain a definition for '{$item->name}'", $item);
             $changes[] = "$index => " . $this->convert($item->values[0], $tuple->type->args[$index])->code;
         }
 
@@ -117,7 +124,7 @@ trait EmitsTuples
             $variable = $this->tuplePlace($e->target) !== null; // t.a.b of a tuple in a tuple
         }
         if (!$variable) {
-            throw $this->error('SP1612', "Cannot modify the return value of '" . ($target->member?->displayName() ?? $target->type->describe()) . "' because it is not a variable", $e->target);
+            throw $this->startError('SP1612', "Cannot modify the return value of '{$this->returnedBy($e->target, $target)}' because it is not a variable", $e->target);
         }
         $place = $this->place($e->target);
         if ($e->target instanceof NameExpr) {
@@ -329,7 +336,7 @@ trait EmitsTuples
         $count = count($names);
         if ($type->isTuple()) {
             if (count($type->args) !== $count) {
-                throw $this->error('SP8502', 'Matching the tuple type \'' . $type->describe() . "' requires '" . count($type->args) . "' subpatterns, but '$count' subpatterns are present.", $at);
+                throw $this->error('SP8502', 'Matching the tuple type \'' . $type->display() . "' requires '" . count($type->args) . "' subpatterns, but '$count' subpatterns are present.", $at);
             }
             $items = $this->tupleItems(Emitted::value($value->code, $type));
 
@@ -374,7 +381,7 @@ trait EmitsTuples
                 return $this->valueOf($this->instanceMember(Emitted::value($value->code, $type), $access), $access);
             }, $names, array_keys($names))];
         }
-        throw $this->error('SP8129', "No suitable 'Deconstruct' instance or extension method was found for type '{$type->describe()}', with $count out parameters and a void return type.", $at);
+        throw $this->error('SP8129', "No suitable 'Deconstruct' instance or extension method was found for type '{$type->display()}', with $count out parameters and a void return type.", $at);
     }
 
     /** @param list<MemberSymbol> $methods */

@@ -45,7 +45,7 @@ trait EmitsArithmetic
         $names = [$l->isFloat() ? $l->floatingName() : 'integral', $r->isFloat() ? $r->floatingName() : 'integral'];
         if (in_array('decimal', $names, true) && (in_array('double', $names, true) || in_array('float', $names, true))
             && $l->isNumeric() && $r->isNumeric()) {
-            throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->describe()}' and '{$r->describe()}'", $at);
+            throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->display()}' and '{$r->display()}'", $at);
         }
         foreach (['decimal', 'double', Type::UNSIZED, 'float'] as $name) {
             if (in_array($name, $names, true)) {

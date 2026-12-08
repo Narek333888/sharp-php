@@ -71,12 +71,12 @@ trait EmitsFieldsAndProperties
                 if ($type->isDecimal()) {
                     // Its digits (a PHP constant holds no object): the compiler makes the decimal where the constant is used.
                     $decimal = $this->decimalConstant($declarator->init, false)
-                        ?? throw $this->error('SP0133', "The expression being assigned to '{$this->currentClass()->csharpName()}.{$declarator->name}' must be constant", $declarator->init);
+                        ?? throw $this->startError('SP0133', "The expression being assigned to '{$this->currentClass()->displayName()}.{$declarator->name}' must be constant", $declarator->init);
                     $this->w->line("$visibility const string " . $member->emittedName() . ' = ' . PhpLiteral::string($decimal->invariantText()) . ';');
                     continue;
                 }
                 if (!$this->isCSharpConstant($declarator->init)) {
-                    throw $this->error('SP0133', "The expression being assigned to '{$this->currentClass()->csharpName()}.{$declarator->name}' must be constant", $declarator->init);
+                    throw $this->startError('SP0133', "The expression being assigned to '{$this->currentClass()->displayName()}.{$declarator->name}' must be constant", $declarator->init);
                 }
                 $value = $this->constantValue($declarator->init, $type);
                 $decl = $type->isUnknown() ? '' : $this->typeDecl($type) . ' ';
@@ -136,13 +136,13 @@ trait EmitsFieldsAndProperties
     /** PHP's rules for redeclaring an inherited property: the same static-ness, no stricter visibility. */
     private function checkRedeclaredProperty(\ReflectionProperty $inherited, string $visibility, bool $static, Node $at): void
     {
-        $owner = \SharpPhp\Runtime\TypeName::ofClass($inherited->getDeclaringClass()->getName()) . '.' . $inherited->getName();
+        $owner = Type::class($inherited->getDeclaringClass()->getName())->display() . '.' . $inherited->getName();
         $theirs = $inherited->isPublic() ? 'public' : 'protected';
         if ($inherited->isStatic() !== $static) {
-            throw $this->error('SP0108', "'{$this->currentClass()->csharpName()}.{$inherited->getName()}' must be " . ($inherited->isStatic() ? 'static' : 'an instance field') . " like the inherited member '$owner'", $at);
+            throw $this->error('SP0108', "'{$this->currentClass()->displayName()}.{$inherited->getName()}' must be " . ($inherited->isStatic() ? 'static' : 'an instance field') . " like the inherited member '$owner'", $at);
         }
         if ($visibility === 'private' || ($visibility === 'protected' && $theirs === 'public')) {
-            throw $this->error('SP0507', "'{$this->currentClass()->csharpName()}.{$inherited->getName()}': cannot change access modifiers of the inherited '$theirs' member '$owner'", $at);
+            throw $this->error('SP0507', "'{$this->currentClass()->displayName()}.{$inherited->getName()}': cannot change access modifiers of the inherited '$theirs' member '$owner'", $at);
         }
     }
 
@@ -383,7 +383,7 @@ trait EmitsFieldsAndProperties
                 }
                 $this->statements($accessor->body->statements ?? []);
                 if ($isGet && $accessor->body !== null) {
-                    $this->requireReturnOnAllPaths($accessor->body, "'{$this->class?->csharpName()}.$property.get'", $accessor);
+                    $this->requireReturnOnAllPaths($accessor->body, "'{$this->class?->displayName()}.$property.get'", $accessor);
                 }
                 if (!$static) {
                     $this->w->outdent();

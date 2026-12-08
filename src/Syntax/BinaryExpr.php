@@ -14,4 +14,10 @@ final class BinaryExpr extends Expr
         public readonly Expr $left,
         public readonly Expr $right,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->left->start();
+    }
 }

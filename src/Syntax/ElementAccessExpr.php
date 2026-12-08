@@ -15,4 +15,10 @@ final class ElementAccessExpr extends Expr
         public readonly array $indexes,
         public readonly bool $nullConditional,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->target->start();
+    }
 }

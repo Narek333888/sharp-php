@@ -13,4 +13,10 @@ final class RangeExpr extends Expr
         public readonly ?Expr $start,
         public readonly ?Expr $end,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->start?->start() ?? [$this->line, $this->column];
+    }
 }

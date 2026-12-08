@@ -181,17 +181,61 @@ final class MemberSymbol
         return $this->kind === 'field' || $this->kind === 'property';
     }
 
-    /** "Shop.Item.Price" or, for a method, "Shop.Item.Buy(int, string)", as C# names members in diagnostics. */
-    public function displayName(): string
+    /**
+     * "Item.Price" or, for a method, "Item.Buy(int, string)", as C# names members in diagnostics (no namespace); with
+     * the type arguments of $receiver, a value of its type: "List<int>.Add(int)".
+     */
+    /** The operator a method of a user-defined operator stands for. */
+    private const OPERATOR_SYMBOLS = [
+        'op_UnaryPlus' => '+', 'op_UnaryNegation' => '-', 'op_LogicalNot' => '!', 'op_OnesComplement' => '~', 'op_Increment' => '++',
+        'op_Decrement' => '--', 'op_True' => 'true', 'op_False' => 'false', 'op_Addition' => '+', 'op_Subtraction' => '-',
+        'op_Multiply' => '*', 'op_Division' => '/', 'op_Modulus' => '%', 'op_BitwiseAnd' => '&', 'op_BitwiseOr' => '|',
+        'op_ExclusiveOr' => '^', 'op_LeftShift' => '<<', 'op_RightShift' => '>>', 'op_UnsignedRightShift' => '>>>',
+        'op_Equality' => '==', 'op_Inequality' => '!=', 'op_LessThan' => '<', 'op_GreaterThan' => '>', 'op_LessThanOrEqual' => '<=',
+        'op_GreaterThanOrEqual' => '>=',
+    ];
+
+    /** The member's name as C# writes it: "Add", "operator +" of op_Addition, "implicit operator decimal" of op_Implicit. */
+    public function shownName(): string
     {
-        $name = $this->owner->csharpName() . '.' . ($this->csharpName ?? $this->name);
+        return match (true) {
+            isset(self::OPERATOR_SYMBOLS[$this->name]) => 'operator ' . self::OPERATOR_SYMBOLS[$this->name],
+            $this->name === 'op_Implicit' || $this->name === 'op_Explicit' => strtolower(substr($this->name, 3)) . ' operator ' . $this->type->display(),
+            default => $this->csharpName ?? $this->name,
+        };
+    }
+
+    public function displayName(?Type $receiver = null): string
+    {
+        $owner = $this->owner->displayName();
+        $subst = [];
+        if ($receiver !== null && $receiver->kind === 'class' && $receiver->args !== [] && strcasecmp((string) $receiver->class, $this->owner->fqn) === 0) {
+            $owner = $receiver->withNullable(false)->display();
+            foreach ($this->owner->typeParams as $i => $param) {
+                if (isset($receiver->args[$i])) {
+                    $subst[$param] = $receiver->args[$i];
+                }
+            }
+        }
         if (in_array($this->name, ['get_Item', 'set_Item'], true)) {
             $params = $this->name === 'get_Item' ? $this->params : array_slice($this->params, 0, -1);
 
-            return $this->owner->csharpName() . '.this[' . ParameterSymbol::describeTypes($params) . ']';
+            return $owner . '.this[' . ParameterSymbol::describeTypes($params, $subst) . ']';
         }
+        $constructor = $this->kind === 'constructor' || $this->name === '__construct';
+        if ($this->kind !== 'method' && !$constructor) {
+            return $owner . '.' . ($this->csharpName ?? $this->name);
+        }
+        // A constructor is "Order.Order(int)", a local function "Total(int)", a generic method "Map<T>(T)", an operator
+        // "Money.operator +(Money, Money)", a conversion "Money.implicit operator decimal(Money)".
+        $name = match (true) {
+            $constructor => $owner . '.' . $this->owner->displayName(typeParams: false),
+            $this->isLocalFunction => $this->name,
+            default => $owner . '.' . $this->shownName(),
+        };
+        $typeParams = !$constructor && $this->typeParams !== [] ? '<' . implode(', ', $this->typeParams) . '>' : '';
 
-        return $this->kind === 'method' ? $name . '(' . ParameterSymbol::describeTypes($this->params) . ')' : $name;
+        return $name . $typeParams . '(' . ParameterSymbol::describeTypes($this->params, $subst) . ')';
     }
 
     /**

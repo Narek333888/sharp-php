@@ -14,4 +14,10 @@ final class AssignExpr extends Expr
         public readonly Expr $target,
         public readonly Expr $value,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->target->start();
+    }
 }

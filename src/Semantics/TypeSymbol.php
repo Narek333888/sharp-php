@@ -138,6 +138,38 @@ final class TypeSymbol
         return Names::csharpName($this->fqn);
     }
 
+    /** The namespace a type of the program is declared in ("App.Models"; "" for the global one): see displayName(). */
+    public ?string $namespace = null;
+
+    /**
+     * The name C#'s messages give the type: without its namespace, with the types it is nested in and its type
+     * parameters: "Person" for App.Models.Person, "Order.Line" for a nested type, "Box<T>", "Outer<T>.Inner".
+     */
+    public function displayName(bool $typeParams = true): string
+    {
+        $name = $this->csharpName();
+        // System.String is "string" (int.Parse's System.Int32 "int").
+        $keyword = array_search($name, TypeResolver::KEYWORD_RUNTIME_CLASSES, true);
+        if ($keyword !== false) {
+            return $keyword;
+        }
+        $namespace = $this->namespace ?? $this->csharpNamespace();
+        if ($namespace !== '' && str_starts_with($name, $namespace . '.')) {
+            $name = substr($name, strlen($namespace) + 1);
+        }
+        if (!$typeParams || $this->typeParams === []) {
+            return $name;
+        }
+        $outer = array_slice($this->typeParams, 0, $this->outerTypeParams);
+        $own = array_slice($this->typeParams, $this->outerTypeParams);
+        $dot = strrpos($name, '.');
+        if ($outer !== [] && $dot !== false) {
+            $name = substr($name, 0, $dot) . '<' . implode(', ', $outer) . '>' . substr($name, $dot);
+        }
+
+        return $own === [] ? $name : $name . '<' . implode(', ', $own) . '>';
+    }
+
     /** "Person" for App.Models.Person. */
     public function shortName(): string
     {

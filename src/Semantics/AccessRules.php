@@ -89,7 +89,8 @@ final class AccessRules
             return null;
         }
 
-        return new Violation('SP1540', "Cannot access protected member '{$member->displayName()}' via a qualifier of type '{$qualifier->csharpName()}'; the qualifier must be of type '{$derived->csharpName()}' (or derived from it)");
+        // (C# names the type whose code accesses it, also when it is nested in the derived one: 'D.N'.)
+        return new Violation('SP1540', "Cannot access protected member '{$member->displayName()}' via a qualifier of type '{$qualifier->displayName()}'; the qualifier must be of type '{$from->displayName()}' (or derived from it)");
     }
 
     public function constructorViolation(TypeSymbol $type, ?TypeSymbol $from): ?Violation
@@ -97,19 +98,20 @@ final class AccessRules
         if ($type->constructorVisibility === null || $this->canAccess($from, $type, $type->constructorVisibility)) {
             return null;
         }
-        return new Violation('SP0122', "'{$type->csharpName()}.{$type->shortName()}()' is inaccessible due to its protection level");
+        return new Violation('SP0122', "'{$type->displayName()}.{$type->shortName()}()' is inaccessible due to its protection level");
     }
 
     /**
      * @param ?TypeSymbol $constructorOf the class whose constructor the assignment is in, if any
      * @param bool $inInitializer the assignment is part of an object initializer or a "with" expression
+     * @param ?Type $receiver the value whose member it is, for the type arguments messages show
      */
-    public function writeViolation(MemberSymbol $member, ?TypeSymbol $from, ?TypeSymbol $constructorOf, bool $inInitializer = false): ?Violation
+    public function writeViolation(MemberSymbol $member, ?TypeSymbol $from, ?TypeSymbol $constructorOf, bool $inInitializer = false, ?Type $receiver = null): ?Violation
     {
+        $name = $member->displayName($receiver);
         if ($member->owner->external) {
-            return $member->isGetOnly ? new Violation('SP0200', "Property or indexer '{$member->displayName()}' cannot be assigned to -- it is read only") : null;
+            return $member->isGetOnly ? new Violation('SP0200', "Property or indexer '$name' cannot be assigned to -- it is read only") : null;
         }
-        $name = $member->displayName();
         // Get-only properties and readonly fields: only the declaring class's constructor.
         // Init accessors: derived classes' constructors too (on this/base).
         $inOwnConstructor = $constructorOf !== null && strcasecmp($constructorOf->fqn, $member->owner->fqn) === 0;
@@ -131,7 +133,7 @@ final class AccessRules
         if ($member->setter === 'init') {
             return $inDerivedConstructor || $inInitializer
                 ? null
-                : new Violation('SP8852', "Init-only property or indexer '$name' can only be assigned in an object initializer, or on 'this' or 'base' in an instance constructor or an 'init' accessor");
+                : new Violation('SP8852', "Init-only property or indexer '$name' can only be assigned in an object initializer, or on 'this' or 'base' in an instance constructor or an 'init' accessor.");
         }
 
         return $this->canAccess($from, $this->declaringType($member), $member->setter)

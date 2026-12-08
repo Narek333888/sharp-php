@@ -593,7 +593,7 @@ trait ResolvesOverloads
         $constructor = $this->bestOverload($owner->constructors, $args, 0, $subst, $symbol->shortName(), $at);
 
         if (!$this->access->canAccess($this->class, $owner, $constructor->visibility)) {
-            throw $this->error('SP0122', "'{$owner->csharpName()}.{$owner->shortName()}(" . ParameterSymbol::describeTypes($constructor->params) . ")' is inaccessible due to its protection level", $at);
+            throw $this->error('SP0122', "'{$owner->displayName()}.{$owner->shortName()}(" . ParameterSymbol::describeTypes($constructor->params) . ")' is inaccessible due to its protection level", $at);
         }
 
         return [$constructor, (int) array_search($constructor, $owner->constructors, true)];

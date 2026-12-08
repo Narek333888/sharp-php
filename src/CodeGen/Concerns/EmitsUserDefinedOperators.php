@@ -181,7 +181,7 @@ trait EmitsUserDefinedOperators
         if (in_array($op, ['==', '!='], true) && $isReference) {
             return null;
         }
-        throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+        throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->display()}' and '{$r->type->display()}'", $at);
     }
 
     private function hasRuntimeOperator(Type $type, string $operator): bool
@@ -312,7 +312,7 @@ trait EmitsUserDefinedOperators
             }
         }
         if ($defined) {
-            throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->describe()}' and '{$r->type->describe()}'", $at);
+            throw $this->error('SP0019', "Operator '$op' cannot be applied to operands of type '{$l->type->display()}' and '{$r->type->display()}'", $at);
         }
 
         return null;
@@ -375,7 +375,7 @@ trait EmitsUserDefinedOperators
             }
         }
         if ($hasOperators || !$symbol->external) {
-            throw $this->error('SP0023', "Operator '-' cannot be applied to operand of type '{$operand->type->describe()}'", $e);
+            throw $this->error('SP0023', "Operator '-' cannot be applied to operand of type '{$operand->type->display()}'", $e);
         }
 
         return null;

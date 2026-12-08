@@ -171,21 +171,24 @@ trait ParsesExpressions
                     $default = $this->accept('=') ? $this->parseExpression() : null;
                     $params[] = (new Parameter($name->text(), $type, $default, $modifier))->at($paramStart);
                 }
-                $last = $params[array_key_last($params)];
-                if (($last->type === null) !== ($params[0]->type === null)) {
-                    throw $this->error('Inconsistent lambda parameter usage; all parameters must either be explicitly typed or implicitly typed', $paramStart, 'SP0748');
-                }
                 if (!$this->accept(',')) {
                     break;
                 }
             }
             $this->expect(')');
+            // (a, int b): C# reports each parameter without a type.
+            $implicit = array_filter($params, static fn(Parameter $p): bool => $p->type === null);
+            if ($implicit !== [] && count($implicit) < count($params)) {
+                throw $this->errorAt('Inconsistent lambda parameter usage; parameter types must be all explicit or all implicit', reset($implicit), 'SP0748');
+            }
         }
 
-        $this->expect('=>');
+        $arrow = $this->expect('=>');
         $body = $this->inAsyncContext($isAsync, fn(): Block|Expr => $this->check('{') ? $this->parseBlock() : $this->parseExpression());
+        $lambda = (new LambdaExpr($params, $body, $isStatic, $isAsync))->at($start);
+        [$lambda->arrowLine, $lambda->arrowColumn] = [$arrow->line, $arrow->column];
 
-        return (new LambdaExpr($params, $body, $isStatic, $isAsync))->at($start);
+        return $lambda;
     }
 
     /** delegate (int x) { ... }: a lambda; without a parameter list it takes whatever the delegate passes. */
@@ -490,6 +493,9 @@ trait ParsesExpressions
                     $name = $this->expectIdentifier('member name');
                     $typeArgs = $this->tryParseGenericArgumentsInExpression();
                     $expr = (new MemberAccessExpr($expr, $name->text(), $token->text() === '?.', $typeArgs))->at($name);
+                    if ($token->text() === '?.') {
+                        [$expr->dotLine, $expr->dotColumn] = [$token->line, $token->column + 1];
+                    }
                     break;
                 case '(':
                     $expr = (new InvocationExpr($expr, $this->parseArgumentList()))->at($token);
@@ -564,12 +570,14 @@ trait ParsesExpressions
                 $declStart = $this->current();
                 if ($declStart->isIdentifier('var') && $this->peek(1)->isIdentifier()) {
                     $this->advance();
-                    $value = (new DeclarationExpr(null, $this->advance()->text()))->at($declStart);
+                    $variable = $this->advance();
+                    $value = (new DeclarationExpr(null, $variable->text()))->at($declStart)->named($variable);
                 } else {
                     $save = $this->pos;
                     $type = $this->tryParseType();
                     if ($type !== null && $this->current()->isIdentifier() && ($this->peek(1)->is(',') || $this->peek(1)->is(')'))) {
-                        $value = (new DeclarationExpr($type, $this->advance()->text()))->at($declStart);
+                        $variable = $this->advance();
+                        $value = (new DeclarationExpr($type, $variable->text()))->at($declStart)->named($variable);
                     } else {
                         $this->pos = $save;
                     }

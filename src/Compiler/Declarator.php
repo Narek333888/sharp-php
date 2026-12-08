@@ -33,6 +33,9 @@ final class Declarator
     /** @var array<int, TypeSymbol> spl_object_id(TypeDecl) => symbol */
     private array $symbolsByDecl = [];
 
+    /** @var array<string, SourceFile> lowercased FQN => the file that declares the type */
+    private array $fileOf = [];
+
     /** The program reads JSON: classes list the types of their members. */
     public bool $usesDeserialize = false;
 
@@ -135,9 +138,12 @@ final class Declarator
                 $symbol->variance = $decl->variance;
                 $symbol->outerTypeParams = $decl->outerTypeParams;
                 $symbol->container = $decl->container !== null ? Names::phpClass($decl->container) : null;
+                // (A nested type is in a namespace named after the type it is nested in: see TypeLowering.)
+                $symbol->namespace = $decl->container !== null ? $this->symbols->find(Names::phpClass($decl->container))->namespace ?? $ns->name : $ns->name;
                 $symbol->isPrivate = $decl->container !== null && self::visibility($decl->modifiers) === 'private';
                 $symbol->access = self::accessText($decl->modifiers, $decl->container !== null ? 'private' : 'internal');
                 $symbol->location = [$unit->file->path, $decl->nameLine ?: $decl->line, $decl->nameColumn ?: $decl->column];
+                $this->fileOf[strtolower($symbol->fqn)] = $unit->file;
                 $symbol->doc = $decl->doc;
                 $this->usages[$symbol->fqn] = $decl->attribute('AttributeUsage')->properties ?? [];
                 if ($decl->kind === 'delegate') {
@@ -196,13 +202,15 @@ final class Declarator
     {
         $symbol = $this->symbolOf($unit);
         $ctx = $this->contextFor($unit, null);
-        $names = ['main' => true];
+        $names = ['main' => 'Main'];
         foreach ($unit->localFunctions as $function) {
             $key = strtolower($function->name);
             if (isset($names[$key])) {
-                throw $this->error('SP0128', "A local function named '{$function->name}' is already declared in the top-level statements (local functions are compiled to methods of Program, whose names are case-insensitive)", $unit->file, $function);
+                throw $this->error('SP0128', $names[$key] === $function->name
+                    ? "A local variable or function named '{$function->name}' is already defined in this scope"
+                    : "A local function named '{$function->name}' is already declared in the top-level statements (local functions are compiled to methods of Program, whose names are case-insensitive)", $unit->file, $function);
             }
-            $names[$key] = true;
+            $names[$key] = $function->name;
             $typeParams = $this->typeParamsOf($function, $ctx);
             $method = new MemberSymbol(
                 'method',
@@ -230,7 +238,7 @@ final class Declarator
      */
     private function checkVariance(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file): void
     {
-        $owner = $symbol->csharpName() . '<' . implode(', ', $symbol->typeParams) . '>';
+        $owner = $symbol->displayName();
         foreach ($decl->members as $node) {
             if (!($node instanceof MethodDecl && $node->kind === 'method') && !$node instanceof PropertyDecl) {
                 continue;
@@ -240,19 +248,20 @@ final class Declarator
                 continue;
             }
             if ($node instanceof MethodDecl) {
-                $where = "$owner.{$member->name}(" . implode(', ', array_map(static fn(ParameterSymbol $p): string => $p->type->describe(), $member->params)) . ')';
-                $checks = [[$member->type, 1]];
-                foreach ($member->params as $param) {
-                    $checks[] = [$param->type, in_array($param->modifier, ['ref', 'out'], true) ? 0 : -1];
+                $where = "$owner.{$member->name}(" . implode(', ', array_map(static fn(ParameterSymbol $p): string => $p->type->display(), $member->params)) . ')';
+                // (Each reported at the type that breaks it, as C# does: "T" of "void Put(T item)".)
+                $checks = [[$member->type, 1, $node->returnType ?? $node]];
+                foreach ($member->params as $i => $param) {
+                    $checks[] = [$param->type, in_array($param->modifier, ['ref', 'out'], true) ? 0 : -1, $node->params[$i]->type ?? $node];
                 }
             } else {
                 $kinds = array_map(static fn($a): string => $a->kind, $node->accessors);
                 $get = $node->accessors === [] || in_array('get', $kinds, true);
                 $set = in_array('set', $kinds, true) || in_array('init', $kinds, true);
                 $where = "$owner.{$member->name}";
-                $checks = [[$member->type, $get && $set ? 0 : ($get ? 1 : -1)]];
+                $checks = [[$member->type, $get && $set ? 0 : ($get ? 1 : -1), $node->type]];
             }
-            foreach ($checks as [$type, $position]) {
+            foreach ($checks as [$type, $position, $at]) {
                 $violation = $this->varianceViolation($type, $position, $symbol);
                 if ($violation !== null) {
                     [$name, $variance, $required] = $violation;
@@ -262,7 +271,7 @@ final class Declarator
                         default => 'invariantly',
                     };
                     $is = $variance === 'out' ? 'covariant' : 'contravariant';
-                    throw $this->error('SP1961', "Invalid variance: The type parameter '$name' must be $validity valid on '$where'. '$name' is $is.", $file, $node);
+                    throw $this->error('SP1961', "Invalid variance: The type parameter '$name' must be $validity valid on '$where'. '$name' is $is.", $file, $at);
                 }
             }
         }
@@ -392,6 +401,12 @@ final class Declarator
     }
 
     /** The symbol of a method or constructor of the project. */
+    /** The declaration of a type of the program. */
+    public function declarationOf(TypeSymbol $symbol): ?TypeDecl
+    {
+        return $this->declarationOf[$symbol->fqn] ?? null;
+    }
+
     public function memberOf(MethodDecl $decl): ?MemberSymbol
     {
         return $this->membersByDecl[spl_object_id($decl)] ?? null;
@@ -528,13 +543,11 @@ final class Declarator
             }
             $base = $type->isClass() ? $this->symbols->find((string) $type->class) : null;
             if ($base === null) {
-                throw $this->error('SP0527', "Type '{$type->describe()}' in the base list is not a class or interface", $file, $ref);
+                throw $this->error('SP0527', "Type '{$type->display()}' in the base list is not a class or interface", $file, $ref);
             }
             // "class A : B" and "class B : A": reported here, and not recorded, so that nothing walks in circles.
             if ($this->symbols->isSubtypeOf($base->fqn, $symbol->fqn)) {
-                throw $base->isInterface()
-                    ? $this->error('SP0529', "Inherited interface '{$base->csharpName()}' causes a cycle in the interface hierarchy of '{$symbol->csharpName()}'", $file, $decl)
-                    : $this->error('SP0146', "Circular base type dependency involving '{$base->csharpName()}' and '{$symbol->csharpName()}'", $file, $decl);
+                throw $this->cycle($symbol, $base, $file, $decl);
             }
             $previous = $symbol->supertypeArgs[strtolower($base->fqn)] ?? null;
             // IComparable<T> and IComparable: two interfaces in C#, one PHP marker interface (no methods to tell apart).
@@ -544,7 +557,7 @@ final class Declarator
                 continue;
             }
             if ($previous !== null && $base->typeParams !== [] && array_map($this->signatures->identity(...), $previous) !== array_map($this->signatures->identity(...), $type->args)) {
-                throw $this->error('SP1010', "'{$symbol->csharpName()}' implements '{$base->csharpName()}' with different type arguments, which PHP has no way to tell apart", $file, $ref);
+                throw $this->error('SP1010', "'{$symbol->displayName()}' implements '{$base->displayName()}' with different type arguments, which PHP has no way to tell apart", $file, $ref);
             }
             $symbol->supertypeArgs[strtolower($base->fqn)] = $type->args;
             if ($type->args === [] && in_array($base->fqn, Type::SCALAR_INTERFACES, true)) {
@@ -555,22 +568,22 @@ final class Declarator
                 continue;
             }
             if ($decl->kind === 'interface') {
-                throw $this->error('SP0527', "Type '{$base->csharpName()}' in interface list is not an interface", $file, $ref);
+                throw $this->error('SP0527', "Type '{$base->displayName()}' in interface list is not an interface", $file, $ref);
             }
             if ($base->isEnum()) {
-                throw $this->error('SP0509', "'{$decl->name}': cannot derive from enum type '{$base->csharpName()}'", $file, $ref);
+                throw $this->error('SP0509', "'{$decl->name}': cannot derive from enum type '{$base->displayName()}'", $file, $ref);
             }
             if ($base->isStatic) {
-                throw $this->error('SP0709', "'{$decl->name}': cannot derive from static class '{$base->csharpName()}'", $file, $ref);
+                throw $this->error('SP0709', "'{$decl->name}': cannot derive from static class '{$base->displayName()}'", $file, $decl);
             }
             if ($base->isSealed) {
-                throw $this->error('SP0509', "'{$decl->name}': cannot derive from sealed type '{$base->csharpName()}'", $file, $ref);
+                throw $this->error('SP0509', "'{$decl->name}': cannot derive from sealed type '{$base->displayName()}'", $file, $ref);
             }
             if ($symbol->baseClass !== null) {
                 throw $this->error('SP1721', "Class '{$decl->name}' cannot have multiple base classes", $file, $ref);
             }
             if ($ref !== $decl->baseTypes[0]) {
-                throw $this->error('SP1722', "Base class '{$base->csharpName()}' must come before any interfaces", $file, $ref);
+                throw $this->error('SP1722', "Base class '{$base->displayName()}' must come before any interfaces", $file, $ref);
             }
             $symbol->baseClass = $base->fqn;
         }
@@ -602,7 +615,7 @@ final class Declarator
             if ($declared instanceof PropertyDecl || $declared instanceof FieldDecl) {
                 $its = $this->resolver->resolve($declared->type, $this->originContext($declared, $decl) ?? $ctx, $typeParams);
                 if (!$its->equals($type) || in_array('static', $declared->modifiers, true)) {
-                    throw $this->error('SP8866', "Record member '{$symbol->csharpName()}.{$param->name}' must be a readable instance property or field of type '{$type->describe()}' to match positional parameter '{$param->name}'.", $file, $declared);
+                    throw $this->error('SP8866', "Record member '{$symbol->csharpName()}.{$param->name}' must be a readable instance property or field of type '{$type->display()}' to match positional parameter '{$param->name}'.", $file, $this->nameOf($param));
                 }
                 $symbol->hasConstructor = true;
                 $symbol->constructorParams[] = new ParameterSymbol($param->name, $type, null, $param->default !== null);
@@ -856,8 +869,8 @@ final class Declarator
         $method->extensionProperty = $member->extensionProperty;
         if ($member->extensionOf !== null) {
             // A static member of an extension block (C# 14): called on the type it extends.
-            if ($decl->kind !== 'class' || !in_array('static', $decl->modifiers, true) || $decl->typeParams !== []) {
-                throw $this->error('SP1106', 'Extension members must be defined in a non-generic static class', $file, $member);
+            if ($decl->kind !== 'class' || !in_array('static', $decl->modifiers, true) || $decl->typeParams !== [] || $decl->container !== null) {
+                throw $this->extensionBlockError($file, $member);
             }
             $method->staticExtensionOf = $this->resolver->resolve($member->extensionOf, $ctx, $methodTypeParams);
             $this->symbols->addStaticExtension($method);
@@ -935,7 +948,7 @@ final class Declarator
             $implemented = array_filter($this->symbols->sequencesOf($symbol), static fn(Type $s): bool => $s->isCollection($type->collectionInterface())
                 && ($type->collectionInterface() === 'IEnumerable' || $s->isNonGeneric() === $type->isNonGeneric())) !== [];
             if (!$implemented) {
-                throw $this->error('SP0540', "'{$symbol->csharpName()}.{$type->describe()}.{$member->name}': containing type does not implement interface '{$type->describe()}'", $ctx->file, $decl);
+                throw $this->error('SP0540', "'{$symbol->displayName()}.{$type->display()}.{$member->name}': containing type does not implement interface '{$type->display()}'", $ctx->file, $decl);
             }
             $symbol->explicitSequenceMembers[$type->collectionInterface() . ($type->isNonGeneric() ? '' : '<>') . '.' . $member->name] = true;
             // The public one, or the generic one, is declared.
@@ -952,10 +965,10 @@ final class Declarator
         }
         $interface = $type->isClass() ? $this->symbols->find((string) $type->class) : null;
         if ($interface === null || !$interface->isInterface()) {
-            throw $this->error('SP0538', "'{$type->describe()}' in explicit interface declaration is not an interface", $ctx->file, $decl);
+            throw $this->error('SP0538', "'{$type->display()}' in explicit interface declaration is not an interface", $ctx->file, $decl);
         }
         if (!$this->symbols->isSubtypeOf($symbol->fqn, $interface->fqn)) {
-            throw $this->error('SP0540', "'{$symbol->csharpName()}.{$interface->csharpName()}.{$member->name}': containing type does not implement interface '{$interface->csharpName()}'", $ctx->file, $decl);
+            throw $this->error('SP0540', "'{$symbol->displayName()}.{$interface->displayName()}.{$member->name}': containing type does not implement interface '{$interface->displayName()}'", $ctx->file, $decl);
         }
         if (in_array($interface->fqn, [Type::NONGENERIC_ENUMERATOR_CLASS, Type::ENUMERATOR_CLASS], true)) {
             $symbol->explicitSequenceMembers['IEnumerator' . ($interface->fqn === Type::ENUMERATOR_CLASS ? '<>' : '') . '.' . $member->name] = true;
@@ -968,7 +981,7 @@ final class Declarator
             return;
         }
         if (!$interface->external && !isset($interface->members[$member->name])) {
-            throw $this->error('SP0539', "'{$symbol->csharpName()}.{$interface->csharpName()}.{$member->name}' in explicit interface declaration is not found among members of the interface that can be implemented", $ctx->file, $decl);
+            throw $this->error('SP0539', "'{$symbol->displayName()}.{$interface->displayName()}.{$member->name}' in explicit interface declaration is not found among members of the interface that can be implemented", $ctx->file, $decl);
         }
         $member->explicitOf = $interface;
         $key = $interface->fqn . '::' . $member->name;
@@ -1208,7 +1221,7 @@ final class Declarator
                 foreach (Signatures::own($symbol, $one) as $method) {
                     if (!in_array($this->signatures->of($method), $others, true)) {
                         $shownParams = ParameterSymbol::describeTypes($method->params);
-                        throw $this->error('SP0216', "The operator '{$decl->name}.operator $shown($shownParams)' requires a matching operator '$missing' to also be defined", $file, $decl);
+                        throw $this->memberError('SP0216', "The operator '{$symbol->displayName()}.operator $shown($shownParams)' requires a matching operator '$missing' to also be defined", $file, $method, $decl);
                     }
                 }
             }
@@ -1218,7 +1231,7 @@ final class Declarator
             foreach (Signatures::own($symbol, $name) as $method) {
                 $signature = $this->signatures->of($method);
                 if (isset($conversions[$signature])) {
-                    throw $this->error('SP0557', "Duplicate user-defined conversion in type '{$decl->name}'", $file, $decl);
+                    throw $this->memberError('SP0557', "Duplicate user-defined conversion in type '{$symbol->displayName()}'", $file, $method, $decl);
                 }
                 $conversions[$signature] = true;
             }
@@ -1265,8 +1278,12 @@ final class Declarator
             if ($i > 0) {
                 throw $this->error('SP1100', "Method '{$method->name}' has a parameter modifier 'this' which is not on the first parameter", $file, $param);
             }
+            if ($method->extensionKeyword !== null && ($decl->kind !== 'class' || !in_array('static', $decl->modifiers, true) || $decl->typeParams !== [] || $decl->container !== null)) {
+                throw $this->extensionBlockError($file, $method);
+            }
             if ($decl->kind !== 'class' || !in_array('static', $decl->modifiers, true) || $decl->typeParams !== []) {
-                throw $this->error('SP1106', 'Extension method must be defined in a non-generic static class', $file, $method);
+                // (At the class, as C# reports it.)
+                throw $this->error('SP1106', 'Extension method must be defined in a non-generic static class', $file, $decl);
             }
             if (!$symbol->isStatic) {
                 throw $this->error('SP1105', 'Extension method must be static', $file, $method);
@@ -1319,7 +1336,7 @@ final class Declarator
     private function add(TypeSymbol $symbol, MemberSymbol $member, SourceFile $file, Node $at): void
     {
         if (isset($symbol->members[$member->name])) {
-            throw $this->error('SP0102', "The type '{$symbol->csharpName()}' already contains a definition for '{$member->name}'", $file, $at);
+            throw $this->error('SP0102', "The type '{$symbol->displayName()}' already contains a definition for '{$member->name}'", $file, $at);
         }
         $member->location = [$file->path, $at->nameLine ?: $at->line, $at->nameColumn ?: $at->column];
         $symbol->addMember($member);
@@ -1517,8 +1534,91 @@ final class Declarator
         return $default;
     }
 
+    /**
+     * A cycle of base types that $symbol closes with its base $base, as C# reports it: at each type of the cycle, with
+     * its base in it ("class A : C", "class B : A", "class C : B": 'C' and 'A' at A, 'A' and 'B' at B, 'B' and 'C' at C).
+     */
+    private function cycle(TypeSymbol $symbol, TypeSymbol $base, SourceFile $file, TypeDecl $decl): CompileError
+    {
+        $report = static fn(TypeSymbol $type, TypeSymbol $its): string => $its->isInterface()
+            ? "Inherited interface '{$its->displayName()}' causes a cycle in the interface hierarchy of '{$type->displayName()}'"
+            : "Circular base type dependency involving '{$its->displayName()}' and '{$type->displayName()}'";
+        $code = $base->isInterface() ? 'SP0529' : 'SP0146';
+        $errors = [$this->error($code, $report($symbol, $base), $file, $decl)];
+        $path = $base === $symbol ? [] : $this->pathTo($base, $symbol->fqn, []) ?? [];
+        foreach ($path as $i => $type) {
+            $location = $type->location;
+            $its = $path[$i + 1] ?? $symbol;
+            if ($location !== null && isset($this->fileOf[strtolower($type->fqn)])) {
+                $errors[] = CompileError::at($code, $report($type, $its), $this->fileOf[strtolower($type->fqn)], $location[1], $location[2]);
+            }
+        }
+
+        return CompileError::all($errors);
+    }
+
+    /**
+     * The types from $from up to one whose direct base is $to, through the bases recorded so far.
+     *
+     * @param array<string, true> $seen
+     * @return list<TypeSymbol>|null
+     */
+    private function pathTo(TypeSymbol $from, string $to, array $seen): ?array
+    {
+        foreach ([...($from->baseClass !== null ? [$from->baseClass] : []), ...$from->interfaces] as $super) {
+            if (strcasecmp(ltrim($super, '\\'), ltrim($to, '\\')) === 0) {
+                return [$from];
+            }
+            $next = $this->symbols->find($super);
+            if ($next !== null && !isset($seen[strtolower($next->fqn)])) {
+                $seen[strtolower($next->fqn)] = true;
+                $rest = $this->pathTo($next, $to, $seen);
+                if ($rest !== null) {
+                    return [$from, ...$rest];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** An extension block (C# 14) in a class that cannot have one: at its "extension" keyword. */
+    private function extensionBlockError(SourceFile $file, MethodDecl $member): CompileError
+    {
+        $keyword = $member->extensionKeyword;
+
+        return $keyword !== null
+            ? CompileError::at('SP9283', 'Extensions must be declared in a top-level, non-generic, static class', $file, $keyword->line, $keyword->column)
+            : $this->error('SP9283', 'Extensions must be declared in a top-level, non-generic, static class', $file, $member);
+    }
+
+    /** Where the name of a declaration is ("N" of "int N"). */
+    private function nameOf(Node $at): Node
+    {
+        $name = new \SharpPhp\Syntax\EmptyStmt();
+        [$name->line, $name->column] = $at->nameLine > 0 ? [$at->nameLine, $at->nameColumn] : [$at->line, $at->column];
+
+        return $name;
+    }
+
+    /** An error of a member declared in $file, at its name ("+" of "operator +"), as C# reports it. */
+    private function memberError(string $code, string $message, SourceFile $file, MemberSymbol $member, Node $fallback): CompileError
+    {
+        $location = $member->location;
+
+        return $location !== null && $location[0] === $file->path
+            ? CompileError::at($code, $message, $file, $location[1], $location[2])
+            : $this->error($code, $message, $file, $fallback);
+    }
+
+    /**
+     * An error of $at, at its name when it is a declaration ("public void F()" at F), as C# reports it; a parameter's
+     * where it starts ("this string b").
+     */
     private function error(string $code, string $message, SourceFile $file, Node $at): CompileError
     {
-        return CompileError::at($code, $message, $file, $at->line, $at->column);
+        return $at->nameLine > 0 && !$at instanceof \SharpPhp\Syntax\Parameter
+            ? CompileError::at($code, $message, $file, $at->nameLine, $at->nameColumn)
+            : CompileError::at($code, $message, $file, $at->line, $at->column);
     }
 }

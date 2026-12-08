@@ -53,6 +53,17 @@ abstract class Node
     }
 
     /**
+     * Where the node starts in the source, where C# reports an error about all of it: the left operand of a + b, the
+     * target of x = y, the receiver of list.Count.
+     *
+     * @return array{int, int} line and column
+     */
+    public function start(): array
+    {
+        return [$this->line, $this->column];
+    }
+
+    /**
      * Copies the source position from a token or another node.
      */
     public function at(\SharpPhp\Lexer\Token|Node $origin): static

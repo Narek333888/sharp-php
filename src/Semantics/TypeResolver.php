@@ -189,7 +189,7 @@ final class TypeResolver
             return Type::nonGeneric($name);
         }
 
-        throw CompileError::at('SP0305', "Using the generic type 'System.Collections.Generic.$name<T>' requires 1 type arguments", $ctx->file, $ref->line, $ref->column);
+        throw CompileError::at('SP0305', "Using the generic type '$name<T>' requires 1 type arguments", $ctx->file, $ref->line, $ref->column);
     }
 
     /**
@@ -206,7 +206,7 @@ final class TypeResolver
         if ($symbol === null) {
             throw CompileError::at(
                 'SP0246',
-                "The type or namespace name '{$ref->name}' could not be found (are you missing a using directive?)",
+                "The type or namespace name '{$ref->name}' could not be found (are you missing a using directive or an assembly reference?)",
                 $ctx->file,
                 $ref->line,
                 $ref->column,
@@ -223,7 +223,9 @@ final class TypeResolver
             $args = [...$outer, ...$args];
         }
         if ($symbol->isPrivate && $symbol->container !== null && !str_starts_with(strtolower(Names::phpNamespace($ctx->namespace)) . '\\', strtolower($symbol->container) . '\\')) {
-            throw CompileError::at('SP0122', "'{$symbol->csharpName()}' is inaccessible due to its protection level", $ctx->file, $ref->line, $ref->column);
+            // (At the name of the nested type: "Hidden" of Outer.Hidden, written without spaces.)
+            $dot = strrpos($ref->name, '.');
+            throw CompileError::at('SP0122', "'{$symbol->displayName()}' is inaccessible due to its protection level", $ctx->file, $ref->line, $ref->column + ($dot === false ? 0 : $dot + 1));
         }
 
         // Using a generic type without its arguments: C#'s CS0305 (the non-generic types of System.Collections do not exist).
@@ -231,8 +233,8 @@ final class TypeResolver
         $runtimeGeneric = str_starts_with($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\');
         if ($generic !== count($args) && (!$symbol->external || ($runtimeGeneric && $generic > 0))) {
             throw $generic > 0
-                ? CompileError::at('SP0305', "Using the generic type '{$symbol->csharpName()}<" . implode(', ', $symbol->typeParams) . ">' requires $generic type arguments", $ctx->file, $ref->line, $ref->column)
-                : CompileError::at('SP0308', "The non-generic type '{$symbol->csharpName()}' cannot be used with type arguments", $ctx->file, $ref->line, $ref->column);
+                ? CompileError::at('SP0305', "Using the generic type '{$symbol->displayName()}' requires $generic type arguments", $ctx->file, $ref->line, $ref->column)
+                : CompileError::at('SP0308', "The non-generic type '{$symbol->displayName()}' cannot be used with type arguments", $ctx->file, $ref->line, $ref->column);
         }
 
         return Type::class($symbol->fqn, $args, $ref->nullable);

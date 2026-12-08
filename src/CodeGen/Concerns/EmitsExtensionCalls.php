@@ -69,12 +69,12 @@ trait EmitsExtensionCalls
                 $subst[$param] = $typeArgs[$i];
             }
         }
-        $params = array_map(static fn(ParameterSymbol $p): string => $p->type->substitute($subst)->describe(), $method->params);
-        $generic = $typeArgs !== null ? '<' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), $typeArgs)) . '>' : '';
-        $overload = $method->owner->csharpName() . '.' . $method->name . $generic . '(' . implode(', ', $params) . ')';
-        $receiver = ExtensionMethods::thisType($method, $typeArgs)->describe();
+        $params = array_map(static fn(ParameterSymbol $p): string => $p->type->substitute($subst)->display(), $method->params);
+        $generic = $typeArgs !== null ? '<' . implode(', ', array_map(static fn(Type $t): string => $t->display(), $typeArgs)) . '>' : '';
+        $overload = $method->owner->displayName() . '.' . $method->name . $generic . '(' . implode(', ', $params) . ')';
+        $receiver = ExtensionMethods::thisType($method, $typeArgs)->qualified();
 
-        return $this->error('SP1929', "'$what' does not contain a definition for '{$callee->name}' and the best extension method overload '$overload' requires a receiver of type '$receiver'", $callee);
+        return $this->startError('SP1929', "'$what' does not contain a definition for '{$callee->name}' and the best extension method overload '$overload' requires a receiver of type '$receiver'", $callee);
     }
 
     /**
@@ -88,7 +88,7 @@ trait EmitsExtensionCalls
             return null;
         }
         if (count($found) > 1) {
-            throw $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$found[0]->owner->csharpName()}.{$e->name}' and '{$found[1]->owner->csharpName()}.{$e->name}'", $e);
+            throw $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$found[0]->owner->displayName()}.{$e->name}' and '{$found[1]->owner->displayName()}.{$e->name}'", $e);
         }
         $getter = $found[0];
         $this->requireAccessible($getter, $e);
@@ -112,7 +112,7 @@ trait EmitsExtensionCalls
             return null;
         }
         if (count($found) > 1) {
-            throw $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$found[0]->owner->csharpName()}.$name' and '{$found[1]->owner->csharpName()}.$name'", $at);
+            throw $this->error('SP0121', "The call is ambiguous between the following methods or properties: '{$found[0]->owner->displayName()}.$name' and '{$found[1]->owner->displayName()}.$name'", $at);
         }
         $this->requireAccessible($found[0], $at);
 

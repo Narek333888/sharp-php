@@ -14,4 +14,10 @@ final class InvocationExpr extends Expr
         /** @var list<Argument> */
         public readonly array $args,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->callee->start();
+    }
 }

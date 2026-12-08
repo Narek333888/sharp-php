@@ -20,6 +20,10 @@ final class LambdaExpr extends Expr
         public readonly bool $anyParameters = false,
     ) {}
 
+    /** Where its "=>" is (C# reports a body that does not return on every path there). */
+    public int $arrowLine = 0;
+    public int $arrowColumn = 0;
+
     /** @var list<string> in a query: the variables that the first parameter, a tuple, holds */
     public array $queryVariables = [];
 }

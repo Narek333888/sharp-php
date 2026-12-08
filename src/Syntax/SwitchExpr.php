@@ -14,4 +14,10 @@ final class SwitchExpr extends Expr
         /** @var list<SwitchArm> */
         public readonly array $arms,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->subject->start();
+    }
 }

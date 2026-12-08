@@ -6,6 +6,7 @@ namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
 use SharpPhp\CodeGen\Prec;
+use SharpPhp\Compiler\CompileError;
 use SharpPhp\Semantics\Type;
 use SharpPhp\Syntax\AnonymousObjectExpr;
 use SharpPhp\Syntax\ArrayCreationExpr;
@@ -42,6 +43,25 @@ trait EmitsAssignments
      * operator (+=, .=, %=) is used where it means the same, else `$x = $x op value`.
      */
     private function assignment(AssignExpr $e): Emitted
+    {
+        if ($e->operator === '=' || $e->operator === '??=') {
+            return $this->assignmentOf($e);
+        }
+        try {
+            return $this->assignmentOf($e);
+        } catch (CompileError $error) {
+            // b += 1 of a bool: C# names the compound operator ("Operator '+=' cannot be applied ..."), reported where
+            // the assignment starts; an operator inside the value is reported where that starts.
+            $binary = substr($e->operator, 0, -1);
+            $d = $error->diagnostic;
+            if ($d->code !== 'SP0019' || [$d->line, $d->column] !== $e->start() || !str_starts_with($d->message, "Operator '$binary' ")) {
+                throw $error;
+            }
+            throw $this->error('SP0019', "Operator '{$e->operator}' " . substr($d->message, strlen("Operator '$binary' ")), $e);
+        }
+    }
+
+    private function assignmentOf(AssignExpr $e): Emitted
     {
         $special = $this->assignmentOfSpecialTarget($e);
         if ($special !== null) {
@@ -194,7 +214,7 @@ trait EmitsAssignments
         $value = $this->expr($e->value, $type->kind === 'closure' ? $type->withNullable(false) : null);
         if ($target->member?->hasEventAccessors === true) {
             if ($binaryOp !== '+' && $binaryOp !== '-') {
-                throw $this->error('SP0079', "The event '{$target->member->owner->csharpName()}.{$target->member->name}' can only appear on the left hand side of += or -=", $e);
+                throw $this->error('SP0079', "The event '{$target->member->owner->displayName()}.{$target->member->name}' can only appear on the left hand side of += or -=", $e);
             }
             $accessor = ($binaryOp === '+' ? 'add' : 'remove') . ucfirst($target->member->name);
 
@@ -366,7 +386,10 @@ trait EmitsAssignments
             $this->requireStructVariable($e, $this->memberReceiver);
         }
         if ($result?->member?->extensionProperty !== null) {
-            throw $this->error('SP0200', "Property or indexer '{$result->member->owner->csharpName()}.{$result->member->extensionProperty}' cannot be assigned to -- it is read only", $e);
+            // (C# names it by its extension block: "E.extension(string).Size".)
+            $receiver = $result->member->staticExtensionOf ?? ($result->member->params[0]->type ?? null);
+            $block = $receiver !== null ? 'extension(' . $receiver->display() . ').' : '';
+            throw $this->startError('SP0200', "Property or indexer '{$result->member->owner->displayName()}.$block{$result->member->extensionProperty}' cannot be assigned to -- it is read only", $e);
         }
         if ($result?->setter !== null) {
             if ($result->member?->isStaticAccessor) {
@@ -379,7 +402,7 @@ trait EmitsAssignments
             throw $this->error('SP0131', 'The left-hand side of an assignment must be a variable, property or indexer', $e);
         }
         if ($result->member !== null) {
-            $this->requireWritable($result->member, $e);
+            $this->requireWritable($result->member, $e, receiver: $e instanceof MemberAccessExpr ? $this->memberReceiver?->type : null);
         }
 
         return $result;
@@ -438,6 +461,25 @@ trait EmitsAssignments
     }
 
     /**
+     * What gives a value that is not a variable, as C# names it in CS1612: "P.Pos" of a property, "List<P>.this[int]"
+     * of an indexer, "F()" of a method.
+     */
+    private function returnedBy(Expr $target, Emitted $value): string
+    {
+        if ($value->member !== null) {
+            return $value->member->displayName();
+        }
+        if ($target instanceof ElementAccessExpr && $this->elementIndexer !== null) {
+            return $this->elementIndexer;
+        }
+        if ($target instanceof InvocationExpr && $this->lastCalled !== null) {
+            return $this->lastCalled->displayName();
+        }
+
+        return $value->type->display();
+    }
+
+    /**
      * C#'s CS1612 and CS1654: a member of a struct is assigned through a variable; what a property, an indexer or a
      * method returns is a copy, and a foreach variable is read-only.
      */
@@ -449,15 +491,10 @@ trait EmitsAssignments
         }
         $kind = $receiver->local !== null ? $this->scope->kindOf($receiver->local) : null;
         if ($kind === 'foreach' || $kind === 'using') {
-            throw $this->error('SP1654', "Cannot modify members of '{$receiver->local}' because it is a '" . ($kind === 'foreach' ? 'foreach iteration variable' : 'using variable') . "'", $e);
+            throw $this->startError('SP1654', "Cannot modify members of '{$receiver->local}' because it is a '" . ($kind === 'foreach' ? 'foreach iteration variable' : 'using variable') . "'", $e);
         }
         if (!$this->isStructVariable($e->target, $receiver)) {
-            $name = match (true) {
-                $receiver->member !== null => $receiver->member->owner->csharpName() . '.' . $receiver->member->name,
-                $e->target instanceof ElementAccessExpr && $this->elementReceiver !== null => $this->elementReceiver->describe() . '.this[]',
-                default => $symbol->csharpName(),
-            };
-            throw $this->error('SP1612', "Cannot modify the return value of '$name' because it is not a variable", $e->target);
+            throw $this->startError('SP1612', "Cannot modify the return value of '{$this->returnedBy($e->target, $receiver)}' because it is not a variable", $e->target);
         }
     }
 

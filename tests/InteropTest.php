@@ -148,7 +148,7 @@ final class InteropTest extends TestCase
 
         $private = $this->compileError("namespace $ns;\nclass Derived : Base { private string name = \"x\"; }\nclass P { static void Main() {} }");
         $this->assertSame('SP0507', $private->code);
-        $this->assertSame("'$ns.Derived.name': cannot change access modifiers of the inherited 'protected' member '$ns.Base.name'", $private->message);
+        $this->assertSame("'Derived.name': cannot change access modifiers of the inherited 'protected' member 'Base.name'", $private->message);
 
         $static = $this->compileError("namespace $ns;\nclass Derived : Base { protected int count = 1; }\nclass P { static void Main() {} }");
         $this->assertSame('SP0108', $static->code);

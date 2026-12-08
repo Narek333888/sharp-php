@@ -181,7 +181,15 @@ trait EmitsPatterns
             if ($type->isObject() && $this->extensionPropertyAccess($receiver, $access) === null) {
                 throw $this->error('SP0117', "'object' does not contain a definition for '{$p->members[$i]}'", $access);
             }
-            $member = $this->valueOf($this->instanceMember($receiver, $access), $access);
+            try {
+                $member = $this->valueOf($this->instanceMember($receiver, $access), $access);
+            } catch (\SharpPhp\Compiler\CompileError $error) {
+                // (A pattern names no extension method: C#'s CS0117, not CS1061.)
+                if ($error->diagnostic->code !== 'SP1061') {
+                    throw $error;
+                }
+                throw $this->error('SP0117', "'{$type->display()}' does not contain a definition for '{$p->members[$i]}'", $access);
+            }
             $test = $this->infix('&&', $test, $this->patternCondition($subpattern, $member, $subpattern), Prec::AND, Type::bool());
         }
 
@@ -241,7 +249,7 @@ trait EmitsPatterns
         $symbol = $this->symbolForType($type);
         $isText = $type->isString();
         if (!$isText && $type->kind !== 'array' && !$this->isList($type) && ($symbol === null || $this->indexersOf($symbol) === [])) {
-            throw $this->error('SP8985', "List patterns may not be used for a value of type '{$type->describe()}'. No suitable 'Length' or 'Count' property was found.", $p);
+            throw $this->error('SP8985', "List patterns may not be used for a value of type '{$type->display()}'. No suitable 'Length' or 'Count' property was found.", $p);
         }
         $test = $this->infix('!==', $first, Emitted::value('null', Type::null()), Prec::EQ, Type::bool());
         if ($p->designation !== null && $p->designation !== '_') {
@@ -293,7 +301,7 @@ trait EmitsPatterns
     private function declarePatternVariable(string $name, Type $type, ?Node $at): void
     {
         if ($at !== null && $this->scope->hidesEnclosing($name)) {
-            throw $this->error('SP0136', "A local or parameter named '$name' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter", $at);
+            throw $this->error('SP0136', "A local or parameter named '$name' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter", $this->nameAt($at));
         }
         $this->scope->declare($name, $type);
     }

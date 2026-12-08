@@ -48,7 +48,7 @@ trait EmitsElementAccess
         }
         $target = $this->expr($e->target);
         if ($this->hasObjectMembersOnly($target->type)) {
-            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$target->type->withNullable(false)->describe()}'", $e);
+            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$target->type->withNullable(false)->display()}'", $e);
         }
         // System.Collections.IDictionary: object keys; a missing key reads null (a Dictionary<TKey, TValue> too).
         if ($target->type->kind === 'iterable' && $target->type->collectionInterface() === 'IDictionary') {
@@ -93,7 +93,7 @@ trait EmitsElementAccess
             ? $offsetGet->params[0]->type->substitute($this->symbols->typeArguments($offsetGet->owner, $t))
             : Type::int();
         if ($symbol !== null && $offsetGet === null && self::isRuntimeLibrary($symbol) && !$this->symbols->isSubtypeOf($symbol->fqn, \ArrayAccess::class)) {
-            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);
+            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->display()}'", $e);
         }
         $ending = $e->indexes[0];
         if ($ending instanceof RangeExpr) {
@@ -103,7 +103,7 @@ trait EmitsElementAccess
             // a[^1]: counted from the end.
             $from = $this->convert($ending->operand, Type::int());
             if (!$t->isString() && $t->kind !== 'array' && !$this->isList($t)) {
-                throw $this->error('SP1503', "Argument 1: cannot convert from 'System.Index' to '{$keyType->describe()}'", $ending);
+                throw $this->startError('SP1503', "Argument 1: cannot convert from 'System.Index' to '{$keyType->qualified()}'", $ending);
             }
             if (!$target->isRepeatablePath()) {
                 if ($write) {
@@ -156,8 +156,10 @@ trait EmitsElementAccess
     {
         $t = $target->type;
         $this->elementReceiver = $t;
+        // (A list's PHP offsetGet() takes any key; its C# indexer an int.)
+        $this->elementIndexer = $t->display() . '.this[' . ($this->isList($t) ? 'int' : $keyType->display()) . ']';
         if ($write && $symbol !== null && $this->findMethod($symbol, 'offsetSet')?->isGetOnly === true) {
-            throw $this->error('SP0200', "Property or indexer '{$t->describe()}.this[{$keyType->describe()}]' cannot be assigned to -- it is read only", $e);
+            throw $this->error('SP0200', "Property or indexer '{$t->display()}.this[{$keyType->display()}]' cannot be assigned to -- it is read only", $e);
         }
 
         if ($t->isString()) {
@@ -168,16 +170,16 @@ trait EmitsElementAccess
             return $this->nullSafe($target, $e->nullConditional, fn(string $c): string => $this->runtime('System\\String_') . "::at($c, {$index->code})", Type::char());
         }
         if ($t->isNumeric() || $t->isBool() || $t->isChar() || $t->kind === 'closure') {
-            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);
+            throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->display()}'", $e);
         }
 
         if ($t->kind === 'iterable') {
             // Only the lists have an indexer; IReadOnlyList's is read-only.
             if (!$t->isCollection('IList') && !$t->isCollection('IReadOnlyList')) {
-                throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->describe()}'", $e);
+                throw $this->error('SP0021', "Cannot apply indexing with [] to an expression of type '{$t->display()}'", $e);
             }
             if ($write && !$t->isCollection('IList')) {
-                throw $this->error('SP0200', "Property or indexer '{$t->describe()}.this[int]' cannot be assigned to -- it is read only", $e);
+                throw $this->error('SP0200', "Property or indexer '{$t->display()}.this[int]' cannot be assigned to -- it is read only", $e);
             }
         }
 
@@ -185,7 +187,7 @@ trait EmitsElementAccess
             return $this->arrayElement($e, $target, [$index], $write);
         }
         if ($write && $t->isClass() && $t->class === Names::RUNTIME_NAMESPACE . '\\System\\ReadOnlySpan') {
-            throw $this->error('SP8331', "Cannot assign to property 'this[]' or use it as the right hand side of a ref assignment because it is a readonly variable", $e);
+            throw $this->error('SP8331', "Cannot assign to property 'this' or use it as the right hand side of a ref assignment because it is a readonly variable", $e);
         }
         $type = match (true) {
             $t->kind === 'array', $t->kind === 'iterable' => $t->element(),
@@ -252,6 +254,7 @@ trait EmitsElementAccess
     private function arrayElement(ElementAccessExpr $e, Emitted $target, array $indexes, bool $write): Emitted
     {
         $this->elementReceiver = $target->type;
+        $this->elementIndexer = null;
         $type = $target->type->element();
         $multi = $target->type->rank() > 1;
         $codes = implode(', ', array_map(static fn(Emitted $i): string => $i->code, $indexes));
@@ -304,11 +307,12 @@ trait EmitsElementAccess
         foreach ($this->symbols->supertypeArgs($symbol, $target->type->args, $member->owner->fqn) ?? [] as $i => $argument) {
             $subst[$member->owner->typeParams[$i] ?? ''] = $argument;
         }
-        $shown = $member->owner->csharpName() . '.this[' . ParameterSymbol::describeTypes($member->params) . ']';
+        $shown = $member->owner->displayName() . '.this[' . ParameterSymbol::describeTypes($member->params) . ']';
         $this->checkArguments($args, $member->params, 'this', $shown, $e);
         [$code, $values] = $this->arguments($args, $member->params, $subst);
         $type = $member->type->substitute($subst);
         $this->elementReceiver = $target->type;
+        $this->elementIndexer = $target->type->display() . '.this[' . ParameterSymbol::describeTypes($member->params, $subst) . ']';
         $receiver = $target->code === 'parent' ? 'parent' : $this->wrap($target, Prec::ATOM);
         $arrow = $target->code === 'parent' ? '::' : '->';
         if (!$write) {
@@ -379,7 +383,7 @@ trait EmitsElementAccess
         $symbol = $t->isClass() ? $this->symbolForType($t) : null;
         $slice = $symbol !== null ? $this->findMethod($symbol, 'Slice') ?? $this->findMethod($symbol, 'GetRange') : null;
         if (!$t->isString() && (!$t->isArray() || $t->rank() > 1) && ($slice === null || $this->lengthMember($symbol) === null)) {
-            throw $this->error('SP1503', "Argument 1: cannot convert from 'System.Range' to 'int'", $e);
+            throw $this->startError('SP1503', "Argument 1: cannot convert from 'System.Range' to 'int'", $e);
         }
         $type = $slice === null ? $t->withNullable(false) : $slice->type->substitute($symbol->substitutionFor($t));
 

@@ -13,4 +13,10 @@ final class AsExpr extends Expr
         public readonly Expr $expr,
         public readonly TypeRef $type,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->expr->start();
+    }
 }

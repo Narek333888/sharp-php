@@ -68,6 +68,20 @@ final class Type
         self::$valueTypes = $isValueType;
     }
 
+    /** @var (\Closure(string): ?array{string, int})|null the name of a class in messages and its type parameters of outer types */
+    private static ?\Closure $displayNames = null;
+
+    /**
+     * How display() names a class: TypeSymbol::displayName() without type parameters, and how many of its type
+     * parameters are those of the types it is nested in (SymbolTable).
+     *
+     * @param \Closure(string): ?array{string, int} $displayName
+     */
+    public static function displayNamesBy(\Closure $displayName): void
+    {
+        self::$displayNames = $displayName;
+    }
+
     public static function int(): self
     {
         return self::$cache['int'] ??= new self('int');
@@ -631,8 +645,12 @@ final class Type
         return '(' . implode(', ', array_map(static fn(Type $t, ?string $n): string => $t->describe() . ($n !== null ? " $n" : ''), $this->args, $names)) . ')';
     }
 
-    /** int[][,] is an array of int[,]: the outermost brackets come first. */
-    private function describeArray(): string
+    /**
+     * int[][,] is an array of int[,]: the outermost brackets come first.
+     *
+     * @param ?bool $qualified how text() shows the element type; describe()'s way when null
+     */
+    private function describeArray(?bool $qualified = null): string
     {
         $suffix = '';
         $type = $this;
@@ -641,7 +659,71 @@ final class Type
             $type = $type->element();
         } while ($type->isArray() && !$type->nullable);
 
-        return $type->describe() . $suffix;
+        return ($qualified === null ? $type->describe() : $type->text($qualified)) . $suffix;
+    }
+
+    /** "Func<int, string>", "System.Action<int>": the delegate as text() shows it. */
+    private function delegateText(bool $qualified): string
+    {
+        $return = $this->closureReturn();
+        $args = array_slice($this->args, 0, -1);
+        if ($return->kind !== 'void') {
+            $args[] = $return;
+        }
+        $base = ($qualified ? 'System.' : '') . ($return->kind === 'void' ? 'Action' : 'Func');
+
+        return $args === [] ? $base : $base . '<' . implode(', ', array_map(static fn(Type $t): string => $t->text($qualified), $args)) . '>';
+    }
+
+    /**
+     * The type as C#'s messages show it, without namespaces: "List<int>", "Order.Line", "Dictionary<string, int>"
+     * (C#'s conversion errors show them: qualified()).
+     */
+    public function display(): string
+    {
+        return $this->text(false);
+    }
+
+    /** The type with the namespaces of its types, as C#'s conversion errors show it: "System.Collections.Generic.List<int>". */
+    public function qualified(): string
+    {
+        return $this->text(true);
+    }
+
+    private function text(bool $qualified): string
+    {
+        $text = match ($this->kind) {
+            'null' => '<null>',
+            'array' => $this->isPhpArray() ? 'array' : $this->describeArray($qualified),
+            'iterable' => ($qualified ? ($this->isNonGeneric() ? 'System.Collections.' : 'System.Collections.Generic.') : '') . $this->collectionInterface() . ($this->args === [] ? '' : '<' . $this->element()->text($qualified) . '>'),
+            'closure' => $this->args === [] ? 'delegate' : $this->delegateText($qualified),
+            'class' => $this->isTuple() ? '(' . implode(', ', array_map(static fn(Type $t, ?string $n): string => $t->text($qualified) . ($n !== null ? " $n" : ''), $this->args, $this->tupleNames())) . ')' : $this->className($qualified),
+            default => $this->withNullable(false)->describe(),
+        };
+
+        return $this->nullable && $this->kind !== 'null' ? $text . '?' : $text;
+    }
+
+    /** A class with its type arguments: "Dictionary<string, int>.KeyCollection" for one nested in a generic class. */
+    private function className(bool $qualified): string
+    {
+        if ($this->class === self::DECIMAL_CLASS) {
+            return 'decimal';
+        }
+        [$name, $outer] = (self::$displayNames !== null ? (self::$displayNames)((string) $this->class) : null) ?? [Names::csharpName((string) $this->class), 0];
+        if ($qualified) {
+            $name = Names::csharpName((string) $this->class);
+        } elseif (self::$displayNames === null) {
+            $name = substr((string) strrchr('.' . $name, '.'), 1);
+        }
+        $args = array_map(static fn(Type $t): string => $t->text($qualified), $this->args);
+        $dot = strrpos($name, '.');
+        if ($outer > 0 && $dot !== false && count($args) >= $outer) {
+            $name = substr($name, 0, $dot) . '<' . implode(', ', array_slice($args, 0, $outer)) . '>' . substr($name, $dot);
+            $args = array_slice($args, $outer);
+        }
+
+        return $args === [] ? $name : $name . '<' . implode(', ', $args) . '>';
     }
 
     /** C#-style description for diagnostics. */

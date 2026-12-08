@@ -28,20 +28,23 @@ use SharpPhp\Syntax\TypeRef;
  */
 final class ImplementationVerifier
 {
-    /** What C#'s collection interfaces ask for. */
+    /**
+     * What each of C#'s collection interfaces declares, in the order C# reports what is missing (the methods, then the
+     * properties, each by name, as .NET's reference assemblies list them), and the interface it extends.
+     */
     private const SEQUENCE_MEMBERS = [
-        'IEnumerable' => ['GetEnumerator'],
-        'IReadOnlyCollection' => ['GetEnumerator', 'Count'],
-        'IReadOnlyList' => ['GetEnumerator', 'Count', 'get_Item'],
-        'ICollection' => ['GetEnumerator', 'Count', 'IsReadOnly', 'Add', 'Clear', 'Contains', 'CopyTo', 'Remove'],
-        'IList' => ['GetEnumerator', 'Count', 'IsReadOnly', 'Add', 'Clear', 'Contains', 'CopyTo', 'Remove', 'IndexOf', 'Insert', 'RemoveAt', 'get_Item', 'set_Item'],
+        'IList' => [['IndexOf', 'Insert', 'RemoveAt', 'get_Item', 'set_Item'], 'ICollection'],
+        'ICollection' => [['Add', 'Clear', 'Contains', 'CopyTo', 'Remove', 'Count', 'IsReadOnly'], 'IEnumerable'],
+        'IReadOnlyList' => [['get_Item'], 'IReadOnlyCollection'],
+        'IReadOnlyCollection' => [['Count'], 'IEnumerable'],
+        'IEnumerable' => [['GetEnumerator'], null],
     ];
 
-    /** What System.Collections' non-generic IEnumerable, ICollection and IList ask for. */
+    /** The same of System.Collections' non-generic IList, ICollection and IEnumerable. */
     private const NON_GENERIC_MEMBERS = [
-        'IEnumerable' => ['GetEnumerator'],
-        'ICollection' => ['GetEnumerator', 'Count', 'IsSynchronized', 'SyncRoot', 'CopyTo'],
-        'IList' => ['GetEnumerator', 'Count', 'IsSynchronized', 'SyncRoot', 'CopyTo', 'get_Item', 'set_Item', 'Add', 'Clear', 'Contains', 'IndexOf', 'Insert', 'Remove', 'RemoveAt', 'IsFixedSize', 'IsReadOnly'],
+        'IList' => [['Add', 'Clear', 'Contains', 'IndexOf', 'Insert', 'Remove', 'RemoveAt', 'IsFixedSize', 'IsReadOnly', 'get_Item', 'set_Item'], 'ICollection'],
+        'ICollection' => [['CopyTo', 'Count', 'IsSynchronized', 'SyncRoot'], 'IEnumerable'],
+        'IEnumerable' => [['GetEnumerator'], null],
     ];
 
     /** Runtime interfaces that do not declare their method in PHP (see IComparable), with the method C# requires. */
@@ -123,17 +126,60 @@ final class ImplementationVerifier
         return $subst;
     }
 
-    /** @throws CompileError */
+    /**
+     * Checks the types of a file; their errors are all reported, each member a class leaves out, as C# reports them.
+     *
+     * @throws CompileError
+     */
     public function verify(CompilationUnit $unit): void
     {
-        foreach ($unit->namespaces as $ns) {
-            foreach ($ns->types as $decl) {
-                $symbol = $this->declarator->symbolOf($decl);
-                $this->verifyAccessibility($decl, $symbol, $unit->file);
-                if (!$symbol->isInterface() && !$symbol->isEnum() && $symbol->kind !== 'delegate') {
-                    $this->verifyType($decl, $symbol, $unit->file);
+        $this->found = [];
+        try {
+            foreach ($unit->namespaces as $ns) {
+                foreach ($ns->types as $decl) {
+                    $symbol = $this->declarator->symbolOf($decl);
+                    $this->attempt(fn() => $this->verifyAccessibility($decl, $symbol, $unit->file));
+                    if (!$symbol->isInterface() && !$symbol->isEnum() && $symbol->kind !== 'delegate') {
+                        $this->attempt(fn() => $this->verifyType($decl, $symbol, $unit->file));
+                    }
                 }
             }
+            $found = $this->found;
+        } finally {
+            $this->found = null;
+        }
+        if ($found !== null && $found !== []) {
+            throw CompileError::all($found);
+        }
+    }
+
+    /** @var list<CompileError>|null the errors verify() found so far; null when the first one ends the check */
+    private ?array $found = null;
+
+    /**
+     * An error: verify() records it and goes on with the next member, other checks stop at it.
+     *
+     * @throws CompileError
+     */
+    private function report(CompileError $error): void
+    {
+        if ($this->found === null) {
+            throw $error;
+        }
+        $this->found[] = $error;
+    }
+
+    /**
+     * Runs a check; verify() records its error and goes on.
+     *
+     * @param callable(): void $check
+     */
+    private function attempt(callable $check): void
+    {
+        try {
+            $check();
+        } catch (CompileError $e) {
+            $this->report($e);
         }
     }
 
@@ -171,7 +217,8 @@ final class ImplementationVerifier
                 $hidden = $up->members[$member->name] ?? null;
                 if ($hidden !== null && $hidden->kind === 'property') {
                     if ($hidden->access !== '' && $hidden->access !== $member->access) {
-                        throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$this->inherited($hidden, $symbol)}'", $file, $decl, $member);
+                        $this->report($this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$this->inherited($hidden, $symbol)}'", $file, $decl, $member));
+                        continue;
                     }
                     break;
                 }
@@ -187,11 +234,13 @@ final class ImplementationVerifier
             }
             if ($member->isOverride) {
                 if (!$hidden->isVirtual) {
-                    throw $this->atMember('SP0506', "'{$member->displayName()}': cannot override inherited member '{$this->inherited($hidden, $symbol)}' because it is not marked virtual, abstract, or override", $file, $decl, $member);
+                    $this->report($this->atMember('SP0506', "'{$member->displayName()}': cannot override inherited member '{$this->inherited($hidden, $symbol)}' because it is not marked virtual, abstract, or override", $file, $decl, $member));
+                    continue;
                 }
                 // An override keeps the access of what it overrides (CS0507).
                 if ($member->access !== '' && $hidden->access !== '' && $member->access !== $hidden->access) {
-                    throw $this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$this->inherited($hidden, $symbol)}'", $file, $decl, $member);
+                    $this->report($this->atMember('SP0507', "'{$member->displayName()}': cannot change access modifiers when overriding '{$hidden->access}' inherited member '{$this->inherited($hidden, $symbol)}'", $file, $decl, $member));
+                    continue;
                 }
                 $member->phpName = $hidden->phpName;
             } elseif ($hidden->isAbstract && !$symbol->isAbstract) {
@@ -199,7 +248,10 @@ final class ImplementationVerifier
                 if ($this->collected !== null) {
                     continue;
                 }
-                throw $this->error('SP0534', "'{$symbol->csharpName()}' does not implement inherited abstract member '{$this->inherited($hidden, $symbol)}'", $file, $decl);
+                foreach ($this->accessorsOf($hidden, $this->inherited($hidden, $symbol)) as $shown) {
+                    $this->report($this->error('SP0534', "'{$symbol->displayName()}' does not implement inherited abstract member '$shown'", $file, $decl));
+                }
+                continue;
             } elseif (!isset($interfaceMembers[strtolower($member->name)])) {
                 $member->phpName = $member->emittedName() . 'In' . $symbol->shortName();
             }
@@ -220,9 +272,18 @@ final class ImplementationVerifier
             $this->verifyAbstractMembers($decl, $symbol, $file);
         }
         $base = $this->externalBase($symbol);
+        // (An IDictionary<K, V>'s own members before those of the ICollection<KeyValuePair<K, V>> it is, as C# reports them.)
+        $interfaces = $this->symbols->interfacesOf($symbol);
+        foreach ($interfaces as $interface) {
+            if ($interface->collections !== []) {
+                $this->verifyInterface($decl, $symbol, $file, $interface, $base);
+            }
+        }
         $this->verifySequenceMembers($decl, $symbol, $file, $base);
-        foreach ($this->symbols->interfacesOf($symbol) as $interface) {
-            $this->verifyInterface($decl, $symbol, $file, $interface, $base);
+        foreach ($interfaces as $interface) {
+            if ($interface->collections === []) {
+                $this->verifyInterface($decl, $symbol, $file, $interface, $base);
+            }
         }
         $this->verifyEnumerator($decl, $symbol, $file, $base);
     }
@@ -233,10 +294,11 @@ final class ImplementationVerifier
      */
     private function verifyAbstractMembers(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file): void
     {
-        $name = $symbol->csharpName();
+        $name = $symbol->displayName();
         foreach ($symbol->allMembers() as $member) {
             if ($member->isAbstract) {
-                throw $this->atMember('SP0513', "'{$member->displayName()}' is abstract but it is contained in non-abstract type '$name'", $file, $decl, $member);
+                $this->report($this->atMember('SP0513', "'{$member->displayName()}' is abstract but it is contained in non-abstract type '$name'", $file, $decl, $member));
+                continue;
             }
         }
         for ($base = $this->baseOf($symbol); $base !== null; $base = $this->baseOf($base)) {
@@ -246,7 +308,10 @@ final class ImplementationVerifier
                     if ($this->collect($member, null, $this->argumentsFor($symbol, $base), abstract: true)) {
                         continue;
                     }
-                    throw $this->error('SP0534', "'$name' does not implement inherited abstract member '{$this->inherited($member, $symbol)}'", $file, $decl);
+                    foreach ($this->accessorsOf($member, $this->inherited($member, $symbol)) as $shown) {
+                        $this->report($this->error('SP0534', "'$name' does not implement inherited abstract member '$shown'", $file, $decl));
+                    }
+                    continue;
                 }
             }
         }
@@ -259,33 +324,46 @@ final class ImplementationVerifier
      */
     private function verifySequenceMembers(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, ?TypeSymbol $base): void
     {
-        $name = $symbol->csharpName();
+        $name = $symbol->displayName();
+        $done = [];
         foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, 'Traversable') ? [] : $this->symbols->sequencesOf($symbol) as $sequence) {
             $nonGeneric = $sequence->isNonGeneric();
-            foreach (($nonGeneric ? self::NON_GENERIC_MEMBERS : self::SEQUENCE_MEMBERS)[$sequence->collectionInterface()] ?? [] as $required) {
-                if ($required === 'GetEnumerator') {
-                    $this->verifyGetEnumerator($decl, $symbol, $file, $sequence, $sequence);
-                    continue;
-                }
-                $explicit = array_filter(Type::COLLECTION_INTERFACES[$sequence->collectionInterface()], fn(string $i): bool => $this->hasExplicit($symbol, $i . ($nonGeneric ? '' : '<>') . '.' . $required));
-                $found = $this->mostDerived($symbol, $required);
-                if ($found !== null && $explicit === [] && $this->collected === null) {
-                    $this->verifySequenceMember($decl, $symbol, $file, $sequence, $required, $found);
-                }
-                if ($found === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null && $explicit === []) {
-                    if ($this->collect(null, null, [], sequence: $sequence, required: $required)) {
+            $table = $nonGeneric ? self::NON_GENERIC_MEMBERS : self::SEQUENCE_MEMBERS;
+            // The interface, then those it extends (IList<T>, ICollection<T>, IEnumerable<T>), each member once.
+            for ($interface = $sequence->collectionInterface(); $interface !== null && isset($table[$interface]); $interface = $table[$interface][1]) {
+                $owner = $nonGeneric ? Type::nonGeneric($interface) : Type::iterable($sequence->element(), $interface);
+                foreach ($table[$interface][0] as $required) {
+                    $label = $this->sequenceMemberLabel($owner, $required);
+                    if (isset($done[$label])) {
                         continue;
                     }
-                    $shown = match ($required) {
-                        'get_Item', 'set_Item' => 'this[int]',
-                        'Count', 'IsReadOnly', 'IsSynchronized', 'SyncRoot', 'IsFixedSize' => $required,
-                        default => $required . '()',
-                    };
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$sequence->describe()}.$shown'", $file, $decl, $symbol, $sequence);
+                    $done[$label] = true;
+                    if ($required === 'GetEnumerator') {
+                        $this->attempt(fn() => $this->verifyGetEnumerator($decl, $symbol, $file, $owner, $sequence));
+                        continue;
+                    }
+                    $explicit = array_filter(Type::COLLECTION_INTERFACES[$sequence->collectionInterface()], fn(string $i): bool => $this->hasExplicit($symbol, $i . ($nonGeneric ? '' : '<>') . '.' . $required));
+                    $found = $this->mostDerived($symbol, $required);
+                    if ($found !== null && $explicit === [] && $this->collected === null) {
+                        $this->attempt(fn() => $this->verifySequenceMember($decl, $symbol, $file, $sequence, $owner, $required, $found));
+                    }
+                    if ($found === null && $this->mostDerived($symbol, 'IEnumerable::' . $required) === null && $explicit === []) {
+                        if ($this->collect(null, null, [], sequence: $sequence, required: $required)) {
+                            continue;
+                        }
+                        // (An indexer without a getter is missing as a whole: "IList<int>.this[int]", once.)
+                        if ($required === 'set_Item' && isset($done[$this->sequenceMemberLabel($owner, 'get_Item') . '!'])) {
+                            continue;
+                        }
+                        $done[$label . '!'] = true;
+                        $this->report($this->ofInterface('SP0535', "'$name' does not implement interface member '$label'", $file, $decl, $symbol, $sequence));
+                    }
                 }
             }
-            if (!$nonGeneric) {
-                $this->verifyGetEnumerator($decl, $symbol, $file, Type::nonGeneric(), $sequence);
+            $enumerable = Type::nonGeneric();
+            if (!$nonGeneric && !isset($done[$this->sequenceMemberLabel($enumerable, 'GetEnumerator')])) {
+                $done[$this->sequenceMemberLabel($enumerable, 'GetEnumerator')] = true;
+                $this->attempt(fn() => $this->verifyGetEnumerator($decl, $symbol, $file, $enumerable, $sequence));
             }
         }
     }
@@ -295,25 +373,9 @@ final class ImplementationVerifier
      * ICollection<T>, int Add(object) and void Remove(object) of a non-generic IList. Of the methods of that name, the
      * one with the interface's parameters counts; without one, the member is missing (SP0535).
      */
-    private function verifySequenceMember(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, Type $sequence, string $required, MemberSymbol $found): void
+    private function verifySequenceMember(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, Type $sequence, Type $owner, string $required, MemberSymbol $found): void
     {
-        $nonGeneric = $sequence->isNonGeneric();
-        $element = $nonGeneric ? Type::mixed() : $sequence->element();
-        [$params, $type] = match ($required) {
-            'Count' => [null, Type::int()],
-            'IsReadOnly', 'IsSynchronized', 'IsFixedSize' => [null, Type::bool()],
-            'SyncRoot' => [null, Type::mixed()],
-            'get_Item' => [[Type::int()], $element],
-            'Add' => [[$element], $nonGeneric ? Type::int() : Type::void()],
-            'Remove' => [[$element], $nonGeneric ? Type::void() : Type::bool()],
-            'Contains' => [[$element], Type::bool()],
-            'IndexOf' => [[$element], Type::int()],
-            'Insert' => [[Type::int(), $element], Type::void()],
-            'RemoveAt' => [[Type::int()], Type::void()],
-            'Clear' => [[], Type::void()],
-            'CopyTo' => [[$nonGeneric ? Type::class(Type::ARRAY_CLASS) : Type::array($element), Type::int()], Type::void()],
-            default => [null, null],
-        };
+        [$params, $type] = $this->sequenceMember($owner, $required);
         if ($type === null) {
             return;
         }
@@ -329,12 +391,8 @@ final class ImplementationVerifier
 
             return true;
         }));
-        $label = $sequence->describe() . '.' . match (true) {
-            $required === 'get_Item' => 'this[int]',
-            $params === null => $required,
-            default => $required . '(' . implode(', ', array_map(static fn(Type $t): string => $t->describe(), $params)) . ')',
-        };
-        $missing = "'{$symbol->csharpName()}' does not implement interface member '$label'";
+        $label = $this->sequenceMemberLabel($owner, $required);
+        $missing = "'{$symbol->displayName()}' does not implement interface member '$label'";
         if ($candidates === []) {
             throw $this->ofInterface('SP0535', $missing, $file, $decl, $symbol, $sequence);
         }
@@ -344,7 +402,49 @@ final class ImplementationVerifier
             }
         }
 
-        throw $this->ofInterface('SP0738', "$missing. '{$candidates[0]->displayName()}' cannot implement '$label' because it does not have the matching return type of '{$type->describe()}'.", $file, $decl, $symbol, $sequence);
+        throw $this->ofInterface('SP0738', "$missing. '{$candidates[0]->displayName()}' cannot implement '$label' because it does not have the matching return type of '{$type->display()}'.", $file, $decl, $symbol, $sequence);
+    }
+
+    /** A member of a collection interface as C# names it: "IList.Add(object?)", "ICollection<int>.Count", "IList<int>.this[int]". */
+    private function sequenceMemberLabel(Type $sequence, string $required): string
+    {
+        [$params] = $this->sequenceMember($sequence, $required);
+
+        return $sequence->display() . '.' . match (true) {
+            $required === 'get_Item' => 'this[int]',
+            $required === 'set_Item' => 'this[int].set',
+            $params === null => $required,
+            default => $required . '(' . implode(', ', array_map(static fn(Type $t): string => $t->display(), $params)) . ')',
+        };
+    }
+
+    /**
+     * The parameters (null for a property) and the type of a member of a collection interface: int Count, bool
+     * Remove(T) of an ICollection<T>, int Add(object?) and void Remove(object?) of a non-generic IList.
+     *
+     * @return array{0: list<Type>|null, 1: ?Type}
+     */
+    private function sequenceMember(Type $sequence, string $required): array
+    {
+        $nonGeneric = $sequence->isNonGeneric();
+        // (System.Collections' interfaces take object?.)
+        $element = $nonGeneric ? Type::mixed()->withNullable(true) : $sequence->element();
+
+        return match ($required) {
+            'Count' => [null, Type::int()],
+            'IsReadOnly', 'IsSynchronized', 'IsFixedSize' => [null, Type::bool()],
+            'SyncRoot' => [null, Type::mixed()],
+            'get_Item' => [[Type::int()], $element],
+            'Add' => [[$element], $nonGeneric ? Type::int() : Type::void()],
+            'Remove' => [[$element], $nonGeneric ? Type::void() : Type::bool()],
+            'Contains' => [[$element], Type::bool()],
+            'IndexOf' => [[$element], Type::int()],
+            'Insert' => [[Type::int(), $element], Type::void()],
+            'RemoveAt' => [[Type::int()], Type::void()],
+            'Clear' => [[], Type::void()],
+            'CopyTo' => [[$nonGeneric ? Type::class(Type::ARRAY_CLASS) : Type::array($element), Type::int()], Type::void()],
+            default => [null, null],
+        };
     }
 
     /**
@@ -373,10 +473,10 @@ final class ImplementationVerifier
         if ($this->collect(null, null, [], sequence: $of, required: $nonGeneric && !$of->isNonGeneric() ? 'IEnumerable.GetEnumerator' : 'GetEnumerator')) {
             return;
         }
-        $wantedName = ($nonGeneric ? 'IEnumerable' : "IEnumerable<{$sequence->element()->describe()}>") . '.GetEnumerator()';
-        $missing = "'{$symbol->csharpName()}' does not implement interface member '$wantedName'";
+        $wantedName = ($nonGeneric ? 'IEnumerable' : "IEnumerable<{$sequence->element()->display()}>") . '.GetEnumerator()';
+        $missing = "'{$symbol->displayName()}' does not implement interface member '$wantedName'";
         if ($public !== null && $type !== null) {
-            throw $this->ofInterface('SP0738', "$missing. '{$public->displayName()}' cannot implement '$wantedName' because it does not have the matching return type of '{$wanted->describe()}'.", $file, $decl, $symbol, $of);
+            throw $this->ofInterface('SP0738', "$missing. '{$public->displayName()}' cannot implement '$wantedName' because it does not have the matching return type of '{$wanted->display()}'.", $file, $decl, $symbol, $of);
         }
 
         throw $this->ofInterface('SP0535', $missing, $file, $decl, $symbol, $of);
@@ -396,7 +496,7 @@ final class ImplementationVerifier
         $current = $this->mostDerived($symbol, 'Current');
         $current = $current !== null && $current->kind === 'property' && !$current->isStatic ? $current : null;
         $type = $current?->type->substitute($this->ownArguments($symbol, $current));
-        $wanted = ['IEnumerator' => Type::mixed()] + ($element !== null ? ["IEnumerator<{$element->describe()}>" => $element] : []);
+        $wanted = ['IEnumerator' => Type::mixed()] + ($element !== null ? ["IEnumerator<{$element->display()}>" => $element] : []);
         foreach ($wanted as $interface => $currentType) {
             if ($this->hasExplicit($symbol, ($interface === 'IEnumerator' ? 'IEnumerator' : 'IEnumerator<>') . '.Current') || ($type !== null && $this->sameType($type, $currentType))) {
                 continue;
@@ -408,12 +508,14 @@ final class ImplementationVerifier
                 }
                 continue;
             }
-            $missing = "'{$symbol->csharpName()}' does not implement interface member '$interface.Current'";
+            $missing = "'{$symbol->displayName()}' does not implement interface member '$interface.Current'";
             if ($current !== null && $type !== null) {
-                throw $this->ofInterface('SP0738', "$missing. '{$current->displayName()}' cannot implement '$interface.Current' because it does not have the matching return type of '{$currentType->describe()}'.", $file, $decl, $symbol, $interface === 'IEnumerator' ? $this->symbols->find(Type::NONGENERIC_ENUMERATOR_CLASS) : $generic);
+                $this->report($this->ofInterface('SP0738', "$missing. '{$current->displayName()}' cannot implement '$interface.Current' because it does not have the matching return type of '{$currentType->display()}'.", $file, $decl, $symbol, $interface === 'IEnumerator' ? $this->symbols->find(Type::NONGENERIC_ENUMERATOR_CLASS) : $generic));
+                continue;
             }
 
-            throw $this->ofInterface('SP0535', $missing, $file, $decl, $symbol, $interface === 'IEnumerator' ? $this->symbols->find(Type::NONGENERIC_ENUMERATOR_CLASS) : $generic);
+            $this->report($this->ofInterface('SP0535', $missing, $file, $decl, $symbol, $interface === 'IEnumerator' ? $this->symbols->find(Type::NONGENERIC_ENUMERATOR_CLASS) : $generic));
+            continue;
         }
     }
 
@@ -461,7 +563,7 @@ final class ImplementationVerifier
      */
     private function verifyInterface(TypeDecl $decl, TypeSymbol $symbol, SourceFile $file, TypeSymbol $interface, ?TypeSymbol $base): void
     {
-        $name = $symbol->csharpName();
+        $name = $symbol->displayName();
         $implied = self::IMPLIED_INTERFACE_METHODS[$interface->fqn] ?? null;
         // object.Equals(object) is not IEquatable<T>.Equals(T): the class (not a record) declares it.
         // (The non-generic IComparable: CompareTo(object? obj).)
@@ -469,16 +571,22 @@ final class ImplementationVerifier
         if ($implied !== null && !$symbol->isRecord && $this->mostDerived($symbol, $implied) === null
             && !$this->collect(null, $interface, $declared === [] ? [] : $this->argumentsFor($symbol, $interface), required: $implied)) {
             // IComparable<Money>.CompareTo(Money?), IComparable<int>.CompareTo(int), IComparable.CompareTo(object?).
-            $other = $declared === [] ? 'object?' : Type::typeParam('T')->withNullable()->substitute(['T' => $declared[0]])->describe();
-            $owner = $declared === [] ? $interface->csharpName() : self::genericName($interface, ['T' => $declared[0]]);
-            throw $this->ofInterface('SP0535', "'$name' does not implement interface member '$owner.$implied($other)'", $file, $decl, $symbol, $interface);
+            $other = $declared === [] ? 'object?' : Type::typeParam('T')->withNullable()->substitute(['T' => $declared[0]])->display();
+            $owner = $declared === [] ? $interface->displayName() : self::genericName($interface, ['T' => $declared[0]]);
+            $this->report($this->ofInterface('SP0535', "'$name' does not implement interface member '$owner.$implied($other)'", $file, $decl, $symbol, $interface));
         }
-        foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $interface->allMembers() as $member) {
+        $indexer = false;
+        foreach ($base !== null && $this->symbols->isSubtypeOf($base->fqn, $interface->fqn) ? [] : $this->inReportOrder($interface) as $member) {
+            // (Count, IsReadOnly and Clear() of an IDictionary<K, V> are its ICollection<KeyValuePair<K, V>>'s: verifySequenceMembers().)
+            if ($interface->collections !== [] && $interface->external && in_array($member->name, ['Count', 'IsReadOnly', 'Clear', 'Contains', 'CopyTo'], true)) {
+                continue;
+            }
             if ($member->isStatic && $member->isAbstract && !$interface->external && $member->default === null) {
                 $own = $symbol->members[$member->name] ?? null;
                 $found = $member->kind === 'method' ? array_filter(Signatures::own($symbol, $member->name), static fn(MemberSymbol $m): bool => $m->isStatic && count($m->params) === count($member->params)) !== [] : $own !== null && $own->isStatic;
                 if (!$found && !$symbol->isAbstract && !$this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'", $file, $decl, $symbol, $interface);
+                    $this->report($this->ofInterface('SP0535', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'", $file, $decl, $symbol, $interface));
+                    continue;
                 }
             }
             // (Events are not checked; the editor writes the missing ones.)
@@ -509,9 +617,15 @@ final class ImplementationVerifier
                     continue;
                 }
                 if ($accessor !== null && $this->mostDerived($symbol, $accessor) === null && $this->mostDerived($symbol, $member->name) === null && $this->collected === null) {
+                    // (The indexer is missing once, not per accessor.)
+                    if ($indexer) {
+                        continue;
+                    }
+                    $indexer = true;
                     $arguments = $this->argumentsFor($symbol, $interface);
-                    $key = ($member->params[0] ?? null)?->type->substitute($arguments)->describe() ?? 'object';
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '" . self::genericName($interface, $arguments) . ".this[$key]'", $file, $decl, $symbol, $interface);
+                    $key = ($member->params[0] ?? null)?->type->substitute($arguments)->display() ?? 'object';
+                    $this->report($this->ofInterface('SP0535', "'$name' does not implement interface member '" . self::genericName($interface, $arguments) . ".this[$key]'", $file, $decl, $symbol, $interface));
+                    continue;
                 }
                 continue;
             }
@@ -523,7 +637,8 @@ final class ImplementationVerifier
                 $implementation = null;
             }
             if ($implementation !== null && $implementation->isStatic) {
-                throw $this->ofInterface('SP0736', "'{$implementation->displayName()}' cannot implement interface member '{$this->inherited($member, $symbol)}' because it is static", $file, $decl, $symbol, $interface);
+                $this->report($this->ofInterface('SP0736', "'{$symbol->displayName()}' does not implement instance interface member '{$this->inherited($member, $symbol)}'. '{$implementation->displayName()}' cannot implement the interface member because it is static.", $file, $decl, $symbol, $interface));
+                continue;
             }
             $arguments = $interface->external ? null : $this->symbols->supertypeArgs($symbol, self::ownTypeParams($symbol), $interface->fqn);
             if ($arguments === null || ($implementation !== null && $implementation->owner->external)) {
@@ -532,10 +647,12 @@ final class ImplementationVerifier
                     if ($this->collect($member, $interface, $this->argumentsFor($symbol, $interface))) {
                         continue;
                     }
-                    throw $this->ofInterface('SP0535', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'", $file, $decl, $symbol, $interface);
+                    $this->report($this->ofInterface('SP0535', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'", $file, $decl, $symbol, $interface));
+                    continue;
                 }
                 if (!$implementation->owner->external && $implementation->visibility !== 'public') {
-                    throw $this->ofInterface('SP0737', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'. '{$implementation->displayName()}' cannot implement an interface member because it is not public.", $file, $decl, $symbol, $interface);
+                    $this->report($this->ofInterface('SP0737', "'$name' does not implement interface member '{$this->inherited($member, $symbol)}'. '{$implementation->displayName()}' cannot implement an interface member because it is not public.", $file, $decl, $symbol, $interface));
+                    continue;
                 }
                 continue;
             }
@@ -543,7 +660,7 @@ final class ImplementationVerifier
             foreach ($interface->typeParams as $i => $param) {
                 $subst[$param] = $arguments[$i] ?? Type::mixed();
             }
-            $this->verifyImplementation($symbol, $interface, $member, $implementation, $subst, $file, $decl);
+            $this->attempt(fn() => $this->verifyImplementation($symbol, $interface, $member, $implementation, $subst, $file, $decl));
         }
     }
 
@@ -586,7 +703,7 @@ final class ImplementationVerifier
         }
         $type = $member->type->substitute($subst);
         if (!$this->sameType($implementation->type->substitute($own), $type)) {
-            throw $this->ofInterface('SP0738', "$missing. '$implementing' cannot implement '$wanted' because it does not have the matching return type of '{$type->describe()}'.", $file, $decl, $class, $interface);
+            throw $this->ofInterface('SP0738', "$missing. '$implementing' cannot implement '$wanted' because it does not have the matching return type of '{$type->display()}'.", $file, $decl, $class, $interface);
         }
         if ($member->kind === 'property' && $member->setter !== null) {
             $accessor = $member->setter === 'init' ? 'init' : 'set';
@@ -666,7 +783,7 @@ final class ImplementationVerifier
         if (in_array($member->name, ['get_Item', 'set_Item'], true)) {
             return $owner . '.this[' . self::parameterTypes($member->name === 'get_Item' ? $member->params : array_slice($member->params, 0, -1), $subst) . ']';
         }
-        $name = $owner . '.' . ($member->csharpName ?? $member->name);
+        $name = $owner . '.' . $member->shownName();
         if ($member->kind !== 'method') {
             return $name;
         }
@@ -683,7 +800,7 @@ final class ImplementationVerifier
     private static function parameterTypes(array $params, array $subst): string
     {
         return implode(', ', array_map(
-            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->describe(),
+            static fn(ParameterSymbol $p): string => ($p->modifier !== null ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->display(),
             $params,
         ));
     }
@@ -693,6 +810,23 @@ final class ImplementationVerifier
      * "Comparer<int>.Compare(int, int)", "IComparer<string>.Compare(string?, string?)",
      * "IDictionary<string, int>.TryGetValue(string, out int)".
      */
+    /**
+     * An abstract member as C# names what is missing of it: a property's accessors ("A.Size.get", "A.Size.set"), an
+     * indexer's ("A.this[int].get"), else the member.
+     *
+     * @return list<string>
+     */
+    private function accessorsOf(MemberSymbol $member, string $shown): array
+    {
+        return match (true) {
+            $member->name === 'get_Item' => ["$shown.get"],
+            $member->name === 'set_Item' => ["$shown.set"],
+            $member->kind === 'property' && !$member->owner->external => $member->setter !== null ? ["$shown.get", "$shown." . ($member->setter === 'init' ? 'init' : 'set')] : ["$shown.get"],
+            $member->kind === 'property' => $member->isGetOnly ? ["$shown.get"] : ["$shown.get", "$shown.set"],
+            default => [$shown],
+        };
+    }
+
     private function inherited(MemberSymbol $member, TypeSymbol $class): string
     {
         $arguments = $member->owner === $class ? [] : $this->argumentsFor($class, $member->owner);
@@ -708,11 +842,11 @@ final class ImplementationVerifier
     private static function genericName(TypeSymbol $symbol, array $subst = []): string
     {
         if ($symbol->typeParams === []) {
-            return $symbol->csharpName();
+            return $symbol->displayName();
         }
-        $args = array_map(static fn(string $p): string => ($subst[$p] ?? Type::typeParam($p))->describe(), $symbol->typeParams);
+        $args = array_map(static fn(string $p): string => ($subst[$p] ?? Type::typeParam($p))->display(), $symbol->typeParams);
 
-        return $symbol->csharpName() . '<' . implode(', ', $args) . '>';
+        return $symbol->displayName(typeParams: false) . '<' . implode(', ', $args) . '>';
     }
 
     /** @return list<Type> a generic type's own type parameters, as its members' types name them */
@@ -850,13 +984,14 @@ final class ImplementationVerifier
         if ($symbol->kind !== 'delegate' && !$symbol->isEnum()) {
             $base = $this->baseOf($symbol);
             if ($base !== null && !$base->external && !$symbol->isInterface() && !self::within($domain, $this->typeDomain($base))) {
-                throw $this->error('SP0060', "Inconsistent accessibility: base class '{$base->csharpName()}' is less accessible than class '{$symbol->csharpName()}'", $file, $decl);
+                $this->report($this->error('SP0060', "Inconsistent accessibility: base class '{$base->displayName()}' is less accessible than class '{$symbol->displayName()}'", $file, $decl));
             }
             if ($symbol->isInterface()) {
                 foreach ($symbol->interfaces as $name) {
                     $interface = $this->symbols->find($name);
                     if ($interface !== null && !$interface->external && !self::within($domain, $this->typeDomain($interface))) {
-                        throw $this->error('SP0061', "Inconsistent accessibility: base interface '{$interface->csharpName()}' is less accessible than interface '{$symbol->csharpName()}'", $file, $decl);
+                        $this->report($this->error('SP0061', "Inconsistent accessibility: base interface '{$interface->displayName()}' is less accessible than interface '{$symbol->displayName()}'", $file, $decl));
+                        continue;
                     }
                 }
             }
@@ -873,8 +1008,9 @@ final class ImplementationVerifier
             foreach ($constructor->params as $param) {
                 foreach ($this->projectTypesIn($param->type) as $used) {
                     if (!self::within($own, $this->typeDomain($used))) {
-                        $shown = $symbol->csharpName() . '.' . $symbol->shortName() . '(' . ParameterSymbol::describeTypes($constructor->params) . ')';
-                        throw $this->atMember('SP0051', "Inconsistent accessibility: parameter type '{$param->type->describe()}' is less accessible than method '$shown'", $file, $decl, $constructor);
+                        $shown = $symbol->displayName() . '.' . $symbol->shortName() . '(' . ParameterSymbol::describeTypes($constructor->params) . ')';
+                        $this->report($this->atMember('SP0051', "Inconsistent accessibility: parameter type '{$param->type->display()}' is less accessible than method '$shown'", $file, $decl, $constructor));
+                        continue 2;
                     }
                 }
             }
@@ -899,8 +1035,11 @@ final class ImplementationVerifier
                     foreach ($this->projectTypesIn($type) as $used) {
                         if (!self::within($own, $this->typeDomain($used))) {
                             $kind = $member->kind === 'method' ? 'method' : $member->kind;
-                            $shown = $member->name === '__construct' ? $symbol->csharpName() . '.' . $symbol->shortName() . '(' . \SharpPhp\Semantics\ParameterSymbol::describeTypes($member->params) . ')' : $member->displayName();
-                            throw $this->atMember($code, "Inconsistent accessibility: $what '{$type->describe()}' is less accessible than $kind '$shown'", $file, $decl, $member);
+                            $shown = $member->name === '__construct' ? $symbol->displayName() . '.' . $symbol->shortName() . '(' . \SharpPhp\Semantics\ParameterSymbol::describeTypes($member->params) . ')' : $member->displayName();
+                            // (A reference type without its "?": C# compares the types, not their annotations.)
+                            $shownType = ($type->isValueType() ? $type : $type->withNullable(false))->display();
+                            $this->report($this->atMember($code, "Inconsistent accessibility: $what '$shownType' is less accessible than $kind '$shown'", $file, $decl, $member));
+                            continue 2;
                         }
                     }
                 }
@@ -1003,6 +1142,26 @@ final class ImplementationVerifier
         return CompileError::at($code, $message, $file, $at->line, $at->column, $length);
     }
 
+    /**
+     * The members of an interface in the order C# reports the missing ones: as declared, or for one of the runtime's
+     * the methods and then the properties (its indexer as "Item"), each by name, as .NET's reference assemblies list them.
+     *
+     * @return list<MemberSymbol>
+     */
+    private function inReportOrder(TypeSymbol $interface): array
+    {
+        $members = $interface->allMembers();
+        if (!$interface->external) {
+            return $members;
+        }
+        $indexer = ['offsetGet' => 'Item', 'offsetSet' => 'Item~', 'offsetExists' => 'Item~', 'offsetUnset' => 'Item~', 'getIterator' => 'GetEnumerator'];
+        $key = static fn(MemberSymbol $m): array => [$m->kind === 'method' && !isset($indexer[$m->name]) || $m->name === 'getIterator' ? 0 : 1, $indexer[$m->name] ?? $m->name];
+        $order = array_keys($members);
+        usort($order, static fn(int $a, int $b): int => [$key($members[$a]), $a] <=> [$key($members[$b]), $b]);
+
+        return array_map(static fn(int $i): MemberSymbol => $members[$i], $order);
+    }
+
     /** The type of the base list that is the interface, or an interface that derives from it. */
     private function baseTypeOf(TypeDecl $decl, TypeSymbol $symbol, TypeSymbol|Type $interface): ?TypeRef
     {
@@ -1019,7 +1178,7 @@ final class ImplementationVerifier
                 if ($listed === null || $listed->shortName() !== $simple($ref)) {
                     continue;
                 }
-                if ($interface instanceof TypeSymbol ? $this->symbols->isSubtypeOf($listed->fqn, $interface->fqn) : $this->symbols->sequencesOf($listed) !== []) {
+                if ($interface instanceof TypeSymbol ? $this->symbols->isSubtypeOf($listed->fqn, $interface->fqn) : $this->symbols->sequencesOf($listed) !== [] || $listed->collections !== []) {
                     return $ref;
                 }
             }

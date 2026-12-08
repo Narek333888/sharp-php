@@ -14,4 +14,10 @@ final class ConditionalExpr extends Expr
         public readonly Expr $then,
         public readonly Expr $else,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->condition->start();
+    }
 }

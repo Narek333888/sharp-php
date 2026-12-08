@@ -13,4 +13,10 @@ final class WithExpr extends Expr
         public readonly Expr $target,
         public readonly Initializer $initializer,
     ) {}
+
+    /** @return array{int, int} */
+    public function start(): array
+    {
+        return $this->target->start();
+    }
 }

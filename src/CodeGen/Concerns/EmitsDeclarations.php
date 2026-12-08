@@ -456,7 +456,7 @@ trait EmitsDeclarations
                         ? mb_ord($member->value->stringValue(), 'UTF-8')
                         : $this->evaluateConstant($member->value);
                     if (!is_int($value)) {
-                        throw $this->error('SP0266', "Enum values must be integer constants ('{$member->name}')", $member->value);
+                        throw $this->startError('SP0266', "Enum values must be integer constants ('{$member->name}')", $member->value);
                     }
                     $next = $value;
                 }

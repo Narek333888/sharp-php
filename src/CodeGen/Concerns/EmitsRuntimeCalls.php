@@ -360,9 +360,10 @@ trait EmitsRuntimeCalls
             }
         }
         $this->recordCall($call->line, $call->column, $args, "$what.$name", $params, $member->type, $subst, $member, $this->model !== null ? array_map(self::withoutReceiver(...), $overloads) : []);
-        $this->checkArguments($args, $params, $name, $this->signature("$what.$name", $params), $callee, runtime: $runtime);
+        // (C# names an extension method as declared: 'CollectionExtensions.Remove<TKey, TValue>(IDictionary<TKey, TValue>, TKey, out TValue)'.)
+        $this->checkArguments($args, $params, $name, $member->displayName(), $callee, runtime: $runtime);
         $elementType = $this->elementTypeOf($target->type);
-        [$code, $values] = $this->arguments($args, $params, $subst, $elementType, runtime: $runtime, infer: array_values(array_diff($member->typeParams, array_keys($subst))));
+        [$code, $values] = $this->inferring($member, $callee, fn(): array => $this->arguments($args, $params, $subst, $elementType, runtime: $runtime, infer: array_values(array_diff($member->typeParams, array_keys($subst)))));
         foreach ($params as $i => $param) {
             if (isset($values[$i])) {
                 $this->inferTypeArguments($param->type, $values[$i]->type, $member->typeParams, $subst);

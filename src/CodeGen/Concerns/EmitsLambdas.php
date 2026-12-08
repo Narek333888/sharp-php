@@ -13,6 +13,7 @@ use SharpPhp\Semantics\Names;
 use SharpPhp\Semantics\MemberSymbol;
 use SharpPhp\Semantics\ParameterSymbol;
 use SharpPhp\Semantics\Type;
+use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Syntax\Argument;
 use SharpPhp\Syntax\Block;
 use SharpPhp\Syntax\LambdaExpr;
@@ -34,7 +35,7 @@ trait EmitsLambdas
         // async () => ...: the body returns the T of the Task<T> the delegate returns.
         if ($e->isAsync && $expectedReturn !== null) {
             $expectedReturn = $expectedReturn->isUnknown() ? null : ($this->asyncResultType($expectedReturn)
-                ?? throw $this->error('SP4010', "Cannot convert async lambda expression to delegate type returning '{$expectedReturn->describe()}'", $e));
+                ?? throw $this->error('SP4010', "Cannot convert async lambda expression to delegate type returning '{$expectedReturn->display()}'", $e));
         }
 
         $outer = $this->flow->save();
@@ -110,7 +111,12 @@ trait EmitsLambdas
                     });
                     if ($this->flow->isReachable() && $expectedReturn !== null && !$expectedReturn->isUnknown() && $expectedReturn->kind !== 'void') {
                         $delegate = $this->delegateName(Type::closure([...$paramTypes, $expectedReturn]));
-                        throw $this->error('SP1643', "Not all code paths return a value in lambda expression of type '$delegate'", $e);
+                        $arrow = $e;
+                        if ($e->arrowLine > 0) {
+                            $arrow = new \SharpPhp\Syntax\EmptyStmt();
+                            [$arrow->line, $arrow->column] = [$e->arrowLine, $e->arrowColumn];
+                        }
+                        throw $this->error('SP1643', "Not all code paths return a value in lambda expression of type '$delegate'", $arrow);
                     }
                     $body = $this->w->embedded();
                 } finally {
@@ -166,7 +172,32 @@ trait EmitsLambdas
      */
     private function methodGroup(Emitted $result, array $typeArgs = []): Emitted
     {
-        $member = $this->overloadForDelegate($result->member ?? throw new \LogicException('A method group has a member'), str_starts_with($result->code, '$this') || $result->code === 'self::' ? $this->class : null);
+        $in = str_starts_with($result->code, '$this') || $result->code === 'self::' ? $this->class : null;
+        $member = $this->overloadForDelegate($result->member ?? throw new \LogicException('A method group has a member'), $in);
+
+        return $this->grouped($this->methodGroupValue($result, $member, $typeArgs), $member, $in);
+    }
+
+    /** $value, marked as the method group of $member (with the number of methods of its name). */
+    private function grouped(Emitted $value, MemberSymbol $member, ?TypeSymbol $in = null): Emitted
+    {
+        $value->group = $member;
+        $value->overloads = count($this->signatures->methods($in ?? $member->owner, $member->name));
+        // (A runtime method stands for .NET's overloads by its optional parameters: string.Trim(params char[]).)
+        if (self::isRuntimeLibrary($member->owner) && ($member->overloads !== [] || array_filter($member->params, static fn(ParameterSymbol $p): bool => $p->optional || $p->modifier === 'params') !== [])) {
+            $value->overloads = max($value->overloads, 2);
+        }
+
+        return $value;
+    }
+
+    /**
+     * The code of a method group: a first-class callable of $member.
+     *
+     * @param list<\SharpPhp\Syntax\TypeRef> $typeArgs
+     */
+    private function methodGroupValue(Emitted $result, MemberSymbol $member, array $typeArgs): Emitted
+    {
         // (The runtime's char.IsDigit() takes a one-character string.)
         $chars = strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Char') === 0;
         $types = array_map(static fn(ParameterSymbol $p): Type => $chars && $p->type->isString() ? Type::char() : $p->type, $member->params);
@@ -245,7 +276,7 @@ trait EmitsLambdas
     {
         $t = $value->type;
         if ((!$t->isUnknown() || $this->hasObjectMembersOnly($t)) && $t->kind !== 'closure' && !($t->isClass() && strcasecmp((string) $t->class, 'Closure') === 0)) {
-            throw $this->error('SP0149', "'{$t->describe()}' is not invocable (method name expected)", $at);
+            throw $this->error('SP0149', 'Method name expected', $at);
         }
         $params = [];
         if ($t->kind === 'closure') {

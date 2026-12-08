@@ -51,12 +51,14 @@ final class ParameterSymbol
     public bool $notNull = false;
 
     /**
-     * "int, string" for a parameter list, as in C# signatures.
+     * "int, out string" for a parameter list, as C#'s messages show it.
      *
      * @param list<ParameterSymbol> $params
+     * @param array<string, Type> $subst the type arguments of the type parameters in them
      */
-    public static function describeTypes(array $params): string
+    public static function describeTypes(array $params, array $subst = []): string
     {
-        return implode(', ', array_map(static fn(self $p): string => $p->type->describe(), $params));
+        // (Without the "this" of an extension method's receiver, as C# shows a method in its messages.)
+        return implode(', ', array_map(static fn(self $p): string => ($p->modifier !== null && $p->modifier !== 'this' ? $p->modifier . ' ' : '') . $p->type->substitute($subst)->display(), $params));
     }
 }

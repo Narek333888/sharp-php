@@ -9,6 +9,7 @@ use SharpPhp\Compiler\Declarator;
 use SharpPhp\Compiler\SemanticModel;
 use SharpPhp\Compiler\GeneratedFile;
 use SharpPhp\Compiler\SourceFile;
+use SharpPhp\Lexer\Token;
 use SharpPhp\Semantics\AccessRules;
 use SharpPhp\Semantics\ArgumentMatcher;
 use SharpPhp\Semantics\Conversions;
@@ -22,6 +23,7 @@ use SharpPhp\Semantics\TypeSymbol;
 use SharpPhp\Semantics\Violation;
 use SharpPhp\Syntax\CompilationUnit;
 use SharpPhp\Syntax\Expr;
+use SharpPhp\Syntax\MemberAccessExpr;
 use SharpPhp\Syntax\Node;
 use SharpPhp\Syntax\TypeDecl;
 use SharpPhp\Syntax\TypeRef;
@@ -112,6 +114,14 @@ final class Emitter
     /** The delegate type a method group is converted to (Func<int, int> f = Twice; chooses the overload). */
     private ?Type $delegateHint = null;
 
+    /**
+     * The expression being converted and the type it converts to (null for "var x = ..."): a method group of a
+     * string or a sequence (s.Trim) is checked against it (CS0428, CS8917).
+     *
+     * @var array{0: Node, 1: ?Type}|null
+     */
+    private ?array $converting = null;
+
     /** @var list<string> */
     private array $staticInitCalls = [];
 
@@ -132,6 +142,12 @@ final class Emitter
 
     /** The type indexed by the element access emitted last. */
     private ?Type $elementReceiver = null;
+
+    /** The method of the call emitted last (F of F().X = 1, which C# names in CS1612). */
+    private ?\SharpPhp\Semantics\MemberSymbol $lastCalled = null;
+
+    /** The indexer of the last element access, as C# names it: "List<int>.this[int]" (null for an array's element). */
+    private ?string $elementIndexer = null;
 
     /** @var list<string> the paths of the other files the class being emitted was written in */
     private array $otherSources = [];
@@ -359,7 +375,7 @@ final class Emitter
     private function temp(Node|Emitted $at): string
     {
         if ($this->fn === null) {
-            throw $this->error('SP0133', 'The expression being assigned must be constant', $at instanceof Node ? $at : ($this->classDecl ?? throw new \LogicException('Outside a function and a class')));
+            throw $this->startError('SP0133', 'The expression being assigned must be constant', $at instanceof Node ? $at : ($this->classDecl ?? throw new \LogicException('Outside a function and a class')));
         }
 
         return $this->currentFunction()->temp();
@@ -415,12 +431,15 @@ final class Emitter
         $symbol = $type->kind === 'class' && $type->args !== [] ? $this->symbols->symbolForType($type) : null;
         if ($symbol !== null && $symbol->constraints !== []) {
             $subst = [];
+            $argumentsAt = [];
             foreach ($symbol->typeParams as $i => $param) {
                 if (isset($type->args[$i])) {
                     $subst[$param] = $type->args[$i];
+                    // (C# reports a type argument that breaks a constraint where it is: "int" of Box<int>.)
+                    $argumentsAt[$param] = $ref->args[$i] ?? $ref;
                 }
             }
-            $this->requireConstraints($symbol->constraints, $subst, $symbol->csharpName() . '<' . implode(', ', $symbol->typeParams) . '>', $ref);
+            $this->requireConstraints($symbol->constraints, $subst, $symbol->displayName(), $ref, $argumentsAt);
         }
     }
 
@@ -451,9 +470,48 @@ final class Emitter
         return [...($this->class->typeParamTypes ?? []), ...($this->fn->typeParams ?? [])];
     }
 
-    private function error(string $code, string $message, Node $at): CompileError
+    /**
+     * An error at $at, where C# reports it: an expression where it starts (the left operand of a + b, as start()), a
+     * member's name where it is (Count of list.Count, which C# looks up there); startError() for all of list.Count.
+     */
+    private function error(string $code, string $message, Node|Token $at): CompileError
     {
-        return CompileError::at($code, $message, $this->file, $at->line, $at->column);
+        [$line, $column] = match (true) {
+            $at instanceof Token => [$at->line, $at->column],
+            // (o?.Length: C# looks up ".Length", where its dot is.)
+            $at instanceof MemberAccessExpr => $at->nullConditional && $at->dotLine > 0 ? [$at->dotLine, $at->dotColumn] : [$at->line, $at->column],
+            default => $at->start(),
+        };
+
+        return CompileError::at($code, $message, $this->file, $line, $column);
+    }
+
+    /** Where the name of a declaration is ("x" of "foreach (var x in xs)", "L" of "goto L;"), else where it is. */
+    private function nameAt(Node $at): Node
+    {
+        if ($at->nameLine === 0) {
+            return $at;
+        }
+        $name = new \SharpPhp\Syntax\EmptyStmt();
+        [$name->line, $name->column] = [$at->nameLine, $at->nameColumn];
+
+        return $name;
+    }
+
+    /** An error about all of $at, where it starts: the value a conversion fails for, a property assigned to. */
+    private function startError(string $code, string $message, Node $at): CompileError
+    {
+        return CompileError::at($code, $message, $this->file, ...$at->start());
+    }
+
+    /**
+     * SP1061 for a member $what does not have, as C# words it.
+     *
+     * @param string $note what SharpPHP adds to C#'s message
+     */
+    private function noDefinition(string $what, string $name, Node $at, string $note = ''): CompileError
+    {
+        return $this->error('SP1061', "'$what' does not contain a definition for '$name' and no accessible extension method '$name' accepting a first argument of type '$what' could be found (are you missing a using directive or an assembly reference?)$note", $at);
     }
 
     /** A rule violation reported where the rule points, or else at $at. */
@@ -493,11 +551,13 @@ final class Emitter
         }
         $scope = $this->scope->declarations();
         $hidesParameter = $scope->declaresLocally($name) && $scope->ownKind($name) === 'parameter' && $kind !== 'parameter';
+        // (C# reports a name declared twice at the name: "x" of "foreach (var x in ...)".)
+        $named = $this->nameAt($at);
         if (($scope->declaresLocally($name) || $this->scope->declaresLocally($name)) && !$hidesParameter) {
-            throw $this->error('SP0128', "A local variable or function named '$name' is already defined in this scope", $at);
+            throw $this->error('SP0128', "A local variable or function named '$name' is already defined in this scope", $named);
         }
         if ($hidesParameter || $scope->hidesEnclosing($name)) {
-            throw $this->error('SP0136', "A local or parameter named '$name' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter", $at);
+            throw $this->error('SP0136', "A local or parameter named '$name' cannot be declared in this scope because that name is used in an enclosing local scope to define a local or parameter", $named);
         }
         $scope->declare($name, $type, $kind);
         $this->flow->declare($scope, $name, $assigned);
@@ -519,8 +579,10 @@ final class Emitter
     /**
      * Runs $emit; in analysis mode an error in it is recorded and emission goes on with what follows
      * (the next statement or member), as an IDE needs. Otherwise the error stops the file.
+     *
+     * @param bool $ends whether what $emit emits ends the code that follows it (a return statement), error or not
      */
-    private function tolerating(callable $emit): void
+    private function tolerating(callable $emit, bool $ends = false): void
     {
         if ($this->model === null) {
             $emit();
@@ -530,7 +592,10 @@ final class Emitter
         try {
             $emit();
         } catch (CompileError $e) {
-            $this->model->errors[] = $e->diagnostic;
+            array_push($this->model->errors, ...$e->diagnostics);
+            if ($ends) {
+                $this->flow->markUnreachable();
+            }
         }
     }
 

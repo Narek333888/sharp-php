@@ -157,10 +157,10 @@ trait EmitsDocsAndAttributes
             ? class_exists($symbol->fqn) && (new \ReflectionClass($symbol->fqn))->getAttributes(\Attribute::class) !== []
             : $this->symbols->isSubtypeOf($symbol->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Attribute');
         if (!$isAttribute) {
-            throw $this->error('SP0616', "'{$symbol->csharpName()}' is not an attribute class", $attribute);
+            throw $this->error('SP0616', "'{$symbol->displayName()}' is not an attribute class", $attribute);
         }
         if ($symbol->isAbstract) {
-            throw $this->error('SP0653', "Cannot apply attribute class '{$symbol->csharpName()}' because it is abstract", $attribute);
+            throw $this->error('SP0653', "Cannot apply attribute class '{$symbol->displayName()}' because it is abstract", $attribute);
         }
         $usage = $this->declarator->attributeUsage($symbol);
         if (isset($seen[$symbol->fqn]) && !$symbol->external && !($usage['AllowMultiple'] ?? false)) {
@@ -168,7 +168,7 @@ trait EmitsDocsAndAttributes
         }
         $seen[$symbol->fqn] = true;
         $params = $this->symbols->constructorParams($symbol) ?? [];
-        $name = $symbol->csharpName();
+        $name = $symbol->displayName();
         $this->checkArguments($attribute->args, $params, $name, $this->signature("$name.{$symbol->shortName()}", $params), $attribute, constructor: true, runtime: false);
         $this->trial(fn(): array => $this->arguments($attribute->args, $params));
         $codes = [];
@@ -214,7 +214,7 @@ trait EmitsDocsAndAttributes
             return $phpCode || !$expected->isArray() ? $codes : 'new ' . $this->runtime('System\\Array_') . "($codes" . ($spec !== null ? ", $spec" : '') . ')';
         }
         if (!$this->isCSharpConstant($value) || $this->symbolForType($expected)?->isFlags === true) {
-            throw $this->error('SP0182', 'An attribute argument must be a constant expression, typeof expression or array creation expression of an attribute parameter type', $value);
+            throw $this->startError('SP0182', 'An attribute argument must be a constant expression, typeof expression or array creation expression of an attribute parameter type', $value);
         }
         $this->trial(fn(): Emitted => $this->convert($value, $expected));
 

@@ -17,27 +17,32 @@ final class NodeFinder
      */
     public static function contains(Node $root, callable $predicate, bool $enterLambdas = false): bool
     {
+        return self::find($root, $predicate, $enterLambdas) !== null;
+    }
+
+    /**
+     * The first node, in source order, of $root and its descendants that $predicate matches.
+     * Lambdas are not entered unless $enterLambdas is true.
+     *
+     * @param callable(Node): bool $predicate
+     */
+    public static function find(Node $root, callable $predicate, bool $enterLambdas = false): ?Node
+    {
         if ($predicate($root)) {
-            return true;
+            return $root;
         }
         if (!$enterLambdas && ($root instanceof LambdaExpr || $root instanceof LocalFunctionStmt)) {
-            return false;
+            return null;
         }
         foreach (get_object_vars($root) as $value) {
-            if ($value instanceof Node) {
-                if (self::contains($value, $predicate, $enterLambdas)) {
-                    return true;
-                }
-            } elseif (is_array($value)) {
-                foreach ($value as $item) {
-                    if ($item instanceof Node && self::contains($item, $predicate, $enterLambdas)) {
-                        return true;
-                    }
+            foreach ($value instanceof Node ? [$value] : (is_array($value) ? $value : []) as $item) {
+                if ($item instanceof Node && ($found = self::find($item, $predicate, $enterLambdas)) !== null) {
+                    return $found;
                 }
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

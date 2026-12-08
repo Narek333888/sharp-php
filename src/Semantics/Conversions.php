@@ -424,6 +424,9 @@ final class Conversions
         if ($from->kind === 'iterable' && ($to->kind === 'iterable' || $to->kind === 'array' || $to->isClass())) {
             return true;
         }
+        if ($from->kind === 'closure' && $to->kind === 'closure') {
+            return $this->isVariantDelegateCast($from, $to);
+        }
         $fromSymbol = $this->symbols->symbolForType($from);
         $toSymbol = $this->symbols->symbolForType($to);
         if ($fromSymbol === null || $toSymbol === null) {
@@ -441,6 +444,33 @@ final class Conversions
         // List<Dog> never is a List<Animal>, so there is no cast either. Interfaces may be implemented
         // with other arguments by some class, so casts between them are allowed, as in C#.
         return $fromSymbol->isInterface() || $toSymbol->isInterface() || $this->genericArgumentsConvert($toSymbol, $to, $fromSymbol, $from);
+    }
+
+    /**
+     * (Func<Dog>)animals of a Func<Animal>: a cast between two Func or Action delegates, which C# checks when the program
+     * runs. Their parameters (contravariant) are the same or both reference types; their results (covariant) are the
+     * same or convert to each other as references.
+     */
+    private function isVariantDelegateCast(Type $from, Type $to): bool
+    {
+        if ($from->delegateShape() !== null || $to->delegateShape() !== null || $from->args === [] || count($from->args) !== count($to->args)) {
+            return false;
+        }
+        $last = count($from->args) - 1;
+        foreach ($from->args as $i => $source) {
+            $target = $to->args[$i];
+            if ($source->equals($target)) {
+                continue;
+            }
+            if ($source->isUnknown() || $target->isUnknown() || $this->isValueType($source) || $this->isValueType($target) || $source->kind === 'void' || $target->kind === 'void') {
+                return false;
+            }
+            if ($i === $last && !$this->isStandardImplicit($source, $target) && !$this->isStandardImplicit($target, $source) && !$this->isExplicit($source, $target, false)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** Types whose variables cannot hold null unless declared nullable (numbers, bool, char, enums). */
