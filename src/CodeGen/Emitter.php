@@ -74,7 +74,7 @@ final class Emitter
     /** System.Threading.Tasks.Task, which async methods return. */
     private const TASK_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Threading\\Tasks\\Task';
 
-    public const VERSION = '0.26.1';
+    public const VERSION = '0.26.2';
 
     private CodeWriter $w;
     private ResolutionContext $ctx;

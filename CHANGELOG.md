@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.2
 
 Windows, checked on Windows by CI from now on: the tests, and the README's commands in Command Prompt, PowerShell 5.1
 and 7 and Git Bash, in a project folder with a space, with PHP without the zip extension.
