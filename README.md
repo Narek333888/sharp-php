@@ -139,9 +139,11 @@ composer require armdevstack/sharp-php
 
 ### Windows
 
-SharpPHP works on Windows 10 and 11. The commands in this README work as they are written in Command Prompt,
-PowerShell and Git Bash (`vendor\bin\sharp run` works as well). What Windows needs first is PHP 8.4 with a few
-extensions turned on, and Composer:
+SharpPHP works on Windows 10 and 11. **In Command Prompt (cmd.exe), write `vendor\bin\sharp` with backslashes**:
+`vendor/bin/sharp run`, as this README writes it, gives `'vendor' is not recognized as an internal or external
+command` there. PowerShell, Windows Terminal's default, and Git Bash take the commands as written, and
+`php vendor/bin/sharp run` works in every shell. What Windows needs first is PHP 8.4 with a few extensions turned
+on, and Composer:
 
 1. **PHP 8.4 or newer.** `php -v` prints the version. XAMPP and similar bundles often ship an older PHP, which
    Composer rejects (`armdevstack/sharp-php requires php ^8.4`). Either install [Laravel Herd](https://herd.laravel.com/windows),
@@ -215,6 +217,8 @@ public class Program
 vendor/bin/sharp run            # build (if needed) and run Main
 vendor/bin/sharp run -- a b c   # pass arguments to Main(string[] args)
 ```
+
+(In Windows' Command Prompt: `vendor\bin\sharp run`, see [Windows](#windows).)
 
 or from PHP, e.g. `index.php` (PhpStorm runs it with the green ▶ button):
 
@@ -453,7 +457,7 @@ and go to definition (F12) through the SharpPHP extension, which ships with the 
 find usages and rename are not in the extension yet; PhpStorm has them.) It is installed once and works in every
 project that requires SharpPHP.
 
-1. In a terminal, in the project folder: `vendor/bin/sharp vscode`. It installs the extension with VS Code's
+1. In a terminal, in the project folder: `vendor/bin/sharp vscode` (Windows' Command Prompt: `vendor\bin\sharp vscode`). It installs the extension with VS Code's
    `code` command (without it: `vendor/bin/sharp vscode --package=sharpphp.vsix`, then
    **Extensions → ⋯ → Install from VSIX...**).
 2. Reload VS Code: Command Palette (⇧⌘P / Ctrl+Shift+P) → **Developer: Reload Window**.

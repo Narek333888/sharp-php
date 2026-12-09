@@ -39,6 +39,8 @@ In a terminal, in the project folder:
 vendor/bin/sharp vscode
 ```
 
+(In Windows' Command Prompt: `vendor\bin\sharp vscode`; PowerShell takes it as written.)
+
 It packages this folder as a `.vsix` and installs it with VS Code's `code` command. Then reload VS Code
 (Command Palette → **Developer: Reload Window**). This is done once: the extension works in every project
 that requires SharpPHP and always runs the project's own `vendor/bin/sharp`. Run it again after upgrading

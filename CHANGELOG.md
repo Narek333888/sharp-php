@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+Windows, checked on Windows by CI from now on: the tests, and the README's commands in Command Prompt, PowerShell 5.1
+and 7 and Git Bash, in a project folder with a space, with PHP without the zip extension.
+
+- `sharp vscode` packages the extension with PHP alone: it failed on PHP for Windows, which comes without the zip
+  extension (`Cannot package the VS Code extension: install the PHP zip extension or the zip command`)
+- The PhpStorm template quotes the project path (`php "$PROJECT_DIR$/vendor/bin/sharp" lsp`): the server did not start
+  in a folder with a space (`Could not open input file: C:/Users/Ann`). A server set up before needs the quotes added
+  in **Command:**. On Windows it starts `php`, not `php.exe`, so that LSP4IJ also finds a `php.bat` (Laravel Herd)
+- The VS Code extension starts a `php.bat` or `php.cmd`, on the `Path` or set as `sharpphp.php.path` (Laravel Herd has
+  one): it said "PHP was not found" or failed with `spawn EINVAL`
+- The language server writes PHP's warnings to stderr, and an error while it reports diagnostics (a source that an
+  antivirus holds for a moment) is logged and tried again: on stdout a warning broke the connection, and the error
+  ended the server
+- `HttpClient` trusts Windows' certificate store when php.ini names no file of certificates, as .NET does: HTTPS failed
+  with "unable to get local issuer certificate" on PHP for Windows
+- On Windows: `DirectoryInfo.CreateSubdirectory` works (it always threw "is not a subdirectory"); `Path.ChangeExtension`
+  takes `\` for a separator; `File.WriteAllLines` and `AppendAllLines` end lines with `\r\n`, as .NET and `Console` do;
+  a failed `File.Move`, `File.Delete` or `Directory.Delete` throws .NET's exception (`UnauthorizedAccessException`,
+  `DirectoryNotFoundException`, ...) instead of `IOException("5) : ...")`
+- README: [Windows](README.md#windows), how to set up PHP 8.4, its extensions (PHP for Windows has `mbstring` off, so
+  Composer stopped with `requires ext-mbstring`) and Composer, and that Command Prompt takes `vendor\bin\sharp`, not
+  `vendor/bin/sharp` (`'vendor' is not recognized as an internal or external command`); `where php` next to
+  `which php` in the extension's messages
+
 ## 0.26.1
 
 Numbers as an `object`, a `dynamic` or a `T` written as .NET writes them, and `TimeSpan.Parse` as .NET's; each case

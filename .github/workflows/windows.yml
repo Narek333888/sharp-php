@@ -63,18 +63,19 @@ jobs:
           [IO.File]::WriteAllText("$env:APP\index.php", "<?php`r`n`r`nrequire_once __DIR__ . '/vendor/autoload.php';`r`n`r`nexit(SharpPhp\Project::fromDirectory(__DIR__)->run(array_slice(`$argv ?? [], 1)));`r`n")
           php -v
 
-      - name: 'Command Prompt: vendor/bin/sharp, vendor\bin\sharp, php vendor/bin/sharp, php index.php'
+      - name: 'Command Prompt: vendor\bin\sharp, php vendor/bin/sharp, php index.php'
         shell: cmd
         working-directory: ${{ env.APP }}
         run: |
-          rem "cmd /c" reads the command as a command prompt reads what is typed in it
-          cmd /d /c vendor/bin/sharp --version || exit /b 1
-          cmd /d /c vendor/bin/sharp run -- a b > out1.txt || exit /b 1
-          cmd /d /c vendor\bin\sharp run -- a b > out2.txt || exit /b 1
-          php vendor/bin/sharp run -- a b > out3.txt || exit /b 1
-          php index.php a b > out4.txt || exit /b 1
+          rem "cmd /c" reads the command as a command prompt reads what is typed in it: "vendor/bin/sharp" is not
+          rem found there ("'vendor' is not recognized"), as the README says; "vendor\bin\sharp" is.
+          cmd /d /c vendor/bin/sharp --version && (echo vendor/bin/sharp works in Command Prompt now: update the README & exit /b 1)
+          cmd /d /c vendor\bin\sharp --version || exit /b 1
+          cmd /d /c vendor\bin\sharp run -- a b > out1.txt || exit /b 1
+          php vendor/bin/sharp run -- a b > out2.txt || exit /b 1
+          php index.php a b > out3.txt || exit /b 1
           type out1.txt
-          for %%f in (out1.txt out2.txt out3.txt out4.txt) do findstr /x /c:"args: a,b" %%f >nul || (echo %%f is wrong & exit /b 1)
+          for %%f in (out1.txt out2.txt out3.txt) do findstr /x /c:"args: a,b" %%f >nul || (echo %%f is wrong & exit /b 1)
           rem A verbatim string over a CRLF line end holds "\r\n", as in C#: "one\r\ntwo" is 8 characters
           findstr /x /c:"8" out1.txt >nul || (echo the verbatim string is wrong & exit /b 1)
 
