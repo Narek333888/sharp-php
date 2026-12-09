@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.26.1
+
+Numbers as an `object`, a `dynamic` or a `T` written as .NET writes them, and `TimeSpan.Parse` as .NET's; each case
+checked against .NET 10.
 
 - A `double` or a `float` as an `object`, a `dynamic` or a `T` is written as .NET writes it: `object o = 0.1 + 0.2`
   writes `0.30000000000000004` (it wrote `0.3`) and `object o = 1.1f` writes `1.1` (it wrote `1.10000002384186`), in
