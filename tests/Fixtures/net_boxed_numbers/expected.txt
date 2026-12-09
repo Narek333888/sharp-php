@@ -1,0 +1,64 @@
+1.1
+System.Single
+0.30000000000000004
+1.1
+2.5
+0.30000000000000004
+1.1
+1.1|1.1|1.1x
+1.11.11.1
+True
+0.3
+True True True
+0.10000000149011612
+0.1
+0.10000000149011612
+0.1
+205,204,204,61
+0.10000000149011612
+0.10000000149011612
+0.1{"f":0.1,"g":1.1}[0.1,0.1,1.5]
+0.1 1.1 0.30000000000000004 3
+True 1
+0.1 0.3
+1.1
+2.2
+0.1;1.1;0.30000000000000004;2.2
+True
+0 1.1
+True 2.3
+0.1 0.10 0.1 0.1
+0.10.10.11
+0.1 2.5
+(0.1, 1.1)
+True
+0.2
+0.1
+[] FormatException String '' was not recognized as a valid TimeSpan.
+[x] FormatException String 'x' was not recognized as a valid TimeSpan.
+[24:00] OverflowException The TimeSpan string '24:00' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+[1:60] OverflowException The TimeSpan string '1:60' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+[1:2:60] OverflowException The TimeSpan string '1:2:60' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+[00:00:00.12345678] OverflowException The TimeSpan string '00:00:00.12345678' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+[10675200] OverflowException The TimeSpan string '10675200' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+[10675199.02:48:05.4775808] OverflowException The TimeSpan string '10675199.02:48:05.4775808' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+[1.2] FormatException String '1.2' was not recognized as a valid TimeSpan.
+[1:] FormatException String '1:' was not recognized as a valid TimeSpan.
+[99999999999] OverflowException The TimeSpan string '99999999999' could not be parsed because at least one of the numeric components is out of range or contains too many digits.
+1.02:03:04.5 => 1.02:03:04.5000000
+02:30 => 02:30:00
+3 => 3.00:00:00
+1:02:03:04.5 => 1.02:03:04.5000000
+0000001:02 => 01:02:00
+0:0:0.00000005 => 00:00:00.0000001
+0:0:0.099999999 => 00:00:00.1000000
+0:0:0.0000000001 => 00:00:00
+False 00:00:00
+False 00:00:00
+True 10675199.02:48:05.4775807
+True -10675199.02:48:05.4775808
+True 10675199.00:00:00
+-10675199.02:48:05.4775808 10675199.02:48:05.4775807 -10675199:02:48:05.4775808
+True True 1 0.25 True
+False True False True False True True True False False False True
+'0.30000000000000004' cannot be greater than 0.1.

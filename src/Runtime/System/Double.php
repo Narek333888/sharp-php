@@ -73,6 +73,24 @@ final class Double
         return is_infinite($value);
     }
 
+    /** double.IsPositiveInfinity(x) */
+    public static function isPositiveInfinity(float $value): bool
+    {
+        return is_infinite($value) && $value > 0;
+    }
+
+    /** double.IsNegativeInfinity(x) */
+    public static function isNegativeInfinity(float $value): bool
+    {
+        return is_infinite($value) && $value < 0;
+    }
+
+    /** double.IsFinite(x): false for an infinity and for NaN */
+    public static function isFinite(float $value): bool
+    {
+        return is_finite($value);
+    }
+
     /** double.CreateChecked(value): the number, or an OverflowException when it does not fit. */
     public static function createChecked(int|float $value): float
     {
@@ -121,16 +139,16 @@ final class Double
         return $value <=> 0;
     }
 
-    /** double.IsNegative(value): whether it is below zero. */
+    /** double.IsNegative(value): whether its sign bit is set, as .NET reads it: true for -0.0, and for double.NaN too. */
     public static function isNegative(float $value): bool
     {
-        return $value < 0;
+        return is_nan($value) || $value < 0 || ($value == 0.0 && fdiv(1.0, $value) < 0);
     }
 
-    /** double.IsPositive(value): whether it is zero or above. */
+    /** double.IsPositive(value): whether its sign bit is not set: false for -0.0 and for double.NaN. */
     public static function isPositive(float $value): bool
     {
-        return $value >= 0;
+        return !self::isNegative($value);
     }
 
     /**

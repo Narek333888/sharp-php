@@ -174,7 +174,45 @@ final class Op
 
             return $value > 0 ? $info->PositiveInfinitySymbol ?? '∞' : $info->NegativeInfinitySymbol ?? '-∞';
         }
-        return self::general($value, 15);
+        // A number whose C# type is not known at run time (an object, a dynamic, a T): a double, which .NET writes with
+        // the shortest digits that read back as it (0.1 + 0.2 is 0.30000000000000004), or a float, which is one here
+        // too. A value that a float holds exactly and that takes a double more than 9 digits (0.10000000149011612)
+        // is a float's: .NET writes the float's own digits (0.1).
+        return self::isSingleValue($value) ? self::singleText($value) : self::doubleText($value);
+    }
+
+    /**
+     * Whether a number whose C# type is not known at run time (an object, a dynamic, a T) is taken for a float
+     * (System.Single), which is a PHP float as a double is: a value that a float holds exactly and that takes a
+     * double more than 9 digits (0.1f is 0.10000000149011612) is hardly a double's.
+     *
+     * @internal
+     */
+    public static function isSingleValue(float $value): bool
+    {
+        return is_finite($value) && $value != 0.0 && self::single($value) === $value
+            && strlen(preg_replace('/E.*$|\D/', '', var_export($value, true)) ?? '') > 9;
+    }
+
+    /**
+     * A number whose C# type is not known at run time as JSON and other culture-free text write it: a float's own
+     * digits (see isSingleValue()), or a double's.
+     *
+     * @internal
+     */
+    public static function untypedText(float $value): string
+    {
+        if (!self::isSingleValue($value)) {
+            return self::shortest($value);
+        }
+        for ($digits = 1; $digits <= 9; $digits++) {
+            $candidate = (float) sprintf('%.' . ($digits - 1) . 'e', $value);
+            if (self::single($candidate) === $value) {
+                return self::general($candidate, null, 9);
+            }
+        }
+
+        return self::general($value, null, 9);
     }
 
     /**

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- A `double` or a `float` as an `object`, a `dynamic` or a `T` is written as .NET writes it: `object o = 0.1 + 0.2`
+  writes `0.30000000000000004` (it wrote `0.3`) and `object o = 1.1f` writes `1.1` (it wrote `1.10000002384186`), in
+  `Console.WriteLine`, `ToString()`, string concatenation, `string.Join` of a `List<object>`, tuples and JSON
+  (`JsonSerializer.Serialize(0.1f)` is `0.1`); `o.GetType()` of a boxed `float` is `System.Single`. A PHP float holds
+  both types: a value that a `float` holds exactly and that takes a `double` more than 9 digits is taken for a `float`
+- `Convert.ToSingle` returns a `float`
+- `TimeSpan.Parse` throws .NET's `OverflowException` for a part out of its range (`"24:00"`, `"1:60"`, more days than
+  a TimeSpan holds: it was a `FormatException`, or PHP's type error), reads `d:hh:mm:ss` and leading zeros
+  (`"1:02:03:04"`, `"0000001:02"`) and rounds a longer fraction that starts with zeros to a tick, as .NET does;
+  `TimeSpan.MinValue` is written to its last tick
+- `Math.Pow(0, -1)` is ∞ without PHP's deprecation notice
+- `double.IsFinite`, `IsPositiveInfinity`, `IsNegativeInfinity`; `IsNegative` and `IsPositive` of a `double` and a `float` read the
+  sign bit, as .NET does (`-0.0` and `NaN` are negative)
+
 ## 0.26.0
 
 .NET's overloads for `Math` and `Console.Write`/`WriteLine`, picked as C# picks them, and delegates checked as C#

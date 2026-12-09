@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+
+// A float or a double as an object, a dynamic or a T is written as .NET writes its type.
+{
+    object o = 1.1f; Console.WriteLine(o); Console.WriteLine(o.GetType());
+    object p = 0.1 + 0.2; Console.WriteLine(p);
+    var list = new List<object> { 1.1f, 2.5m, 0.1 + 0.2 }; foreach (var x in list) Console.WriteLine(x);
+    Console.WriteLine((object)1.1f);
+    Console.WriteLine(o.ToString() + "|" + $"{o}" + "|" + string.Concat(o, "x"));
+    float f = 1.1f; Console.WriteLine(f.ToString() + $"{f}" + f);
+}
+{
+    float f = 0.1f; float g = 1.1f;
+    object o = f; Console.WriteLine((float)o == f); Console.WriteLine((float)o + 0.2f); Console.WriteLine(o.Equals(f) + " " + o.Equals(0.1f) + " " + f.Equals(o));
+    Console.WriteLine(Convert.ToDouble(f)); Console.WriteLine(Convert.ToString(f)); Console.WriteLine(Convert.ToDouble(o)); Console.WriteLine(Convert.ToSingle(o));
+    Console.WriteLine(string.Join(",", BitConverter.GetBytes(f))); Console.WriteLine((double)f); double d = f; Console.WriteLine(d);
+    Console.WriteLine(JsonSerializer.Serialize(f) + JsonSerializer.Serialize(new { f, g }) + JsonSerializer.Serialize(new object[] { f, 0.1, 1.5m }));
+    var objs = new List<object> { f, g, 0.1 + 0.2, 3 }; Console.WriteLine(string.Join(" ", objs)); Console.WriteLine(objs.Contains(f) + " " + objs.IndexOf(g));
+    var dict = new Dictionary<string, object> { ["a"] = f }; Console.WriteLine(dict["a"] + " " + (float)dict["a"] * 3);
+    dynamic dy = g; Console.WriteLine(dy); Console.WriteLine(dy * 2);
+    Console.WriteLine(G.Show(f) + G.Show(g) + G.Show(0.1 + 0.2) + G.Twice(g)); Console.WriteLine(G.Id(f) == f);
+    IComparable c = g; Console.WriteLine(c.CompareTo(1.1f) + " " + c);
+    object n = (float?)null; float? nf = 2.3f; object on = nf; Console.WriteLine((n == null) + " " + on);
+    Console.WriteLine(string.Format("{0} {1:F2}", o, o) + $" {o} {o:F1}"); Console.WriteLine("" + o + o.ToString() + string.Concat(o, 1));
+    object[] arr = { f, 2.5f }; Console.WriteLine(arr[0] + " " + arr[1]); var t = (f, (object)g); Console.WriteLine(t);
+    Console.WriteLine(o is float); Console.WriteLine(o is float x ? x * 2 : -1); Console.WriteLine(Math.Round((double)(float)o, 3));
+}
+// TimeSpan.Parse: a part out of range is an OverflowException; Math.Pow of zero.
+{
+    foreach (var s in new[] { "", "x", "24:00", "1:60", "1:2:60", "00:00:00.12345678", "10675200", "10675199.02:48:05.4775808", "1.2", "1:", "99999999999", "1.02:03:04.5", "02:30", "3", "1:02:03:04.5", "0000001:02", "0:0:0.00000005", "0:0:0.099999999", "0:0:0.0000000001" }) { try { var t = TimeSpan.Parse(s); Console.WriteLine(s + " => " + t); } catch (Exception e) { Console.WriteLine("[" + s + "] " + e.GetType().Name + " " + e.Message); } }
+    foreach (var s in new[] { "10675200", "99999999999", "10675199.02:48:05.4775807", "-10675199.02:48:05.4775808", "10675199" }) Console.WriteLine(TimeSpan.TryParse(s, out var r) + " " + r);
+    Console.WriteLine(TimeSpan.MinValue + " " + TimeSpan.MaxValue + " " + TimeSpan.MinValue.ToString("G"));
+    Console.WriteLine(double.IsPositiveInfinity(Math.Pow(0, -1)) + " " + double.IsNegativeInfinity(Math.Pow(-0.0, -3)) + " " + Math.Pow(0, 0) + " " + Math.Pow(2, -2) + " " + double.IsNaN(Math.Pow(-8, 1.0 / 3)));
+    Console.WriteLine(double.IsFinite(1e308 * 10) + " " + double.IsNegative(-0.0) + " " + double.IsNegative(0.0) + " " + float.IsPositiveInfinity(1f / 0f) + " " + float.IsNegativeInfinity(1f) + " " + float.IsNegative(-1f) + " " + double.IsNegative(double.NaN) + " " + double.IsPositive(0.0) + " " + double.IsPositive(-0.0) + " " + double.IsPositive(double.NaN) + " " + float.IsPositive(-0f) + " " + float.IsNegative(float.NaN));
+    try { Math.Clamp(1.0, 0.1 + 0.2, 0.1); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+}
+
+static class G { public static string Show<T>(T x) => x + ";"; public static T Id<T>(T x) => x; public static float Twice(float x) => x * 2; }

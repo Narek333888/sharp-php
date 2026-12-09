@@ -93,7 +93,7 @@ final class TypeName
         return match (true) {
             $value === null => 'null',
             is_int($value) => 'System.Int32',
-            is_float($value) => 'System.Double',
+            is_float($value) => Op::isSingleValue($value) ? 'System.Single' : 'System.Double',
             is_string($value) => 'System.String',
             is_bool($value) => 'System.Boolean',
             is_array($value) => 'System.Object[]',

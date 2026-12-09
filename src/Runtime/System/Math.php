@@ -146,7 +146,7 @@ final class Math
     /** Math.Pow(x, y): IEEE results as in .NET: Pow(-8, 1.0 / 3) is NaN, Pow(0, -1) is ∞, Pow(1, NaN) is 1. */
     public static function pow(float $x, float $y): float
     {
-        return $x ** $y;
+        return fpow($x, $y); // IEEE 754's pow, as .NET's: "**" of a zero and a negative exponent is deprecated in PHP
     }
 
     /** Math.Sqrt(x): NaN for a negative x, as in .NET (-0.0 stays -0.0). */

@@ -77,7 +77,7 @@ final class JsonSerializer
             $data === null => 'null',
             is_bool($data) => $data ? 'true' : 'false',
             is_int($data) => (string) $data,
-            is_float($data) => Op::shortest($data),
+            is_float($data) => Op::untypedText($data),
             is_string($data) => self::quote($data),
             $data instanceof \SharpPhp\Runtime\System\Decimal => $data->invariantText(), // every digit: 12.50
             $data instanceof JsonText => '"' . $data->text . '"',

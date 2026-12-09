@@ -28,6 +28,9 @@ final class TimeSpan implements \JsonSerializable, IComparable, IEquatable
     public const int TicksPerHour = 36_000_000_000;
     public const int TicksPerDay = 864_000_000_000;
 
+    /** The whole days of TimeSpan.MaxValue. */
+    private const int MaxDays = 10_675_199;
+
     public static TimeSpan $Zero;
     public static TimeSpan $MaxValue;
     public static TimeSpan $MinValue;
@@ -309,13 +312,13 @@ final class TimeSpan implements \JsonSerializable, IComparable, IEquatable
     public function toString(?string $format = null): string
     {
         $sign = $this->Ticks < 0 ? '-' : '';
-        // |MinValue| is one tick more than an int holds: it is shown one tick short.
+        // |MinValue| is one tick more than an int holds: the tick is added to the fraction (...05.4775808).
         $ticks = $this->Ticks === PHP_INT_MIN ? PHP_INT_MAX : abs($this->Ticks);
         $days = intdiv($ticks, self::TicksPerDay);
         $hours = intdiv($ticks, self::TicksPerHour) % 24;
         $minutes = intdiv($ticks, self::TicksPerMinute) % 60;
         $seconds = intdiv($ticks, self::TicksPerSecond) % 60;
-        $fraction = $ticks % self::TicksPerSecond;
+        $fraction = $ticks % self::TicksPerSecond + ($this->Ticks === PHP_INT_MIN ? 1 : 0);
         $fraction7 = sprintf('%07d', $fraction);
 
         return match ($format) {
@@ -328,19 +331,27 @@ final class TimeSpan implements \JsonSerializable, IComparable, IEquatable
         };
     }
 
-    /** TimeSpan.Parse("1.02:03:04.5"), ("02:30"), ("00:00:01.25"), ("3") for 3 days. */
+    /**
+     * TimeSpan.Parse("1.02:03:04.5"), ("02:30"), ("00:00:01.25"), ("3") for 3 days. A part out of its range
+     * ("24:00", "1:60", eight digits of a fraction, more days than a TimeSpan holds) is an OverflowException, as in .NET.
+     */
     public static function parse(string $s): self
     {
-        return self::tryParseText($s) ?? throw new FormatException("String '$s' was not recognized as a valid TimeSpan.");
+        $parsed = self::tryParseText($s);
+        if ($parsed === false) {
+            throw new OverflowException("The TimeSpan string '$s' could not be parsed because at least one of the numeric components is out of range or contains too many digits.");
+        }
+
+        return $parsed ?? throw new FormatException("String '$s' was not recognized as a valid TimeSpan.");
     }
 
     /** @param-out TimeSpan $result TimeSpan.Zero when the text is not a TimeSpan */
     public static function tryParse(?string $s, ?TimeSpan &$result): bool
     {
         $parsed = $s === null ? null : self::tryParseText($s);
-        $result = $parsed ?? self::$Zero;
+        $result = $parsed instanceof self ? $parsed : self::$Zero;
 
-        return $parsed !== null;
+        return $parsed instanceof self;
     }
 
     /** "00:01:30" in JSON, as System.Text.Json writes TimeSpans. */
@@ -349,21 +360,41 @@ final class TimeSpan implements \JsonSerializable, IComparable, IEquatable
         return $this->toString();
     }
 
-    private static function tryParseText(string $s): ?self
+    /** The TimeSpan of a text; null when it is none, false when a part of it is out of range. */
+    private static function tryParseText(string $s): self|false|null
     {
         if (preg_match('/^\s*(-)?(\d+)\s*$/', $s, $m) === 1) {
-            return new self(($m[1] === '-' ? -1 : 1) * (int) $m[2] * self::TicksPerDay);
-        }
-        if (preg_match('/^\s*(-)?(?:(\d+)\.)?(\d{1,2}):(\d{1,2})(?::(\d{1,2})(?:\.(\d{1,7}))?)?\s*$/', $s, $m) !== 1) {
+            [$sign, $days, $hours, $minutes, $seconds, $fraction] = [$m[1], $m[2], '0', '0', '0', ''];
+        } elseif (preg_match('/^\s*(-)?(\d+):(\d+):(\d+):(\d+)(?:\.(\d+))?\s*$/', $s, $m) === 1) {
+            // d:hh:mm:ss, as .NET reads four parts.
+            [$sign, $days, $hours, $minutes, $seconds, $fraction] = [$m[1], $m[2], $m[3], $m[4], $m[5], $m[6] ?? ''];
+        } elseif (preg_match('/^\s*(-)?(?:(\d+)\.)?(\d+):(\d+)(?::(\d+)(?:\.(\d+))?)?\s*$/', $s, $m) === 1) {
+            [$sign, $days, $hours, $minutes, $seconds, $fraction] = [$m[1], $m[2], $m[3], $m[4], $m[5] ?? '0', $m[6] ?? ''];
+        } else {
             return null;
         }
-        [$hours, $minutes, $seconds] = [(int) $m[3], (int) $m[4], (int) ($m[5] ?? 0)];
-        if ($hours > 23 || $minutes > 59 || $seconds > 59) {
-            return null;
+        // A fraction of more than 7 digits is rounded to a tick when it starts with zeros (0.00000005 is a tick), and
+        // out of range otherwise, as in .NET.
+        $digits = ltrim($fraction, '0');
+        if (strlen($fraction) > 7 && strlen($digits) === strlen($fraction)) {
+            return false;
         }
-        $ticks = self::ticksOf((int) $m[2], $hours, $minutes, $seconds, 0) + (int) str_pad($m[6] ?? '', 7, '0');
+        $fractionTicks = strlen($fraction) > 7
+            ? (int) round((int) $digits / 10 ** (strlen($fraction) - 7))
+            : (int) str_pad($fraction, 7, '0');
+        if (strlen(ltrim($days, '0')) > 8 || (int) $days > self::MaxDays || (int) $hours > 23 || strlen($hours) > 8 || (int) $minutes > 59 || strlen($minutes) > 8
+            || (int) $seconds > 59 || strlen($seconds) > 8) {
+            return false;
+        }
+        // The last day of a TimeSpan ends at long.MaxValue ticks; a negative one a tick later, at long.MinValue.
+        $rest = self::ticksOf(0, (int) $hours, (int) $minutes, (int) $seconds, 0) + $fractionTicks;
+        $room = PHP_INT_MAX - self::MaxDays * self::TicksPerDay;
+        if ((int) $days === self::MaxDays && $rest > $room) {
+            return $sign === '-' && $rest === $room + 1 ? new self(PHP_INT_MIN) : false;
+        }
+        $ticks = (int) $days * self::TicksPerDay + $rest;
 
-        return new self(($m[1] === '-' ? -1 : 1) * $ticks);
+        return new self($sign === '-' ? -$ticks : $ticks);
     }
 
     /** A custom format string; the parts are those of the absolute length, the sign is not written. */

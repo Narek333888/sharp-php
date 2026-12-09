@@ -119,16 +119,16 @@ final class Single
         return $value <=> 0;
     }
 
-    /** float.IsNegative(value): whether it is below zero. */
+    /** float.IsNegative(value): whether its sign bit is set, as .NET reads it: true for -0.0, and for float.NaN too. */
     public static function isNegative(float $value): bool
     {
-        return $value < 0;
+        return is_nan($value) || $value < 0 || ($value == 0.0 && fdiv(1.0, $value) < 0);
     }
 
-    /** float.IsPositive(value): whether it is zero or above. */
+    /** float.IsPositive(value): whether its sign bit is not set: false for -0.0 and for float.NaN. */
     public static function isPositive(float $value): bool
     {
-        return $value >= 0;
+        return !self::isNegative($value);
     }
 
     /**

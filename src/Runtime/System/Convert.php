@@ -819,7 +819,11 @@ final class Convert
         };
     }
 
-    /** Convert.ToSingle(value): a number, a bool or the text of a number. */
+    /**
+     * Convert.ToSingle(value): a number, a bool or the text of a number.
+     *
+     * @sharp-return single
+     */
     public static function toSingle(mixed $value): float
     {
         return is_string($value) ? Single::parse($value) : (float) \SharpPhp\Runtime\Op::single(self::toDouble($value));
