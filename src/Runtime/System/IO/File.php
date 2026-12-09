@@ -352,12 +352,12 @@ final class File
         return $lines;
     }
 
-    /** @param iterable<string> $lines */
+    /** @param iterable<string> $lines each line ended with Environment.NewLine ("\r\n" on Windows), as .NET ends it */
     private static function joinLines(iterable $lines): string
     {
         $text = '';
         foreach ($lines as $line) {
-            $text .= $line . "\n";
+            $text .= $line . PHP_EOL;
         }
 
         return $text;

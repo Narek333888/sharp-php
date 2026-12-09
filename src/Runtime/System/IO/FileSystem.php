@@ -68,6 +68,9 @@ final class FileSystem
     {
         $message = error_get_last()['message'] ?? '';
         error_clear_last();
+        // PHP on Windows ends the reason of a rename(), unlink() or rmdir() with Windows' error code:
+        // "rename(C:\\a,C:\\b): Access is denied (code: 5)"
+        $message = preg_replace('/\s*\(code: \d+\)$/', '', $message) ?? $message;
 
         return preg_match('/: ([^:]+)$/', $message, $m) === 1 ? trim($m[1]) : $message;
     }
@@ -81,15 +84,18 @@ final class FileSystem
     {
         $reason ??= self::lastReason();
 
+        // The reasons of POSIX (and of the C library on Windows), then those of Windows itself
         return match (true) {
-            str_contains($reason, 'No such file') => $isDirectory || !is_dir((string) Path::getDirectoryName($fullPath))
+            str_contains($reason, 'No such file'), str_contains($reason, 'cannot find the file specified')
+                => $isDirectory || !is_dir((string) Path::getDirectoryName($fullPath))
                 ? self::directoryNotFound($fullPath)
                 : self::fileNotFound($fullPath),
-            str_contains($reason, 'Not a directory') => self::directoryNotFound($fullPath),
+            str_contains($reason, 'Not a directory'), str_contains($reason, 'cannot find the path specified'),
+            str_contains($reason, 'directory name is invalid') => self::directoryNotFound($fullPath),
             str_contains($reason, 'Permission denied'), str_contains($reason, 'Is a directory'), str_contains($reason, 'Operation not permitted'),
-            str_contains($reason, 'Read-only file system') => self::accessDenied($fullPath),
-            str_contains($reason, 'File exists') => new IOException("The file '$fullPath' already exists."),
-            str_contains($reason, 'Directory not empty') => new IOException("Directory not empty : '$fullPath'"),
+            str_contains($reason, 'Read-only file system'), str_contains($reason, 'Access is denied') => self::accessDenied($fullPath),
+            str_contains($reason, 'File exists'), str_contains($reason, 'that file already exists') => new IOException("The file '$fullPath' already exists."),
+            str_contains($reason, 'Directory not empty'), str_contains($reason, 'directory is not empty') => new IOException("Directory not empty : '$fullPath'"),
             default => new IOException(($reason === '' ? 'I/O error occurred.' : $reason) . " : '$fullPath'"),
         };
     }

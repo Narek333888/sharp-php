@@ -63,6 +63,9 @@ final class FileSystemTest extends TestCase
         if (self::isRoot()) {
             $this->markTestSkipped('root may read any file');
         }
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $this->markTestSkipped('chmod() cannot make a file unreadable on Windows');
+        }
         $path = $this->tempDir() . '/locked.txt';
         file_put_contents($path, 'secret');
         chmod($path, 0);

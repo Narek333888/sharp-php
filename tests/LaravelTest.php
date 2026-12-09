@@ -123,7 +123,7 @@ final class LaravelTest extends TestCase
 
         $output = new BufferedOutput();
         $this->assertSame(0, $artisan->find('greet')->run(new ArrayInput(['name' => 'Ann']), $output));
-        $this->assertSame("Hello, Ann!\n", $output->fetch());
+        $this->assertSame('Hello, Ann!' . PHP_EOL, $output->fetch());
     }
 
     public function testEventListenersWrittenInSharpPhpAreRegistered(): void

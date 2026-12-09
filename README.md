@@ -120,7 +120,8 @@ public record Person(string Name, int Age);
 ## Requirements
 
 - PHP 8.4 or newer, tested on 8.4 and 8.5 (the generated code uses property hooks and asymmetric visibility)
-- `ext-mbstring` and `ext-ctype` (enabled in almost every PHP build)
+- `ext-mbstring` and `ext-ctype` (enabled in almost every PHP build; PHP for Windows needs `mbstring` turned on, see
+  [Windows](#windows))
 - `ext-curl`, only for `HttpClient`
 - `ext-intl`, only for cultures other than the invariant culture and en-US, for sorting strings in .NET's order, for
   `text.Normalize()` (`PlatformNotSupportedException` without it) and for `char.GetNumericValue` of characters
@@ -135,6 +136,32 @@ In your project folder (an empty folder or one with only `index.php` is fine: Co
 ```bash
 composer require armdevstack/sharp-php
 ```
+
+### Windows
+
+SharpPHP works on Windows 10 and 11. The commands in this README work as they are written in Command Prompt,
+PowerShell and Git Bash (`vendor\bin\sharp run` works as well). What Windows needs first is PHP 8.4 with a few
+extensions turned on, and Composer:
+
+1. **PHP 8.4 or newer.** `php -v` prints the version. XAMPP and similar bundles often ship an older PHP, which
+   Composer rejects (`armdevstack/sharp-php requires php ^8.4`). Either install [Laravel Herd](https://herd.laravel.com/windows),
+   which brings PHP and Composer, or download PHP 8.4 (the *VS17 x64 Non Thread Safe* zip) from
+   [windows.php.net](https://windows.php.net/download/), unpack it, for example to `C:\php`, and add that folder to
+   the `Path` (**Settings → System → About → Advanced system settings → Environment Variables → Path → New**).
+2. **Extensions.** PHP from windows.php.net comes without a `php.ini`, so `mbstring`, which SharpPHP needs, and
+   `openssl`, which Composer needs, are off: Composer stops with `requires ext-mbstring * -> it is missing from your
+   system`. In the PHP folder, copy `php.ini-development` to `php.ini`, open it and remove the `;` at the start of
+   these lines (`extension_dir` names the `ext` folder of your PHP):
+   ```ini
+   extension_dir = "C:\php\ext"
+   extension=curl
+   extension=intl
+   extension=mbstring
+   extension=openssl
+   ```
+   `php -m` lists the extensions that are on. `curl` is only for `HttpClient` and `intl` only for cultures.
+3. **Composer:** [Composer-Setup.exe](https://getcomposer.org/download/) installs it for the PHP it finds on the `Path`.
+4. Open a new terminal, which sees the new `Path`, go to the project folder and run `composer require armdevstack/sharp-php`.
 
 ### Upgrading
 
@@ -355,12 +382,15 @@ with LSP4IJ 0.30):
 2. **Settings → Languages & Frameworks → Language Servers (LSP4IJ)**, click **+**.
 3. The **New Language Server** dialog opens. Next to **Template:**, click the link **Import template...**,
    select the folder `vendor/armdevstack/sharp-php/editors/lsp4ij/sharpphp` of your project and confirm.
-   The dialog is now filled in: name **SharpPHP**, **Command:** `php $PROJECT_DIR$/vendor/bin/sharp lsp`,
-   and on the **Mappings** tab `*.sphp` files with the language id `sharpphp`.
+   The dialog is now filled in: name **SharpPHP**, **Command:** `php "$PROJECT_DIR$/vendor/bin/sharp" lsp`,
+   and on the **Mappings** tab `*.sphp` files with the language id `sharpphp`. (The quotes keep a project path with
+   spaces, such as `C:\Users\Ann Lee\PhpstormProjects\app`, in one piece: a server set up before 0.26.2 without
+   them does not start in such a folder, so add them in **Command:**.)
 4. **macOS with Homebrew PHP:** PhpStorm started from the Dock or Finder does not see Homebrew's
    `/opt/homebrew/bin`, so replace `php` in **Command:** with the full path that `which php` prints in a
-   terminal, e.g. `/opt/homebrew/bin/php $PROJECT_DIR$/vendor/bin/sharp lsp`. (Elsewhere, if `php` is not
-   on the `PATH`, do the same with its full path, e.g. `C:\php\php.exe $PROJECT_DIR$/vendor/bin/sharp lsp`.)
+   terminal, e.g. `/opt/homebrew/bin/php "$PROJECT_DIR$/vendor/bin/sharp" lsp`. (Elsewhere, if `php` is not
+   on the `PATH`, do the same with its full path: on Windows `where php` prints it, e.g.
+   `C:\php\php.exe "$PROJECT_DIR$/vendor/bin/sharp" lsp`.)
 5. Click **OK**, then **OK** in Settings.
 
 **Check it:** open a `.sphp` file, type `Console.` inside `Main`: `WriteLine`, `Write`, `ReadLine` are listed.
@@ -408,7 +438,8 @@ indexed: PhpStorm then completes those classes in `.php` files too. Otherwise ri
 |---|---|
 | `.sphp` files are plain text | Remove `*.sphp` under **Settings → Editor → File Types → Text**, if it is there; check step 1 |
 | No completion and no error marks | Check that LSP4IJ is installed (**Settings → Plugins → Installed**) and step 2 was done. The project must require SharpPHP: `composer require armdevstack/sharp-php`. Restarting PhpStorm alone does not turn completion on |
-| The **Language Servers** window shows that SharpPHP cannot start | PhpStorm did not find `php` (common on macOS, where an IDE started from the Dock does not see Homebrew), or found a PHP older than 8.4. In **Settings → Languages & Frameworks → Language Servers (LSP4IJ) → SharpPHP**, set **Command:** to the full path of PHP 8.4+: `/opt/homebrew/bin/php $PROJECT_DIR$/vendor/bin/sharp lsp` (`which php` in a terminal prints the path, `php -v` its version) |
+| The **Language Servers** window shows that SharpPHP cannot start | PhpStorm did not find `php` (common on macOS, where an IDE started from the Dock does not see Homebrew), or found a PHP older than 8.4. In **Settings → Languages & Frameworks → Language Servers (LSP4IJ) → SharpPHP**, set **Command:** to the full path of PHP 8.4+: `/opt/homebrew/bin/php "$PROJECT_DIR$/vendor/bin/sharp" lsp` (`which php` in a terminal prints the path, on Windows `where php`; `php -v` prints its version) |
+| The **Logs** tab says `Could not open input file: C:/Users/Ann` | The project path has a space and **Command:** has no quotes around it: `php "$PROJECT_DIR$/vendor/bin/sharp" lsp` |
 | Completion shows old members after `composer update` | The server still runs the old version: **View → Tool Windows → Language Servers**, right-click **SharpPHP** → **Restart** |
 | The server was stopped (or disabled after failed starts) | **View → Tool Windows → Language Servers**, right-click **SharpPHP** → **Enable and Start** |
 | You want to see what the server does | **View → Tool Windows → Language Servers** → SharpPHP: the **Logs** tab; to see every request, set **Trace:** to `verbose` on the server's **Debug** tab (in Settings), then look at the **Traces** tab |
@@ -434,8 +465,8 @@ project that requires SharpPHP.
 
 | Problem | What to do |
 |---|---|
-| "PHP was not found" | Set **Settings → Extensions → SharpPHP → Php: Path** (`sharpphp.php.path`) to the full path of PHP 8.4+, e.g. `/opt/homebrew/bin/php` (`which php` prints it; on Windows `where php`, e.g. `C:\php\php.exe`) |
-| `code` is not found by `sharp vscode` | In VS Code: Command Palette → **Shell Command: Install 'code' command in PATH** (macOS), or use `--package=sharpphp.vsix` and **Install from VSIX...** as in step 1 |
+| "PHP was not found" | Set **Settings → Extensions → SharpPHP → Php: Path** (`sharpphp.php.path`) to the full path of PHP 8.4+, e.g. `/opt/homebrew/bin/php` (`which php` prints it; on Windows `where php`, e.g. `C:\php\php.exe`; Laravel Herd's `php.bat` works too) |
+| `code` is not found by `sharp vscode` | In VS Code: Command Palette → **Shell Command: Install 'code' command in PATH** (macOS). On Windows the VS Code installer adds `code` to the `Path` (its option **Add to PATH**): open a new terminal after installing. Or use `--package=sharpphp.vsix` and **Install from VSIX...** as in step 1 |
 | No completion and no error marks | **View → Output → SharpPHP** says why: no `vendor/bin/sharp` (`composer require armdevstack/sharp-php`) or an untrusted workspace |
 | Anything else | Command Palette → **SharpPHP: Restart Language Server**; details in [editors/sharpphp](editors/sharpphp/README.md#troubleshooting) |
 

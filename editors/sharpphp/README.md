@@ -44,8 +44,8 @@ It packages this folder as a `.vsix` and installs it with VS Code's `code` comma
 that requires SharpPHP and always runs the project's own `vendor/bin/sharp`. Run it again after upgrading
 SharpPHP to update the extension.
 
-Without the `code` command (VS Code: Command Palette → **Shell Command: Install 'code' command in PATH**),
-write the file with `vendor/bin/sharp vscode --package=sharpphp.vsix` and install it in VS Code:
+Without the `code` command (VS Code on macOS: Command Palette → **Shell Command: Install 'code' command in PATH**;
+on Windows the installer's option **Add to PATH** adds it, for terminals opened afterwards), write the file with `vendor/bin/sharp vscode --package=sharpphp.vsix` and install it in VS Code:
 **Extensions** view → **⋯** → **Install from VSIX...**.
 
 ### Settings
@@ -54,7 +54,7 @@ write the file with `vendor/bin/sharp vscode --package=sharpphp.vsix` and instal
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `sharpphp.php.path` | `"php"` | PHP executable that runs the language server. Use the full path, e.g. `/opt/homebrew/bin/php` (`which php` in a terminal prints it), when VS Code does not find PHP. |
+| `sharpphp.php.path` | `"php"` | PHP executable that runs the language server. Use the full path, e.g. `/opt/homebrew/bin/php` (`which php` in a terminal prints it; on Windows `where php`, e.g. `C:\php\php.exe`), when VS Code does not find PHP. On Windows a `.bat` or `.cmd` file, such as Laravel Herd's `php.bat`, works too. |
 | `sharpphp.server.path` | `""`, meaning `${workspaceFolder}/vendor/bin/sharp` | The `sharp` command, started as `php <path> lsp`. A relative path is relative to the workspace folder. |
 
 ```json

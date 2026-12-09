@@ -37,6 +37,9 @@ final class Server
     /** Reads and answers messages until "exit"; returns the process exit code. */
     public function run(): int
     {
+        // PHP's warnings go to stderr, which editors show as the server's log: on stdout, where PHP's CLI writes them
+        // (php.ini-development, which PHP for Windows suggests, shows them), they would break the protocol.
+        ini_set('display_errors', 'stderr');
         while (($message = $this->read()) !== null) {
             foreach ($this->handle($message) as $reply) {
                 $this->write($reply);
@@ -46,13 +49,37 @@ final class Server
             }
             // Typing sends a change per keystroke: report errors once the editor pauses.
             if (!$this->inputWaiting()) {
-                foreach ($this->flushDiagnostics() as $notification) {
+                foreach ($this->diagnosticsGuarded() as $notification) {
                     $this->write($notification);
                 }
             }
         }
 
         return 0;
+    }
+
+    /**
+     * flushDiagnostics(), kept from ending the server as handle() keeps a request: a source that cannot be read for
+     * a moment (an antivirus or a sync client holding it, an editor saving it) is logged and read again next time.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function diagnosticsGuarded(): array
+    {
+        ob_start();
+        try {
+            return $this->flushDiagnostics();
+        } catch (\Throwable $e) {
+            fwrite(STDERR, "SharpPHP LSP: diagnostics failed: {$e->getMessage()} at {$e->getFile()}:{$e->getLine()}" . PHP_EOL);
+            $this->diagnosticsPending = true;
+
+            return [];
+        } finally {
+            $stray = (string) ob_get_clean();
+            if ($stray !== '') {
+                fwrite(STDERR, $stray);
+            }
+        }
     }
 
     /**

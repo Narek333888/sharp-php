@@ -17,6 +17,11 @@ abstract class TestCase extends BaseTestCase
     {
         $dir = sys_get_temp_dir() . '/sharp-php-tests-' . bin2hex(random_bytes(6));
         mkdir($dir, 0777, true);
+        // On Windows the temporary directory may be given by its short name (C:\Users\RUNNER~1\...) and is joined with
+        // "/" here: its full name, as the runtime's messages give paths.
+        if (DIRECTORY_SEPARATOR === '\\') {
+            $dir = realpath($dir) ?: $dir;
+        }
         $this->tempDirs[] = $dir;
 
         return $dir;

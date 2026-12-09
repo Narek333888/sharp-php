@@ -198,9 +198,9 @@ final class Path
         if ($path === '') {
             return '';
         }
-        $slash = strrpos($path, '/');
+        $slash = max((int) strrpos('/' . $path, '/'), (int) strrpos('/' . $path, DIRECTORY_SEPARATOR)) - 1; // -1: none
         $dot = strrpos($path, '.');
-        $base = $dot === false || ($slash !== false && $dot < $slash) ? $path : substr($path, 0, $dot);
+        $base = $dot === false || $dot < $slash ? $path : substr($path, 0, $dot);
         if ($extension === null) {
             return $base;
         }

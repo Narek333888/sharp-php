@@ -27,6 +27,12 @@ if (!is_resource($process)) {
     exit(1);
 }
 
+/** Whether two file URIs name the same file: VS Code writes file:///c%3A/..., the server file:///C:/... */
+function sameFile(string $a, string $b): bool
+{
+    return strtolower(rawurldecode($a)) === strtolower(rawurldecode($b));
+}
+
 function send($pipe, array $message): void
 {
     $json = json_encode(['jsonrpc' => '2.0'] + $message, JSON_UNESCAPED_SLASHES);
@@ -117,10 +123,10 @@ for ($i = 0; $i < 200 && !$ok; $i++) {
     if (($message['method'] ?? '') === 'textDocument/publishDiagnostics') {
         $items = $message['params']['diagnostics'];
         echo 'diagnostics for ' . $message['params']['uri'] . ': ' . count($items) . ($items !== [] ? ' — ' . $items[0]['message'] . ' at line ' . $items[0]['range']['start']['line'] : '') . "\n";
-        $ok = $message['params']['uri'] === $uri && $items !== [];
+        $ok = sameFile($message['params']['uri'], $uri) && $items !== [];
     }
 }
-echo $ok ? "OK: the error of the opened file is reported under the same URI\n" : "FAIL: no error reported under the URI of the opened file\n";
+echo $ok ? "OK: the error of the opened file is reported for it\n" : "FAIL: no error reported for the opened file\n";
 
 send($pipes[0], ['method' => 'textDocument/didChange', 'params' => ['textDocument' => ['uri' => $uri, 'version' => 2], 'contentChanges' => [['text' => $withDot]]]]);
 send($pipes[0], ['id' => 3, 'method' => 'textDocument/completion', 'params' => ['textDocument' => ['uri' => $uri], 'position' => ['line' => 8, 'character' => 16]]]);

@@ -11,6 +11,7 @@ const vscode = require('vscode');
 const childProcess = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const { phpCommand } = require('./php-command');
 
 const LANGUAGE = 'sharpphp';
 const SELECTOR = { language: LANGUAGE, scheme: 'file' };
@@ -194,7 +195,8 @@ class Client {
 
         let child;
         try {
-            child = childProcess.spawn(php, [server, 'lsp'], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+            const command = phpCommand(php, [server, 'lsp']); // through cmd.exe for a php.bat on Windows
+            child = childProcess.spawn(command.command, command.args, { cwd: root, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, ...command.options });
         } catch (error) {
             this.fail(`SharpPHP: cannot start the language server: ${errorText(error)}`, 'Show Output', 'Open Settings');
 
@@ -252,6 +254,7 @@ class Client {
             if (this.process === child && child.exitCode === null) {
                 // The server answered initialize with an error: it will not work, so do not retry.
                 this.state = 'failed';
+                child.stdin.destroy(); // PHP ends at the end of its input, also when cmd.exe started it
                 child.kill();
                 this.fail(`SharpPHP: the language server did not start: ${errorText(error)}`, 'Show Output');
             }
@@ -281,6 +284,7 @@ class Client {
         }
         if (!(await withTimeout(exited, EXIT_TIMEOUT_MS).then(() => true, () => false))) {
             this.log('The language server did not exit: killing it');
+            child.stdin.destroy();
             child.kill();
             await withTimeout(exited, EXIT_TIMEOUT_MS).catch(() => {});
         }
@@ -313,7 +317,7 @@ class Client {
         this.process = null;
         this.cleanUp();
         if (error && error.code === 'ENOENT') {
-            this.fail(`SharpPHP: PHP was not found ("${php}"). Set "sharpphp.php.path" to the full path of PHP ("which php" in a terminal prints it).`, 'Open Settings', 'Show Output');
+            this.fail(`SharpPHP: PHP was not found ("${php}"). Set "sharpphp.php.path" to the full path of PHP (${process.platform === 'win32' ? '"where php"' : '"which php"'} in a terminal prints it).`, 'Open Settings', 'Show Output');
         } else {
             this.fail(`SharpPHP: cannot start "${php}": ${errorText(error)}`, 'Open Settings', 'Show Output');
         }

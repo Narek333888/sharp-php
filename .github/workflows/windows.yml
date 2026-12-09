@@ -25,8 +25,9 @@ jobs:
       - if: failure() && steps.phpunit.outcome == 'failure'
         run: php .github/report-test-failures.php junit.xml
 
-  # The README's commands in a new project, as a Windows user types them: cmd.exe, Windows PowerShell 5.1 (the one
-  # Windows 10 has), PowerShell 7 and Git Bash; a project path with a space; sources with CRLF line ends.
+  # The README's commands in a new project, as a Windows user types them: Command Prompt, Windows PowerShell 5.1 (the
+  # one of Windows 10), PowerShell 7 and Git Bash; a project path with a space; sources with CRLF line ends; PHP
+  # without the zip extension, as PHP for Windows comes.
   commands:
     runs-on: windows-latest
     name: Windows, PHP 8.4, README commands
@@ -39,7 +40,7 @@ jobs:
           extensions: 'ctype, mbstring, curl, intl, :zip'
           coverage: none
 
-      - name: New project that requires the package
+      - name: A new project that requires the package
         shell: pwsh
         run: |
           $env:APP = Join-Path $env:RUNNER_TEMP 'my app'
@@ -49,6 +50,7 @@ jobs:
           $repo = $env:GITHUB_WORKSPACE -replace '\\', '/'
           [IO.File]::WriteAllText("$env:APP\composer.json", "{`"repositories`": [{`"type`": `"path`", `"url`": `"$repo`", `"options`": {`"symlink`": false}}], `"minimum-stability`": `"dev`", `"prefer-stable`": true}")
           composer require "armdevstack/sharp-php:*@dev" --no-interaction --no-progress
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           $program = @(
             'using System;', '', 'namespace App;', '', 'public class Program', '{',
             '    public static void Main(string[] args)', '    {',
@@ -59,36 +61,24 @@ jobs:
             '    }', '}', '')
           [IO.File]::WriteAllText("$env:APP\src\Program.sphp", ($program -join "`r`n"))
           [IO.File]::WriteAllText("$env:APP\index.php", "<?php`r`n`r`nrequire_once __DIR__ . '/vendor/autoload.php';`r`n`r`nexit(SharpPhp\Project::fromDirectory(__DIR__)->run(array_slice(`$argv ?? [], 1)));`r`n")
-          php --version
-          php -m
-          Get-ChildItem vendor\bin
+          php -v
 
-      - name: 'cmd: vendor/bin/sharp --version (as the README writes it)'
-        continue-on-error: true
+      - name: 'Command Prompt: vendor/bin/sharp, vendor\bin\sharp, php vendor/bin/sharp, php index.php'
         shell: cmd
         working-directory: ${{ env.APP }}
-        run: vendor/bin/sharp --version
+        run: |
+          rem "cmd /c" reads the command as a command prompt reads what is typed in it
+          cmd /d /c vendor/bin/sharp --version || exit /b 1
+          cmd /d /c vendor/bin/sharp run -- a b > out1.txt || exit /b 1
+          cmd /d /c vendor\bin\sharp run -- a b > out2.txt || exit /b 1
+          php vendor/bin/sharp run -- a b > out3.txt || exit /b 1
+          php index.php a b > out4.txt || exit /b 1
+          type out1.txt
+          for %%f in (out1.txt out2.txt out3.txt out4.txt) do findstr /x /c:"args: a,b" %%f >nul || (echo %%f is wrong & exit /b 1)
+          rem A verbatim string over a CRLF line end holds "\r\n", as in C#: "one\r\ntwo" is 8 characters
+          findstr /x /c:"8" out1.txt >nul || (echo the verbatim string is wrong & exit /b 1)
 
-      - name: 'cmd: vendor\bin\sharp run -- a b'
-        continue-on-error: true
-        shell: cmd
-        working-directory: ${{ env.APP }}
-        run: vendor\bin\sharp run -- a b
-
-      - name: 'cmd: php vendor/bin/sharp run -- a b'
-        continue-on-error: true
-        shell: cmd
-        working-directory: ${{ env.APP }}
-        run: php vendor/bin/sharp run -- a b
-
-      - name: 'cmd: php index.php a b'
-        continue-on-error: true
-        shell: cmd
-        working-directory: ${{ env.APP }}
-        run: php index.php a b
-
-      - name: 'cmd: build, check, compile, clean, build --force'
-        continue-on-error: true
+      - name: 'Command Prompt: build, check, compile, clean, from another folder'
         shell: cmd
         working-directory: ${{ env.APP }}
         run: |
@@ -96,84 +86,97 @@ jobs:
           call vendor\bin\sharp check || exit /b 1
           call vendor\bin\sharp compile src\Program.sphp || exit /b 1
           call vendor\bin\sharp clean || exit /b 1
+          if exist var\sharp (echo clean left var\sharp & exit /b 1)
           call vendor\bin\sharp build --force || exit /b 1
-          dir /s /b var
+          cd ..
+          call "%APP%\vendor\bin\sharp" run --project="%APP%" -- x | findstr /x /c:"args: x" || exit /b 1
 
-      - name: 'cmd: vendor\bin\sharp vscode --package=sharpphp.vsix (PHP without the zip extension)'
-        continue-on-error: true
+      - name: 'Command Prompt: sharp vscode --package (PHP without the zip extension)'
         shell: cmd
         working-directory: ${{ env.APP }}
         run: |
+          php -r "exit(class_exists('ZipArchive') ? 1 : 0);" || (echo the zip extension is on & exit /b 1)
           call vendor\bin\sharp vscode --package=sharpphp.vsix || exit /b 1
-          dir sharpphp.vsix
+          tar -tf sharpphp.vsix | findstr /x /c:"extension/package.json" || exit /b 1
 
-      - name: 'cmd: vendor\bin\sharp --project="%APP%" run from another folder'
-        continue-on-error: true
-        shell: cmd
-        working-directory: ${{ runner.temp }}
-        run: '"%APP%\vendor\bin\sharp" run --project="%APP%"'
-
-      - name: 'Windows PowerShell 5.1: vendor/bin/sharp run -- a b'
-        continue-on-error: true
+      - name: 'Windows PowerShell 5.1: vendor/bin/sharp, vendor\bin\sharp, .\vendor\bin\sharp, php vendor/bin/sharp'
         shell: powershell
         working-directory: ${{ env.APP }}
         run: |
-          $PSVersionTable.PSVersion.ToString()
-          vendor/bin/sharp run -- a b
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "PowerShell $($PSVersionTable.PSVersion)"
+          $failed = $false
+          $output = vendor/bin/sharp run -- a b; $output; if ($output -notcontains 'args: a,b') { $failed = $true }
+          $output = vendor\bin\sharp run -- a b; $output; if ($output -notcontains 'args: a,b') { $failed = $true }
+          $output = .\vendor\bin\sharp run -- a b; $output; if ($output -notcontains 'args: a,b') { $failed = $true }
+          $output = php vendor/bin/sharp run -- a b; $output; if ($output -notcontains 'args: a,b') { $failed = $true }
+          if ($failed) { exit 1 }
 
-      - name: 'Windows PowerShell 5.1: vendor\bin\sharp run -- a b'
-        continue-on-error: true
-        shell: powershell
-        working-directory: ${{ env.APP }}
-        run: |
-          vendor\bin\sharp run -- a b
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-      - name: 'Windows PowerShell 5.1: php vendor/bin/sharp run -- a b'
-        continue-on-error: true
-        shell: powershell
-        working-directory: ${{ env.APP }}
-        run: |
-          php vendor/bin/sharp run -- a b
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-      - name: 'PowerShell 7: vendor/bin/sharp run -- a b'
-        continue-on-error: true
+      - name: 'PowerShell 7: vendor/bin/sharp run'
         shell: pwsh
         working-directory: ${{ env.APP }}
         run: |
-          vendor/bin/sharp run -- a b
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $output = vendor/bin/sharp run -- a b
+          $output
+          if ($output -notcontains 'args: a,b') { exit 1 }
 
-      - name: 'Git Bash: vendor/bin/sharp run -- a b'
-        continue-on-error: true
+      - name: 'Git Bash: vendor/bin/sharp run'
         shell: bash
         working-directory: ${{ env.APP }}
-        run: vendor/bin/sharp run -- a b
+        run: |
+          vendor/bin/sharp run -- a b | grep -x 'args: a,b'
 
       - name: 'Language server, URIs as VS Code writes them'
-        continue-on-error: true
         timeout-minutes: 3
         shell: cmd
         run: php .github\windows-lsp-check.php "%APP%" vscode
 
       - name: 'Language server, URIs as PhpStorm (LSP4IJ) writes them'
-        continue-on-error: true
         timeout-minutes: 3
         shell: cmd
         run: php .github\windows-lsp-check.php "%APP%" lsp4ij
 
+      # Laravel Herd puts a php.bat on the Path, which Node does not start by itself.
+      - name: 'VS Code extension: PHP as a php.bat in a folder with a space'
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:RUNNER_TEMP 'herd bin'
+          New-Item -ItemType Directory -Force $bin | Out-Null
+          $php = (Get-Command php).Source
+          [IO.File]::WriteAllText("$bin\php.bat", "@`"$php`" %*`r`n")
+          node .github/windows-php-bat-check.js $bin
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # PHP for Windows has no certificate authorities unless php.ini names a file of them; .NET uses Windows' store.
+      - name: 'HttpClient: HTTPS without curl.cainfo'
+        shell: pwsh
+        working-directory: ${{ env.APP }}
+        run: |
+          $web = Join-Path $env:RUNNER_TEMP 'https app'
+          New-Item -ItemType Directory -Force "$web\src" | Out-Null
+          Copy-Item composer.json, composer.lock $web
+          Copy-Item vendor $web -Recurse
+          $program = @(
+            'using System;', 'using System.Net.Http;', 'using System.Threading.Tasks;', '', 'namespace App;', '',
+            'public class Program', '{',
+            '    public static async Task Main(string[] args)', '    {',
+            '        using var client = new HttpClient();',
+            '        var response = await client.GetAsync("https://github.com/robots.txt");',
+            '        Console.WriteLine($"HTTPS {(int)response.StatusCode}");',
+            '    }', '}', '')
+          [IO.File]::WriteAllText("$web\src\Program.sphp", ($program -join "`r`n"))
+          Set-Location $web
+          $output = php -d curl.cainfo= -d openssl.cafile= vendor/bin/sharp run
+          $output
+          if ($output -notcontains 'HTTPS 200') { exit 1 }
+
       - name: 'sharp serve: a web app on http://localhost:8123'
-        continue-on-error: true
         timeout-minutes: 3
         shell: pwsh
         run: |
           $web = Join-Path $env:RUNNER_TEMP 'web app'
           New-Item -ItemType Directory -Force "$web\src", "$web\wwwroot" | Out-Null
-          Copy-Item "$env:APP\composer.json" $web
-          Set-Location $web
-          composer install --no-interaction --no-progress -q
+          Copy-Item "$env:APP\composer.json", "$env:APP\composer.lock" $web
+          Copy-Item "$env:APP\vendor" $web -Recurse
           $program = @(
             'using System;', 'using System.Web;', '', 'namespace App;', '', 'public class Program', '{',
             '    public static void Main(string[] args)', '    {',
@@ -185,16 +188,17 @@ jobs:
           [IO.File]::WriteAllText("$web\wwwroot\site.css", "body { color: red; }")
           $server = Start-Process php -ArgumentList 'vendor/bin/sharp', 'serve', '--port=8123' -WorkingDirectory $web -PassThru -RedirectStandardOutput "$web\serve-out.txt" -RedirectStandardError "$web\serve-err.txt"
           Start-Sleep -Seconds 5
+          $expected = [ordered]@{ '/' = 'Hello from SharpPHP!'; '/hello/Ann' = 'Hello, Ann!'; '/site.css' = 'body { color: red; }'; '/composer.json' = '404' }
           $failed = $false
-          foreach ($path in '/', '/hello/Ann', '/site.css', '/composer.json') {
+          foreach ($path in $expected.Keys) {
             try {
-              $response = Invoke-WebRequest "http://localhost:8123$path" -UseBasicParsing
-              "$path -> $($response.StatusCode): $($response.Content)"
+              $content = (Invoke-WebRequest "http://localhost:8123$path" -UseBasicParsing).Content
             } catch {
-              "$path -> $($_.Exception.Message)"
-              if ($path -ne '/composer.json') { $failed = $true }
+              $content = [int]$_.Exception.Response.StatusCode
             }
+            "$path -> $content"
+            if ("$content" -ne $expected[$path]) { $failed = $true }
           }
+          Get-CimInstance Win32_Process -Filter "ParentProcessId = $($server.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
           Stop-Process -Id $server.Id -Force
-          Get-Content "$web\serve-out.txt", "$web\serve-err.txt" -ErrorAction SilentlyContinue
-          if ($failed) { exit 1 }
+          if ($failed) { Get-Content "$web\serve-out.txt", "$web\serve-err.txt"; exit 1 }

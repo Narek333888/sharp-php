@@ -39,9 +39,13 @@ class DirectoryInfo extends FileSystemInfo
         if (Path::isPathRooted($path)) {
             throw new \SharpPhp\Runtime\System\ArgumentException('Second path fragment must not be a drive or UNC name.', 'path');
         }
-        $root = rtrim(Path::getFullPath($this->originalPath), '/');
+        // Full paths are written with the platform's separator ("\\" on Windows, where case does not tell names apart)
+        $root = rtrim(Path::getFullPath($this->originalPath), '/' . DIRECTORY_SEPARATOR);
         $full = Path::getFullPath(Path::combine($root, $path));
-        if ($full !== $root && !str_starts_with($full, $root . '/')) {
+        $windows = DIRECTORY_SEPARATOR === '\\';
+        $same = $windows ? strcasecmp($full, $root) === 0 : $full === $root;
+        $under = $windows ? stripos($full, $root . DIRECTORY_SEPARATOR) === 0 : str_starts_with($full, $root . DIRECTORY_SEPARATOR);
+        if (!$same && !$under) {
             throw new \SharpPhp\Runtime\System\ArgumentException("The directory specified, '$path', is not a subdirectory of '$root'.", 'path');
         }
 

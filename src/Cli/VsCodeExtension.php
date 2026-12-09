@@ -62,39 +62,35 @@ final class VsCodeExtension
         }
         ksort($files);
 
-        @unlink($target);
-        if (class_exists(\ZipArchive::class)) {
-            $zip = new \ZipArchive();
-            if ($zip->open($target, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
-                throw new \RuntimeException("Cannot write $target");
-            }
-            foreach ($files as $name => $contents) {
-                $zip->addFromString($name, $contents);
-            }
-            $zip->close();
-
-            return $target;
-        }
-
-        return self::packageWithZipCommand($files, $target);
-    }
-
-    /** @param array<string, string> $files */
-    private static function packageWithZipCommand(array $files, string $target): string
-    {
-        $dir = sys_get_temp_dir() . '/sharpphp-vsix-' . bin2hex(random_bytes(4));
-        foreach ($files as $name => $contents) {
-            if (!is_dir(dirname("$dir/$name"))) {
-                mkdir(dirname("$dir/$name"), 0777, true);
-            }
-            file_put_contents("$dir/$name", $contents);
-        }
-        $process = proc_open(['zip', '-q', '-r', $target, '.'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $dir);
-        $exit = is_resource($process) ? proc_close($process) : -1;
-        if ($exit !== 0 || !is_file($target)) {
-            throw new \RuntimeException('Cannot package the VS Code extension: install the PHP zip extension or the zip command');
-        }
+        self::writeZip($files, $target);
 
         return $target;
+    }
+
+    /**
+     * Writes a ZIP archive (a .vsix is one) with PHP alone: neither the zip extension, which PHP on Windows leaves
+     * off, nor a zip command, which Windows does not have, is needed. Entries are deflated with zlib when PHP has it
+     * and stored otherwise; their date is fixed, so the same files give the same archive.
+     *
+     * @param array<string, string> $files the entries' contents by their names inside the archive
+     */
+    private static function writeZip(array $files, string $target): void
+    {
+        $date = (0 << 9) | (1 << 5) | 1; // 1980-01-01, the earliest date a ZIP entry has; the time is 00:00
+        $utf8Names = 0x0800;
+        $archive = '';
+        $directory = '';
+        foreach ($files as $name => $contents) {
+            $crc = crc32($contents);
+            $compressed = function_exists('gzdeflate') ? gzdeflate($contents, 9) : false;
+            [$method, $data] = $compressed !== false && strlen($compressed) < strlen($contents) ? [8, $compressed] : [0, $contents];
+            $fields = pack('vvvvvVVVv', 20, $utf8Names, $method, 0, $date, $crc, strlen($data), strlen($contents), strlen($name));
+            $directory .= pack('V', 0x02014b50) . pack('v', 20) . $fields . pack('vvvvVV', 0, 0, 0, 0, 0, strlen($archive)) . $name;
+            $archive .= pack('V', 0x04034b50) . $fields . pack('v', 0) . $name . $data;
+        }
+        $archive .= $directory . pack('VvvvvVVv', 0x06054b50, 0, 0, count($files), count($files), strlen($directory), strlen($archive), 0);
+        if (@file_put_contents($target, $archive) !== strlen($archive)) {
+            throw new \RuntimeException("Cannot write $target");
+        }
     }
 }

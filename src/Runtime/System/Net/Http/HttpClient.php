@@ -343,6 +343,13 @@ class HttpClient implements \SharpPhp\Runtime\System\IDisposable
         if ($body !== null) {
             $options[CURLOPT_POSTFIELDS] = $body;
         }
+        // PHP for Windows trusts no certificate authority unless php.ini names a file of them (curl.cainfo,
+        // openssl.cafile): HTTPS would fail with "unable to get local issuer certificate". .NET trusts Windows'
+        // certificate store, which curl reads with this option.
+        if (PHP_OS_FAMILY === 'Windows' && defined('CURLSSLOPT_NATIVE_CA')
+            && in_array(ini_get('curl.cainfo'), ['', false], true) && in_array(ini_get('openssl.cafile'), ['', false], true)) {
+            $options[CURLOPT_SSL_OPTIONS] = CURLSSLOPT_NATIVE_CA;
+        }
         curl_setopt_array($handle, $options);
 
         return $handle;

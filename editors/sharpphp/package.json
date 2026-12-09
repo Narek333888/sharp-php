@@ -65,7 +65,7 @@
                     "type": "string",
                     "default": "php",
                     "scope": "machine-overridable",
-                    "markdownDescription": "PHP executable (8.4 or newer) that runs the SharpPHP language server. Use the full path, e.g. `/opt/homebrew/bin/php` (`which php` in a terminal prints it), when VS Code does not find PHP."
+                    "markdownDescription": "PHP executable (8.4 or newer) that runs the SharpPHP language server. Use the full path, e.g. `/opt/homebrew/bin/php` (`which php` in a terminal prints it) or on Windows `C:\\php\\php.exe` (`where php`), when VS Code does not find PHP. A `.bat` or `.cmd` file (Laravel Herd's `php.bat`) works too."
                 },
                 "sharpphp.server.path": {
                     "type": "string",
