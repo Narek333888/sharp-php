@@ -166,6 +166,8 @@ jobs:
             '    }', '}', '')
           [IO.File]::WriteAllText("$web\src\Program.sphp", ($program -join "`r`n"))
           Set-Location $web
+          # What PHP's curl does by itself there, for the log: no certificate authority to check github.com with
+          php -d curl.cainfo= -d openssl.cafile= -r '$c = curl_init(''https://github.com/robots.txt''); curl_setopt($c, CURLOPT_RETURNTRANSFER, true); echo ''curl alone: '', curl_exec($c) === false ? curl_error($c) : ''ok'', PHP_EOL;'
           $output = php -d curl.cainfo= -d openssl.cafile= vendor/bin/sharp run
           $output
           if ($output -notcontains 'HTTPS 200') { exit 1 }
