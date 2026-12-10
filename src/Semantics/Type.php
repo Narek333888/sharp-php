@@ -222,6 +222,9 @@ final class Type
     /** The class of C#'s arrays (int[], int[,]). */
     public const string ARRAY_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Array_';
 
+    /** System.Enum, the base class of the enums: its values are enum values, PHP enums or classes (EnumValue). */
+    public const string ENUM_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Enum_';
+
     public const string TUPLE_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\ValueTuple';
 
     public const string ASYNC_SEQUENCE_CLASS = Names::RUNTIME_NAMESPACE . '\\System\\Collections\\Generic\\IAsyncEnumerable';
@@ -582,9 +585,10 @@ final class Type
             'char' => 'string',
             'mixed', 'null' => 'mixed',
             'closure' => '\\Closure',
-            // IComparable c = 5: a number or a string, which PHP's declaration of the interface would reject.
-            'class' => in_array($this->class, self::PRIMITIVE_INTERFACES, true) ? 'mixed' : $classRef((string) $this->class),
-            'typeparam' => $this->class !== null && !in_array($this->class, self::PRIMITIVE_INTERFACES, true) ? $classRef($this->class) : 'mixed',
+            // IComparable c = 5: a number or a string, which PHP's declaration of the interface would reject; Enum e:
+            // a PHP enum or a class.
+            'class' => in_array($this->class, self::PRIMITIVE_INTERFACES, true) || $this->class === self::ENUM_CLASS ? 'mixed' : $classRef((string) $this->class),
+            'typeparam' => $this->class !== null && !in_array($this->class, self::PRIMITIVE_INTERFACES, true) && $this->class !== self::ENUM_CLASS ? $classRef($this->class) : 'mixed',
             default => null,
         };
         if ($base === null) {

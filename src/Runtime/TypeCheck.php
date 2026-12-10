@@ -62,7 +62,8 @@ final class TypeCheck
     public static function isInterface(mixed $value, string $interface, ?string $argument = null): bool
     {
         if (is_object($value)) {
-            return $value instanceof $interface;
+            // An enum is an IComparable and an IFormattable, as in .NET.
+            return $value instanceof $interface || (($value instanceof \UnitEnum || $value instanceof EnumValue) && in_array($interface, [System\IComparable::class, System\IFormattable::class], true));
         }
         $number = is_int($value) || is_float($value);
         $fits = match (true) {
@@ -141,6 +142,8 @@ final class TypeCheck
             'array' => is_array($value),
             'Closure' => $value instanceof \Closure,
             // (IComparable)o of a number or a string: the interfaces .NET's strings and numbers implement.
+            // System.Enum: a PHP enum or an enum that is a class.
+            System\Enum_::class => $value instanceof \UnitEnum || $value instanceof EnumValue,
             // (Color)o of a number of the enum that no member has (EnumNumber) too.
             default => $value instanceof $spec || EnumNumber::isOf($value, $spec) || (!is_object($value) && in_array($spec, self::PRIMITIVE_INTERFACES, true) && self::isInterface($value, $spec)),
         };

@@ -176,6 +176,14 @@ final class Conversions
             }
         }
 
+        // An enum (a Color? too) boxes to System.Enum, the base class of the enums; a number and an enum to IFormattable.
+        if ($to->isClass() && $to->class === Type::ENUM_CLASS && $this->isEnum($from->withNullable(false))) {
+            return true;
+        }
+        if ($to->isClass() && $to->class === Names::RUNTIME_NAMESPACE . '\\System\\IFormattable'
+            && ($from->withNullable(false)->isNumeric() || $from->withNullable(false)->isDecimal() || $this->isEnum($from->withNullable(false)) || $from->withNullable(false)->class === Type::ENUM_CLASS)) {
+            return true;
+        }
         if ($this->isPhpArrayBoundary($from, $to)) {
             return true;
         }

@@ -22,7 +22,7 @@ final class TypeName
         'Error' => 'System.Exception',
     ];
 
-    private const RESERVED = ['list', 'string', 'object', 'array', 'match', 'int', 'float', 'bool', 'mixed', 'iterable', 'callable', 'void', 'null', 'never'];
+    private const RESERVED = ['list', 'string', 'object', 'array', 'match', 'int', 'float', 'bool', 'mixed', 'iterable', 'callable', 'void', 'null', 'never', 'enum'];
 
     /**
      * The .NET name of a PHP class: PHP's own exceptions as their .NET counterparts (TypeError is

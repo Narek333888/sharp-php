@@ -44,6 +44,12 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   `EnumNumber`, and where the program makes them, the enum's type in PHP declarations is `Color|EnumNumber`, so that
   PHP code passes `Color::Red` as before. Fixture `net_enum_numbers`
 - `Enum.Parse` and `TryParse` read a number only as the whole text, as .NET: `"Read, 4"` is no value (was 5)
+- `System.Enum` as a type, as in C#: `Enum e = Color.Red`, `static string Describe(Enum e)`, `List<Enum>`,
+  `Dictionary<Enum, int>`, `o is Enum`, `(Color)e`, `e switch { Color c => ... }`, `e.HasFlag(...)`,
+  `e.CompareTo(...)`, `$"{e:D}"`, and generic methods with `where T : Enum` or `where T : struct, Enum` (were SP0029,
+  SP1503 and SP0315); `typeof(Enum).Name` is `Enum` (was `Enum_`)
+- A number and an enum are an `IFormattable`, as in .NET: `IFormattable f = 5; f.ToString("D3", null)`, and
+  `(object)color is IFormattable` and `is IComparable` are true (were SP0029, and false). Fixture `net_system_enum`
 - `color == 0` and `0 != flags` compare with the enum's value 0, as in C# (compared with the int: `color == 0` was
   false for the member of value 0, and `flags != 0` always true)
 - `x == default` and `default != x` compare with the default value of x's type: `color == default` is true for the

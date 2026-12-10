@@ -960,6 +960,21 @@ final class Op
     }
 
     /**
+     * formattable.ToString(format, formatProvider) of an IFormattable, which may be a number or an enum: its text in
+     * the format and in the provider's culture (the current one without).
+     *
+     * @internal the compiler emits it
+     */
+    public static function formatted(mixed $value, ?string $format, ?System\IFormatProvider $provider): string
+    {
+        if ($value instanceof System\IFormattable) {
+            return self::str($value->toString($format, $provider));
+        }
+
+        return System\Globalization\CultureInfo::using($provider, static fn(): string => $format === null || $format === '' ? self::str($value) : self::format($value, $format));
+    }
+
+    /**
      * value.ToString("D") of an enum: its number, or its name.
      *
      * @internal

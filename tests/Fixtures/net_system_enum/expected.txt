@@ -1,0 +1,39 @@
+== sysenum_fixture-se-var
+Green True Color True 1 True 1 True 1
+Green
+== sysenum_fixture-se-param
+Color:Green Perm:Read, Write DayOfWeek:Monday Color:7
+== sysenum_fixture-se-constraint
+Green 2 Red Read, Write Red,Green
+== sysenum_fixture-se-list
+Red Color
+Write Perm
+Friday DayOfWeek
+True
+== sysenum_fixture-se-null
+True
+True
+Green
+== sysenum_fixture-se-casts
+Green Green True
+7 Color True 7|1|Green
+null
+== sysenum_fixture-se-switch
+color Green
+perm Read, Write
+other Sunday
+== sysenum_fixture-se-generic-ops
+True 1 True Green Perm.Write (2)
+== sysenum_fixture-se-interfaces
+1
+1
+Enum True Enum Int32
+== sysenum_fixture-se-dict
+1 2 2 False
+Red,Green
+== sysenum_fixture-if-num
+005
+1.50
+== sysenum_fixture-if-enum
+1 Green True True True
+1,234.5

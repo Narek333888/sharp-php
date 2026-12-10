@@ -815,12 +815,20 @@ trait EmitsInvocations
 
             return $this->nullSafe($target, $nc, static fn(string $c): string => "$dyn::call($c, '$name', $code)", $name === 'CompareTo' ? Type::int() : Type::bool());
         }
+        // IFormattable's ToString(format, formatProvider): of the value, which may be a number or an enum.
+        if ($symbol->fqn === Names::RUNTIME_NAMESPACE . '\\System\\IFormattable' && $name === 'ToString' && count($args) === 2) {
+            $method = $this->findMethod($symbol, 'toString');
+            [$code] = $this->arguments($args, $method->params ?? []);
+            $op = $this->runtime('Op');
+
+            return $this->nullSafe($target, $nc, static fn(string $c): string => "$op::formatted($c, $code)", Type::string());
+        }
         if ($symbol->fqn === Names::RUNTIME_NAMESPACE . '\\System\\ICloneable' && $name === 'Clone' && $args === []) {
             $op = $this->runtime('Op');
 
             return $this->nullSafe($target, $nc, static fn(string $c): string => "$op::cloneOf($c)", Type::mixed());
         }
-        if ($symbol->isEnum()) {
+        if ($symbol->isEnum() || $symbol->fqn === Type::ENUM_CLASS) {
             $enumMethod = $this->callOnEnum($target, $callee, $call, $symbol);
             if ($enumMethod !== null) {
                 return $enumMethod;
@@ -898,7 +906,10 @@ trait EmitsInvocations
         $arrow = $nc ? '?->' : '->';
 
         if ($name === 'ToString' && $args === []) {
-            return Emitted::value("$recv{$arrow}name", Type::string());
+            // (Of a System.Enum: as its enum writes itself, a [Flags] enum of the runtime library too.)
+            return $symbol->fqn === Type::ENUM_CLASS
+                ? $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Op') . "::str($c)", Type::string())
+                : Emitted::value("$recv{$arrow}name", Type::string());
         }
         if ($name === 'ToString') {
             return $this->nullSafe($target, $nc, fn(string $c): string => $this->runtime('Op') . "::enumText($c, " . $this->convert($args[0]->value, Type::string())->code . ')', Type::string());

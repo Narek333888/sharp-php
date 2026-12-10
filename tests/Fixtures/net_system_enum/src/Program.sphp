@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-var
+        public static void Run()
+        {
+Enum e = Color.Green; Console.WriteLine(e + " " + (e is Color) + " " + e.GetType().Name + " " + e.HasFlag(Color.Green) + " " + e.CompareTo(Color.Red) + " " + e.Equals(Color.Green) + " " + e.ToString("D") + " " + (e.GetHashCode() == Color.Green.GetHashCode()) + " " + Convert.ToInt32(e)); var c = (Color)e; Console.WriteLine(c);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-param
+        public static void Run()
+        {
+Console.WriteLine(Describe(Color.Green) + " " + Describe(Perm.Read | Perm.Write) + " " + Describe(DayOfWeek.Monday) + " " + Describe((Color)7)); static string Describe(Enum e) => e.GetType().Name + ":" + e;
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-constraint
+        public static void Run()
+        {
+Console.WriteLine(G.P<Color>("Green") + " " + G.Count<Color>() + " " + G.Name(Color.Red) + " " + G.Name(Perm.Read | Perm.Write) + " " + string.Join(",", G.All<Color>()));
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 } static class G { public static T P<T>(string s) where T : struct, Enum => Enum.Parse<T>(s); public static int Count<T>() where T : Enum => Enum.GetValues(typeof(T)).Length; public static string Name<T>(T v) where T : Enum => v.ToString(); public static T[] All<T>() where T : struct, Enum => Enum.GetValues<T>(); }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-list
+        public static void Run()
+        {
+var list = new List<Enum> { Color.Red, Perm.Write, DayOfWeek.Friday }; foreach (var e in list) Console.WriteLine(e + " " + e.GetType().Name); object o = list[0]; Console.WriteLine(o is Enum);
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-null
+        public static void Run()
+        {
+Enum e = null; Console.WriteLine(e == null); Enum f = Color.Red; Console.WriteLine(f != null); Console.WriteLine(Enum.GetName(typeof(Color), 1));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-casts
+        public static void Run()
+        {
+object o = Color.Green; var e = (Enum)o; Console.WriteLine(e + " " + (e as Enum) + " " + ((Color)e == Color.Green)); Enum n = (Color)7; Console.WriteLine(n + " " + n.GetType().Name + " " + (n is Color) + " " + $"{n:D}|{e:D}|{e}"); Enum z = null; Console.WriteLine(z?.ToString() ?? "null");
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-switch
+        public static void Run()
+        {
+foreach (Enum e in new Enum[] { Color.Green, Perm.Read | Perm.Write, DayOfWeek.Sunday }) Console.WriteLine(e switch { Color c => "color " + c, Perm p => "perm " + p, _ => "other " + e });
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-generic-ops
+        public static void Run()
+        {
+Console.WriteLine(G.Has(Perm.Read | Perm.Write, Perm.Write) + " " + G.Num(Color.Green) + " " + G.Same(Color.Red, Color.Red) + " " + G.Max(Color.Red, Color.Green) + " " + G.Describe(Perm.Write));
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 } static class G { public static bool Has<T>(T v, T f) where T : Enum => v.HasFlag(f); public static int Num<T>(T v) where T : struct, Enum => Convert.ToInt32(v); public static bool Same<T>(T a, T b) where T : Enum => EqualityComparer<T>.Default.Equals(a, b); public static T Max<T>(T a, T b) where T : struct, Enum => a.CompareTo(b) >= 0 ? a : b; public static string Describe(Enum e) => $"{e.GetType().Name}.{e} ({Convert.ToInt32(e)})"; }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-interfaces
+        public static void Run()
+        {
+IComparable c = Color.Green; Console.WriteLine(c.CompareTo(Color.Red)); IFormattable f = Color.Green; Console.WriteLine(f.ToString("D", null)); Console.WriteLine(typeof(Enum).Name + " " + typeof(Color).IsEnum + " " + typeof(Color).BaseType.Name + " " + Enum.GetUnderlyingType(typeof(Color)).Name);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // sysenum_fixture-se-dict
+        public static void Run()
+        {
+var d = new Dictionary<Enum, int> { [Color.Red] = 1, [Perm.Read] = 2 }; Console.WriteLine(d[Color.Red] + " " + d[Perm.Read] + " " + d.Count + " " + d.ContainsKey(Color.Green)); Enum[] arr = { Color.Green, Color.Red }; Array.Sort(arr); Console.WriteLine(string.Join(",", arr));
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // sysenum_fixture-if-num
+        public static void Run()
+        {
+IFormattable f = 5; Console.WriteLine(f.ToString("D3", null)); IFormattable g = 1.5; Console.WriteLine(g.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // sysenum_fixture-if-enum
+        public static void Run()
+        {
+IFormattable e = Color.Green; Console.WriteLine(e.ToString("D", null) + " " + e.ToString(null, null) + " " + (e is IFormattable) + " " + ((object)Color.Red is IFormattable) + " " + ((object)Color.Red is IComparable)); IFormattable m = 1234.5m; Console.WriteLine(m.ToString("N1", new System.Globalization.CultureInfo("en-US")));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== sysenum_fixture-se-var");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-param");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-constraint");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-list");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-null");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-casts");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-switch");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-generic-ops");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-interfaces");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-se-dict");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-if-num");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== sysenum_fixture-if-enum");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}
