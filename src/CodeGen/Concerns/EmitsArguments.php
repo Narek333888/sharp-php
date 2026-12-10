@@ -73,7 +73,7 @@ trait EmitsArguments
                 $declared = $param === null ? null : ($param->modifier === 'params' ? $param->type->element() : $param->type);
                 $collection = $expected;
                 // A params parameter: $param, and so $expected, is known.
-                if ($param?->modifier === 'params' && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null)) {
+                if ($param?->modifier === 'params' && !$runtime && ($expected->kind === 'array' || $expected->kind === 'iterable' || $this->conversions->collectionName($expected) !== null || $this->paramsSpan($expected) !== null)) {
                     $expected = $this->elementTypeOf($expected);
                 } elseif ($param?->modifier === 'params' && $expected->kind === 'array') {
                     $expected = $expected->element();

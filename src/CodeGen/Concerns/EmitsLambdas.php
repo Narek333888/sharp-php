@@ -79,8 +79,17 @@ trait EmitsLambdas
                 if ($param->modifier === 'params' && (!$isLast || !$type->isArray() || $type->rank() > 1)) {
                     throw $this->error($isLast ? 'SP0225' : 'SP0231', $isLast ? 'The params parameter must have a valid collection type' : 'A params parameter must be the last parameter in a parameter list', $param);
                 }
+                // ref, out and in as the delegate's parameters have them (CS1676, CS1677).
+                $has = in_array($param->modifier, ['ref', 'out', 'in'], true) ? (string) $param->modifier : '';
+                $wanted = $delegate !== null ? ($delegate->delegateShape()['refs'][$i] ?? '') : $has;
+                if ($wanted !== $has) {
+                    throw $wanted !== ''
+                        ? $this->error('SP1676', 'Parameter ' . ($i + 1) . " must be declared with the '$wanted' keyword", $param)
+                        : $this->error('SP1677', 'Parameter ' . ($i + 1) . " should not be declared with the '$has' keyword", $param);
+                }
                 $spread = $isLast && $type->isArray() && (($param->modifier === 'params' && $delegate === null) || ($delegate?->delegateShape()['params'] ?? false));
-                $decl = $param->type !== null ? $this->signatureTypeDecl($spread ? $type->element() : $type) . ' ' : '';
+                // (An out parameter is null until the lambda assigns it, as a method's: see parameters().)
+                $decl = $param->type !== null ? $this->signatureTypeDecl($spread ? $type->element() : ($param->modifier === 'out' ? $type->withNullable() : $type)) . ' ' : '';
                 $ref = in_array($param->modifier, ['ref', 'out'], true) ? '&' : '';
                 $params[] = $decl . $ref . ($spread ? '...' : '') . '$' . $param->name . ($param->default !== null ? ' = ' . $this->constantValue($param->default, $type) : '');
                 $paramTypes[] = $type;
@@ -307,7 +316,8 @@ trait EmitsLambdas
             $count = count($t->args) - 1;
             foreach (array_slice($t->args, 0, -1) as $i => $paramType) {
                 $isParams = $shape !== null && $shape['params'] && $i === $count - 1;
-                $params[] = new ParameterSymbol($this->delegateParameterName($t, $i), $paramType, $isParams ? 'params' : null, $shape !== null && $i >= $shape['required'] && !$isParams);
+                $modifier = ($shape['refs'][$i] ?? '') !== '' ? $shape['refs'][$i] : ($isParams ? 'params' : null);
+                $params[] = new ParameterSymbol($this->delegateParameterName($t, $i), $paramType, $modifier, $shape !== null && $i >= $shape['required'] && !$isParams);
             }
             // PHP silently ignores extra arguments to a closure; C# rejects the call.
             if ($t->args !== [] && count($args) > count($params) && !($shape['params'] ?? false)) {

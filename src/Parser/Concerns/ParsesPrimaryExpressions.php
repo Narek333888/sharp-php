@@ -77,7 +77,13 @@ trait ParsesPrimaryExpressions
                 if ($token->value === 'nameof' && $this->peek(1)->is('(')) {
                     $this->advance();
                     $this->advance();
-                    $expr = $this->parseExpression();
+                    // nameof(List<>), nameof(Dictionary<,>): a generic type without type arguments (C# 14).
+                    $start = $this->pos;
+                    $unbound = $this->unboundGeneric();
+                    if ($unbound !== null && !$this->check(')')) {
+                        [$this->pos, $unbound] = [$start, null];
+                    }
+                    $expr = $unbound !== null ? $this->unboundName($unbound) : $this->parseExpression();
                     $this->expect(')');
 
                     return (new NameOfExpr($expr))->at($token);
@@ -587,5 +593,18 @@ trait ParsesPrimaryExpressions
         $this->expect($close);
 
         return $items;
+    }
+
+    /** nameof(System.Collections.Generic.List<>): the name, with object for each type argument (its name is "List"). */
+    private function unboundName(TypeRef $type): Expr
+    {
+        $parts = explode('.', $type->name);
+        $last = array_pop($parts);
+        $target = null;
+        foreach ($parts as $part) {
+            $target = $target === null ? (new NameExpr($part, []))->at($type) : (new MemberAccessExpr($target, $part, false, []))->at($type);
+        }
+
+        return $target === null ? (new NameExpr($last, $type->args))->at($type) : (new MemberAccessExpr($target, $last, false, $type->args))->at($type);
     }
 }

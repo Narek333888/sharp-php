@@ -188,6 +188,18 @@ trait EmitsArrays
         return $this->classRef(Type::ARRAY_CLASS) . "::params($elements" . ($spec !== null ? ", $spec" : '') . ')';
     }
 
+    /** Span or ReadOnlySpan, of params Span<T> xs (C# 13); null for another type. */
+    private function paramsSpan(Type $type): ?string
+    {
+        foreach (['Span', 'ReadOnlySpan'] as $class) {
+            if ($type->isClass() && $type->class === Names::RUNTIME_NAMESPACE . '\\System\\' . $class && count($type->args) === 1) {
+                return $class;
+            }
+        }
+
+        return null;
+    }
+
     /** A Span<T> (or ReadOnlySpan<T>) over an array, a string or another span. */
     private function spanOf(Emitted $value, string $class): Emitted
     {

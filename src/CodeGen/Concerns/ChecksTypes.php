@@ -268,7 +268,7 @@ trait ChecksTypes
         }
         $fits = count($group->params) === count($wanted);
         foreach ($fits ? $group->params : [] as $i => $param) {
-            $fits = $fits && $this->convertsAsDelegate($wanted[$i], $param->type);
+            $fits = $fits && $this->convertsAsDelegate($wanted[$i], $param->type) && $this->sameRefKind($param, $target, $i);
         }
         $returns = $result->kind === 'void' ? $group->type->kind === 'void' : $group->type->kind !== 'void' && $this->convertsAsDelegate($group->type, $result);
         if ($fits && $returns) {
@@ -288,7 +288,7 @@ trait ChecksTypes
         $delegate = $this->delegateDisplayName($target);
         $wanted = array_slice($target->args, 0, -1);
         $result = $target->closureReturn();
-        $picked = $this->pickedForDelegate($group, $wanted);
+        $picked = $this->pickedForDelegate($group, $wanted, $target);
         if ($picked !== null) {
             $fits = true;
             foreach ($picked->params as $i => $param) {
@@ -313,13 +313,13 @@ trait ChecksTypes
      *
      * @param list<Type> $wanted
      */
-    private function pickedForDelegate(MemberSymbol $group, array $wanted): ?MemberSymbol
+    private function pickedForDelegate(MemberSymbol $group, array $wanted, ?Type $target = null): ?MemberSymbol
     {
         $applicable = [];
         foreach ($this->signatures->methods($group->owner, $group->name) as $candidate) {
             $fits = $candidate->typeParams === [] && count($candidate->params) === count($wanted);
             foreach ($fits ? $candidate->params : [] as $i => $param) {
-                $fits = $fits && $param->modifier === null && $this->conversions->isImplicit($wanted[$i], $param->type);
+                $fits = $fits && $this->sameRefKind($param, $target, $i) && $this->conversions->isImplicit($wanted[$i], $param->type);
             }
             if ($fits) {
                 $applicable[] = $candidate;
@@ -363,7 +363,7 @@ trait ChecksTypes
         foreach ($this->signatures->methods($group->owner, $group->name) as $candidate) {
             $fits = count($candidate->params) === count($wanted) && $candidate->typeParams === [];
             foreach ($fits ? $candidate->params : [] as $i => $param) {
-                $fits = $fits && $param->modifier === null && $this->convertsAsDelegate($wanted[$i], $param->type, exactObject: true);
+                $fits = $fits && $this->sameRefKind($param, $target, $i) && $this->convertsAsDelegate($wanted[$i], $param->type, exactObject: true);
             }
             $returns = $result->kind === 'void' || ($candidate->type->kind !== 'void' && $this->convertsAsDelegate($candidate->type, $result));
             if ($fits && $returns) {
@@ -374,6 +374,17 @@ trait ChecksTypes
         }
 
         throw $this->groupConversionError($group, $target, $at, $argument);
+    }
+
+    /**
+     * Whether a method's parameter is passed as the delegate's is: by value, or with the same ref, out or in
+     * (delegate bool TryParse(string s, out int value) for int.TryParse).
+     */
+    private function sameRefKind(\SharpPhp\Semantics\ParameterSymbol $param, ?Type $delegate, int $i): bool
+    {
+        $kind = in_array($param->modifier, ['ref', 'out', 'in'], true) ? (string) $param->modifier : '';
+
+        return $kind === ($delegate?->delegateShape()['refs'][$i] ?? '');
     }
 
     /**

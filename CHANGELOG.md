@@ -48,6 +48,13 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   `Dictionary<Enum, int>`, `o is Enum`, `(Color)e`, `e switch { Color c => ... }`, `e.HasFlag(...)`,
   `e.CompareTo(...)`, `$"{e:D}"`, and generic methods with `where T : Enum` or `where T : struct, Enum` (were SP0029,
   SP1503 and SP0315); `typeof(Enum).Name` is `Enum` (was `Enum_`)
+- `params ReadOnlySpan<T>` and `params Span<T>` (C# 13): `Sum(1, 2, 3)`, `Sum()`, `Sum(array)` (was SP0225), and
+  in the expanded form a span is better than an array or an `IEnumerable<T>`, as C# 13 picks it (was SP0121)
+- Delegates with `ref`, `out` and `in` parameters: `TryParse parse = (string s, out int n) => ...` or
+  `(s, out n) => ...` (C# 14) or `int.TryParse`, then `parse("42", out var n)` (was SP1615 and SP0123); a lambda's
+  modifiers must be the delegate's (SP1676, SP1677), and a method group's too
+- `nameof(List<>)` and `nameof(Dictionary<,>)` (C# 14; was SP1525), and `nameof` of a name that is nothing is SP0103,
+  as C#'s CS0103 (`nameof(Nope)` compiled)
 - Top-level statements with `partial class Program { ... }`, as in C#: its methods, fields, properties and
   constructors are members of the class whose `Main` the statements are, in any file (was SP8802). `class Program`
   without `partial` is SP0260, and a struct, record or interface SP0261, as C#'s CS0260 and CS0261; a `Main` of

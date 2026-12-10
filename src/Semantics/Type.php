@@ -381,7 +381,7 @@ final class Type
      * one is params. Func and Action have none.
      *
      * @param list<Type> $args
-     * @param array{name?: string, names?: list<string>, required?: int, params?: bool, decl?: string} $shape
+     * @param array{name?: string, names?: list<string>, required?: int, params?: bool, decl?: string, refs?: list<string>} $shape
      */
     public static function closure(array $args = [], array $shape = []): self
     {
@@ -401,6 +401,9 @@ final class Type
         if (isset($shape['decl'])) {
             $parts[] = 'decl=' . $shape['decl'];
         }
+        if (array_filter($shape['refs'] ?? []) !== []) {
+            $parts[] = 'refs=' . implode(',', $shape['refs'] ?? []);
+        }
 
         return new self('closure', null, $args, false, implode(';', $parts));
     }
@@ -415,14 +418,14 @@ final class Type
     /**
      * See closure(): null for Func and Action.
      *
-     * @return array{name: ?string, names: list<string>, required: int, params: bool, decl: ?string}|null
+     * @return array{name: ?string, names: list<string>, required: int, params: bool, decl: ?string, refs: list<string>}|null
      */
     public function delegateShape(): ?array
     {
         if ($this->kind !== 'closure' || $this->param === null) {
             return null;
         }
-        $shape = ['name' => null, 'names' => [], 'required' => max(0, count($this->args) - 1), 'params' => false, 'decl' => null];
+        $shape = ['name' => null, 'names' => [], 'required' => max(0, count($this->args) - 1), 'params' => false, 'decl' => null, 'refs' => []];
         foreach (explode(';', $this->param) as $part) {
             [$key, $value] = array_pad(explode('=', $part, 2), 2, '');
             match ($key) {
@@ -431,6 +434,7 @@ final class Type
                 'name' => $shape['name'] = $value,
                 'names' => $shape['names'] = explode(',', $value),
                 'decl' => $shape['decl'] = $value,
+                'refs' => $shape['refs'] = explode(',', $value),
                 default => null,
             };
         }

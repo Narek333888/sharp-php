@@ -103,7 +103,8 @@ trait EmitsNames
         if ($mode === 'value' && defined($name) && !str_contains($name, '\\')) {
             return Emitted::value('\\' . $name, Type::mixed());
         }
-        if ($mode === 'target' || $mode === 'nameof') {
+        // (nameof(System): a namespace that there is; nameof of a name that is nothing is SP0103.)
+        if ($mode === 'target' || ($mode === 'nameof' && $e->typeArgs === [] && $this->symbols->namespaceExists(Names::phpNamespace($name)))) {
             return new Emitted('', Type::mixed(), Prec::ATOM, 'namespace', namespace: $name);
         }
         $function = $this->fn?->root()->localFunction;

@@ -282,6 +282,8 @@ final class TypeResolver
                 'required' => $required,
                 'params' => $last?->modifier === 'params',
                 'decl' => $symbol->fqn,
+                // delegate bool TryParse(string s, out int value): ref, out and in of each parameter ('' for none).
+                'refs' => array_map(static fn(\SharpPhp\Syntax\Parameter $p): string => in_array($p->modifier, ['ref', 'out', 'in'], true) ? (string) $p->modifier : '', $invoke->params),
             ]);
         } finally {
             unset($this->resolvingDelegates[$symbol->fqn]);

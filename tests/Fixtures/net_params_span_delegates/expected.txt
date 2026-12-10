@@ -1,0 +1,36 @@
+== c13fix-lo-typed
+True 42
+== c13fix-lo-implicit
+True 42
+== c13fix-lo-ref
+3
+== c13fix-lo-method
+True 7
+== c13fix-lo-swap
+2 1
+== c13fix-lo-in
+4
+4
+== c13fix-lo-own-method
+True 1
+== c13fix-no-bound
+List Dictionary List G
+== c13fix-no-unbound
+List Dictionary List G System Text
+== c13fix-ps-forms
+0 101 306 209 209 107
+== c13fix-ps-span-write
+9 3 9,2,3
+== c13fix-ps-strings
+a-b2
+== c13fix-ps-instance
+9
+2:b
+== c13fix-ps-overload
+span2 array3 span0
+== c13fix-ps-arr-enum
+array
+== c13fix-ps-ros-span
+ros
+== c13fix-ps-ros-enum
+ros

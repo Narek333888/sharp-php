@@ -831,3 +831,14 @@ ppfix-pp-struct	SP0261	Console.WriteLine(1);	partial struct Program { }
 ppfix-pp-record	SP0261	Console.WriteLine(1);	partial record Program { }
 ppfix-pp-enum	SP0101	Console.WriteLine(1);	enum Program { A }
 ppfix-pp-interface	SP0261	Console.WriteLine(1);	partial interface Program { }
+c13fix-lo-missing-out	SP1676	TryP parse = (text, result) => int.TryParse(text, out result);	delegate bool TryP(string s, out int r);
+c13fix-lo-extra-out	SP1677	Func<string, int, bool> f = (string text, out int result) => int.TryParse(text, out result);	
+c13fix-lo-wrong-mod	SP1676	TryP parse = (string text, ref int result) => int.TryParse(text, out result);	delegate bool TryP(string s, out int r);
+c13fix-lo-noargmod	SP1620	TryP parse = (text, out result) => int.TryParse(text, out result); parse("1", 5);	delegate bool TryP(string s, out int r);
+c13fix-lo-own-wrong	SP0123	TryP p = Parse; static bool Parse(string s, int r) => true;	delegate bool TryP(string s, out int r);
+c13fix-lo-func-out	SP0123	Func<string, int, bool> f = int.TryParse;	
+c13fix-no-bad	SP0103	Console.WriteLine(nameof(Nope<int>));	
+c13fix-no-bad-plain	SP0103	Console.WriteLine(nameof(Nope));	
+c13fix-no-bad-unbound	SP0103	Console.WriteLine(nameof(Nope<>));	
+c13fix-ps-vs-list	SP0121	Console.WriteLine(K.G(1, 2) + " " + K.G(new List<int> { 1 }));	static class K { public static string G(params ReadOnlySpan<int> xs) => "span" + xs.Length; public static string G(params List<int> xs) => "list" + xs.Count; }
+c13fix-ps-arr-list	SP0121	Console.WriteLine(K.F(1, 2));	static class K { public static string F(params List<int> xs) => "list"; public static string F(params int[] xs) => "array"; }

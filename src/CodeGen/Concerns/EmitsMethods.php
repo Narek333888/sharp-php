@@ -290,13 +290,18 @@ trait EmitsMethods
 
             if ($param->modifier === 'params') {
                 $collection = $this->conversions->collectionName($type, exact: true);
-                if ((!$type->isArray() || $type->rank() > 1) && $type->kind !== 'iterable' && !in_array($collection, ['List', 'HashSet'], true)) {
+                $span = $this->paramsSpan($type);
+                if ((!$type->isArray() || $type->rank() > 1) && $type->kind !== 'iterable' && !in_array($collection, ['List', 'HashSet'], true) && $span === null) {
                     throw $this->error('SP0225', 'The params parameter must have a valid collection type', $param);
                 }
-                // The method's array (list, sequence) of the arguments.
+                // The method's array (list, sequence, span) of the arguments.
                 $element = $this->elementTypeOf($type);
                 // The caller's array when it passed one (Array_::spread()), as C# passes it.
-                $this->paramConversions[] = "\${$param->name} = " . ($type->isArray() || $type->kind === 'iterable' ? $this->paramsArray('$' . $param->name, $element) : $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false))->code) . ';';
+                $this->paramConversions[] = "\${$param->name} = " . match (true) {
+                    $span !== null => $this->spanOf(Emitted::value($this->paramsArray('$' . $param->name, $element), Type::array($element)), $span)->code,
+                    $type->isArray() || $type->kind === 'iterable' => $this->paramsArray('$' . $param->name, $element),
+                    default => $this->convertedAtPhpBoundary(Emitted::value('$' . $param->name, Type::phpArray()), $type->withNullable(false))->code,
+                } . ';';
                 $type = $element;
                 $prefix = '...';
             } elseif ($param->modifier === 'ref') {

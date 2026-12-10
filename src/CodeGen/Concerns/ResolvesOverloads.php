@@ -234,8 +234,36 @@ trait ResolvesOverloads
         if ($a['expanded'] !== $b['expanded']) {
             return !$a['expanded'];
         }
+        if ($a['defaults'] !== $b['defaults']) {
+            return $a['defaults'] < $b['defaults'];
+        }
+        // F(1, 2) of F(params ReadOnlySpan<int>) and F(params int[]), both expanded: the better params collection (C# 13).
+        $last = static fn(MemberSymbol $m): ?Type => $m->params !== [] ? $m->params[array_key_last($m->params)]->type : null;
+        $p = $last($a['member']);
+        $q = $last($b['member']);
 
-        return $a['defaults'] < $b['defaults'];
+        return $a['expanded'] && $p !== null && $q !== null && $this->betterCollection($p, $q) > 0;
+    }
+
+    /**
+     * C#'s better conversion target of two params collections: ReadOnlySpan<T> over Span<T>, a span over an array,
+     * an array interface or a string, else the one that converts to the other. 1 for $p, -1 for $q, 0 for neither.
+     */
+    private function betterCollection(Type $p, Type $q): int
+    {
+        $span = fn(Type $t): ?string => $this->paramsSpan($t);
+        $arrayLike = static fn(Type $t): bool => $t->isArray() || $t->kind === 'iterable' || $t->isString();
+        if ($span($p) !== null || $span($q) !== null) {
+            return match (true) {
+                $span($p) === 'ReadOnlySpan' && $span($q) === 'Span', $span($p) !== null && $arrayLike($q) => 1,
+                $span($q) === 'ReadOnlySpan' && $span($p) === 'Span', $span($q) !== null && $arrayLike($p) => -1,
+                default => 0,
+            };
+        }
+        $pq = $this->conversions->isImplicit($p, $q);
+        $qp = $this->conversions->isImplicit($q, $p);
+
+        return $pq === $qp ? 0 : ($pq ? 1 : -1);
     }
 
     /** 1 when an argument converts better to $a, -1 when to $b, 0 when neither. */

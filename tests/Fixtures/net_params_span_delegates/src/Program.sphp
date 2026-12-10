@@ -1,0 +1,283 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // c13fix-lo-typed
+        public static void Run()
+        {
+TryP parse = (string text, out int result) => int.TryParse(text, out result); Console.WriteLine(parse("42", out var n) + " " + n);
+        }
+
+    }
+delegate bool TryP(string s, out int r);
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // c13fix-lo-implicit
+        public static void Run()
+        {
+TryP parse = (text, out result) => int.TryParse(text, out result); Console.WriteLine(parse("42", out var n) + " " + n);
+        }
+
+    }
+delegate bool TryP(string s, out int r);
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // c13fix-lo-ref
+        public static void Run()
+        {
+Inc inc = (ref x) => x++; int v = 1; inc(ref v); inc(ref v); Console.WriteLine(v);
+        }
+
+    }
+delegate void Inc(ref int x);
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // c13fix-lo-method
+        public static void Run()
+        {
+TryP parse = int.TryParse; Console.WriteLine(parse("7", out var n) + " " + n);
+        }
+
+    }
+delegate bool TryP(string s, out int r);
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // c13fix-lo-swap
+        public static void Run()
+        {
+Swap sw = (ref a, ref b) => (a, b) = (b, a); int x = 1, y = 2; sw(ref x, ref y); Console.WriteLine(x + " " + y);
+        }
+
+    }
+delegate void Swap(ref int a, ref int b);
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // c13fix-lo-in
+        public static void Run()
+        {
+Show sh = (in p) => Console.WriteLine(p.X); var pt = new Pt { X = 4 }; sh(in pt); sh(pt);
+        }
+
+    }
+struct Pt { public int X; } delegate void Show(in Pt p);
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // c13fix-lo-own-method
+        public static void Run()
+        {
+TryP p = Parse; Console.WriteLine(p("5", out var n) + " " + n); static bool Parse(string s, out int r) { r = s.Length; return true; }
+        }
+
+    }
+delegate bool TryP(string s, out int r);
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // c13fix-no-bound
+        public static void Run()
+        {
+Console.WriteLine(nameof(List<int>) + " " + nameof(Dictionary<string, int>) + " " + nameof(System.Collections.Generic.List<int>) + " " + nameof(G<int>));
+        }
+
+    }
+class G<T> { }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // c13fix-no-unbound
+        public static void Run()
+        {
+Console.WriteLine(nameof(List<>) + " " + nameof(Dictionary<,>) + " " + nameof(System.Collections.Generic.List<>) + " " + nameof(G<>) + " " + nameof(System) + " " + nameof(System.Text));
+        }
+
+    }
+class G<T> { }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // c13fix-ps-forms
+        public static void Run()
+        {
+int[] a = { 4, 5 }; Console.WriteLine(Sum() + " " + Sum(1) + " " + Sum(1, 2, 3) + " " + Sum(a) + " " + Sum(a.AsSpan()) + " " + Sum(new List<int> { 7 }.ToArray())); static int Sum(params ReadOnlySpan<int> xs) { var t = 0; foreach (var x in xs) t += x; return t + xs.Length * 100; }
+        }
+
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // c13fix-ps-span-write
+        public static void Run()
+        {
+Fill(1, 2, 3); static void Fill(params Span<int> xs) { xs[0] = 9; Console.WriteLine(xs[0] + " " + xs.Length + " " + string.Join(",", xs.ToArray())); }
+        }
+
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // c13fix-ps-strings
+        public static void Run()
+        {
+Console.WriteLine(Join("a", "b") + Join() + Count('x', 'y')); static string Join(params ReadOnlySpan<string> parts) => string.Join("-", parts.ToArray()); static int Count(params ReadOnlySpan<char> cs) => cs.Length;
+        }
+
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // c13fix-ps-instance
+        public static void Run()
+        {
+var c = new C(); Console.WriteLine(c.Max(3, 9, 4)); Console.WriteLine(new C().Names("a", "b"));
+        }
+
+    }
+class C { public int Max(params ReadOnlySpan<int> xs) { var m = int.MinValue; foreach (var x in xs) m = Math.Max(m, x); return m; } public string Names(params ReadOnlySpan<string> n) => n.Length + ":" + n[^1]; }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // c13fix-ps-overload
+        public static void Run()
+        {
+Console.WriteLine(K.F(1, 2) + " " + K.F(new[] { 1, 2, 3 }) + " " + K.F());
+        }
+
+    }
+static class K { public static string F(params ReadOnlySpan<int> xs) => "span" + xs.Length; public static string F(params int[] xs) => "array" + xs.Length; }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // c13fix-ps-arr-enum
+        public static void Run()
+        {
+Console.WriteLine(K.F(1, 2));
+        }
+
+    }
+static class K { public static string F(params IEnumerable<int> xs) => "enum"; public static string F(params int[] xs) => "array"; }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // c13fix-ps-ros-span
+        public static void Run()
+        {
+Console.WriteLine(K.F(1, 2));
+        }
+
+    }
+static class K { public static string F(params Span<int> xs) => "span"; public static string F(params ReadOnlySpan<int> xs) => "ros"; }
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // c13fix-ps-ros-enum
+        public static void Run()
+        {
+Console.WriteLine(K.F(1, 2));
+        }
+
+    }
+static class K { public static string F(params IEnumerable<int> xs) => "enum"; public static string F(params ReadOnlySpan<int> xs) => "ros"; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== c13fix-lo-typed");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-lo-implicit");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-lo-ref");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-lo-method");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-lo-swap");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-lo-in");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-lo-own-method");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-no-bound");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-no-unbound");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-forms");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-span-write");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-strings");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-instance");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-overload");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-arr-enum");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-ros-span");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== c13fix-ps-ros-enum");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}
