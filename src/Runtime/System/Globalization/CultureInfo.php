@@ -223,6 +223,23 @@ final class CultureInfo implements IFormatProvider, \SharpPhp\Runtime\System\ICl
         return \SharpPhp\Runtime\Op::hashCode($this->Name);
     }
 
+    /**
+     * culture.GetFormat(typeof(NumberFormatInfo)): the culture's NumberFormat, its DateTimeFormat for
+     * typeof(DateTimeFormatInfo), null for another type.
+     *
+     * @sharp-param Type|null $formatType
+     * @sharp-return object|null
+     */
+    public function getFormat(mixed $formatType): mixed
+    {
+        return match (true) {
+            !$formatType instanceof \SharpPhp\Runtime\System\Type => null,
+            \SharpPhp\Runtime\System\Type::same($formatType, \SharpPhp\Runtime\System\Type::ofClass(NumberFormatInfo::class)) => $this->NumberFormat,
+            \SharpPhp\Runtime\System\Type::same($formatType, \SharpPhp\Runtime\System\Type::ofClass(DateTimeFormatInfo::class)) => $this->DateTimeFormat,
+            default => null,
+        };
+    }
+
     /** "en-US" */
     public function toString(): string
     {
@@ -251,6 +268,16 @@ final class CultureInfo implements IFormatProvider, \SharpPhp\Runtime\System\ICl
                 self::$current->NumberFormat = $provider;
             } elseif ($provider instanceof DateTimeFormatInfo) {
                 self::$current->DateTimeFormat = $provider;
+            } else {
+                // A provider of the program: the formats its GetFormat gives, as .NET's GetInstance asks for them.
+                $numbers = $provider->getFormat(\SharpPhp\Runtime\System\Type::ofClass(NumberFormatInfo::class));
+                $dates = $provider->getFormat(\SharpPhp\Runtime\System\Type::ofClass(DateTimeFormatInfo::class));
+                if ($numbers instanceof NumberFormatInfo) {
+                    self::$current->NumberFormat = $numbers;
+                }
+                if ($dates instanceof DateTimeFormatInfo) {
+                    self::$current->DateTimeFormat = $dates;
+                }
             }
         }
         try {

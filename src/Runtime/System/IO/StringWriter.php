@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System\IO;
 
+use SharpPhp\Runtime\System\IFormatProvider;
 use SharpPhp\Runtime\System\ObjectDisposedException;
 
 /**
@@ -13,6 +14,12 @@ class StringWriter extends TextWriter
 {
     private string $text = '';
     private bool $closed = false;
+
+    /** new StringWriter(), new StringWriter(culture): a writer whose numbers are written in that culture. */
+    public function __construct(?IFormatProvider $formatProvider = null)
+    {
+        $this->formatProvider = $formatProvider;
+    }
 
     protected function append(string $text): void
     {

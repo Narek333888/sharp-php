@@ -24,7 +24,8 @@ final class ParameterSymbol
          * (composite format arguments, which "{0:F2}" formats), the number with its type (a TypedNumber).
          * 'elements': also the elements of a sequence, as text (string.Join, string.Concat). 'format': a
          * composite format argument that is no params parameter (arg0 of .NET's Console.WriteLine(string format,
-         * object? arg0)), which gets the number with its type too.
+         * object? arg0)), which gets the number with its type too; "@sharp-typed-numbers $value boxed" asks for that
+         * for a value the method writes in a culture of its own (a TextWriter's FormatProvider).
          *
          * @var 'value'|'elements'|'format'|null
          */

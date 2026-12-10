@@ -90,8 +90,20 @@ final class NumberFormatInfo implements IFormatProvider, \SharpPhp\Runtime\Syste
         return match (true) {
             $formatProvider instanceof self => $formatProvider,
             $formatProvider instanceof CultureInfo => $formatProvider->NumberFormat,
+            $formatProvider !== null && ($info = $formatProvider->getFormat(\SharpPhp\Runtime\System\Type::ofClass(self::class))) instanceof self => $info,
             default => self::getCurrentInfo(),
         };
+    }
+
+    /**
+     * info.GetFormat(typeof(NumberFormatInfo)): the NumberFormatInfo itself; null for another type.
+     *
+     * @sharp-param Type|null $formatType
+     * @sharp-return object|null
+     */
+    public function getFormat(mixed $formatType): mixed
+    {
+        return $formatType instanceof \SharpPhp\Runtime\System\Type && \SharpPhp\Runtime\System\Type::same($formatType, \SharpPhp\Runtime\System\Type::ofClass(self::class)) ? $this : null;
     }
 
     /** @internal */

@@ -9,6 +9,7 @@ use SharpPhp\Runtime\System\ArgumentException;
 use SharpPhp\Runtime\System\ArgumentNullException;
 use SharpPhp\Runtime\System\ArgumentOutOfRangeException;
 use SharpPhp\Runtime\System\Array_;
+use SharpPhp\Runtime\System\IFormatProvider;
 use SharpPhp\Runtime\System\IndexOutOfRangeException;
 use SharpPhp\Runtime\System\ReadOnlyMemory;
 use SharpPhp\Runtime\System\ReadOnlySpan;
@@ -153,18 +154,61 @@ final class StringBuilder implements \ArrayAccess
     }
 
     /**
-     * Appends a value as text: a string, a char, a number, a bool ("True"), the chars of a char[] or of a span, an
-     * object's ToString(); null appends nothing.
+     * Appends a value as text: a string, a char, a number, a bool ("True"), the chars of a span, an object's
+     * ToString() (an array's type name: sb.Append((object)chars) is System.Char[]); null appends nothing. The overloads
+     * are .NET's, in its order (Append(char[]) is AppendChars).
      *
+     * @sharp-overload fn(bool $value)
+     * @sharp-overload fn(byte $value)
+     * @sharp-overload fn(char $value)
+     * @sharp-overload fn(decimal $value)
+     * @sharp-overload fn(double $value)
+     * @sharp-overload fn(short $value)
+     * @sharp-overload fn(int32 $value)
+     * @sharp-overload fn(long $value)
+     * @sharp-overload fn(object|null $value)
+     * @sharp-overload fn(ReadOnlySpan<char> $value)
+     * @sharp-overload fn(sbyte $value)
+     * @sharp-overload fn(single $value)
+     * @sharp-overload fn(string|null $value)
+     * @sharp-overload fn(StringBuilder|null $value)
+     * @sharp-overload fn(ushort $value)
+     * @sharp-overload fn(uint $value)
+     * @sharp-overload fn(ulong $value)
      * @sharp-typed-numbers $value
+     * @sharp-dynamic appendDynamic
      */
     public function append(mixed $value): self
     {
-        if ($value instanceof Array_ && $value->of === 'char') {
-            $text = implode('', array_map(Op::str(...), $value->items));
-        } else {
-            $text = Op::str($value);
-        }
+        return $this->appendValueText(Op::str($value));
+    }
+
+    /**
+     * sb.Append(chars): the chars of the char[]; null appends nothing.
+     *
+     * @sharp-name Append
+     * @param Array_<mixed>|null $value
+     * @sharp-param char[]|null $value
+     */
+    public function appendChars(?Array_ $value): self
+    {
+        return $this->appendValueText($value === null ? '' : implode('', array_map(Op::str(...), $value->items)));
+    }
+
+    /**
+     * sb.Append(d) of a dynamic d, which .NET binds at run time: a char[] appends its chars.
+     *
+     * @internal
+     * @sharp-hidden
+     */
+    public function appendDynamic(mixed $value): self
+    {
+        return $value instanceof Array_ && $value->of === 'char' ? $this->appendChars($value) : $this->append($value);
+    }
+
+    /** Appends a value's text, checking the capacity as .NET's Append does. */
+    private function appendValueText(string $text): self
+    {
         $count = mb_strlen($text);
         if ($count === 1 && $this->length >= $this->maxCapacity) {
             throw new ArgumentOutOfRangeException('requiredLength', self::SMALL_CAPACITY);
@@ -240,40 +284,136 @@ final class StringBuilder implements \ArrayAccess
     }
 
     /**
+     * sb.AppendFormat(provider, format, args), as string.Format(provider, format, args). (Declared before
+     * AppendFormat(format, args): the compiler passes a culture argument to the method then.)
+     *
+     * @sharp-name AppendFormat
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, object|null $arg0)
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, list<object|null>|null ...$args)
+     * @sharp-typed-numbers $args
+     * @sharp-null-params args
+     */
+    public function appendFormatWithProvider(?IFormatProvider $provider, ?string $format, mixed ...$args): self
+    {
+        return $this->appendValueText(String_::compose($provider, $format, $args));
+    }
+
+    /**
      * sb.AppendFormat("{0} costs {1:F2}", name, price), as string.Format.
      *
+     * @sharp-name AppendFormat
+     * @sharp-overload fn(string $format, object|null $arg0)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(string $format, list<object|null>|null ...$args)
      * @sharp-typed-numbers $args
      * @sharp-null-params args
      */
     public function appendFormat(?string $format, mixed ...$args): self
     {
-        return $this->append(String_::format($format, ...$args));
+        return $this->appendValueText(String_::compose(null, $format, $args));
     }
 
     /**
-     * sb.AppendJoin(", ", names), as string.Join.
+     * sb.AppendJoin(", ", values) of an array or of the arguments, as string.Join.
      *
-     * @sharp-typed-numbers $values elements
-     * @sharp-null-params IEnumerable values
+     * @sharp-overload fn(char $separator, list<object|null>|null ...$values)
+     * @sharp-overload fn(char $separator, list<string|null>|null ...$values)
+     * @sharp-overload fn(string|null $separator, list<object|null>|null ...$values)
+     * @sharp-overload fn(string|null $separator, list<string|null>|null ...$values)
+     * @sharp-typed-numbers $values
      * @sharp-null-params values
+     * @sharp-dynamic appendJoinDynamic
      */
     public function appendJoin(?string $separator, mixed ...$values): self
     {
-        return $this->append(String_::join($separator, ...$values));
+        return $this->appendValueText(String_::join($separator, ...$values));
     }
 
     /**
-     * sb.Insert(index, value): the value's text inserted before the char at index (null inserts nothing);
-     * ArgumentOutOfRangeException for an index outside the text.
+     * sb.AppendJoin(", ", names) of a sequence, as string.Join.
      *
+     * @sharp-name AppendJoin
+     * @sharp-template T
+     * @param iterable<mixed> $values
+     * @sharp-overload fn(char $separator, iterable<T>|null $values)
+     * @sharp-overload fn(string|null $separator, iterable<T>|null $values)
+     * @sharp-typed-numbers $values elements
+     * @sharp-not-null values
+     */
+    public function appendJoinSequence(?string $separator, iterable $values): self
+    {
+        return $this->appendValueText(String_::joinSequence($separator, $values));
+    }
+
+    /**
+     * sb.AppendJoin(separator, d) of a dynamic d, which .NET binds at run time.
+     *
+     * @internal
+     * @sharp-hidden
+     */
+    public function appendJoinDynamic(?string $separator, mixed ...$values): self
+    {
+        return $this->appendValueText(String_::joinDynamic($separator, ...$values));
+    }
+
+    /**
+     * sb.Insert(index, value): the value's text inserted before the char at index (null inserts nothing; an array
+     * as an object is its type's name); ArgumentOutOfRangeException for an index outside the text. The overloads are
+     * .NET's, in its order (Insert(int, char[]) is InsertChars).
+     *
+     * @sharp-overload fn(int32 $index, bool $value)
+     * @sharp-overload fn(int32 $index, byte $value)
+     * @sharp-overload fn(int32 $index, char $value)
+     * @sharp-overload fn(int32 $index, decimal $value)
+     * @sharp-overload fn(int32 $index, double $value)
+     * @sharp-overload fn(int32 $index, short $value)
+     * @sharp-overload fn(int32 $index, int32 $value)
+     * @sharp-overload fn(int32 $index, long $value)
+     * @sharp-overload fn(int32 $index, object|null $value)
+     * @sharp-overload fn(int32 $index, ReadOnlySpan<char> $value)
+     * @sharp-overload fn(int32 $index, sbyte $value)
+     * @sharp-overload fn(int32 $index, single $value)
+     * @sharp-overload fn(int32 $index, string|null $value)
+     * @sharp-overload fn(int32 $index, ushort $value)
+     * @sharp-overload fn(int32 $index, uint $value)
+     * @sharp-overload fn(int32 $index, ulong $value)
      * @sharp-typed-numbers $value
+     * @sharp-dynamic insertDynamic
      */
     public function insert(int $index, mixed $value): self
     {
         $this->checkInsertIndex($index);
-        $text = $value instanceof Array_ && $value->of === 'char' ? implode('', array_map(Op::str(...), $value->items)) : Op::str($value);
 
-        return $this->insertText($index, $text);
+        return $this->insertText($index, Op::str($value));
+    }
+
+    /**
+     * sb.Insert(index, chars): the chars of the char[] inserted before the char at index (null inserts nothing).
+     *
+     * @sharp-name Insert
+     * @param Array_<mixed>|null $value
+     * @sharp-param int32 $index
+     * @sharp-param char[]|null $value
+     */
+    public function insertChars(int $index, ?Array_ $value): self
+    {
+        $this->checkInsertIndex($index);
+
+        return $this->insertText($index, $value === null ? '' : implode('', array_map(Op::str(...), $value->items)));
+    }
+
+    /**
+     * sb.Insert(index, d) of a dynamic d, which .NET binds at run time: a char[] inserts its chars.
+     *
+     * @internal
+     * @sharp-hidden
+     */
+    public function insertDynamic(int $index, mixed $value): self
+    {
+        return $value instanceof Array_ && $value->of === 'char' ? $this->insertChars($index, $value) : $this->insert($index, $value);
     }
 
     /**

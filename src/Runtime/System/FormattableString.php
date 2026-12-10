@@ -54,7 +54,7 @@ final class FormattableString implements \Stringable, IFormattable
     {
         $provider = $format instanceof IFormatProvider ? $format : ($formatProvider instanceof IFormatProvider ? $formatProvider : null);
 
-        return Globalization\CultureInfo::using($provider, fn(): string => String_::format($this->Format, ...$this->arguments));
+        return String_::compose($provider, $this->Format, $this->arguments);
     }
 
     public function __toString(): string

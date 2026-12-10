@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\Runtime\System;
 
 use SharpPhp\Runtime\Op;
+use SharpPhp\Runtime\TypedNumber;
 use SharpPhp\Runtime\System\Globalization\CompareInfo;
 use SharpPhp\Runtime\System\Globalization\CompareOptions;
 use SharpPhp\Runtime\System\Globalization\CultureInfo;
@@ -41,26 +42,57 @@ final class String_
     // ---- static members ----------------------------------------------
 
     /**
-     * string.Join(separator, values): the values' text with the separator between them; the values are an array, a
-     * sequence or the arguments (params). A null separator is "", a null value "".
+     * string.Join(separator, values) of an array or of the arguments (params): the values' text with the separator
+     * between them; a null separator is "", a null value "". An array passed as one object is one value
+     * (string.Join(",", (object)numbers) writes System.Int32[]); a List or a LINQ result is Join(separator, sequence).
      *
-     * @sharp-typed-numbers $values elements
+     * @sharp-overload fn(char $separator, list<object|null>|null ...$values)
+     * @sharp-overload fn(char $separator, list<string|null>|null ...$value)
+     * @sharp-overload fn(string|null $separator, list<object|null>|null ...$values)
+     * @sharp-overload fn(string|null $separator, list<string|null>|null ...$value)
+     * @sharp-typed-numbers $values
      * @sharp-null-params string[] value
-     * @sharp-null-params IEnumerable values
      * @sharp-null-params values
+     * @sharp-dynamic joinDynamic
      */
     public static function join(?string $separator, mixed ...$values): string
     {
-        // A null alone is one null value (string.Join(",", (string)null) is ""), not a null array.
-        if (count($values) === 1 && is_iterable($values[0])) {
-            $values = $values[0];
-        }
+        return implode($separator ?? '', array_map(Op::str(...), $values));
+    }
+
+    /**
+     * string.Join(separator, values) of a sequence: the elements' text with the separator between them.
+     *
+     * @sharp-name Join
+     * @sharp-template T
+     * @param iterable<mixed> $values
+     * @sharp-overload fn(string|null $separator, iterable<string|null>|null $values)
+     * @sharp-overload fn(char $separator, iterable<T>|null $values)
+     * @sharp-overload fn(string|null $separator, iterable<T>|null $values)
+     * @sharp-typed-numbers $values elements
+     * @sharp-not-null values
+     */
+    public static function joinSequence(?string $separator, iterable $values): string
+    {
         $parts = [];
         foreach ($values as $value) {
             $parts[] = Op::str($value);
         }
 
         return implode($separator ?? '', $parts);
+    }
+
+    /**
+     * string.Join(separator, d) of a dynamic d, which .NET binds at run time: a sequence or an object[] gives the
+     * elements, anything else is one value.
+     *
+     * @internal
+     * @sharp-hidden
+     */
+    public static function joinDynamic(?string $separator, mixed ...$values): string
+    {
+        // A null alone is one null value (string.Join(",", (string)null) is ""), not a null array.
+        return count($values) === 1 && is_iterable($values[0]) ? self::joinSequence($separator, $values[0]) : self::join($separator, ...$values);
     }
 
     /**
@@ -115,21 +147,62 @@ final class String_
     }
 
     /**
-     * string.Concat(a, b, ...), and string.Concat(sequence) of a List, an array or a LINQ result, whose
-     * elements are concatenated (C#'s Concat(IEnumerable<string>) and Concat<T>(IEnumerable<T>)).
+     * string.Concat(a, b, ...): the arguments' text, null as ""; an array is the arguments themselves when it is an
+     * object[] or a string[] (C#'s params), else one value (string.Concat((object)numbers) is System.Int32[]). A List or
+     * a LINQ result is Concat(sequence).
      *
-     * @sharp-typed-numbers $values elements
+     * @sharp-overload fn(object|null $arg0)
+     * @sharp-overload fn(object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(list<object|null>|null ...$args)
+     * @sharp-overload fn(ReadOnlySpan<char> $str0, ReadOnlySpan<char> $str1)
+     * @sharp-overload fn(ReadOnlySpan<char> $str0, ReadOnlySpan<char> $str1, ReadOnlySpan<char> $str2)
+     * @sharp-overload fn(ReadOnlySpan<char> $str0, ReadOnlySpan<char> $str1, ReadOnlySpan<char> $str2, ReadOnlySpan<char> $str3)
+     * @sharp-overload fn(string|null $str0, string|null $str1)
+     * @sharp-overload fn(string|null $str0, string|null $str1, string|null $str2)
+     * @sharp-overload fn(string|null $str0, string|null $str1, string|null $str2, string|null $str3)
+     * @sharp-overload fn(list<string|null>|null ...$values)
+     * @sharp-typed-numbers $values
      * @sharp-null-params string[] values
-     * @sharp-null-params IEnumerable values
      * @sharp-null-params args
+     * @sharp-dynamic concatDynamic
      */
     public static function concat(mixed ...$values): string
     {
-        if (count($values) === 1 && is_iterable($values[0])) {
-            $values = is_array($values[0]) ? $values[0] : ($values[0] instanceof Array_ ? $values[0]->items : iterator_to_array($values[0], false));
+        return implode('', array_map(Op::str(...), $values));
+    }
+
+    /**
+     * string.Concat(sequence) of a List, an array or a LINQ result: its elements' text (C#'s Concat(IEnumerable<string>)
+     * and Concat<T>(IEnumerable<T>)).
+     *
+     * @sharp-name Concat
+     * @sharp-template T
+     * @param iterable<mixed> $values
+     * @sharp-overload fn(iterable<string|null>|null $values)
+     * @sharp-overload fn(iterable<T>|null $values)
+     * @sharp-typed-numbers $values elements
+     * @sharp-not-null values
+     */
+    public static function concatSequence(iterable $values): string
+    {
+        $parts = [];
+        foreach ($values as $value) {
+            $parts[] = Op::str($value);
         }
 
-        return implode('', array_map(Op::str(...), $values));
+        return implode('', $parts);
+    }
+
+    /**
+     * string.Concat(d) of a dynamic d, which .NET binds at run time: a sequence or an object[] gives the elements.
+     *
+     * @internal
+     * @sharp-hidden
+     */
+    public static function concatDynamic(mixed ...$values): string
+    {
+        return count($values) === 1 && is_iterable($values[0]) ? self::concatSequence($values[0]) : self::concat(...$values);
     }
 
     /** string.Copy(str): a copy of the string (the same text); ArgumentNullException for null. */
@@ -201,20 +274,83 @@ final class String_
     }
 
     /**
-     * Composite formatting: string.Format("{0} is {1:F2}", name, value), with "{index[,alignment][:format]}" items and
-     * "{{" and "}}" for braces; FormatException for a malformed format, as .NET reports it.
+     * string.Format(provider, format, args): composite formatting with the provider's culture (CultureInfo,
+     * NumberFormatInfo), or with the ICustomFormatter that its GetFormat gives; IFormattable arguments get the provider.
+     * (Declared before Format(format, args): the compiler passes a culture argument to the method then.)
      *
+     * @sharp-name Format
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, object|null $arg0)
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(IFormatProvider|null $provider, string $format, list<object|null>|null ...$args)
      * @sharp-typed-numbers $args
      * @sharp-null-params args
      */
+    public static function formatWithProvider(?IFormatProvider $provider, ?string $format, mixed ...$args): string
+    {
+        return self::compose($provider, $format, $args);
+    }
+
+    /**
+     * Composite formatting: string.Format("{0} is {1:F2}", name, value), with "{index[,alignment][:format]}" items and
+     * "{{" and "}}" for braces; FormatException for a malformed format, as .NET reports it. An array is the arguments
+     * themselves when it is an object[] or a string[] (C#'s params), else one argument (System.Int32[]).
+     *
+     * @sharp-name Format
+     * @sharp-overload fn(string $format, object|null $arg0)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1)
+     * @sharp-overload fn(string $format, object|null $arg0, object|null $arg1, object|null $arg2)
+     * @sharp-overload fn(string $format, list<object|null>|null ...$args)
+     * @sharp-typed-numbers $args
+     * @sharp-null-params args
+     * @sharp-dynamic formatDynamic
+     */
     public static function format(?string $format, mixed ...$args): string
+    {
+        return self::compose(null, $format, $args);
+    }
+
+    /**
+     * string.Format(format, d) of a dynamic d, which .NET binds at run time: an object[] or a string[] is the arguments.
+     *
+     * @internal
+     * @sharp-hidden
+     */
+    public static function formatDynamic(?string $format, mixed ...$args): string
+    {
+        if (count($args) === 1 && $args[0] instanceof Array_ && ($args[0]->of === null || $args[0]->of === 'object' || $args[0]->of === 'string')) {
+            $args = $args[0]->items;
+        }
+
+        return self::compose(null, $format, $args);
+    }
+
+    /**
+     * The composite format with these arguments, as .NET's string.Format(provider, format, args) writes it.
+     *
+     * @param array<mixed> $args
+     * @internal for Console, TextWriter, StringBuilder and FormattableString
+     */
+    public static function compose(?IFormatProvider $provider, ?string $format, array $args): string
     {
         if ($format === null) {
             throw new ArgumentNullException('format');
         }
-        if (count($args) === 1 && $args[0] instanceof Array_ && ($args[0]->of === null || $args[0]->of === 'object' || $args[0]->of === 'string')) {
-            $args = $args[0]->items; // string.Format(format, object[] args)
+        $args = array_values($args);
+        if ($provider !== null) {
+            return CultureInfo::using($provider, static fn(): string => self::composeText($provider, $format, $args));
         }
+
+        return self::composeText(null, $format, $args);
+    }
+
+    /**
+     * @param list<mixed> $args
+     */
+    private static function composeText(?IFormatProvider $provider, string $format, array $args): string
+    {
+        $custom = $provider?->getFormat(Type::ofClass(ICustomFormatter::class));
+        $custom = $custom instanceof ICustomFormatter ? $custom : null;
         $result = '';
         $length = strlen($format);
         $pos = 0;
@@ -301,7 +437,15 @@ final class String_
             if (!array_key_exists($index, $args)) {
                 throw new FormatException('Index (zero based) must be greater than or equal to zero and less than the size of the argument list.');
             }
-            $text = $itemFormat !== null && $itemFormat !== '' ? Op::format($args[$index], $itemFormat) : Op::written($args[$index]);
+            $arg = $args[$index];
+            $itemFormat = $itemFormat === '' ? null : $itemFormat;
+            // An ICustomFormatter writes the argument, unless it gives null; an IFormattable gets the provider.
+            $text = $custom?->format($itemFormat, $arg instanceof TypedNumber ? $arg->value : $arg, $provider);
+            $text ??= match (true) {
+                $provider !== null && $arg instanceof IFormattable => Op::str($arg->toString($itemFormat, $provider)),
+                $itemFormat !== null => Op::format($arg, $itemFormat),
+                default => Op::written($arg),
+            };
             $result .= $width > 0 ? Op::align($text, $left ? -$width : $width) : $text;
         }
     }

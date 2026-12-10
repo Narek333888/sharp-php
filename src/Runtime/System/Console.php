@@ -646,7 +646,9 @@ final class Console
     /** @param list<mixed> $args */
     private static function text(mixed $value, array $args): string
     {
-        return $args !== [] && is_string($value) ? String_::format($value, ...$args) : Op::written($value);
+        // Console.WriteLine(x) gives an IFormattable Console.Out's FormatProvider, the current culture;
+        // Console.WriteLine(format, args) none, as .NET's StreamWriter.
+        return $args !== [] && is_string($value) ? String_::compose(null, $value, $args) : Op::written($value, Globalization\CultureInfo::getCurrentCulture());
     }
 
     /** @return resource|null */

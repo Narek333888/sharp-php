@@ -85,10 +85,10 @@ trait ResolvesOverloads
                 $values[] = null;
             }
         }
-        // A dynamic argument (not object): C# binds the call at run time, which the PHP method does with the value.
-        if ($candidates[0]->dynamic !== null && array_filter($values, static fn(?Emitted $v): bool => $v !== null && $v->type->kind === 'mixed' && !$v->type->isObject()) !== []) {
-            return $candidates[0]->dynamic;
-        }
+        // A dynamic argument (not object): C# binds the call at run time, which the PHP method does with the value: the
+        // method of the first overload that the other arguments fit (string.Format(format, d) is not Format(provider,
+        // format, args)).
+        $dynamicCall = $candidates[0]->dynamic !== null && array_filter($values, static fn(?Emitted $v): bool => $v !== null && $v->type->kind === 'mixed' && !$v->type->isObject()) !== [];
         $applicable = [];
         $countFits = null;
         foreach ($candidates as $candidate) {
@@ -116,6 +116,15 @@ trait ResolvesOverloads
                     break;
                 }
             }
+        }
+        if ($dynamicCall) {
+            foreach ($applicable as $a) {
+                if ($a['member']->dynamic !== null) {
+                    return $a['member']->dynamic;
+                }
+            }
+
+            return $candidates[0]->dynamic ?? $candidates[0];
         }
         if ($applicable === []) {
             if ($countFits !== null) {
@@ -252,6 +261,14 @@ trait ResolvesOverloads
         }
         $ab = $this->conversions->isImplicit($a, $b);
         $ba = $this->conversions->isImplicit($b, $a);
+        // Arrays of reference types are covariant: a string[] converts to an object[], so the one whose elements are the
+        // better target is (string.Join(",", null) is Join(string, params string[])).
+        if ($a->isArray() && $b->isArray() && $a->rank() === $b->rank() && !$this->isValueType($a->element()) && !$this->isValueType($b->element())) {
+            $elements = $this->betterConversion(null, $a->element(), $b->element());
+            if ($elements !== 0) {
+                return $elements;
+            }
+        }
         if ($a->isUnknown() !== $b->isUnknown()) {
             return $a->isUnknown() ? -1 : 1; // anything is better than object
         }
@@ -363,6 +380,11 @@ trait ResolvesOverloads
         if ($type->kind === 'closure' && $expected->kind === 'closure' && $value->kind === 'method') {
             return true;
         }
+        // Arrays are covariant for reference types only: an int[] is no object[] (string.Concat(numbers) is
+        // Concat<int>(IEnumerable<int>), string.Format("{0}", numbers) Format(string, object)).
+        if ($type->isArray() && $expected->isArray() && !$type->isPhpArray() && $this->isValueType($type->element()) && !$this->isValueType($expected->element())) {
+            return false;
+        }
 
         return $this->conversions->isImplicit($type, $expected) || $this->constantFits($arg, $value, $expected);
     }
@@ -389,7 +411,12 @@ trait ResolvesOverloads
             return true;
         }
         if ($expected->kind === 'iterable') {
-            return in_array($type->kind, ['array', 'iterable', 'string'], true) || $this->conversions->collectionName($type) !== null;
+            // System.Collections' IEnumerable and ArrayList are no IEnumerable<T> (string.Join(",", items) of one joins
+            // its ToString()); a Stack<T>, a LINQ result, dict.Keys are.
+            $symbol = $type->isClass() ? $this->symbols->symbolForType($type) : null;
+
+            return (in_array($type->kind, ['array', 'iterable', 'string'], true) && !$type->isNonGeneric()) || $this->conversions->collectionName($type) !== null
+                || ($symbol !== null && !$this->symbols->isNonGenericOnly($symbol) && $this->symbols->elementType($type) !== null);
         }
         if ($expected->kind === 'class') {
             return $type->kind === 'class' && $this->symbols->isSubtypeOf((string) $type->class, (string) $expected->class);
@@ -601,7 +628,25 @@ trait ResolvesOverloads
     /** Of the overloads of a method group, the one that fits the delegate it is converted to. */
     private function overloadForDelegate(MemberSymbol $member, ?TypeSymbol $in): MemberSymbol
     {
-        if ($this->delegateHint === null || $member->owner->external) {
+        if ($this->delegateHint === null) {
+            return $member;
+        }
+        // A runtime method's overloads are mostly one PHP method, which the method itself stands for; one of another
+        // PHP method (Func<string, object[], string> f = string.Format of Format(provider, ...) and Format(format,
+        // args)) is that one.
+        if ($member->owner->external) {
+            $chosen = $this->delegateOverload($member, $in);
+
+            return $chosen->emittedName() === $member->emittedName() ? $member : $chosen;
+        }
+
+        return $this->delegateOverload($member, $in);
+    }
+
+    /** The overload of the method group that the delegate's parameters fit, exactly if one does. */
+    private function delegateOverload(MemberSymbol $member, ?TypeSymbol $in): MemberSymbol
+    {
+        if ($this->delegateHint === null) {
             return $member;
         }
         $wanted = array_slice($this->delegateHint->args, 0, -1);

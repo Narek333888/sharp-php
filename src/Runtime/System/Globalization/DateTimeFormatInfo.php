@@ -117,6 +117,17 @@ final class DateTimeFormatInfo implements IFormatProvider
         return CultureInfo::getCurrentCulture()->DateTimeFormat;
     }
 
+    /**
+     * info.GetFormat(typeof(DateTimeFormatInfo)): the DateTimeFormatInfo itself; null for another type.
+     *
+     * @sharp-param Type|null $formatType
+     * @sharp-return object|null
+     */
+    public function getFormat(mixed $formatType): mixed
+    {
+        return $formatType instanceof \SharpPhp\Runtime\System\Type && \SharpPhp\Runtime\System\Type::same($formatType, \SharpPhp\Runtime\System\Type::ofClass(self::class)) ? $this : null;
+    }
+
     /** @internal */
     public static function english(): self
     {

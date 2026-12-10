@@ -26,4 +26,16 @@ final class ConsoleWriter extends TextWriter
             file_put_contents('php://stderr', $text);
         }
     }
+
+    /** Write(format, (object[])null) throws for "arg", as .NET's StreamWriter does. */
+    protected function nullArgumentsName(): string
+    {
+        return 'arg';
+    }
+
+    /** Write(format, args) gives an IFormattable argument no provider, as .NET's StreamWriter does. */
+    protected function formatArgumentsProvider(): ?\SharpPhp\Runtime\System\IFormatProvider
+    {
+        return null;
+    }
 }

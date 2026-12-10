@@ -915,9 +915,9 @@ final class Op
      *
      * @internal
      */
-    public static function written(mixed $value): string
+    public static function written(mixed $value, ?System\IFormatProvider $provider = null): string
     {
-        return $value instanceof System\IFormattable ? self::str($value->toString(null, null)) : self::str($value);
+        return $value instanceof System\IFormattable ? self::str($value->toString(null, $provider)) : self::str($value);
     }
 
     /** Standard and custom C# format strings: F2, N0, D5, X, P1, E3, 0.00, yyyy-MM-dd ... */

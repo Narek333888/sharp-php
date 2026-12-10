@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+`string.Format`, `string.Join`, `string.Concat`, `StringBuilder` and `TextWriter` with .NET's overloads; 88 cases
+checked against .NET 10 (fixtures `net_format_family` and `net_format_family_intl`).
+
+- An array passed as one object is one argument, as in .NET: `string.Format("{0}", numbers)` of an `int[]`,
+  `string.Concat((object)numbers)`, `string.Join(",", (object)numbers)` and `sb.AppendJoin(",", (object)numbers)` write
+  `System.Int32[]`, and `string.Format("{0}", (object)names)` of an `object[]` writes `System.Object[]` (all wrote the
+  elements); `string.Join(",", items)` of a `System.Collections.IEnumerable` writes its `ToString()`
+- `string.Format(provider, ...)` and `sb.AppendFormat(provider, ...)` with a `null` provider (threw
+  `ArgumentNullException` for `format`), with an `ICustomFormatter` (new: a provider whose `GetFormat` gives one writes
+  the arguments) and with a provider of your own (its `NumberFormatInfo`); an `IFormattable` argument gets the provider
+- `IFormatProvider.GetFormat`, also of `CultureInfo`, `NumberFormatInfo` and `DateTimeFormatInfo`; a provider of your
+  own works where a culture does: `1.5.ToString(provider)`, `double.Parse(text, provider)` (threw `InvalidCastException`
+  or did not compile)
+- `TextWriter.Write` and `WriteLine` (a `StringWriter`, a `StreamWriter`, `Console.Out`) take .NET's overloads:
+  `writer.Write(chars)` writes the chars (wrote `System.Char[]`), `writer.Write(chars, index, count)`,
+  `writer.Write("{0}", numbers)` writes `System.Int32[]`; `new StringWriter(culture)` and `writer.FormatProvider`
+  (numbers and `IFormattable` values in the writer's culture)
+- `sb.Append((object)chars)` and `sb.Insert(0, (object)chars)` write `System.Char[]` (wrote the chars)
+- An `IFormattable` gets the current culture from `Console.WriteLine(value)` and `writer.Write(value)`, and none from
+  `Console.WriteLine("{0}", value)`, as in .NET (got none, and the culture from a `StringWriter`'s format)
+- `Console.WriteLine(culture)` and `sb.Append(culture)` write the culture's name (wrote nothing)
+- `Func<string, object[], string> f = string.Format` and other delegates of a method whose overloads are several PHP
+  methods call the overload the delegate's parameters fit
+- A null array in `writer.Write("{0}", (object[])null)` throws `ArgumentNullException` for `args` (`arg` for a
+  `StreamWriter` and the console), as .NET's
+
 ## 0.26.2
 
 Windows, checked on Windows by CI from now on: the tests, and the README's commands in Command Prompt, PowerShell 5.1

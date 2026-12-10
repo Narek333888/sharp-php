@@ -1,0 +1,1291 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-intarray
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", new[] { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-intarray-obj
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", (object)new[] { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-objarray
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}|{1}", new object[] { 1, "b" }));
+        }
+
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-strarray
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}|{1}", new string[] { "a", "b" }));
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-strarray-one
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", new[] { "a" }));
+        }
+
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-list
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", new List<int> { 1 }));
+        }
+
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-two-arrays
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}{1}", "a", new object[] { "b" }));
+        }
+
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-many
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}{1}{2}{3}{4}", 1, 2, 3, 4, 5));
+        }
+
+    }
+
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-extra-args
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", 1, 2, 3, 4));
+        }
+
+    }
+
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-null-obj
+        public static void Run()
+        {
+Console.WriteLine("[" + string.Format("{0}", (object)null) + "]");
+        }
+
+    }
+
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-null-literal
+        public static void Run()
+        {
+try { Console.WriteLine(string.Format("{0}", null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-null-array
+        public static void Run()
+        {
+try { Console.WriteLine(string.Format("{0}", (object[])null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-null-element
+        public static void Run()
+        {
+Console.WriteLine("[" + string.Format("{0}", new object[] { null }) + "]");
+        }
+
+    }
+
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-empty-array
+        public static void Run()
+        {
+try { Console.WriteLine(string.Format("{0}", new object[0])); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-missing-arg
+        public static void Run()
+        {
+try { Console.WriteLine(string.Format("{0} {1}", 1)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-provider-null
+        public static void Run()
+        {
+Console.WriteLine(string.Format(null, "{0}", 3));
+        }
+
+    }
+
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-provider-null-2
+        public static void Run()
+        {
+Console.WriteLine(string.Format(null, "{0}-{1}", 3, 4));
+        }
+
+    }
+
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-provider-invariant
+        public static void Run()
+        {
+Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:N2} {1}", 1234.5, 1.5));
+        }
+
+    }
+
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-provider-numberformat
+        public static void Run()
+        {
+var nf = new System.Globalization.NumberFormatInfo { NumberDecimalSeparator = "#" }; Console.WriteLine(string.Format(nf, "{0}", 1.5));
+        }
+
+    }
+
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-provider-custom
+        public static void Run()
+        {
+Console.WriteLine(string.Format(new Brackets(), "{0} {1:x}", 1, "a"));
+        }
+
+    }
+class Brackets : IFormatProvider, ICustomFormatter { public object GetFormat(Type t) => t == typeof(ICustomFormatter) ? this : null; public string Format(string fmt, object arg, IFormatProvider p) => "<" + arg + "|" + fmt + ">"; }
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-float
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0} {1} {2}", 1.1f, 0.1 + 0.2, 1m / 3));
+        }
+
+    }
+
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-char-bool
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}{1}{2}", 'c', true, (byte)7));
+        }
+
+    }
+
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // fmtfamily-cat-intarray
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new[] { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // fmtfamily-cat-intarray-obj
+        public static void Run()
+        {
+Console.WriteLine(string.Concat((object)new[] { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // fmtfamily-cat-list
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new List<int> { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // fmtfamily-cat-str-intarray
+        public static void Run()
+        {
+Console.WriteLine(string.Concat("a", new[] { 1 }));
+        }
+
+    }
+
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // fmtfamily-cat-objarray
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new object[] { 1, "b", null, 2.5 }));
+        }
+
+    }
+
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // fmtfamily-cat-strarray
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new string[] { "a", null, "b" }));
+        }
+
+    }
+
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // fmtfamily-cat-null-string
+        public static void Run()
+        {
+Console.WriteLine("[" + string.Concat((string)null) + "]");
+        }
+
+    }
+
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // fmtfamily-cat-null-object
+        public static void Run()
+        {
+Console.WriteLine("[" + string.Concat((object)null) + "]");
+        }
+
+    }
+
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // fmtfamily-cat-null-seq
+        public static void Run()
+        {
+try { Console.WriteLine(string.Concat((IEnumerable<string>)null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // fmtfamily-cat-null-objarray
+        public static void Run()
+        {
+try { Console.WriteLine(string.Concat((object[])null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N32
+{
+    public static class Case
+    {
+        // fmtfamily-cat-numbers
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(1, 2) + string.Concat('a', 'b') + string.Concat(1.5, true) + string.Concat(1.1f, 2, 3, 4, 5));
+        }
+
+    }
+
+}
+
+namespace N33
+{
+    public static class Case
+    {
+        // fmtfamily-cat-linq
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new[] { 3, 1, 2 }.OrderBy(x => x).Select(x => x * 10)));
+        }
+
+    }
+
+}
+
+namespace N34
+{
+    public static class Case
+    {
+        // fmtfamily-cat-chars
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new[] { 'a', 'b' }) + "|" + string.Concat("hello".Reverse()));
+        }
+
+    }
+
+}
+
+namespace N35
+{
+    public static class Case
+    {
+        // fmtfamily-cat-nested
+        public static void Run()
+        {
+Console.WriteLine(string.Concat(new List<int[]> { new[] { 1 } }));
+        }
+
+    }
+
+}
+
+namespace N36
+{
+    public static class Case
+    {
+        // fmtfamily-join-intarray
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", new[] { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N37
+{
+    public static class Case
+    {
+        // fmtfamily-join-intarray-obj
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", (object)new[] { 1, 2 }));
+        }
+
+    }
+
+}
+
+namespace N38
+{
+    public static class Case
+    {
+        // fmtfamily-join-objarray
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", new object[] { 1, null, "x" }));
+        }
+
+    }
+
+}
+
+namespace N39
+{
+    public static class Case
+    {
+        // fmtfamily-join-objarray-firstnull
+        public static void Run()
+        {
+Console.WriteLine("[" + string.Join(",", new object[] { null, "a" }) + "]");
+        }
+
+    }
+
+}
+
+namespace N40
+{
+    public static class Case
+    {
+        // fmtfamily-join-list
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", new List<string> { "a", "b" }));
+        }
+
+    }
+
+}
+
+namespace N41
+{
+    public static class Case
+    {
+        // fmtfamily-join-char-params
+        public static void Run()
+        {
+Console.WriteLine(string.Join(',', 1, 2, 3));
+        }
+
+    }
+
+}
+
+namespace N42
+{
+    public static class Case
+    {
+        // fmtfamily-join-mixed
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", 1, new[] { 2, 3 }));
+        }
+
+    }
+
+}
+
+namespace N43
+{
+    public static class Case
+    {
+        // fmtfamily-join-null-seq
+        public static void Run()
+        {
+try { Console.WriteLine(string.Join(", ", (IEnumerable<int>)null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N44
+{
+    public static class Case
+    {
+        // fmtfamily-join-null-objarray
+        public static void Run()
+        {
+try { Console.WriteLine(string.Join(", ", (object[])null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N45
+{
+    public static class Case
+    {
+        // fmtfamily-join-one-string
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", "a") + "|" + string.Join(",", (string)null) + "|" + string.Join(null, "a", "b"));
+        }
+
+    }
+
+}
+
+namespace N46
+{
+    public static class Case
+    {
+        // fmtfamily-join-nested
+        public static void Run()
+        {
+Console.WriteLine(string.Join(";", new List<int[]> { new[] { 1 } }));
+        }
+
+    }
+
+}
+
+namespace N47
+{
+    public static class Case
+    {
+        // fmtfamily-join-char-list
+        public static void Run()
+        {
+Console.WriteLine(string.Join('-', new List<double> { 1.5, 2.25 }));
+        }
+
+    }
+
+}
+
+namespace N48
+{
+    public static class Case
+    {
+        // fmtfamily-sb-format-intarray
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.AppendFormat("{0}", new[] { 1, 2 }); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N49
+{
+    public static class Case
+    {
+        // fmtfamily-sb-format-objarray
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.AppendFormat("{0}|{1}", new object[] { 1, "b" }); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N50
+{
+    public static class Case
+    {
+        // fmtfamily-sb-format-null
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); try { sb.AppendFormat("{0}", (object[])null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N51
+{
+    public static class Case
+    {
+        // fmtfamily-sb-join
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.AppendJoin(",", new[] { 1, 2 }).Append('|').AppendJoin(",", (object)new[] { 1, 2 }).Append('|').AppendJoin('-', "a", "b").Append('|').AppendJoin(",", new List<string> { "x" }); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N52
+{
+    public static class Case
+    {
+        // fmtfamily-sb-append
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.Append(new[] { 'a', 'b' }).Append('|').Append((object)new[] { 'a', 'b' }).Append('|').Append(new[] { 1 }).Append('|').Append('x', 3).Append('|').Append("hello", 1, 3).Append('|').Append(new[] { 'q', 'r', 's' }, 1, 2).Append('|').Append(1.1f).Append('|').Append((object)null).Append((string)null).Append((char[])null); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N53
+{
+    public static class Case
+    {
+        // fmtfamily-sb-insert
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder("xy"); sb.Insert(1, new[] { 'a', 'b' }).Insert(0, 1.5f).Insert(0, (object)new[] { 1 }).Insert(0, "z", 2); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N54
+{
+    public static class Case
+    {
+        // fmtfamily-tw-format
+        public static void Run()
+        {
+var w = new System.IO.StringWriter(); w.Write("{0}", new[] { 1, 2 }); w.Write("|{0}|{1}", new object[] { 1, "b" }); w.Write("|{0}{1}{2}{3}", 1, 2, 3, 4); w.WriteLine(); w.WriteLine("{0}", (object)null); Console.Write(w.ToString());
+        }
+
+    }
+
+}
+
+namespace N55
+{
+    public static class Case
+    {
+        // fmtfamily-tw-chars
+        public static void Run()
+        {
+var w = new System.IO.StringWriter(); w.Write(new[] { 'a', 'b' }); w.Write('|'); w.Write((object)new[] { 'a', 'b' }); w.Write('|'); w.Write(new[] { 'q', 'r', 's' }, 1, 2); w.Write('|'); w.Write(1.1f); w.Write('|'); w.Write(true); w.Write((char[])null); w.WriteLine(new[] { 'z' }); Console.Write(w.ToString());
+        }
+
+    }
+
+}
+
+namespace N56
+{
+    public static class Case
+    {
+        // fmtfamily-tw-console-out
+        public static void Run()
+        {
+Console.Out.Write("{0}|", new[] { 1 }); Console.Out.WriteLine("{0}{1}{2}{3}", 1, 2, 3, 4); Console.Out.WriteLine(new[] { 'o', 'k' });
+        }
+
+    }
+
+}
+
+namespace N57
+{
+    public static class Case
+    {
+        // fmtfamily-console-intarray
+        public static void Run()
+        {
+Console.WriteLine("{0}", new[] { 1, 2 }); Console.WriteLine(new[] { 'o', 'k' }); Console.Write("{0}|{1}\n", new object[] { 1, 2 });
+        }
+
+    }
+
+}
+
+namespace N58
+{
+    public static class Case
+    {
+        // fmtfamily-console-obj-chars
+        public static void Run()
+        {
+Console.WriteLine((object)new[] { 'o', 'k' }); Console.Write(new[] { 'q', 'r', 's' }, 1, 2); Console.WriteLine(); Console.WriteLine(new[] { 'q', 'r', 's' }, 0, 1);
+        }
+
+    }
+
+}
+
+namespace N59
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-obj-objarray
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", (object)new object[] { "x" }));
+        }
+
+    }
+
+}
+
+namespace N60
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-nested-objarray
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0}", new object[] { new object[] { 1 } }));
+        }
+
+    }
+
+}
+
+namespace N61
+{
+    public static class Case
+    {
+        // fmtfamily-console-obj-objarray
+        public static void Run()
+        {
+Console.WriteLine("{0}", (object)new object[] { "x" });
+        }
+
+    }
+
+}
+
+namespace N62
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-dynamic
+        public static void Run()
+        {
+dynamic d = new object[] { 1, 2 }; Console.WriteLine(string.Format("{0}|{1}", d)); dynamic e = new[] { 1, 2 }; Console.WriteLine(string.Format("{0}", e));
+        }
+
+    }
+
+}
+
+namespace N63
+{
+    public static class Case
+    {
+        // fmtfamily-join-dynamic
+        public static void Run()
+        {
+dynamic d = new List<int> { 1, 2 }; Console.WriteLine(string.Join(",", d)); dynamic o = new object[] { 1, "a" }; Console.WriteLine(string.Join(",", o));
+        }
+
+    }
+
+}
+
+namespace N64
+{
+    public static class Case
+    {
+        // fmtfamily-concat-dynamic
+        public static void Run()
+        {
+dynamic d = new List<int> { 1, 2 }; Console.WriteLine(string.Concat(d)); dynamic o = new object[] { 1, "a" }; Console.WriteLine(string.Concat(o));
+        }
+
+    }
+
+}
+
+namespace N65
+{
+    public static class Case
+    {
+        // fmtfamily-join-nongeneric
+        public static void Run()
+        {
+System.Collections.IEnumerable e = new List<int> { 1, 2 }; Console.WriteLine(string.Join(",", e));
+        }
+
+    }
+
+}
+
+namespace N66
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-formattable
+        public static void Run()
+        {
+FormattableString f = $"{new object[] { 1 }}|{2}"; Console.WriteLine(f.ToString());
+        }
+
+    }
+
+}
+
+namespace N67
+{
+    public static class Case
+    {
+        // fmtfamily-join-null-literal
+        public static void Run()
+        {
+try { Console.WriteLine(string.Join(",", null)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N68
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-null-format
+        public static void Run()
+        {
+try { Console.WriteLine(string.Format((string)null, 1)); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); }
+        }
+
+    }
+
+}
+
+namespace N69
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-ifformattable
+        public static void Run()
+        {
+Console.WriteLine(string.Format("{0:x}|{1}", new Money(), new Money())); Console.WriteLine(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:y}", new Money())); Console.WriteLine($"{new Money():z}");
+        }
+
+    }
+class Money : IFormattable { public string ToString(string f, IFormatProvider p) => "M(" + (f ?? "null") + "," + (p == null ? "null" : p.GetType().Name) + ")"; }
+}
+
+namespace N70
+{
+    public static class Case
+    {
+        // fmtfamily-sb-format-custom
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.AppendFormat(new Brackets(), "{0}{1:q}", 1, 2); Console.WriteLine(sb);
+        }
+
+    }
+class Brackets : IFormatProvider, ICustomFormatter { public object GetFormat(Type t) => t == typeof(ICustomFormatter) ? this : null; public string Format(string fmt, object arg, IFormatProvider p) => "<" + arg + "|" + fmt + ">"; }
+}
+
+namespace N71
+{
+    public static class Case
+    {
+        // fmtfamily-fmt-custom-null
+        public static void Run()
+        {
+Console.WriteLine(string.Format(new Half(), "{0}|{1:N1}", 1, 2.5));
+        }
+
+    }
+class Half : IFormatProvider, ICustomFormatter { public object GetFormat(Type t) => t == typeof(ICustomFormatter) ? this : null; public string Format(string fmt, object arg, IFormatProvider p) => arg is int ? "int" : null; }
+}
+
+namespace N72
+{
+    public static class Case
+    {
+        // fmtfamily-tw-formattable
+        public static void Run()
+        {
+var w = new System.IO.StringWriter(); w.Write(new Money()); w.Write("|{0:q}", new Money()); Console.WriteLine(w.ToString()); Console.WriteLine(new Money()); Console.WriteLine("{0:x}", new Money()); var sb = new System.Text.StringBuilder(); sb.Append(new Money()).AppendFormat("|{0:f}", new Money()); Console.WriteLine(sb);
+        }
+
+    }
+class Money : IFormattable { public string ToString(string f, IFormatProvider p) => "M(" + (f ?? "null") + "," + (p == null ? "null" : p.GetType().Name) + ")"; public override string ToString() => "Money"; }
+}
+
+namespace N73
+{
+    public static class Case
+    {
+        // fmtfamily-tw-null-array
+        public static void Run()
+        {
+var w = new System.IO.StringWriter(); try { w.Write("{0}", (object[])null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } Console.WriteLine("[" + w + "]");
+        }
+
+    }
+
+}
+
+namespace N74
+{
+    public static class Case
+    {
+        // fmtfamily-num-tostring-userprovider
+        public static void Run()
+        {
+Console.WriteLine(1.5.ToString(new P()) + " " + (2.5).ToString("N1", new P()) + " " + string.Format(new P(), "{0}", 3.5) + " " + double.Parse("4#5", new P()));
+        }
+
+    }
+class P : IFormatProvider { public object GetFormat(Type t) => t == typeof(System.Globalization.NumberFormatInfo) ? new System.Globalization.NumberFormatInfo { NumberDecimalSeparator = "#" } : null; }
+}
+
+namespace N75
+{
+    public static class Case
+    {
+        // fmtfamily-getformat
+        public static void Run()
+        {
+IFormatProvider c = System.Globalization.CultureInfo.InvariantCulture; Console.WriteLine(c.GetFormat(typeof(System.Globalization.NumberFormatInfo)) != null); Console.WriteLine(c.GetFormat(typeof(string)) == null); Console.WriteLine(System.Globalization.NumberFormatInfo.InvariantInfo.GetFormat(typeof(System.Globalization.NumberFormatInfo)) != null);
+        }
+
+    }
+
+}
+
+namespace N76
+{
+    public static class Case
+    {
+        // fmtfamily-sb-dynamic
+        public static void Run()
+        {
+dynamic d = new[] { 'a', 'b' }; var sb = new System.Text.StringBuilder(); sb.Append(d).Insert(0, d); dynamic s = "x"; sb.Append(s); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N77
+{
+    public static class Case
+    {
+        // fmtfamily-sw-formattable
+        public static void Run()
+        {
+var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sharpphp-fmt-" + Environment.ProcessId + ".txt"); using (var w = new System.IO.StreamWriter(path)) { w.Write("{0:x}|", new Money()); w.Write(new Money()); w.Write("|{0}", 1.5); } Console.WriteLine(System.IO.File.ReadAllText(path)); System.IO.File.Delete(path);
+        }
+
+    }
+class Money : IFormattable { public string ToString(string f, IFormatProvider p) => "M(" + (f ?? "null") + "," + (p == null ? "null" : p.GetType().Name) + ")"; }
+}
+
+namespace N78
+{
+    public static class Case
+    {
+        // fmtfamily-sw-null-array
+        public static void Run()
+        {
+var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sharpphp-fmt2-" + Environment.ProcessId + ".txt"); using (var w = new System.IO.StreamWriter(path)) { try { w.Write("{0}", (object[])null); } catch (Exception e) { Console.WriteLine(e.GetType().Name + ": " + e.Message); } } System.IO.File.Delete(path);
+        }
+
+    }
+
+}
+
+namespace N79
+{
+    public static class Case
+    {
+        // fmtfamily-console-out-formattable
+        public static void Run()
+        {
+Console.Out.WriteLine("{0:x}", new Money()); Console.Out.WriteLine(new Money()); Console.Error.Flush();
+        }
+
+    }
+class Money : IFormattable { public string ToString(string f, IFormatProvider p) => "M(" + (f ?? "null") + "," + (p == null ? "null" : p.GetType().Name) + ")"; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== fmtfamily-fmt-intarray");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-intarray-obj");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-objarray");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-strarray");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-strarray-one");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-list");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-two-arrays");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-many");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-extra-args");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-null-obj");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-null-literal");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-null-array");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-null-element");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-empty-array");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-missing-arg");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-provider-null");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-provider-null-2");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-provider-invariant");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-provider-numberformat");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-provider-custom");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-float");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-char-bool");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-intarray");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-intarray-obj");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-list");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-str-intarray");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-objarray");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-strarray");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-null-string");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-null-object");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-null-seq");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-null-objarray");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-numbers");
+        try { N32.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-linq");
+        try { N33.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-chars");
+        try { N34.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-cat-nested");
+        try { N35.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-intarray");
+        try { N36.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-intarray-obj");
+        try { N37.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-objarray");
+        try { N38.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-objarray-firstnull");
+        try { N39.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-list");
+        try { N40.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-char-params");
+        try { N41.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-mixed");
+        try { N42.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-null-seq");
+        try { N43.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-null-objarray");
+        try { N44.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-one-string");
+        try { N45.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-nested");
+        try { N46.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-char-list");
+        try { N47.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-format-intarray");
+        try { N48.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-format-objarray");
+        try { N49.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-format-null");
+        try { N50.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-join");
+        try { N51.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-append");
+        try { N52.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-insert");
+        try { N53.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-tw-format");
+        try { N54.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-tw-chars");
+        try { N55.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-tw-console-out");
+        try { N56.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-console-intarray");
+        try { N57.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-console-obj-chars");
+        try { N58.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-obj-objarray");
+        try { N59.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-nested-objarray");
+        try { N60.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-console-obj-objarray");
+        try { N61.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-dynamic");
+        try { N62.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-dynamic");
+        try { N63.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-concat-dynamic");
+        try { N64.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-nongeneric");
+        try { N65.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-formattable");
+        try { N66.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-join-null-literal");
+        try { N67.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-null-format");
+        try { N68.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-ifformattable");
+        try { N69.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-format-custom");
+        try { N70.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-fmt-custom-null");
+        try { N71.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-tw-formattable");
+        try { N72.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-tw-null-array");
+        try { N73.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-num-tostring-userprovider");
+        try { N74.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-getformat");
+        try { N75.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sb-dynamic");
+        try { N76.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sw-formattable");
+        try { N77.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-sw-null-array");
+        try { N78.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily-console-out-formattable");
+        try { N79.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

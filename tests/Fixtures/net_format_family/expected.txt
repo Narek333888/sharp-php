@@ -1,0 +1,178 @@
+== fmtfamily-fmt-intarray
+System.Int32[]
+== fmtfamily-fmt-intarray-obj
+System.Int32[]
+== fmtfamily-fmt-objarray
+1|b
+== fmtfamily-fmt-strarray
+a|b
+== fmtfamily-fmt-strarray-one
+a
+== fmtfamily-fmt-list
+System.Collections.Generic.List`1[System.Int32]
+== fmtfamily-fmt-two-arrays
+aSystem.Object[]
+== fmtfamily-fmt-many
+12345
+== fmtfamily-fmt-extra-args
+1
+== fmtfamily-fmt-null-obj
+[]
+== fmtfamily-fmt-null-literal
+ArgumentNullException: Value cannot be null. (Parameter 'args')
+== fmtfamily-fmt-null-array
+ArgumentNullException: Value cannot be null. (Parameter 'args')
+== fmtfamily-fmt-null-element
+[]
+== fmtfamily-fmt-empty-array
+FormatException: Index (zero based) must be greater than or equal to zero and less than the size of the argument list.
+== fmtfamily-fmt-missing-arg
+FormatException: Index (zero based) must be greater than or equal to zero and less than the size of the argument list.
+== fmtfamily-fmt-provider-null
+3
+== fmtfamily-fmt-provider-null-2
+3-4
+== fmtfamily-fmt-provider-invariant
+1,234.50 1.5
+== fmtfamily-fmt-provider-numberformat
+1#5
+== fmtfamily-fmt-provider-custom
+<1|> <a|x>
+== fmtfamily-fmt-float
+1.1 0.30000000000000004 0.3333333333333333333333333333
+== fmtfamily-fmt-char-bool
+cTrue7
+== fmtfamily-cat-intarray
+12
+== fmtfamily-cat-intarray-obj
+System.Int32[]
+== fmtfamily-cat-list
+12
+== fmtfamily-cat-str-intarray
+aSystem.Int32[]
+== fmtfamily-cat-objarray
+1b2.5
+== fmtfamily-cat-strarray
+ab
+== fmtfamily-cat-null-string
+[]
+== fmtfamily-cat-null-object
+[]
+== fmtfamily-cat-null-seq
+ArgumentNullException: Value cannot be null. (Parameter 'values')
+== fmtfamily-cat-null-objarray
+ArgumentNullException: Value cannot be null. (Parameter 'args')
+== fmtfamily-cat-numbers
+12ab1.5True1.12345
+== fmtfamily-cat-linq
+102030
+== fmtfamily-cat-chars
+ab|olleh
+== fmtfamily-cat-nested
+System.Int32[]
+== fmtfamily-join-intarray
+1,2
+== fmtfamily-join-intarray-obj
+System.Int32[]
+== fmtfamily-join-objarray
+1,,x
+== fmtfamily-join-objarray-firstnull
+[,a]
+== fmtfamily-join-list
+a,b
+== fmtfamily-join-char-params
+1,2,3
+== fmtfamily-join-mixed
+1,System.Int32[]
+== fmtfamily-join-null-seq
+ArgumentNullException: Value cannot be null. (Parameter 'values')
+== fmtfamily-join-null-objarray
+ArgumentNullException: Value cannot be null. (Parameter 'values')
+== fmtfamily-join-one-string
+a||ab
+== fmtfamily-join-nested
+System.Int32[]
+== fmtfamily-join-char-list
+1.5-2.25
+== fmtfamily-sb-format-intarray
+System.Int32[]
+== fmtfamily-sb-format-objarray
+1|b
+== fmtfamily-sb-format-null
+ArgumentNullException: Value cannot be null. (Parameter 'args')
+== fmtfamily-sb-join
+1,2|System.Int32[]|a-b|x
+== fmtfamily-sb-append
+ab|System.Char[]|System.Int32[]|xxx|ell|rs|1.1|
+== fmtfamily-sb-insert
+zzSystem.Int32[]1.5xaby
+== fmtfamily-tw-format
+System.Int32[]|1|b|1234
+
+== fmtfamily-tw-chars
+ab|System.Char[]|rs|1.1|Truez
+== fmtfamily-tw-console-out
+System.Int32[]|1234
+ok
+== fmtfamily-console-intarray
+System.Int32[]
+ok
+1|2
+== fmtfamily-console-obj-chars
+System.Char[]
+rs
+q
+== fmtfamily-fmt-obj-objarray
+System.Object[]
+== fmtfamily-fmt-nested-objarray
+System.Object[]
+== fmtfamily-console-obj-objarray
+System.Object[]
+== fmtfamily-fmt-dynamic
+1|2
+System.Int32[]
+== fmtfamily-join-dynamic
+1,2
+1,a
+== fmtfamily-concat-dynamic
+12
+1a
+== fmtfamily-join-nongeneric
+System.Collections.Generic.List`1[System.Int32]
+== fmtfamily-fmt-formattable
+System.Object[]|2
+== fmtfamily-join-null-literal
+ArgumentNullException: Value cannot be null. (Parameter 'value')
+== fmtfamily-fmt-null-format
+ArgumentNullException: Value cannot be null. (Parameter 'format')
+== fmtfamily-fmt-ifformattable
+M(x,null)|M(null,null)
+M(y,CultureInfo)
+M(z,null)
+== fmtfamily-sb-format-custom
+<1|><2|q>
+== fmtfamily-fmt-custom-null
+int|2.5
+== fmtfamily-tw-formattable
+M(null,CultureInfo)|M(q,CultureInfo)
+M(null,CultureInfo)
+M(x,null)
+Money|M(f,null)
+== fmtfamily-tw-null-array
+ArgumentNullException: Value cannot be null. (Parameter 'args')
+[]
+== fmtfamily-num-tostring-userprovider
+1#5 2#5 3#5 4.5
+== fmtfamily-getformat
+True
+True
+True
+== fmtfamily-sb-dynamic
+ababx
+== fmtfamily-sw-formattable
+M(x,null)|M(null,CultureInfo)|1.5
+== fmtfamily-sw-null-array
+ArgumentNullException: Value cannot be null. (Parameter 'arg')
+== fmtfamily-console-out-formattable
+M(x,null)
+M(null,CultureInfo)

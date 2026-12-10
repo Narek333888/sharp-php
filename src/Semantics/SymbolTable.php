@@ -1014,6 +1014,12 @@ final class SymbolTable
         // The C# overloads that one PHP method answers, or (with "@sharp-name") several.
         $overloads = [];
         $original = $member;
+        // "@sharp-dynamic formatDynamic": a call with a dynamic argument calls that PHP method of the same parameters,
+        // which does what .NET's run-time binding does with the value (an object[] is the params array).
+        if (preg_match('/@sharp-dynamic\s+(\w+)/', $doc, $dm) === 1) {
+            $original = clone $member;
+            $original->phpName = $dm[1];
+        }
         foreach ($this->isRuntime($symbol) ? $this->docOverloads($method, $symbol) : [] as [$overloadParams, $overloadType]) {
             $overload = clone $member;
             $overload->dynamic = $original;
@@ -1181,7 +1187,7 @@ final class SymbolTable
                 $formatArgument = $inVariadic && $param->modifier !== 'params';
                 // "@sharp-typed-numbers $value" of the PHP parameter in its place, for an object (Console.WriteLine(format,
                 // object? arg0)): a number keeps its C# type there, which a typed parameter (float value) has itself.
-                $typed = isset($names[$i]) && ($param->modifier === 'params' ? $param->type->element() : $param->type)->isUnknown() && preg_match('/@sharp-typed-numbers\s+\$' . $names[$i] . '\b(\s+elements)?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') !== '' ? 'elements' : ($formatArgument ? 'format' : 'value')) : null;
+                $typed = isset($names[$i]) && ($param->modifier === 'params' ? $param->type->element() : $param->type)->isUnknown() && preg_match('/@sharp-typed-numbers\s+\$' . $names[$i] . '\b(?:\s+(elements|boxed))?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') === 'elements' ? 'elements' : ($formatArgument || ($tn[1] ?? '') === 'boxed' ? 'format' : 'value')) : null;
                 $params[] = new ParameterSymbol($param->name, $param->type, $param->modifier, $param->optional, typedNumbers: $typed, rawArray: $arrays[$i] ?? false, phpName: $names[$i] ?? null, phpVariadic: $inVariadic);
                 if ($param->modifier === 'params') {
                     end($params)->ifNullArray = self::nullParamsRules($method);
@@ -1245,7 +1251,11 @@ final class SymbolTable
                 // "@sharp-caller-argument-expression $paramName argument": the text of the argument passed for $argument.
                 preg_match('/@sharp-caller-argument-expression\s+\$' . $name . '\s+(\w+)/', (string) $method->getDocComment(), $cae) === 1 ? ['ArgumentExpression', $cae[1]] : null,
                 // "@sharp-typed-numbers $name [elements]": see ParameterSymbol::$typedNumbers.
-                preg_match('/@sharp-typed-numbers\s+\$' . $name . '\b(\s+elements)?/', (string) $method->getDocComment(), $tn) === 1 ? (($tn[1] ?? '') !== '' ? 'elements' : 'value') : null,
+                preg_match('/@sharp-typed-numbers\s+\$' . $name . '\b(?:\s+(elements|boxed))?/', (string) $method->getDocComment(), $tn) === 1 ? match ($tn[1] ?? '') {
+                    'elements' => 'elements',
+                    'boxed' => 'format',
+                    default => 'value',
+                } : null,
                 $this->isRuntime($symbol) && !$parameter->isVariadic() && preg_match('/\barray\b/', (string) $parameter->getType()) === 1 ? (self::takesNullArray($method, $name) ? 'null' : true) : false,
             );
             if ($parameter->isVariadic()) {

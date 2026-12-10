@@ -188,9 +188,10 @@ trait EmitsMethods
             . ($member->explicitOf !== null || $method->explicitInterface !== null || $member->phpPublic ? 'public' : $visibility) . ($static ? ' static' : '');
         $inherited = $inInterface ? null : $this->inheritedMethod($member);
         $params = $this->withReified($this->parameters($method->params, $inherited), $member->reified);
-        // A result may be null, as in C#; not where PHP code declared the method (a PHP parent's
-        // "string" result cannot become "?string"), nor ToString (PHP's __toString returns it).
-        $returnNullable = ($inherited === null || !$inherited->owner->external) && $method->name !== 'ToString';
+        // A result may be null, as in C#; not where PHP code declared the method with a result that does not take null
+        // (a PHP parent's "string" result cannot become "?string"; ICustomFormatter's "?string" can), nor ToString
+        // (PHP's __toString returns it).
+        $returnNullable = ($inherited === null || !$inherited->owner->external || self::phpResultTakesNull($inherited)) && $method->name !== 'ToString';
         $return = $isGenerator && $member->type->kind === 'iterable' ? 'iterable' : ($member->phpArrayOf !== null ? ($member->type->nullable ? '?array' : 'array') : ($returnNullable ? $this->signatureTypeDecl($member->type) : $this->typeDecl($member->type)));
         if (ucfirst($member->emittedName()) !== $method->name) {
             $this->methodNames[$member->owner->fqn . '::' . $member->emittedName()] = $method->name;
@@ -353,6 +354,17 @@ trait EmitsMethods
         }
 
         return implode(', ', $parts);
+    }
+
+    /** Whether the PHP method (of the runtime or a PHP library) that a method overrides or implements may return null. */
+    private static function phpResultTakesNull(\SharpPhp\Semantics\MemberSymbol $inherited): bool
+    {
+        if (!method_exists($inherited->owner->fqn, $inherited->emittedName())) {
+            return false;
+        }
+        $type = (new \ReflectionMethod($inherited->owner->fqn, $inherited->emittedName()))->getReturnType();
+
+        return $type !== null && $type->allowsNull() && !($type instanceof \ReflectionNamedType && $type->getName() === 'mixed');
     }
 
     /** The parameter of the PHP method (of the runtime or a PHP library) that a method overrides or implements. */

@@ -350,17 +350,17 @@ trait EmitsInvocations
                 $code .= ', fill: ' . $this->defaultValue($element)->code;
             }
         }
+        // Console.Write and a TextWriter's Write: the same overloads.
+        $writes = in_array($member->name, ['Write', 'WriteLine'], true) && (strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Console') === 0
+            || is_a($member->owner->fqn, \SharpPhp\Runtime\System\IO\TextWriter::class, true));
         // Console.Write(chars) writes the chars (C#'s char[] overload); another array, its type's name.
-        if (count($values) === 1 && in_array($member->name, ['Write', 'WriteLine'], true) && isset($values[0])
-            && strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Console') === 0
-            && $values[0]->type->isArray()) {
+        if (count($values) === 1 && $writes && isset($values[0]) && $values[0]->type->isArray()) {
             $code = $values[0]->type->element()->isChar()
                 ? "\\implode('', " . $this->itemsOf($values[0]) . ' ?? [])'
                 : $this->runtime('Op') . "::arrayName({$values[0]->code}, " . PhpLiteral::string($this->netTypeName($values[0]->type)) . ')';
         }
         // Console.Write(chars, index, count): those chars (C#'s char[] overload), not a format.
-        if (count($values) === 3 && in_array($member->name, ['Write', 'WriteLine'], true) && isset($values[0], $values[1], $values[2])
-            && strcasecmp($member->owner->fqn, Names::RUNTIME_NAMESPACE . '\\System\\Console') === 0
+        if (count($values) === 3 && $writes && isset($values[0], $values[1], $values[2])
             && $values[0]->type->isArray() && $values[0]->type->element()->isChar()) {
             $code = $this->runtime('System\\Console') . "::charRange({$values[0]->code}, {$values[1]->code}, {$values[2]->code})";
         }

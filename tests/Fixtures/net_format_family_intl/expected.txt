@@ -1,0 +1,21 @@
+== fmtfamily_intl-fmt-provider-de
+1.234,50|2,5|3,00 €
+== fmtfamily_intl-fmt-provider-de-params
+1,52,53,54,5
+== fmtfamily_intl-fmt-provider-de-array
+1,5|2,5
+== fmtfamily_intl-sb-format-provider
+1,5|3|1.5234
+== fmtfamily_intl-tw-provider
+1,5|2,5
+== fmtfamily_intl-fmt-provider-var
+<1|>
+1,5
+== fmtfamily_intl-tw-double-culture
+2,5|1,5|3,5|4,5
+de-DE
+== fmtfamily_intl-culture-as-value
+de-DE
+de-DE
+de-DEde-DE|1.5|2,5
+de-DE

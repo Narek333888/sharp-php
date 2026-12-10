@@ -40,15 +40,19 @@ trait EmitsRuntimeCalls
     /** The classes of the number types. */
     private const array NUMBER_CLASSES = ['Byte', 'SByte', 'Int16', 'UInt16', 'Int32', 'UInt32', 'Int64', 'UInt64', 'Double', 'Single', 'Decimal'];
 
-    /** Whether an argument is a culture or a format provider: a name, member, call or new of CultureInfo, IFormatProvider, ... */
-    private static function isFormatProvider(Expr $e, Type $type): bool
+    /**
+     * Whether an argument is a culture or a format provider: a name, member, call or new of CultureInfo, IFormatProvider,
+     * ..., or of a class of the program that implements IFormatProvider.
+     */
+    private function isFormatProvider(Expr $e, Type $type): bool
     {
         if (!$e instanceof NameExpr && !$e instanceof MemberAccessExpr && !$e instanceof InvocationExpr && !$e instanceof NewExpr) {
             return false;
         }
 
         return $type->isClass() && (in_array($type->class, [self::GLOBALIZATION . 'CultureInfo', self::GLOBALIZATION . 'NumberFormatInfo', self::GLOBALIZATION . 'DateTimeFormatInfo'], true)
-            || $type->class === Names::RUNTIME_NAMESPACE . '\\System\\IFormatProvider');
+            || $type->class === Names::RUNTIME_NAMESPACE . '\\System\\IFormatProvider'
+            || $this->symbols->isSubtypeOf((string) $type->class, Names::RUNTIME_NAMESPACE . '\\System\\IFormatProvider'));
     }
 
     /**
@@ -86,7 +90,7 @@ trait EmitsRuntimeCalls
         try {
             $candidates = array_filter(array_keys($e->args), fn(int $i): bool => $e->args[$i]->modifier === null && ($e->args[$i]->value instanceof LiteralExpr
                 ? $i > 0 && $e->args[$i]->value->kind === 'null'
-                : self::isFormatProvider($e->args[$i]->value, $typeOf($i)) || ($i > 0 && $typeOf($i)->class === self::GLOBALIZATION . 'NumberStyles')));
+                : $this->isFormatProvider($e->args[$i]->value, $typeOf($i)) || ($i > 0 && $typeOf($i)->class === self::GLOBALIZATION . 'NumberStyles')));
         } catch (CompileError) {
             return null; // the call itself reports it, in C#'s order
         }
@@ -100,6 +104,12 @@ trait EmitsRuntimeCalls
         $type = $receiver->type;
         $class = $receiver->kind === 'type' ? (string) $receiver->symbol?->fqn : (string) $type->class;
         $prefix = Names::RUNTIME_NAMESPACE . '\\System\\';
+        // What writes its argument takes a culture as a value: Console.WriteLine(culture) writes "de-DE", as does
+        // sb.Append(culture) (sb.Append(culture, $"{price}") writes the text in it).
+        $writer = in_array($class, [$prefix . 'Console', $prefix . 'Text\\StringBuilder'], true) || is_a($class, \SharpPhp\Runtime\System\IO\TextWriter::class, true);
+        if ($writer && (in_array($callee->name, ['Write', 'WriteLine', 'Insert'], true) || count($e->args) < 2)) {
+            return null;
+        }
         // A method that takes the culture itself (StringComparer.Create(culture, ignoreCase)) is called as it is.
         $owner = $receiver->kind === 'type' ? $receiver->symbol : $this->symbolForType($type);
         $method = $owner !== null ? $this->findMethod($owner, $callee->name) : null;
@@ -116,7 +126,7 @@ trait EmitsRuntimeCalls
         foreach ($e->args as $i => $argument) {
             $isLiteral = $argument->value instanceof LiteralExpr;
             $isNull = $argument->value instanceof LiteralExpr && $argument->value->kind === 'null';
-            if ($provider === null && $argument->modifier === null && (($isNull && $i > 0 && $isNumber) || (!$isLiteral && self::isFormatProvider($argument->value, $typeOf($i))))) {
+            if ($provider === null && $argument->modifier === null && (($isNull && $i > 0 && $isNumber) || (!$isLiteral && $this->isFormatProvider($argument->value, $typeOf($i))))) {
                 $provider = $argument->value;
             } elseif ($i > 0 && $argument->modifier === null && !$isLiteral && $typeOf($i)->class === self::GLOBALIZATION . 'DateTimeStyles') {
                 continue; // DateTimeStyles: dates are read one way

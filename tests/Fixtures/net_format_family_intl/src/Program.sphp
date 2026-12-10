@@ -1,0 +1,139 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // fmtfamily_intl-fmt-provider-de
+        public static void Run()
+        {
+Console.WriteLine(string.Format(new System.Globalization.CultureInfo("de-DE"), "{0:N2}|{1}|{2:C}", 1234.5, 2.5, 3m));
+        }
+
+    }
+
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // fmtfamily_intl-fmt-provider-de-params
+        public static void Run()
+        {
+Console.WriteLine(string.Format(new System.Globalization.CultureInfo("de-DE"), "{0}{1}{2}{3}", 1.5, 2.5, 3.5, 4.5));
+        }
+
+    }
+
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // fmtfamily_intl-fmt-provider-de-array
+        public static void Run()
+        {
+Console.WriteLine(string.Format(new System.Globalization.CultureInfo("de-DE"), "{0}|{1}", new object[] { 1.5, 2.5 }));
+        }
+
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // fmtfamily_intl-sb-format-provider
+        public static void Run()
+        {
+var sb = new System.Text.StringBuilder(); sb.AppendFormat(new System.Globalization.CultureInfo("de-DE"), "{0:N1}", 1.5).AppendFormat(null, "|{0}", 3).AppendFormat(System.Globalization.CultureInfo.InvariantCulture, "|{0}{1}{2}{3}", 1.5, 2, 3, 4); Console.WriteLine(sb);
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // fmtfamily_intl-tw-provider
+        public static void Run()
+        {
+var w = new System.IO.StringWriter(new System.Globalization.CultureInfo("de-DE")); w.Write("{0}", 1.5); w.Write('|'); w.Write(2.5); w.WriteLine(); Console.Write(w.ToString());
+        }
+
+    }
+
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // fmtfamily_intl-fmt-provider-var
+        public static void Run()
+        {
+IFormatProvider p = new Brackets(); Console.WriteLine(string.Format(p, "{0}", 1)); IFormatProvider c = new System.Globalization.CultureInfo("de-DE"); Console.WriteLine(string.Format(c, "{0}", 1.5));
+        }
+
+    }
+class Brackets : IFormatProvider, ICustomFormatter { public object GetFormat(Type t) => t == typeof(ICustomFormatter) ? this : null; public string Format(string fmt, object arg, IFormatProvider p) => "<" + arg + "|" + fmt + ">"; }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // fmtfamily_intl-tw-double-culture
+        public static void Run()
+        {
+var w = new System.IO.StringWriter(new System.Globalization.CultureInfo("de-DE")); w.Write(2.5); w.Write('|'); w.Write(1.5f); w.Write('|'); w.Write(3.5m); w.Write('|'); w.WriteLine("{0}", 4.5); Console.Write(w.ToString()); Console.WriteLine(w.FormatProvider);
+        }
+
+    }
+
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // fmtfamily_intl-culture-as-value
+        public static void Run()
+        {
+var c = new System.Globalization.CultureInfo("de-DE"); Console.WriteLine(c); Console.Out.WriteLine(c); var sb = new System.Text.StringBuilder(); sb.Append(c).Append('|').Append(System.Globalization.CultureInfo.InvariantCulture, $"{1.5}").Append('|').Append(c, $"{2.5}").Insert(0, c); Console.WriteLine(sb); var w = new System.IO.StringWriter(); w.Write(c); Console.WriteLine(w);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== fmtfamily_intl-fmt-provider-de");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-fmt-provider-de-params");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-fmt-provider-de-array");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-sb-format-provider");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-tw-provider");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-fmt-provider-var");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-tw-double-culture");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== fmtfamily_intl-culture-as-value");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}
