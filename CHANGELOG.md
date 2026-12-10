@@ -48,6 +48,12 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   `Dictionary<Enum, int>`, `o is Enum`, `(Color)e`, `e switch { Color c => ... }`, `e.HasFlag(...)`,
   `e.CompareTo(...)`, `$"{e:D}"`, and generic methods with `where T : Enum` or `where T : struct, Enum` (were SP0029,
   SP1503 and SP0315); `typeof(Enum).Name` is `Enum` (was `Enum_`)
+- Top-level statements with `partial class Program { ... }`, as in C#: its methods, fields, properties and
+  constructors are members of the class whose `Main` the statements are, in any file (was SP8802). `class Program`
+  without `partial` is SP0260, and a struct, record or interface SP0261, as C#'s CS0260 and CS0261; a `Main` of
+  another class is no entry point next to top-level statements, as in C# (was SP0017)
+- The text of SP0101 is C#'s: "The namespace '<global namespace>' already contains a definition for 'A'" (was "The the
+  global namespace ..."); `Box` and `Box<T>` say that they would be one PHP class
 - `JsonSerializer.Deserialize` reads a number that no member of an enum has, as .NET: `{"Color":7}` is `(Color)7`
   (was a JsonException), in properties, fields, lists, dictionaries and nested classes
 - `JsonSerializerOptions.IncludeFields`: public fields are written and read too, after the properties

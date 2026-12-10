@@ -121,6 +121,14 @@ trait EmitsDeclarations
             }
             $this->inOrigin($method, fn() => $this->emitMethod($method, false));
         }
+        // partial class Program: the Main of the top-level statements, written in their file.
+        $topLevel = $this->declarator->topLevelUnitOf($symbol);
+        if ($topLevel !== null) {
+            if ($sections++ > 0) {
+                $this->w->blank();
+            }
+            $this->inContext($this->declarator->contextFor($topLevel, null), fn() => $this->emitTopLevelMembers($topLevel));
+        }
 
         $this->emitDefaults($symbol, $sections);
         $this->emitPhpIteration($symbol);
@@ -483,8 +491,21 @@ trait EmitsDeclarations
 
     private function emitTopLevelProgram(CompilationUnit $unit): void
     {
+        $this->class = $this->declarator->symbolOf($unit);
+        $this->w->sourceLine = $unit->topLevelStatements[0]->line;
+        $this->w->line('final class ' . Declarator::TOP_LEVEL_CLASS);
+        $this->w->line('{');
+        $this->w->indent();
+        $this->emitTopLevelMembers($unit);
+        $this->w->outdent();
+        $this->w->line('}');
+        $this->class = null;
+    }
+
+    /** Main of the top-level statements, and their local functions, which are methods of Program. */
+    private function emitTopLevelMembers(CompilationUnit $unit): void
+    {
         $symbol = $this->declarator->symbolOf($unit);
-        $this->class = $symbol;
         $returnsValue = false;
         foreach ($unit->topLevelStatements as $statement) {
             if (NodeFinder::contains($statement, static fn(Node $n): bool => $n instanceof ReturnStmt && $n->value !== null)) {
@@ -503,9 +524,6 @@ trait EmitsDeclarations
         $symbol->members['Main']->type = $mainType;
 
         $this->w->sourceLine = $unit->topLevelStatements[0]->line;
-        $this->w->line('final class ' . Declarator::TOP_LEVEL_CLASS);
-        $this->w->line('{');
-        $this->w->indent();
         $this->w->line('public static function main(' . $this->classRef(Type::ARRAY_CLASS) . '|array $args): ' . ($async ? $this->classRef(self::TASK_CLASS) : $returnType->kind));
         $this->w->line('{');
         $this->w->indent();
@@ -532,8 +550,5 @@ trait EmitsDeclarations
             $this->w->blank();
             $this->tolerating(fn() => $this->emitMethod($function, false));
         }
-        $this->w->outdent();
-        $this->w->line('}');
-        $this->class = null;
     }
 }

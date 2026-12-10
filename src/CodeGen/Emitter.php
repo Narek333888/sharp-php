@@ -190,7 +190,8 @@ final class Emitter
         $files = [];
 
         $namespaces = $unit->namespaces;
-        $hasProgram = $unit->topLevelStatements !== [];
+        // (The top-level statements of a program that declares partial class Program are emitted in it.)
+        $hasProgram = $unit->topLevelStatements !== [] && !$this->declarator->joinsProgram();
 
         foreach ($namespaces as $ns) {
             $this->ctx = $this->declarator->contextFor($unit, $ns);

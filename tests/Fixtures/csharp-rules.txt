@@ -826,3 +826,8 @@ jsonfix-um-init	SP0117	var o = new System.Text.Json.JsonSerializerOptions { Foo 
 jsonfix-um-assign	SP1061	var o = new System.Text.Json.JsonSerializerOptions(); o.Foo = true;	
 jsonfix-um-sb	SP0117	var o = new System.Text.StringBuilder { Bar = 1 };	
 jsonfix-um-own	SP0117	var o = new P { Foo = 1 };	class P { public int X { get; set; } }
+ppfix-pp-nopartial	SP0260	Console.WriteLine(1);	class Program { static int Y() => 3; }
+ppfix-pp-struct	SP0261	Console.WriteLine(1);	partial struct Program { }
+ppfix-pp-record	SP0261	Console.WriteLine(1);	partial record Program { }
+ppfix-pp-enum	SP0101	Console.WriteLine(1);	enum Program { A }
+ppfix-pp-interface	SP0261	Console.WriteLine(1);	partial interface Program { }

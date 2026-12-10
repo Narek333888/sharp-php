@@ -1,0 +1,37 @@
+partial class Program : Greeter, IGreeter
+{
+    static readonly List<int> Items = new() { 1, 2 };
+
+    public Program() : this(1) { }
+
+    public Program(int n)
+    {
+        N = n;
+    }
+
+    public string Name => nameof(Program);
+
+    public int N { get; }
+
+    static int Total => Items.Sum();
+
+    static void Fail() => throw new InvalidOperationException("boom");
+}
+
+abstract class Greeter
+{
+    public string Hello() => "hi";
+}
+
+interface IGreeter
+{
+}
+
+// Not an entry point: the top-level statements are (C# warns CS7022).
+class Other
+{
+    static void Main()
+    {
+        Console.WriteLine("other");
+    }
+}

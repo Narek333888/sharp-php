@@ -1,0 +1,15 @@
+using System.Text;
+
+partial class Program
+{
+    static int Counter = 5;
+
+    static int Twice(int x) => x * 2;
+
+    static string Describe()
+    {
+        var sb = new StringBuilder();
+        sb.Append("ok");
+        return sb.ToString();
+    }
+}

@@ -1,0 +1,19 @@
+using static System.Math;
+
+// Top-level statements, whose class is the partial class Program of the other files (this file comes first).
+Console.WriteLine(Twice(Max(2, 3)) + " " + Describe() + " " + Counter);
+Counter++;
+Console.WriteLine(new Program().Name + " " + Counter + " " + Local());
+try
+{
+    Fail();
+}
+catch (InvalidOperationException e)
+{
+    Console.WriteLine(e.Message);
+}
+
+var p = new Program(7);
+Console.WriteLine(p.N + " " + p.Hello() + " " + (p is IGreeter) + " " + Items.Count + " " + Total + " " + typeof(Program).Name);
+
+static int Local() => Twice(10);

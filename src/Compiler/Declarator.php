@@ -81,8 +81,22 @@ final class Declarator
     /** @var array<int, MemberSymbol> methods and constructors by their declaration */
     private array $membersByDecl = [];
 
-    /** @var list<array{type: TypeSymbol, file: SourceFile, node: Node}> */
+    /** @var list<array{type: TypeSymbol, file: SourceFile, node: Node, topLevel?: true}> */
     private array $entryPoints = [];
+
+    /**
+     * partial class Program in the global namespace of a program with top-level statements: the class that they are
+     * the Main of, as C# has it (see register()).
+     */
+    private ?TypeDecl $programDecl = null;
+
+    private ?SourceFile $programFile = null;
+
+    /** The file with the top-level statements, once registered. */
+    private ?CompilationUnit $topLevelUnit = null;
+
+    /** The top-level statements, registered before partial class Program: Main joins it when it is registered. */
+    private ?CompilationUnit $pendingTopLevel = null;
 
     /** @var array<string, list<string>> record => the names of its positional parameters */
     private array $recordParamNames = [];
@@ -105,6 +119,18 @@ final class Declarator
             $this->usesReflection = $this->usesReflection || preg_match('/GetPropert|GetField|GetMethod|GetMember|GetConstructor|GetParameters|ReturnType/', $unit->file->text) === 1;
             $this->usesJson = $this->usesJson || preg_match('/Json|Results|WebApp/', $unit->file->text) === 1;
             $this->usesIncludeFields = $this->usesIncludeFields || str_contains($unit->file->text, 'IncludeFields');
+        }
+        // Top-level statements are the Main of a class Program of the global namespace that the program declares.
+        if (array_filter($units, static fn(CompilationUnit $u): bool => $u->topLevelStatements !== []) !== []) {
+            foreach ($units as $unit) {
+                foreach ($unit->namespaces as $ns) {
+                    foreach ($ns->name === '' ? $ns->types : [] as $decl) {
+                        if ($decl->name === self::TOP_LEVEL_CLASS && $decl->typeParams === [] && $decl->container === null) {
+                            [$this->programDecl, $this->programFile] = [$decl, $unit->file];
+                        }
+                    }
+                }
+            }
         }
         foreach ($units as $unit) {
             foreach ($unit->usings as $using) {
@@ -155,25 +181,98 @@ final class Declarator
                     $symbol->delegateDecl = $decl;
                     $symbol->delegateContext = $this->contextFor($unit, $ns);
                 }
-                if ($this->symbols->declare($symbol) !== null) {
-                    $where = $ns->name === '' ? 'the global namespace' : "namespace '{$ns->name}'";
-                    throw $this->error('SP0101', "The $where already contains a definition for '{$decl->name}'", $unit->file, $decl);
+                $existing = $this->symbols->declare($symbol);
+                if ($existing !== null) {
+                    throw $this->error('SP0101', count($existing->typeParams) !== count($decl->typeParams)
+                        ? self::sameClassMessage($decl->name)
+                        : "The namespace '" . ($ns->name === '' ? '<global namespace>' : $ns->name) . "' already contains a definition for '{$decl->name}'", $unit->file, $decl);
                 }
                 $this->symbolsByDecl[spl_object_id($decl)] = $symbol;
+                if ($decl === $this->programDecl && $this->pendingTopLevel !== null) {
+                    $this->addTopLevelMain($this->pendingTopLevel, $symbol);
+                    $this->pendingTopLevel = null;
+                }
             }
         }
 
         if ($unit->topLevelStatements !== []) {
-            $symbol = new TypeSymbol('class', self::TOP_LEVEL_CLASS, false);
-            if ($this->symbols->declare($symbol) !== null) {
+            if ($this->topLevelUnit !== null) {
                 throw $this->error('SP8802', 'Only one compilation unit can have top-level statements', $unit->file, $unit->topLevelStatements[0]);
             }
-            $symbol->addMember(new MemberSymbol('method', 'Main', true, Type::void(), $symbol, [
-                new ParameterSymbol('args', Type::array(Type::string())),
-            ]));
-            $this->symbolsByDecl[spl_object_id($unit)] = $symbol;
-            $this->entryPoints[] = ['type' => $symbol, 'file' => $unit->file, 'node' => $unit->topLevelStatements[0]];
+            $this->topLevelUnit = $unit;
+            if ($this->programDecl !== null) {
+                $this->checkProgramDecl($this->programDecl, $this->programFile ?? $unit->file);
+                $symbol = $this->symbolsByDecl[spl_object_id($this->programDecl)] ?? null;
+                if ($symbol === null) {
+                    $this->pendingTopLevel = $unit;
+                } else {
+                    $this->addTopLevelMain($unit, $symbol);
+                }
+
+                return;
+            }
+            $symbol = new TypeSymbol('class', self::TOP_LEVEL_CLASS, false);
+            if ($this->symbols->declare($symbol) !== null) {
+                throw $this->error('SP0101', self::sameClassMessage(self::TOP_LEVEL_CLASS), $unit->file, $unit->topLevelStatements[0]);
+            }
+            $this->addTopLevelMain($unit, $symbol);
         }
+    }
+
+    /** Box and Box<T>, which C# tells apart by their type parameters: PHP has no generic classes. */
+    private static function sameClassMessage(string $name): string
+    {
+        return "Types named '$name' with different numbers of type parameters would be one PHP class, which has no type parameters: rename one of them";
+    }
+
+    /** The Main of top-level statements, a method of Program, and the program's entry point. */
+    private function addTopLevelMain(CompilationUnit $unit, TypeSymbol $symbol): void
+    {
+        $symbol->addMember(new MemberSymbol('method', 'Main', true, Type::void(), $symbol, [
+            new ParameterSymbol('args', Type::array(Type::string())),
+        ]));
+        $this->symbolsByDecl[spl_object_id($unit)] = $symbol;
+        $this->entryPoints[] = ['type' => $symbol, 'file' => $unit->file, 'node' => $unit->topLevelStatements[0], 'topLevel' => true];
+    }
+
+    /**
+     * The class Program next to top-level statements, which C# makes a part of the class of their Main: a partial
+     * class (CS0260, CS0261, CS0101). Its own Main, which C# ignores (warning CS7022), would be a second main() of
+     * the PHP class.
+     */
+    private function checkProgramDecl(TypeDecl $decl, SourceFile $file): void
+    {
+        if (in_array($decl->kind, ['enum', 'delegate'], true)) {
+            throw $this->error('SP0101', "The namespace '<global namespace>' already contains a definition for '{$decl->name}'", $file, $decl);
+        }
+        if ($decl->kind !== 'class') {
+            throw $this->error('SP0261', "Partial declarations of '{$decl->name}' must be all classes, all record classes, all structs, all record structs, or all interfaces", $file, $decl);
+        }
+        if (!in_array('partial', $decl->modifiers, true)) {
+            throw $this->error('SP0260', "Missing partial modifier on declaration of type '{$decl->name}'; another partial declaration of this type exists", $file, $decl);
+        }
+        foreach ($decl->members as $member) {
+            if ($member instanceof MethodDecl && $member->name === 'Main') {
+                throw $this->error('SP7022', "The entry point of the program is global code: 'Program.Main()' would be a second Main of Program (C# ignores it with a warning); rename it", $file, $member);
+            }
+        }
+    }
+
+    /** Whether the top-level statements are the Main of a partial class Program that the program declares. */
+    public function joinsProgram(): bool
+    {
+        return $this->programDecl !== null;
+    }
+
+    /**
+     * Whether a class is the one that top-level statements are the Main of, as partial class Program: the file
+     * with them.
+     */
+    public function topLevelUnitOf(TypeSymbol $symbol): ?CompilationUnit
+    {
+        return $this->programDecl !== null && $this->topLevelUnit !== null && ($this->symbolsByDecl[spl_object_id($this->programDecl)] ?? null) === $symbol
+            ? $this->topLevelUnit
+            : null;
     }
 
     /** Phase 2: resolve base types and members. */
@@ -207,12 +306,22 @@ final class Declarator
         $symbol = $this->symbolOf($unit);
         $ctx = $this->contextFor($unit, null);
         $names = ['main' => 'Main'];
+        // (The members of partial class Program: a method of the same name would be a second one.)
+        foreach ($this->programDecl->members ?? [] as $member) {
+            foreach ($member instanceof FieldDecl ? $member->declarators : [$member] as $named) {
+                if ($named instanceof MethodDecl || $named instanceof PropertyDecl || $named instanceof \SharpPhp\Syntax\VarDeclarator) {
+                    $names[strtolower($named->name)] ??= '';
+                }
+            }
+        }
         foreach ($unit->localFunctions as $function) {
             $key = strtolower($function->name);
             if (isset($names[$key])) {
-                throw $this->error('SP0128', $names[$key] === $function->name
-                    ? "A local variable or function named '{$function->name}' is already defined in this scope"
-                    : "A local function named '{$function->name}' is already declared in the top-level statements (local functions are compiled to methods of Program, whose names are case-insensitive)", $unit->file, $function);
+                throw $this->error('SP0128', match ($names[$key]) {
+                    '' => "Program already has a member named '{$function->name}', and local functions of top-level statements are compiled to methods of Program: rename the local function",
+                    $function->name => "A local variable or function named '{$function->name}' is already defined in this scope",
+                    default => "A local function named '{$function->name}' is already declared in the top-level statements (local functions are compiled to methods of Program, whose names are case-insensitive)",
+                }, $unit->file, $function);
             }
             $names[$key] = $function->name;
             $typeParams = $this->typeParamsOf($function, $ctx);
@@ -416,10 +525,13 @@ final class Declarator
         return $this->membersByDecl[spl_object_id($decl)] ?? null;
     }
 
-    /** @return list<array{type: TypeSymbol, file: SourceFile, node: Node}> */
+    /** @return list<array{type: TypeSymbol, file: SourceFile, node: Node, topLevel?: true}> */
     public function entryPoints(): array
     {
-        return $this->entryPoints;
+        // With top-level statements, the Main of a class is no entry point (C#'s warning CS7022).
+        $topLevel = array_values(array_filter($this->entryPoints, static fn(array $e): bool => isset($e['topLevel'])));
+
+        return $topLevel !== [] ? $topLevel : $this->entryPoints;
     }
 
     /** The constraints that are not types: where T : class, struct, new(), notnull, unmanaged. */
