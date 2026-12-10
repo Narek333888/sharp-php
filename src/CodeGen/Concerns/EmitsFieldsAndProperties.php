@@ -274,7 +274,9 @@ trait EmitsFieldsAndProperties
         // get-only auto-properties are settable only inside the class (like C# constructor assignment).
         $setVisibility = $member->phpPublic && $set !== null ? 'public' : ($set !== null ? Declarator::visibility($set->modifiers, $visibility) : ($isAuto ? 'private' : $visibility));
         $asymmetric = $this->asymmetricVisibility($visibility, $setVisibility);
-        $phpType = (string) $this->typeDecl($type);
+        $inherited = $static ? null : $this->propertyPhpType($member);
+        // (A property of the runtime library's interface, IEnumerator<int>'s Current, as before: PHP declares it.)
+        $phpType = is_string($inherited) ? $inherited : (string) ($inherited === false ? $this->typeDecl($type) : $this->signatureTypeDecl($type));
 
         if ($abstract) {
             if (!$isAuto) {
@@ -294,6 +296,7 @@ trait EmitsFieldsAndProperties
                 return;
             }
             [$phpType, $default] = $this->storageFor($type, $property->init, false, false, '$this->' . $name, '', $instanceInits, $staticInits, $property->line);
+            $phpType = is_string($inherited) ? $inherited : $phpType;
             $this->w->line("$visibility$asymmetric $phpType \$$name" . ($default !== null ? " = $default" : '') . ';');
 
             return;
@@ -316,6 +319,7 @@ trait EmitsFieldsAndProperties
         $initial = '';
         if ($backed) {
             [$phpType, $default] = $this->storageFor($type, $property->init, false, false, '$this->' . $name, '', $instanceInits, $staticInits, $property->line);
+            $phpType = is_string($inherited) ? $inherited : $phpType;
             $initial = $default !== null ? " = $default" : '';
         }
 
@@ -329,6 +333,45 @@ trait EmitsFieldsAndProperties
 
         $this->w->outdent();
         $this->w->line('}');
+    }
+
+    /**
+     * The PHP type of a property that implements or overrides one of a class of the program: that property's, the
+     * first one's of the chain, as PHP requires (T Item { get; set; } of IHas<T> where T : Entity is ?Entity in a
+     * class of IHas<Dog> too). False for one of the runtime library or PHP code, null for another property.
+     */
+    private function propertyPhpType(MemberSymbol $member): string|false|null
+    {
+        $root = null;
+        $owner = $member->owner;
+        $seen = [];
+        // (Not a property that hides a base class's: new string Name.)
+        while (($up = $this->inheritedProperty($owner, $member->name)) !== null && !isset($seen[$up->owner->fqn])
+            && ($up->owner->isInterface() || ($root ?? $member)->isOverride)) {
+            $seen[$up->owner->fqn] = true;
+            [$root, $owner] = [$up, $up->owner];
+        }
+
+        return $root === null ? null : ($root->owner->external ? false : (string) $this->signatureTypeDecl($root->type));
+    }
+
+    /** The instance property of a base class or an interface that a class's property of that name overrides or implements. */
+    private function inheritedProperty(TypeSymbol $class, string $name): ?MemberSymbol
+    {
+        for ($base = $class->baseClass !== null ? $this->symbols->find($class->baseClass) : null; $base !== null; $base = $base->baseClass !== null ? $this->symbols->find($base->baseClass) : null) {
+            $property = $base->members[$name] ?? null;
+            if ($property !== null && $property->kind === 'property' && !$property->isStatic) {
+                return $property;
+            }
+        }
+        foreach ($this->symbols->interfacesOf($class) as $interface) {
+            $property = $interface !== $class ? $interface->members[$name] ?? null : null;
+            if ($property !== null && $property->kind === 'property' && !$property->isStatic) {
+                return $property;
+            }
+        }
+
+        return null;
     }
 
     /**

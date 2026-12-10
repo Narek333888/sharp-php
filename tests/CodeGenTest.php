@@ -164,7 +164,8 @@ PHP, $code);
     {
         $code = $this->compile("interface IAnimal { string Name { get; } }\nclass Shelter<T> where T : IAnimal\n{\n    public T First(T a) => a;\n}");
         $this->assertStringContainsString("/**\n * @template T\n */\nclass Shelter", $code);
-        $this->assertStringContainsString('public function first(IAnimal $a): IAnimal', $code);
+        // (A T of where T : IAnimal may be a class, and null.)
+        $this->assertStringContainsString('public function first(?IAnimal $a): ?IAnimal', $code);
     }
 
     public function testLongCallChainsCompileInLinearTimeInAFileWithCultures(): void

@@ -1,0 +1,491 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // genfix-p-generic-null
+        public static void Run()
+        {
+Console.WriteLine(H.Describe<Animal>(null) + " " + H.Describe(new Animal()));
+        }
+
+    }
+class Animal { public override string ToString() => "animal"; } static class H { public static string Describe<T>(T? x) where T : Animal => x?.ToString() ?? "none"; }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // genfix-p-iface-generic-impl
+        public static void Run()
+        {
+IRepo<Dog> r = new DogRepo(); Console.WriteLine(r.Get().Name + " " + r.Find(5)?.Name);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } interface IRepo<T> where T : Entity { T Get(); T? Find(int id); } class DogRepo : IRepo<Dog> { public Dog Get() => new Dog(); public Dog? Find(int id) => null; }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // genfix-p-generic-base
+        public static void Run()
+        {
+var r = new DogStore(); r.Add(new Dog()); Console.WriteLine(r.First().Name + " " + r.Count);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } abstract class Store<T> where T : Entity { protected List<T> items = new(); public virtual void Add(T x) => items.Add(x); public T First() => items[0]; public int Count => items.Count; } class DogStore : Store<Dog> { public override void Add(Dog x) { base.Add(x); } }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // genfix-p-static-iface-method
+        public static void Run()
+        {
+Console.WriteLine(H.Make<Cat>().Sound());
+        }
+
+    }
+interface IMake<T> where T : IMake<T> { static abstract T Create(); string Sound(); } class Cat : IMake<Cat> { public static Cat Create() => new Cat(); public string Sound() => "meow"; } static class H { public static T Make<T>() where T : IMake<T> => T.Create(); }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // genfix-g-abstract-ret
+        public static void Run()
+        {
+Base<Dog> b = new D(); Console.WriteLine(b.Make().Name);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } abstract class Base<T> where T : Entity { public abstract T Make(); } class D : Base<Dog> { public override Dog Make() => new Dog(); }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // genfix-g-handler-param
+        public static void Run()
+        {
+IHandler<Ping> h = new H(); h.Handle(new Ping()); IHandler<Ping> h2 = new AnyH(); h2.Handle(new Ping());
+        }
+
+    }
+class Msg { } class Ping : Msg { } interface IHandler<in T> where T : Msg { void Handle(T m); } class H : IHandler<Ping> { public void Handle(Ping p) => Console.WriteLine("ping"); } class AnyH : IHandler<Msg> { public void Handle(Msg m) => Console.WriteLine("msg"); }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // genfix-g-iface-method-generic
+        public static void Run()
+        {
+IConv c = new Conv(); Console.WriteLine(c.As<string>("x") + " " + (c.As<string>(5) == null));
+        }
+
+    }
+interface IConv { T? As<T>(object o) where T : class; } class Conv : IConv { public T? As<T>(object o) where T : class => o as T; }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // genfix-g-two-params
+        public static void Run()
+        {
+IMap<string, Dog> m = new DogMap(); Console.WriteLine(m.Get("a").Name + " " + m.Key(new Dog()));
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } interface IMap<K, V> where V : Entity { V Get(K key); K Key(V v); } class DogMap : IMap<string, Dog> { public Dog Get(string key) => new Dog(); public string Key(Dog d) => d.Name; }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // genfix-g-prop
+        public static void Run()
+        {
+IHas<Dog> h = new HasDog(); Console.WriteLine(h.Item.Name); h.Item = new Dog(); Console.WriteLine(h.Item.Name);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } interface IHas<T> where T : Entity { T Item { get; set; } } class HasDog : IHas<Dog> { public Dog Item { get; set; } = new Dog(); }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // genfix-g-abstract-param
+        public static void Run()
+        {
+Base<Dog> b = new D(); b.Use(new Dog());
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } abstract class Base<T> where T : Entity { public abstract void Use(T x); } class D : Base<Dog> { public override void Use(Dog x) => Console.WriteLine("use " + x.Name); }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // genfix-g-struct-constraint
+        public static void Run()
+        {
+IVal<int> v = new IntVal(); Console.WriteLine(v.Get() + 1);
+        }
+
+    }
+interface IVal<T> where T : struct { T Get(); } class IntVal : IVal<int> { public int Get() => 41; }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // genfix-g-iface-constraint-iface
+        public static void Run()
+        {
+IStore<IShape> s = new ShapeStore(); Console.WriteLine(s.Get().Area());
+        }
+
+    }
+interface IShape { double Area(); } class Sq : IShape { public double Area() => 4; } interface IStore<T> where T : IShape { T Get(); } class ShapeStore : IStore<IShape> { public IShape Get() => new Sq(); }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // genfix-ip-plain
+        public static void Run()
+        {
+IHas h = new HasE(); Console.WriteLine(h.Item.Name); h.Item = null!; Console.WriteLine(h.Item == null);
+        }
+
+    }
+class Entity { public string Name = "e"; } interface IHas { Entity Item { get; set; } } class HasE : IHas { public Entity Item { get; set; } = new Entity(); }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // genfix-ip-getonly
+        public static void Run()
+        {
+IGet<Dog> g = new GetDog(); Console.WriteLine(g.Item.Name);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } interface IGet<T> where T : Entity { T Item { get; } } class GetDog : IGet<Dog> { public Dog Item { get; } = new Dog(); }
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // genfix-ip-string
+        public static void Run()
+        {
+INamed n = new Nm(); n.Name = "z"; Console.WriteLine(n.Name);
+        }
+
+    }
+interface INamed { string Name { get; set; } } class Nm : INamed { public string Name { get; set; } = ""; }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // genfix-ip-abstract-base
+        public static void Run()
+        {
+B<Dog> b = new D(); b.Item = new Dog(); Console.WriteLine(b.Item.Name); Base2 c = new D2(); c.Name = null; Console.WriteLine(c.Name == null);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } abstract class B<T> where T : Entity { public abstract T Item { get; set; } } class D : B<Dog> { public override Dog Item { get; set; } = new Dog(); } abstract class Base2 { public abstract string? Name { get; set; } } class D2 : Base2 { string? n = "x"; public override string? Name { get => n; set => n = value; } }
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // genfix-ip-full-prop
+        public static void Run()
+        {
+IHas<Dog> h = new Full(); h.Item = new Dog(); Console.WriteLine(h.Item.Name);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } interface IHas<T> where T : Entity { T Item { get; set; } } class Full : IHas<Dog> { Dog? d; public Dog Item { get => d ?? new Dog(); set => d = value; } }
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // genfix-ip-virtual
+        public static void Run()
+        {
+Base b = new Der(); b.Name = "q"; Console.WriteLine(b.Name);
+        }
+
+    }
+class Base { public virtual string Name { get; set; } = ""; } class Der : Base { string n = ""; public override string Name { get => n.ToUpper(); set => n = value; } }
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // genfix-ip-chain
+        public static void Run()
+        {
+B<Dog> b = new D(); Console.WriteLine(b.Item.Name);
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } abstract class B<T> { public abstract T Item { get; set; } } abstract class Mid<T> : B<T> where T : Entity { public override T Item { get; set; } = default!; } class D : Mid<Dog> { public override Dog Item { get; set; } = new Dog(); }
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // genfix-ip-explicit
+        public static void Run()
+        {
+INamed n = new Nm(); n.Name = "z"; Console.WriteLine(n.Name);
+        }
+
+    }
+interface INamed { string Name { get; set; } } class Nm : INamed { string v = ""; string INamed.Name { get => v; set => v = value + "!"; } }
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // genfix-p-static-abstract
+        public static void Run()
+        {
+Console.WriteLine(H.Sum<Meters>(new Meters(2), new Meters(3)).V);
+        }
+
+    }
+interface IAdd<T> where T : IAdd<T> { static abstract T operator +(T a, T b); static abstract T Zero { get; } } record Meters(int V) : IAdd<Meters> { public static Meters operator +(Meters a, Meters b) => new(a.V + b.V); public static Meters Zero => new(0); } static class H { public static T Sum<T>(T a, T b) where T : IAdd<T> => T.Zero + a + b; }
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // genfix-q-iface-indexer
+        public static void Run()
+        {
+IBag<string> b = new Bag(); b[0] = "x"; Console.WriteLine(b[0] + b.Count);
+        }
+
+    }
+interface IBag<T> { T this[int i] { get; set; } int Count { get; } } class Bag : IBag<string> { string[] a = new string[2]; public string this[int i] { get => a[i]; set => a[i] = value; } public int Count => 2; }
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // genfix-q-generic-impl-generic
+        public static void Run()
+        {
+IRepo<Dog> r = new Repo<Dog>(); r.Add(new Dog()); Console.WriteLine(r.Get(0).Name + " " + r.All().Count());
+        }
+
+    }
+class Entity { public string Name = "e"; } class Dog : Entity { public Dog() { Name = "dog"; } } interface IRepo<T> where T : Entity { void Add(T x); T Get(int i); IEnumerable<T> All(); } class Repo<T> : IRepo<T> where T : Entity { List<T> l = new(); public void Add(T x) => l.Add(x); public T Get(int i) => l[i]; public IEnumerable<T> All() => l; }
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // genfix-q-covariant-return
+        public static void Run()
+        {
+Animal a = new Dog(); Console.WriteLine(a.Clone().Name + " " + new Dog().Clone().Bark());
+        }
+
+    }
+class Animal { public virtual string Name => "animal"; public virtual Animal Clone() => new Animal(); } class Dog : Animal { public override string Name => "dog"; public override Dog Clone() => new Dog(); public string Bark() => "woof"; }
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // genfix-q-init-iface
+        public static void Run()
+        {
+IId i = new Rec { Id = "a" }; Console.WriteLine(i.Id);
+        }
+
+    }
+interface IId { string Id { get; init; } } class Rec : IId { public string Id { get; init; } = ""; }
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // genfix-q-struct-iface
+        public static void Run()
+        {
+IShape s = new Circle { R = 2 }; Console.WriteLine(s.Name + " " + s.Area().ToString("F1"));
+        }
+
+    }
+interface IShape { string Name { get; } double Area(); } struct Circle : IShape { public double R { get; set; } public string Name => "circle"; public double Area() => Math.PI * R * R; }
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // genfix-q-record-override
+        public static void Run()
+        {
+Shape s = new Sq(2); Console.WriteLine(s.Area + " " + s);
+        }
+
+    }
+abstract record Shape { public abstract double Area { get; } } record Sq(double Side) : Shape { public override double Area => Side * Side; }
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // genfix-q-iface-event
+        public static void Run()
+        {
+INotify n = new Model(); n.Changed += (s, e) => Console.WriteLine("changed " + e); ((Model)n).Set(3);
+        }
+
+    }
+interface INotify { event EventHandler<int> Changed; } class Model : INotify { public event EventHandler<int>? Changed; public void Set(int v) => Changed?.Invoke(this, v); }
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // genfix-q-nullable-iface-prop
+        public static void Run()
+        {
+IOpt o = new Opt(); Console.WriteLine(o.Name ?? "none"); o.Name = "x"; Console.WriteLine(o.Name + " " + o.Count);
+        }
+
+    }
+interface IOpt { string? Name { get; set; } int? Count { get; set; } } class Opt : IOpt { public string? Name { get; set; } public int? Count { get; set; } = 5; }
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // genfix-q-abstract-iface
+        public static void Run()
+        {
+IWork w = new Impl(); Console.WriteLine(w.Do() + w.Label);
+        }
+
+    }
+interface IWork { string Do(); string Label { get; } } abstract class Base : IWork { public abstract string Do(); public virtual string Label => "L"; } class Impl : Base { public override string Do() => "done"; public override string Label => "M"; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== genfix-p-generic-null");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-p-iface-generic-impl");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-p-generic-base");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-p-static-iface-method");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-abstract-ret");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-handler-param");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-iface-method-generic");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-two-params");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-prop");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-abstract-param");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-struct-constraint");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-g-iface-constraint-iface");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-plain");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-getonly");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-string");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-abstract-base");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-full-prop");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-virtual");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-chain");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-ip-explicit");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-p-static-abstract");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-iface-indexer");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-generic-impl-generic");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-covariant-return");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-init-iface");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-struct-iface");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-record-override");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-iface-event");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-nullable-iface-prop");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== genfix-q-abstract-iface");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

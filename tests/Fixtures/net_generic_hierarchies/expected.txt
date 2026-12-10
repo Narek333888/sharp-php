@@ -1,0 +1,65 @@
+== genfix-p-generic-null
+none animal
+== genfix-p-iface-generic-impl
+dog 
+== genfix-p-generic-base
+dog 1
+== genfix-p-static-iface-method
+meow
+== genfix-g-abstract-ret
+dog
+== genfix-g-handler-param
+ping
+msg
+== genfix-g-iface-method-generic
+x True
+== genfix-g-two-params
+dog dog
+== genfix-g-prop
+dog
+dog
+== genfix-g-abstract-param
+use dog
+== genfix-g-struct-constraint
+42
+== genfix-g-iface-constraint-iface
+4
+== genfix-ip-plain
+e
+True
+== genfix-ip-getonly
+dog
+== genfix-ip-string
+z
+== genfix-ip-abstract-base
+dog
+True
+== genfix-ip-full-prop
+dog
+== genfix-ip-virtual
+Q
+== genfix-ip-chain
+dog
+== genfix-ip-explicit
+z!
+== genfix-p-static-abstract
+5
+== genfix-q-iface-indexer
+x2
+== genfix-q-generic-impl-generic
+dog 1
+== genfix-q-covariant-return
+dog woof
+== genfix-q-init-iface
+a
+== genfix-q-struct-iface
+circle 12.6
+== genfix-q-record-override
+4 Sq { Area = 4, Side = 2 }
+== genfix-q-iface-event
+changed 3
+== genfix-q-nullable-iface-prop
+none
+x 5
+== genfix-q-abstract-iface
+doneM

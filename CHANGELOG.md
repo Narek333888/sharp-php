@@ -48,6 +48,15 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   `Dictionary<Enum, int>`, `o is Enum`, `(Color)e`, `e switch { Color c => ... }`, `e.HasFlag(...)`,
   `e.CompareTo(...)`, `$"{e:D}"`, and generic methods with `where T : Enum` or `where T : struct, Enum` (were SP0029,
   SP1503 and SP0315); `typeof(Enum).Name` is `Enum` (was `Enum_`)
+- Properties of interfaces and abstract properties take null where C# does, as a class's property does: a class's
+  `public string Name { get; set; }` for `interface INamed { string Name { get; set; } }` was a PHP fatal error
+  ("Type of Nm::$Name must be string"), and so were a property of a class type, `T Item { get; set; }` of
+  `IHas<T> where T : Entity` in a class of `IHas<Dog>`, and a property with `get` and `set` bodies; a property that
+  implements or overrides another has its PHP type
+- A `T` of `where T : Entity` (a class or an interface) takes null in PHP, as in C#: `T Get()` of
+  `interface IRepo<T> where T : Entity` in `class DogRepo : IRepo<Dog>`, `abstract T Make()` in `class D : Base<Dog>`
+  and `static abstract T Create()` in `class Cat : IMake<Cat>` were PHP fatal errors ("Declaration of
+  DogRepo::get(): ?Dog must be compatible with IRepo::get(): Entity"), and `Describe<Animal>(null)` a TypeError
 - `params ReadOnlySpan<T>` and `params Span<T>` (C# 13): `Sum(1, 2, 3)`, `Sum()`, `Sum(array)` (was SP0225), and
   in the expanded form a span is better than an array or an `IEnumerable<T>`, as C# 13 picks it (was SP0121)
 - Delegates with `ref`, `out` and `in` parameters: `TryParse parse = (string s, out int n) => ...` or

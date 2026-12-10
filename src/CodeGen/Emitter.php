@@ -399,6 +399,10 @@ final class Emitter
         if ($type->nullable || in_array($type->kind, ['string', 'array', 'iterable', 'closure'], true)) {
             return true;
         }
+        // T of where T : Entity may be a class, and null (a T of where T : struct is a value).
+        if ($type->kind === 'typeparam') {
+            return !$type->valueParam;
+        }
         if ($type->kind !== 'class') {
             return false;
         }

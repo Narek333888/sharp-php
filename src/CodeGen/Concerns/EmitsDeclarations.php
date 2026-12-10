@@ -432,7 +432,8 @@ trait EmitsDeclarations
                     $hooks .= ' ' . ($accessor->kind === 'get' ? 'get' : 'set') . ';';
                 }
                 $hooks = $member->exprBody !== null ? ' get;' : $hooks;
-                $this->w->line('public ' . $this->typeDecl($type) . " \${$member->name} {{$hooks} }");
+                // (null too, as a class's property of a reference type takes it: see propertyPhpType().)
+                $this->w->line('public ' . $this->signatureTypeDecl($type) . " \${$member->name} {{$hooks} }");
             }
         }
 
