@@ -356,7 +356,7 @@ final class Emitter
 
     private function typeDecl(Type $type): ?string
     {
-        return $type->phpDeclaration(fn(string $fqn): string => $this->classRef($fqn));
+        return $type->phpDeclaration(fn(string $fqn): string => $this->canHoldNumbers($this->symbols->find($fqn)) ? EnumNumbers::mark($fqn, $this->classRef($fqn)) : $this->classRef($fqn));
     }
 
     /**

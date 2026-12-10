@@ -283,6 +283,16 @@ trait EmitsInvocations
         $this->requireConstraints($member->constraints, $subst, $member->name . '<' . implode(', ', $member->typeParams) . '>(' . ParameterSymbol::describeTypes($member->params) . ')', $at);
         $code .= $this->typeDefault($member, $subst, $code) . $this->typeSpecs($member, $subst, $code);
         $code = $this->withReifiedArguments($code, $member, $subst, $runtime);
+        // Enum.Parse<Color>("7"), Enum.ToObject(typeof(Color), 7): a number that no member of the enum has.
+        if ($runtime && $member->owner->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Enum_' && in_array($member->name, ['Parse', 'TryParse', 'ToObject'], true)) {
+            $first = $args[0]->value ?? null;
+            foreach ([...array_values($subst), ...($first instanceof \SharpPhp\Syntax\TypeOfExpr ? [$this->resolveType($first->type)] : [])] as $enum) {
+                $symbol = $enum->isClass() ? $this->symbolForType($enum->withNullable(false)) : null;
+                if ($symbol !== null && $this->canHoldNumbers($symbol)) {
+                    $symbol->holdsNumbers = true;
+                }
+            }
+        }
 
         $special = $this->typedRuntimeCall($member, $code, $values);
         if ($special !== null) {

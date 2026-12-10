@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SharpPhp\Runtime\System;
 
+use SharpPhp\Runtime\EnumNumber;
 use SharpPhp\Runtime\EnumValue;
 use SharpPhp\Runtime\Op;
 
@@ -90,6 +91,9 @@ final class Enum_
         if (is_subclass_of($class, EnumValue::class)) {
             return $class::from($number);
         }
+        if (self::holdsNumbers($class)) {
+            return EnumNumber::of($class, $number);
+        }
         $found = self::find(self::cases($enumType, null), $number);
 
         return $found ?? throw new ArgumentException("$number is not a valid backing value for enum {$enumType->Name}");
@@ -174,7 +178,8 @@ final class Enum_
             // Enum.Parse<Color>(text, true) and Enum.Parse<Color>(text, ignoreCase: true) (PHP's named $ignoreCase).
             [$type, $text, $ignore] = [null, $enumTypeOrValue, $valueOrIgnoreCase === true || $ignoreCase];
         }
-        $found = self::combination(self::valueClass($type, $enumClass), $text, $ignore) ?? self::match(self::cases($type, $enumClass), $text, $ignore) ?? self::alias($enumClass ?? $type?->phpClass(), $text, $ignore);
+        $found = self::combination(self::valueClass($type, $enumClass), $text, $ignore) ?? self::match(self::cases($type, $enumClass), $text, $ignore) ?? self::alias($enumClass ?? $type?->phpClass(), $text, $ignore)
+            ?? self::numbers($enumClass ?? $type?->phpClass(), $text, $ignore);
         if ($found === null) {
             throw new ArgumentException("Requested value '$text' was not found.");
         }
@@ -195,10 +200,47 @@ final class Enum_
     {
         $ignore = $ignoreCase === true;
         $cases = self::cases(null, $enumClass);
-        $found = self::combination(self::valueClass(null, $enumClass), $value, $ignore) ?? self::match($cases, $value, $ignore) ?? self::alias($enumClass, $value, $ignore);
-        $result = $found ?? self::find($cases, 0) ?? ($cases[0] ?? null);
+        $found = self::combination(self::valueClass(null, $enumClass), $value, $ignore) ?? self::match($cases, $value, $ignore) ?? self::alias($enumClass, $value, $ignore)
+            ?? self::numbers($enumClass, $value, $ignore);
+        $result = $found ?? (self::holdsNumbers($enumClass) ? EnumNumber::of((string) $enumClass, 0) : self::find($cases, 0) ?? ($cases[0] ?? null));
 
         return $found !== null;
+    }
+
+    /**
+     * An int-backed PHP enum, whose values that no member has are numbers (EnumNumber): an enum of the program.
+     *
+     * @phpstan-assert-if-true class-string<\BackedEnum> $class
+     */
+    private static function holdsNumbers(?string $class): bool
+    {
+        return $class !== null && enum_exists($class) && is_subclass_of($class, \BackedEnum::class) && !str_starts_with($class, 'SharpPhp\\Runtime\\')
+            && (string) (new \ReflectionEnum($class))->getBackingType() === 'int';
+    }
+
+    /**
+     * Enum.Parse<Color>("7") or ("Red, Green"): the number, or the members joined with |, as .NET's Enum.Parse does
+     * of an enum of the program, which holds numbers that no member has.
+     */
+    private static function numbers(?string $class, string $text, bool $ignoreCase): \BackedEnum|EnumNumber|null
+    {
+        if (!self::holdsNumbers($class)) {
+            return null;
+        }
+        if (preg_match('/^\s*([+-]?\d+)\s*$/', $text, $number) === 1) {
+            return EnumNumber::of($class, (int) $number[1]);
+        }
+        $value = 0;
+        foreach (explode(',', $text) as $part) {
+            $part = trim($part);
+            $member = self::match(self::cases(null, $class), $part, $ignoreCase) ?? self::alias($class, $part, $ignoreCase);
+            if (!$member instanceof \BackedEnum || !is_int($member->value)) {
+                return null;
+            }
+            $value |= $member->value;
+        }
+
+        return EnumNumber::of($class, $value);
     }
 
     /** @return class-string<EnumValue>|null the enum's class, when it is one that holds any number */
@@ -210,7 +252,7 @@ final class Enum_
     }
 
     /**
-     * "Read, Write", or "499": the members or numbers, joined with | as .NET's Enum.Parse does (of any enum).
+     * "Read, Write", or "499": the members joined with |, or a number, as .NET's Enum.Parse does (of any enum).
      *
      * @param class-string<EnumValue>|null $class
      */
@@ -220,13 +262,13 @@ final class Enum_
             return null;
         }
         $members = $class::members();
+        // A number is the whole text (" 6 "), never one of the names ("Read, 4" is no value, as in .NET).
+        if (preg_match('/^\s*([+-]?\d+)\s*$/', $text, $number) === 1) {
+            return $class::from((int) $number[1]);
+        }
         $value = 0;
         foreach (explode(',', $text) as $part) {
             $part = trim($part);
-            if (preg_match('/^[+-]?\d+$/', $part) === 1) {
-                $value |= (int) $part;
-                continue;
-            }
             $found = null;
             foreach ($members as $name => $number) {
                 if ($ignoreCase ? strcasecmp($name, $part) === 0 : $name === $part) {

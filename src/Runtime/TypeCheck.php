@@ -33,7 +33,7 @@ final class TypeCheck
             'decimal' => System\Decimal::lit('0'),
             'string', 'mixed', 'object' => null,
             default => match (true) {
-                enum_exists($spec) && is_subclass_of($spec, \BackedEnum::class) => $spec::tryFrom(0),
+                enum_exists($spec) && is_subclass_of($spec, \BackedEnum::class) => is_int(($spec::cases()[0] ?? null)?->value) ? EnumNumber::of($spec, 0) : $spec::tryFrom(0),
                 is_subclass_of($spec, EnumValue::class) => $spec::from(0),
                 is_subclass_of($spec, ValueType::class) => new $spec(),
                 default => null,
@@ -141,7 +141,8 @@ final class TypeCheck
             'array' => is_array($value),
             'Closure' => $value instanceof \Closure,
             // (IComparable)o of a number or a string: the interfaces .NET's strings and numbers implement.
-            default => $value instanceof $spec || (!is_object($value) && in_array($spec, self::PRIMITIVE_INTERFACES, true) && self::isInterface($value, $spec)),
+            // (Color)o of a number of the enum that no member has (EnumNumber) too.
+            default => $value instanceof $spec || EnumNumber::isOf($value, $spec) || (!is_object($value) && in_array($spec, self::PRIMITIVE_INTERFACES, true) && self::isInterface($value, $spec)),
         };
     }
 

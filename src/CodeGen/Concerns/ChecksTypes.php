@@ -89,7 +89,7 @@ trait ChecksTypes
         }
         // Color c = 0;  =>  Color::from(0)
         if ($isZero && $this->conversions->isEnum($target)) {
-            return Emitted::value($this->classRef((string) $target->class) . '::from(0)', $target->withNullable(false));
+            return Emitted::value($this->enumOf($target->withNullable(false), '0'), $target->withNullable(false));
         }
         if ($target->isString() && \SharpPhp\Semantics\Conversions::isCharSpan($value->type)) {
             return Emitted::value($this->wrap($value, \SharpPhp\CodeGen\Prec::ATOM) . '->toString()', Type::string());

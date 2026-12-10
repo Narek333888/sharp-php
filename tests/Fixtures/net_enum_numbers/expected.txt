@@ -1,0 +1,113 @@
+== enumnumbers-enum-loop
+Red Green Blue 
+== enumnumbers-enum-field-nozero
+0
+0
+True
+== enumnumbers-enum-default-nozero
+0
+False
+== enumnumbers-enum-array-nozero
+0,0
+== enumnumbers-enum-parse-number
+7
+True 9
+== enumnumbers-enum-cast-undefined
+7
+False
+8
+True
+== enumnumbers-enum-arith
+6
+5
+== enumnumbers-enum-switch-default
+r
+g
+other 5
+== enumnumbers-enum-dict
+3=1
+Red=2
+== enumnumbers-enum-validate
+bad 42
+42
+== enumnumbers-enum-struct-nozero
+0 0
+== enumnumbers-enum-eq-default
+True False True True False False True
+== enumnumbers-en-method
+3 3 9 42
+== enumnumbers-en-record
+R { C = 7, N = x }
+True
+R { C = Red, N = x }
+== enumnumbers-en-struct
+5 Green Red Red
+== enumnumbers-en-nullable
+7|8|7|True|True|7
+== enumnumbers-en-pattern
+True
+True
+N16.Color True
+7
+7
+True False
+== enumnumbers-en-format
+10 0000000A 10 10|   10|0000000A |False 10 1 10
+== enumnumbers-en-collections
+Red,Green,3,5
+True 3 5 Red
+2
+three False
+5,3,Green,Red
+== enumnumbers-en-ops
+4
+3
+True
+3
+Green
+-1
+2
+-1
+== enumnumbers-en-json
+{"C":7}
+[3,1]
+== enumnumbers-en-generic
+7 Red 4
+9 0
+== enumnumbers-en-interface
+8
+2
+== enumnumbers-en-lambda
+3
+Green,5,Blue
+a6
+== enumnumbers-en-params
+7+Red
+5
+8
+== enumnumbers-en-nozero-struct-array
+0,0
+0
+0 0
+0
+== enumnumbers-en-switch
+red
+?
+other 9
+big 9
+== enumnumbers-en-names
+Red,Green Red,Green 2 False Red Green 7 False 12
+== enumnumbers-en-flags-mixed
+12 13 None False
+== enumnumbers-en-tostring-member
+1 True False True
+== enumnumbers-flags-parse-mixed
+Requested value 'Read, 4' was not found.
+6 Read, Write 3 -1
+Requested value '2, Red' was not found.
+== enumnumbers-enum-eq-zero
+True False False
+False
+A
+0 True
+True True

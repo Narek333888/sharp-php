@@ -806,8 +806,9 @@ final class Array_ implements \ArrayAccess, \IteratorAggregate, \Countable, \Jso
                 is_float($array->items[$i]) => 0.0,
                 is_bool($array->items[$i]) => false,
                 $array->of === 'char' => "\0",
+                $array->items[$i] instanceof \SharpPhp\Runtime\EnumNumber => \SharpPhp\Runtime\TypeCheck::defaultOf($array->items[$i]->enum),
                 $array->items[$i] instanceof \SharpPhp\Runtime\EnumValue => $array->items[$i]::from(0),
-                $array->items[$i] instanceof \BackedEnum => $array->items[$i]::tryFrom(0) ?? $array->items[$i],
+                $array->items[$i] instanceof \BackedEnum => \SharpPhp\Runtime\TypeCheck::defaultOf($array->items[$i]::class) ?? $array->items[$i],
                 $array->items[$i] instanceof \SharpPhp\Runtime\ValueType => new ($array->items[$i]::class)(),
                 default => null,
             };

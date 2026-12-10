@@ -126,7 +126,7 @@ trait EmitsCasts
             case 'class':
                 $symbol = $this->symbols->find((string) $target->class);
                 if ($symbol !== null && $symbol->isEnum() && $source->isNumeric()) {
-                    return Emitted::value($this->classRef($symbol->fqn) . '::from(' . $value->code . ')', $target);
+                    return Emitted::value($this->enumOf($target, $value->code), $target);
                 }
                 if ($source->isClass() && $this->symbols->isSubtypeOf((string) $source->class, (string) $target->class)) {
                     return Emitted::value($value->code, $target, $value->prec);

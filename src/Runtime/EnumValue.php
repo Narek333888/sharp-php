@@ -19,7 +19,7 @@ abstract class EnumValue implements \JsonSerializable
         get => $this->toString();
     }
 
-    final private function __construct(public readonly int $value) {}
+    final protected function __construct(public readonly int $value) {}
 
     /**
      * For the compiled code: not a member in C#.

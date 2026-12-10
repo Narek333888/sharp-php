@@ -275,6 +275,14 @@ final class Op
             $struct = $reflection->newInstanceWithoutConstructor();
             foreach ($reflection->getProperties() as $property) {
                 $type = $property->getType();
+                // Color|EnumNumber: an enum of the program whose values may be numbers that no member has.
+                if ($type instanceof \ReflectionUnionType && !$type->allowsNull() && !$property->isStatic() && !$property->isInitialized($struct)) {
+                    foreach ($type->getTypes() as $part) {
+                        if ($part instanceof \ReflectionNamedType && enum_exists($part->getName())) {
+                            $property->setValue($struct, TypeCheck::defaultOf($part->getName()));
+                        }
+                    }
+                }
                 if ($property->isStatic() || $property->isVirtual() || !$type instanceof \ReflectionNamedType || $property->isInitialized($struct)) {
                     continue;
                 }
@@ -475,7 +483,7 @@ final class Op
             $type === 'bool' => false,
             $type === 'char' => "\0",
             is_subclass_of($type, EnumValue::class) => $type::from(0),
-            is_subclass_of($type, \BackedEnum::class) => $type::tryFrom(0),
+            is_subclass_of($type, \BackedEnum::class) => TypeCheck::defaultOf($type),
             class_exists($type) && is_subclass_of($type, ValueType::class) && ((new \ReflectionClass($type))->getConstructor()?->getNumberOfRequiredParameters() ?? 0) > 0 => self::defaultStruct($type),
             class_exists($type) => new $type(),
             default => throw new System\MissingMethodException("Cannot dynamically create an instance of type '$type'. Reason: No parameterless constructor defined."),
@@ -1055,6 +1063,7 @@ final class Op
                 ? 'i:' . (int) $value
                 : 'f:' . (is_nan($value) ? 'NaN' : sprintf('%.17g', $value)),
             $value instanceof \UnitEnum => 'e:' . $value::class . '::' . $value->name,
+            $value instanceof EnumNumber => 'e:' . $value->enum . '::' . $value->value,
             $value instanceof EnumValue => 'e:' . $value::class . '::' . $value->value,
             $value instanceof System\ValueTuple => self::tupleKey($value),
             is_object($value) => !$value instanceof \Closure && !$value instanceof IEqualityComparer && method_exists($value, 'GetHashCode') ? null : 'o:' . spl_object_id($value),
@@ -1113,7 +1122,7 @@ final class Op
                 ? self::hashCode((int) $value)
                 : self::int32(crc32(is_nan($value) ? 'NaN' : pack('e', $value))),
             is_string($value) => self::int32(crc32($value)),
-            $value instanceof \BackedEnum => self::hashCode($value->value),
+            $value instanceof \BackedEnum, $value instanceof EnumValue => self::hashCode($value->value),
             $value instanceof \UnitEnum => self::int32(crc32($value::class . '::' . $value->name)),
             is_object($value) => !$value instanceof \Closure && !$value instanceof IEqualityComparer && method_exists($value, 'GetHashCode') ? self::int32(self::intOf($value->getHashCode())) : spl_object_id($value),
             is_array($value) => self::combine($value),
@@ -1270,8 +1279,7 @@ final class Op
             is_float($a) && is_float($b) && !is_nan($a) && !is_nan($b) => $a <=> $b,
             $a === null => -1,
             $b === null => 1,
-            $a instanceof \BackedEnum && $b instanceof \BackedEnum => $a->value <=> $b->value,
-            $a instanceof EnumValue && $b instanceof EnumValue => $a->value <=> $b->value,
+            ($a instanceof \BackedEnum || $a instanceof EnumValue) && ($b instanceof \BackedEnum || $b instanceof EnumValue) => $a->value <=> $b->value,
             is_object($a) && method_exists($a, 'CompareTo') => $a->compareTo($b) <=> 0,
             is_object($b) && method_exists($b, 'CompareTo') => -($b->compareTo($a) <=> 0),
             is_string($a) && is_string($b) => self::compareStrings($a, $b),

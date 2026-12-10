@@ -95,6 +95,7 @@ final class Compiler
         if ($diagnostics !== []) {
             throw new CompilationFailed($diagnostics);
         }
+        $generated = \SharpPhp\CodeGen\EnumNumbers::declare($generated, $symbols);
 
         return new CompilationResult($generated, $entryPoints !== [] ? $entryPoints[0]['type']->fqn : null);
     }

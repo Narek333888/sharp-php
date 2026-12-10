@@ -313,8 +313,10 @@ trait EmitsMethods
                 $default = ' = ' . $this->constantValue($param->default, $type);
             }
 
-            // A [Flags] value is made by a call, which PHP has no place for in a signature.
-            if ($param->default !== null && $this->symbolForType($type)?->isFlags === true && !$type->nullable) {
+            // A [Flags] value is made by a call, which PHP has no place for in a signature; so is a number of an enum
+            // that no member has (Color c = (Color)5).
+            if ($param->default !== null && !$type->nullable
+                && ($this->symbolForType($type)?->isFlags === true || ($this->canHoldNumbers($this->symbolForType($type)) && str_contains($default, '::of(')))) {
                 $value = $this->convert($param->default, $type);
                 $this->paramConversions[] = "\${$param->name} ??= {$value->code};";
                 $type = $type->withNullable();

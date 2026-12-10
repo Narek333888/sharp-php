@@ -122,7 +122,7 @@ trait EmitsTypeOperators
         }
         $symbol = $type !== null && $type->isClass() ? $this->symbolForType($type) : null;
         if ($type !== null && $symbol !== null && $symbol->isEnum() && $this->isIntBackedEnum($symbol)) {
-            return Emitted::value($this->enumZero($symbol) ?? $this->classRef($symbol->fqn) . '::tryFrom(0)', $type);
+            return Emitted::value($this->enumZero($symbol) ?? ($this->canHoldNumbers($symbol) ? $this->enumOf($type, '0') : $this->classRef($symbol->fqn) . '::tryFrom(0)'), $type);
         }
         if ($type !== null && $type->isTuple()) {
             return $this->newTuple('[' . implode(', ', array_map(fn(Type $t): string => $this->defaultValue($t)->code, $type->args)) . ']', $type);
@@ -161,6 +161,39 @@ trait EmitsTypeOperators
             'char' => Emitted::value('"\\0"', Type::char()),
             default => Emitted::value('null', $type?->withNullable() ?? Type::null()),
         };
+    }
+
+    /**
+     * An enum of the program that is a PHP enum: C# lets it hold numbers that no member has, which are EnumNumbers
+     * (not a [Flags] enum, a class that holds any number, nor an enum of a library).
+     */
+    private function canHoldNumbers(?TypeSymbol $symbol): bool
+    {
+        return $symbol !== null && $symbol->isEnum() && !$symbol->external && !$symbol->isFlags;
+    }
+
+    /**
+     * The value of an enum of a number ($number: the PHP code of an int): its member (`Color::from($n)`), or for an
+     * enum of the program, which holds any number as in C#, the member or the number (`EnumNumber::of(Color::class,
+     * $n)`), which makes the enum's type `Color|EnumNumber` (see EnumNumbers). A constant that a member has gives it.
+     */
+    private function enumOf(Type $enum, string $number): string
+    {
+        $symbol = $this->symbolForType($enum->withNullable(false));
+        $class = $this->classRef((string) $enum->class);
+        if ($symbol === null || !$this->canHoldNumbers($symbol)) {
+            return "$class::from($number)";
+        }
+        if (preg_match('/^-?\d+$/', $number) === 1) {
+            foreach ($this->declarator->declarationOf($symbol)->enumMembers ?? [] as $member) {
+                if ($this->enumMemberValue($symbol, $member->name) === (int) $number) {
+                    return "$class::from($number)";
+                }
+            }
+        }
+        $symbol->holdsNumbers = true;
+
+        return $this->runtime('EnumNumber') . "::of($class::class, $number)";
     }
 
     /**

@@ -153,7 +153,9 @@ trait ParsesTypes
         $next = $this->peek(1);
 
         return $next->isIdentifier() || $next->is('[') || $next->is(')') || $next->is('>') || $next->is(',') || $next->is('this') || $next->is('operator')
-            || $next->is(';') || $next->is('=') || $next->is('{') || $next->is('?') || $next->type === TokenType::EndOfFile;
+            || $next->is(';') || $next->is('=') || $next->is('{') || $next->is('?') || $next->type === TokenType::EndOfFile
+            // o as int? ?? -1, o as Color? == null: an operator that starts no expression, so no conditional operator's.
+            || $next->is('??') || $next->is('||') || $next->is('&&') || $next->is('==') || $next->is('!=') || $next->is(']') || $next->is('}');
     }
 
     /**

@@ -101,6 +101,7 @@ final class TypeName
             $value instanceof System\ValueTuple => 'System.ValueTuple`' . count($value->items) . '[' . implode(',', array_map(self::of(...), $value->items)) . ']',
             $value instanceof \Closure => 'System.Delegate',
             $value instanceof \Error && ErrorHandler::isNullAccess($value->getMessage()) => 'System.NullReferenceException',
+            $value instanceof EnumNumber => self::ofClass($value->enum),
             is_object($value) => self::ofClass($value::class),
             default => get_debug_type($value),
         };

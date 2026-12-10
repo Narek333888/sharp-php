@@ -35,6 +35,21 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   (`public OrderStatus Status { get; set; }` was null: it wrote nothing, and `(int)order.Status` threw
   `NullReferenceException`); also in a struct, a static field, and of a `[Flags]` enum and `HttpStatusCode` (`0`).
   Fixture `net_enum_defaults`
+- An enum of the program holds any number, as in C#: `(Color)7`, `Color.Blue + 1`, `c += 3`, `c++` past the last
+  member (`for (var c = Color.Red; c <= Color.Blue; c++)` threw `ArgumentException` at its end), `~c`, `a | b` of
+  an enum without `[Flags]` (was SP1010), `Enum.Parse<Color>("7")`, `Enum.TryParse`, `Enum.ToObject`, and the field,
+  array item and `default` of an enum without a member of value 0 (were null) are values that no member has: they
+  write their number, compare, sort, format (`"D"`, `"X"`), hash, box (`o is Color`, `(Color)o`), serialize to JSON
+  and are `Color` to `GetType()`, as in .NET. The members stay PHP enum cases (`Color::Red`); such a value is an
+  `EnumNumber`, and where the program makes them, the enum's type in PHP declarations is `Color|EnumNumber`, so that
+  PHP code passes `Color::Red` as before. Fixture `net_enum_numbers`
+- `Enum.Parse` and `TryParse` read a number only as the whole text, as .NET: `"Read, 4"` is no value (was 5)
+- `color == 0` and `0 != flags` compare with the enum's value 0, as in C# (compared with the int: `color == 0` was
+  false for the member of value 0, and `flags != 0` always true)
+- `x == default` and `default != x` compare with the default value of x's type: `color == default` is true for the
+  member of value 0, `count == default` for 0 (compared with null: false)
+- `o as int? ?? -1`, `o as Color? == null`: a nullable type after `as` before `??`, `==`, `!=`, `&&`, `||` (was
+  SP1525). Fixture `net_as_nullable`
 
 ## 0.26.2
 

@@ -218,12 +218,13 @@ trait EmitsFieldsAndProperties
             return [$phpType, null];
         }
 
-        // An enum field holds the member of value 0 (Color::Red), or a [Flags] enum's 0, as in C#; never null.
+        // An enum field holds the member of value 0 (Color::Red), or 0 of an enum without one and of a [Flags] enum, as in
+        // C#; never null.
         $enum = !$type->nullable ? $this->symbolForType($type) : null;
         if ($enum !== null && $enum->isEnum() && ($zero = $this->enumZero($enum)) !== null) {
             return [$phpType, $zero];
         }
-        if ($enum !== null && $enum->isEnum() && $enum->isFlags) {
+        if ($enum !== null && $enum->isEnum() && ($enum->isFlags || $this->canHoldNumbers($enum))) {
             if ($static) {
                 $staticInits[] = [$staticTarget, new DefaultExpr(null), $type, $line];
             } else {

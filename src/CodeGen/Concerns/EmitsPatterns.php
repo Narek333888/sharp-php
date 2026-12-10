@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SharpPhp\CodeGen\Concerns;
 
 use SharpPhp\CodeGen\Emitted;
+use SharpPhp\CodeGen\EnumNumbers;
 use SharpPhp\CodeGen\PhpLiteral;
 use SharpPhp\CodeGen\Prec;
 use SharpPhp\Compiler\CompileError;
@@ -337,9 +338,16 @@ trait EmitsPatterns
             'char' => Emitted::value($this->runtime('TypeCheck') . "::matches($operand, 'char')", Type::bool()),
             'closure' => Emitted::value("$wrapped instanceof \\Closure", Type::bool(), Prec::INSTANCEOF),
             // o is IComparable: a string, a number or a bool is one too, as in .NET.
-            'class' => in_array(ltrim((string) $type->class, '\\'), \SharpPhp\Runtime\TypeCheck::PRIMITIVE_INTERFACES, true) || str_starts_with(ltrim((string) $type->class, '\\'), \SharpPhp\Semantics\Names::RUNTIME_NAMESPACE . '\\System\\Numerics\\I')
+            // o is Color: a member, or a number that no member has where the enum holds numbers (an EnumNumber).
+            'class' => $this->canHoldNumbers($this->symbols->find((string) $type->class))
+                ? Emitted::value(EnumNumbers::markTest(
+                    (string) $type->class,
+                    "$wrapped instanceof " . $this->classRef((string) $type->class),
+                    '\\SharpPhp\\Runtime\\TypeCheck' . "::matches($operand, " . $this->classRef((string) $type->class) . '::class)',
+                ), Type::bool(), Prec::INSTANCEOF)
+                : (in_array(ltrim((string) $type->class, '\\'), \SharpPhp\Runtime\TypeCheck::PRIMITIVE_INTERFACES, true) || str_starts_with(ltrim((string) $type->class, '\\'), \SharpPhp\Semantics\Names::RUNTIME_NAMESPACE . '\\System\\Numerics\\I')
                 ? Emitted::value($this->runtime('TypeCheck') . "::isInterface($operand, " . $this->classRef((string) $type->class) . '::class' . (isset($type->args[0]) ? ', ' . PhpLiteral::string($type->args[0]->runtimeSpec()) : '') . ')', Type::bool())
-                : Emitted::value("$wrapped instanceof " . $this->classRef((string) $type->class), Type::bool(), Prec::INSTANCEOF),
+                : Emitted::value("$wrapped instanceof " . $this->classRef((string) $type->class), Type::bool(), Prec::INSTANCEOF)),
             'typeparam' => ($reified = $this->reifiedParam((string) $type->param)) !== null
                 ? Emitted::value($this->runtime('TypeCheck') . "::isType($operand, $reified)", Type::bool())
                 : ($type->class !== null

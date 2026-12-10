@@ -205,6 +205,12 @@ final class TypeSymbol
      */
     public bool $isFlags = false;
 
+    /**
+     * An enum of the program that the program gives values no member has ((Color)7, Color.Blue + 1): they are
+     * EnumNumbers, and its type in PHP declarations is `Color|EnumNumber` (see CodeGen\EnumNumbers).
+     */
+    public bool $holdsNumbers = false;
+
     /** The PHP name of the type it is nested in. */
     public ?string $container = null;
 

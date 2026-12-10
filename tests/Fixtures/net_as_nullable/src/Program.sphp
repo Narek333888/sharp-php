@@ -1,0 +1,43 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // asnullable-as-nullable-coalesce
+        public static void Run()
+        {
+object o = Color.Red; Console.WriteLine(o as Color? ?? Color.Green); object n = 5; Console.WriteLine(n as int? ?? -1);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // asnullable-as-nullable-ops
+        public static void Run()
+        {
+object o = 3; Console.WriteLine((o as int? == 3) + " " + (o as int? != null && true) + " " + (o is int ? "int" : "no") + " " + new[] { o as int? }[0]);
+        }
+
+    }
+
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== asnullable-as-nullable-coalesce");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== asnullable-as-nullable-ops");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

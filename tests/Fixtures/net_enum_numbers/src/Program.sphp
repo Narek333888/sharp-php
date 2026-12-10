@@ -1,0 +1,523 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // enumnumbers-enum-loop
+        public static void Run()
+        {
+for (var c = Color.Red; c <= Color.Blue; c++) Console.Write(c + " "); Console.WriteLine();
+        }
+
+    }
+enum Color { Red, Green, Blue }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // enumnumbers-enum-field-nozero
+        public static void Run()
+        {
+var h = new Holder(); Console.WriteLine(h.S); Console.WriteLine((int)h.S); Console.WriteLine(h.S == default);
+        }
+
+    }
+enum Status { Active = 1, Inactive = 2 } class Holder { public Status S; }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // enumnumbers-enum-default-nozero
+        public static void Run()
+        {
+Status s = default; Console.WriteLine(s); Console.WriteLine(Enum.IsDefined(s));
+        }
+
+    }
+enum Status { Active = 1, Inactive = 2 }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // enumnumbers-enum-array-nozero
+        public static void Run()
+        {
+var a = new Status[2]; Console.WriteLine(a[0] + "," + a[1]);
+        }
+
+    }
+enum Status { Active = 1, Inactive = 2 }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // enumnumbers-enum-parse-number
+        public static void Run()
+        {
+Console.WriteLine(Enum.Parse<Color>("7")); Console.WriteLine(Enum.TryParse<Color>("9", out var c) + " " + c);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // enumnumbers-enum-cast-undefined
+        public static void Run()
+        {
+var c = (Color)7; Console.WriteLine(c); Console.WriteLine(Enum.IsDefined(c)); Console.WriteLine((int)c + 1); Console.WriteLine(c == (Color)7);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // enumnumbers-enum-arith
+        public static void Run()
+        {
+var c = Color.Green + 5; Console.WriteLine(c); Console.WriteLine(c - Color.Green);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // enumnumbers-enum-switch-default
+        public static void Run()
+        {
+foreach (var i in new[] { 0, 1, 5 }) { var c = (Color)i; Console.WriteLine(c switch { Color.Red => "r", Color.Green => "g", _ => "other " + (int)c }); }
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // enumnumbers-enum-dict
+        public static void Run()
+        {
+var d = new Dictionary<Color, int> { [(Color)3] = 1, [Color.Red] = 2 }; foreach (var kv in d) Console.WriteLine(kv.Key + "=" + kv.Value);
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // enumnumbers-enum-validate
+        public static void Run()
+        {
+int input = 42; if (!Enum.IsDefined(typeof(Color), input)) Console.WriteLine("bad " + input); var c = (Color)input; Console.WriteLine(c.ToString());
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // enumnumbers-enum-struct-nozero
+        public static void Run()
+        {
+var p = new P(); Console.WriteLine(p.S + " " + p.N);
+        }
+
+    }
+enum Status { Active = 1 } struct P { public Status S; public int N; }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // enumnumbers-enum-eq-default
+        public static void Run()
+        {
+var h = new Holder(); Console.WriteLine((h.S == default) + " " + (default != h.S) + " " + (h.C == default) + " " + (h.N == default) + " " + (h.T == default) + " " + (h.D == default) + " " + (h.O == default));
+        }
+
+    }
+enum Status { Active = 1 } enum Color { Red, Green } class Holder { public Status S; public Color C; public int N; public string T = ""; public double D = 0.5; public object O; }
+}
+
+namespace N12
+{
+    public static class Case
+    {
+        // enumnumbers-en-method
+        public static void Run()
+        {
+var s = new Shop(); var c = s.Next(Color.Blue); Console.WriteLine(c + " " + s.Last + " " + s.Echo((Color)9) + " " + s.Prop);
+        }
+
+    }
+enum Color { Red, Green, Blue } class Shop { public Color Last; public Color Prop { get; set; } = (Color)42; public Color Next(Color c) { Last = c + 1; return c + 1; } public Color Echo(Color c) => c; }
+}
+
+namespace N13
+{
+    public static class Case
+    {
+        // enumnumbers-en-record
+        public static void Run()
+        {
+var r = new R((Color)7, "x"); Console.WriteLine(r); Console.WriteLine(r == new R((Color)7, "x")); Console.WriteLine(r with { C = Color.Red });
+        }
+
+    }
+enum Color { Red, Green } record R(Color C, string N);
+}
+
+namespace N14
+{
+    public static class Case
+    {
+        // enumnumbers-en-struct
+        public static void Run()
+        {
+var p = new P { C = (Color)5 }; var q = p; q.C = Color.Green; Console.WriteLine(p.C + " " + q.C + " " + default(P).C + " " + new P().C);
+        }
+
+    }
+enum Color { Red, Green } struct P { public Color C; }
+}
+
+namespace N15
+{
+    public static class Case
+    {
+        // enumnumbers-en-nullable
+        public static void Run()
+        {
+Color? n = (Color)7; Color? m = null; Console.WriteLine(n + "|" + (m ?? (Color)8) + "|" + n.Value + "|" + n.HasValue + "|" + (n == (Color)7) + "|" + n.GetValueOrDefault());
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N16
+{
+    public static class Case
+    {
+        // enumnumbers-en-pattern
+        public static void Run()
+        {
+object o = (Color)7; Console.WriteLine(o is Color); Console.WriteLine(o is Color c && c == (Color)7); Console.WriteLine(o.GetType() + " " + o.GetType().IsEnum); var x = (Color)o; Console.WriteLine(x); Console.WriteLine((o as Color?) ?? Color.Red); Console.WriteLine(o.Equals((Color)7) + " " + o.Equals(7));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N17
+{
+    public static class Case
+    {
+        // enumnumbers-en-format
+        public static void Run()
+        {
+var c = (Color)10; Console.WriteLine(c.ToString("D") + " " + c.ToString("X") + " " + c.ToString("G") + " " + $"{c:D}|{c,5}|" + Enum.Format(typeof(Color), c, "x") + " " + Enum.GetName(c) + "|" + Enum.IsDefined(c) + " " + Convert.ToInt32(c) + " " + c.CompareTo(Color.Green) + " " + c.GetHashCode());
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N18
+{
+    public static class Case
+    {
+        // enumnumbers-en-collections
+        public static void Run()
+        {
+var list = new List<Color> { (Color)5, Color.Green, (Color)3, Color.Red }; list.Sort(); Console.WriteLine(string.Join(",", list)); Console.WriteLine(list.Contains((Color)3) + " " + list.IndexOf((Color)5) + " " + list.Max() + " " + list.Min()); var set = new HashSet<Color> { (Color)3, (Color)3, Color.Red }; Console.WriteLine(set.Count); var d = new Dictionary<Color, string> { [(Color)3] = "three" }; Console.WriteLine(d[(Color)3] + " " + d.ContainsKey((Color)4)); Console.WriteLine(string.Join(",", list.OrderByDescending(c => c)));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N19
+{
+    public static class Case
+    {
+        // enumnumbers-en-ops
+        public static void Run()
+        {
+var c = Color.Green; c += 3; Console.WriteLine(c); c--; Console.WriteLine(c); Console.WriteLine(c > Color.Blue); Console.WriteLine(c | Color.Blue); Console.WriteLine(c & Color.Green); Console.WriteLine(~Color.Red); Console.WriteLine((int)(c ^ Color.Green)); Console.WriteLine(Color.Blue - c);
+        }
+
+    }
+enum Color { Red, Green, Blue }
+}
+
+namespace N20
+{
+    public static class Case
+    {
+        // enumnumbers-en-json
+        public static void Run()
+        {
+var o = new Box { C = (Color)7 }; Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(o)); Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new[] { (Color)3, Color.Green }));
+        }
+
+    }
+enum Color { Red, Green } class Box { public Color C { get; set; } }
+}
+
+namespace N21
+{
+    public static class Case
+    {
+        // enumnumbers-en-generic
+        public static void Run()
+        {
+Console.WriteLine(G.Echo((Color)7) + " " + G.Echo(Color.Red) + " " + G.First(new List<Color> { (Color)4 })); var arr = new Color[] { (Color)9 }; Console.WriteLine(arr[0] + " " + Array.IndexOf(arr, (Color)9));
+        }
+
+    }
+enum Color { Red, Green } static class Ext { } static class G { public static T Echo<T>(T x) => x; public static T First<T>(List<T> xs) => xs[0]; }
+}
+
+namespace N22
+{
+    public static class Case
+    {
+        // enumnumbers-en-interface
+        public static void Run()
+        {
+IPaint p = new Painter(); Console.WriteLine(p.Paint((Color)7)); Base b = new Derived(); Console.WriteLine(b.Shade((Color)3));
+        }
+
+    }
+enum Color { Red, Green } interface IPaint { Color Paint(Color c); } class Painter : IPaint { public Color Paint(Color c) => c + 1; } abstract class Base { public abstract Color Shade(Color c); } class Derived : Base { public override Color Shade(Color c) => c - 1; }
+}
+
+namespace N23
+{
+    public static class Case
+    {
+        // enumnumbers-en-lambda
+        public static void Run()
+        {
+Func<Color, Color> f = c => c + 2; Console.WriteLine(f(Color.Green)); var colors = new[] { 1, 5, 2 }.Select(i => (Color)i).ToList(); Console.WriteLine(string.Join(",", colors)); Action<Color> a = c => Console.WriteLine("a" + c); a((Color)6);
+        }
+
+    }
+enum Color { Red, Green, Blue }
+}
+
+namespace N24
+{
+    public static class Case
+    {
+        // enumnumbers-en-params
+        public static void Run()
+        {
+Console.WriteLine(G.Join((Color)7, Color.Red)); Console.WriteLine(G.Pick()); Console.WriteLine(G.Pick((Color)8));
+        }
+
+    }
+enum Color { Red, Green } static class G { public static string Join(params Color[] cs) => string.Join("+", cs); public static Color Pick(Color c = (Color)5) => c; }
+}
+
+namespace N25
+{
+    public static class Case
+    {
+        // enumnumbers-en-nozero-struct-array
+        public static void Run()
+        {
+var arr = new Level[2]; Console.WriteLine(arr[0] + "," + (int)arr[1]); var l = new List<Level> { default }; Console.WriteLine(l[0]); Console.WriteLine(new[] { Level.High }.FirstOrDefault(x => x == Level.Low) + " " + new List<Level>().FirstOrDefault()); Array.Clear(arr); Console.WriteLine(arr[0]);
+        }
+
+    }
+enum Level { Low = 1, High = 2 }
+}
+
+namespace N26
+{
+    public static class Case
+    {
+        // enumnumbers-en-switch
+        public static void Run()
+        {
+foreach (var c in new[] { Color.Red, (Color)9 }) { switch (c) { case Color.Red: Console.WriteLine("red"); break; default: Console.WriteLine("other " + c); break; } Console.WriteLine(c switch { Color.Green => "g", Color x when (int)x > 5 => "big " + x, _ => "?" }); }
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N27
+{
+    public static class Case
+    {
+        // enumnumbers-en-names
+        public static void Run()
+        {
+Console.WriteLine(string.Join(",", Enum.GetValues<Color>()) + " " + string.Join(",", Enum.GetNames<Color>()) + " " + Enum.GetValues<Color>().Length + " " + Enum.TryParse<Color>("nope", out var c) + " " + c + " " + Enum.Parse<Color>("Red, Green") + " " + Enum.Parse<Color>(" 7 ") + " " + Enum.IsDefined(typeof(Color), 5) + " " + (Color)Enum.ToObject(typeof(Color), 12));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N28
+{
+    public static class Case
+    {
+        // enumnumbers-en-flags-mixed
+        public static void Run()
+        {
+var p = (Perm)12; Console.WriteLine(p + " " + (p | Perm.Read) + " " + (Perm)0 + " " + ((Perm)16).HasFlag(Perm.Write));
+        }
+
+    }
+[Flags] enum Perm { None = 0, Read = 1, Write = 2, Exec = 4 }
+}
+
+namespace N29
+{
+    public static class Case
+    {
+        // enumnumbers-en-tostring-member
+        public static void Run()
+        {
+var c = (Color)7; Console.WriteLine(c.ToString().Length + " " + c.Equals((Color)7) + " " + c.Equals(Color.Red) + " " + (c != Color.Red));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N30
+{
+    public static class Case
+    {
+        // enumnumbers-flags-parse-mixed
+        public static void Run()
+        {
+try { Console.WriteLine(Enum.Parse<Perm>("Read, 4")); } catch (ArgumentException e) { Console.WriteLine(e.Message); } Console.WriteLine(Enum.Parse<Perm>(" 6 ") + " " + Enum.Parse<Perm>("Read,Write") + " " + Enum.Parse<Color>(" 3 ") + " " + Enum.Parse<Color>("-1")); try { Console.WriteLine(Enum.Parse<Color>("2, Red")); } catch (ArgumentException e) { Console.WriteLine(e.Message); }
+        }
+
+    }
+[Flags] enum Perm { Read = 1, Write = 2 } enum Color { Red, Green }
+}
+
+namespace N31
+{
+    public static class Case
+    {
+        // enumnumbers-enum-eq-zero
+        public static void Run()
+        {
+var e = E1.A; Console.WriteLine((e == 0) + " " + (0 != e) + " " + (e != 0)); var n = Lvl.Low; Console.WriteLine(n == 0); E1 z = 0; Console.WriteLine(z); Lvl y = 0; Console.WriteLine(y + " " + (y == 0)); Fl f = Fl.None; Console.WriteLine((f == 0) + " " + (Fl.X != 0));
+        }
+
+    }
+enum E1 { A, B, C } enum Lvl { Low = 1 } [Flags] enum Fl { None = 0, X = 1 }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== enumnumbers-enum-loop");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-field-nozero");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-default-nozero");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-array-nozero");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-parse-number");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-cast-undefined");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-arith");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-switch-default");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-dict");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-validate");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-struct-nozero");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-eq-default");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-method");
+        try { N12.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-record");
+        try { N13.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-struct");
+        try { N14.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-nullable");
+        try { N15.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-pattern");
+        try { N16.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-format");
+        try { N17.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-collections");
+        try { N18.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-ops");
+        try { N19.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-json");
+        try { N20.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-generic");
+        try { N21.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-interface");
+        try { N22.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-lambda");
+        try { N23.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-params");
+        try { N24.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-nozero-struct-array");
+        try { N25.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-switch");
+        try { N26.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-names");
+        try { N27.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-flags-mixed");
+        try { N28.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-en-tostring-member");
+        try { N29.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-flags-parse-mixed");
+        try { N30.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumnumbers-enum-eq-zero");
+        try { N31.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

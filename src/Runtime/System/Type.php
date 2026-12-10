@@ -158,7 +158,7 @@ final class Type
         if (!is_object($value) || $value instanceof \Closure || $value instanceof Array_ || $value instanceof ValueTuple) {
             return self::named(TypeName::of($value));
         }
-        $type = self::ofClass($value::class);
+        $type = self::ofClass($value instanceof \SharpPhp\Runtime\EnumNumber ? $value->enum : $value::class);
         if (!$type->IsGenericType) {
             return $type;
         }

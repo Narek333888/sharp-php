@@ -101,11 +101,10 @@ trait EmitsOperators
         $back = $op === '++' ? '-' : '+';
         if ($this->conversions->isEnum($target->type) && !$target->type->nullable && $target->setter === null) {
             // e++: the next value of the enum (PHP's enums have no operators).
-            $enum = $this->classRef((string) $target->type->class);
-            $assign = "{$target->code} = $enum::from({$target->code}->value $step 1)";
+            $assign = "{$target->code} = " . $this->enumOf($target->type, "{$target->code}->value $step 1");
 
             return $this->givesOldValue($e)
-                ? Emitted::value("$enum::from(($assign)->value $back 1)", $target->type)
+                ? Emitted::value($this->enumOf($target->type, "($assign)->value $back 1"), $target->type)
                 : Emitted::value($assign, $target->type, Prec::ASSIGN);
         }
         if ($target->setter !== null) {
@@ -197,8 +196,9 @@ trait EmitsOperators
     {
         $op = $e->operator;
         $operand = $this->expr($e->operand, $op === '!' ? Type::bool() : null);
-        if ($op === '~' && !$operand->type->nullable && $this->symbolForType($operand->type)?->isFlags === true) {
-            return Emitted::value($this->classRef((string) $operand->type->class) . '::from(~' . $this->wrap($operand, Prec::ATOM) . '->value)', $operand->type);
+        if ($op === '~' && !$operand->type->nullable && $this->conversions->isEnum($operand->type)
+            && ($this->symbolForType($operand->type)?->isFlags === true || $this->canHoldNumbers($this->symbolForType($operand->type)))) {
+            return Emitted::value($this->enumOf($operand->type, '~' . $this->wrap($operand, Prec::ATOM) . '->value'), $operand->type);
         }
         $defined = $this->userOperator(self::UNARY_OPERATORS[$op] ?? '', [$operand], $e);
         if ($defined !== null) {
@@ -292,8 +292,15 @@ trait EmitsOperators
 
             return $this->binaryOperation($e->operator, $this->converted($left, Type::bool(), $e->left), $this->converted($right, Type::bool(), $e->right), $e);
         }
+        // x == default, default != x: the default value of the other operand's type, as in C# (0 of an int, (Color)0).
+        $untyped = static fn(\SharpPhp\Syntax\Expr $x): bool => $x instanceof \SharpPhp\Syntax\DefaultExpr && $x->type === null;
+        if (in_array($e->operator, ['==', '!='], true) && $untyped($e->left) && !$untyped($e->right)) {
+            $right = $this->expr($e->right);
+
+            return $this->binaryOperation($e->operator, $this->expr($e->left, $right->type->isUnknown() ? null : $right->type), $right, $e);
+        }
         $left = $this->expr($e->left);
-        $right = $this->expr($e->right, $e->operator === '??' ? $left->type->withNullable(false) : null);
+        $right = $this->expr($e->right, $e->operator === '??' ? $left->type->withNullable(false) : (in_array($e->operator, ['==', '!='], true) && $untyped($e->right) && !$left->type->isUnknown() ? $left->type : null));
 
         return $this->binaryOperation($e->operator, $left, $right, $e);
     }
@@ -551,11 +558,10 @@ trait EmitsOperators
         $rt = $r->type;
         $prec = ['&' => Prec::BAND, '|' => Prec::BOR, '^' => Prec::BXOR][$op];
         if ($this->conversions->isEnum($lt) && $lt->withNullable(false)->equals($rt->withNullable(false)) && !$lt->nullable
-            && ($this->symbolForType($lt)?->isFlags === true || $this->symbols->isSubtypeOf((string) $lt->class, Names::RUNTIME_NAMESPACE . '\\FlagsEnum'))) {
-            // A [Flags] enum of the runtime library: it has a case for each combination.
-            $enum = $this->classRef((string) $lt->class);
-
-            return Emitted::value("$enum::from(" . $this->wrap($l, Prec::ATOM) . "->value $op " . $this->wrap($r, Prec::ATOM) . '->value)', $lt);
+            && ($this->symbolForType($lt)?->isFlags === true || $this->canHoldNumbers($this->symbolForType($lt)) || $this->symbols->isSubtypeOf((string) $lt->class, Names::RUNTIME_NAMESPACE . '\\FlagsEnum'))) {
+            // A [Flags] enum (of the runtime library: it has a case for each combination), or one of the program, which
+            // holds any number.
+            return Emitted::value($this->enumOf($lt, $this->wrap($l, Prec::ATOM) . "->value $op " . $this->wrap($r, Prec::ATOM) . '->value'), $lt);
         }
         if ($this->conversions->isEnum($lt) || $this->conversions->isEnum($rt)) {
             // PHP failed at run time ("Unsupported operand types"): an enum value is an object.
@@ -590,6 +596,16 @@ trait EmitsOperators
 
     private function equality(bool $equal, Emitted $l, Emitted $r): Emitted
     {
+        // color == 0: the constant 0 is the enum's value 0 (its member, or the number), as in C#.
+        $zero = fn(Emitted $enum): Emitted => Emitted::value(
+            ($symbol = $this->symbolForType($enum->type->withNullable(false))) !== null && ($member = $this->enumZero($symbol)) !== null ? $member : $this->enumOf($enum->type->withNullable(false), '0'),
+            $enum->type->withNullable(false),
+        );
+        if ($this->conversions->isEnum($l->type) && $r->type->isInt() && $r->code === '0') {
+            $r = $zero($l);
+        } elseif ($this->conversions->isEnum($r->type) && $l->type->isInt() && $l->code === '0') {
+            $l = $zero($r);
+        }
         $lt = $l->type;
         $rt = $r->type;
         if ($this->isRecordType($lt) || $this->isRecordType($rt) || $lt->isTuple() || $rt->isTuple()) {
@@ -759,7 +775,7 @@ trait EmitsOperators
             [$enum, $number] = $leftEnum ? [$l, $this->charToInt($r)] : [$r, $this->charToInt($l)];
             $sum = $leftEnum ? $this->infix($op, $this->enumValue($enum), $number, Prec::ADD, Type::int()) : $this->infix('+', $number, $this->enumValue($enum), Prec::ADD, Type::int());
 
-            return Emitted::value($this->classRef((string) $enum->type->class) . '::from(' . $sum->code . ')', $enum->type->withNullable(false));
+            return Emitted::value($this->enumOf($enum->type->withNullable(false), $sum->code), $enum->type->withNullable(false));
         }
 
         return null;

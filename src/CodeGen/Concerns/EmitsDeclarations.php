@@ -473,6 +473,10 @@ trait EmitsDeclarations
         } finally {
             $this->enumValues = null;
         }
+        // Without a member of value 0, its default value (of a field, an array item, default(T)) is a number.
+        if (!$symbol->isFlags && !isset($cases[0])) {
+            $symbol->holdsNumbers = true;
+        }
         $this->w->outdent();
         $this->w->line('}');
     }
