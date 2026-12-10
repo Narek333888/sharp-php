@@ -27,6 +27,10 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   methods call the overload the delegate's parameters fit
 - A null array in `writer.Write("{0}", (object[])null)` throws `ArgumentNullException` for `args` (`arg` for a
   `StreamWriter` and the console), as .NET's
+- Records have C#'s `PrintMembers(StringBuilder)`, which `ToString()` calls: a record can override it
+  (`protected override bool PrintMembers(StringBuilder builder)` was SP0115), declare it (it was not called), call it
+  and call `base.PrintMembers(builder)`; a derived record keeps a base record's `sealed override ToString()` (PHP's
+  `Cannot override final method`). Fixture `net_record_print_members`
 
 ## 0.26.2
 

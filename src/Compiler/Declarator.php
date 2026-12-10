@@ -507,10 +507,37 @@ final class Declarator
                 default => null,
             };
         }
+        if ($symbol->isRecord) {
+            $this->addPrintMembers($decl, $symbol, $methodNames);
+        }
         $this->checkOperators($decl, $symbol, $ctx->file);
         if ($decl->nested !== []) {
             $this->withNested[] = [$decl, $symbol];
         }
+    }
+
+    /**
+     * C#'s PrintMembers(StringBuilder) of a record that declares none, which its ToString() calls: protected and
+     * virtual, an override of a base record's, and private in a record struct and in a sealed record without a base
+     * record. A record can override it, call it and call base.PrintMembers(builder) as in C#.
+     *
+     * @param array<string, true|'local'> $methodNames the methods it declares, by lower-case name
+     */
+    private function addPrintMembers(TypeDecl $decl, TypeSymbol $symbol, array $methodNames): void
+    {
+        if (isset($symbol->members['PrintMembers']) || isset($methodNames['printmembers'])) {
+            return;
+        }
+        $base = $symbol->baseClass !== null ? $this->symbols->find($symbol->baseClass) : null;
+        $derived = $base !== null && $base->isRecord && !$base->external;
+        $private = $decl->isRecordStruct || ($symbol->isSealed && !$derived);
+        $method = new MemberSymbol('method', 'PrintMembers', false, Type::bool(), $symbol, [
+            new ParameterSymbol('builder', Type::class(Names::RUNTIME_NAMESPACE . '\\System\\Text\\StringBuilder')),
+        ], [], $private ? 'private' : 'protected');
+        $method->access = $method->visibility;
+        $method->isOverride = $derived;
+        $method->isVirtual = !$private;
+        $symbol->addMember($method);
     }
 
     /**

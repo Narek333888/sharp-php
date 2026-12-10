@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // records-rec-printmembers
+        public static void Run()
+        {
+Console.WriteLine(new U(3)); Console.WriteLine(new E()); Console.WriteLine(new F(1));
+        }
+
+    }
+record U(int X) { protected virtual bool PrintMembers(System.Text.StringBuilder b) { b.Append("x=" + X); return true; } } record E { protected virtual bool PrintMembers(System.Text.StringBuilder b) => false; } record F(int X) { protected virtual bool PrintMembers(System.Text.StringBuilder b) { b.Append("only"); return false; } }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // records-rec-printmembers-derived
+        public static void Run()
+        {
+Console.WriteLine(new B(1, 2)); Console.WriteLine(new C(1)); A a = new B(5, 6); Console.WriteLine(a);
+        }
+
+    }
+record A(int X) { protected virtual bool PrintMembers(System.Text.StringBuilder b) { b.Append("x:" + X); return true; } } record B(int X, int Y) : A(X); record C(int X) : A(X);
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // records-rec-printmembers-override
+        public static void Run()
+        {
+Console.WriteLine(new B(1, 2));
+        }
+
+    }
+record A(int X); record B(int X, int Y) : A(X) { protected override bool PrintMembers(System.Text.StringBuilder b) { b.Append("y=" + Y); return true; } }
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // records-rec-printmembers-base
+        public static void Run()
+        {
+Console.WriteLine(new B(1, 2));
+        }
+
+    }
+record A(int X); record B(int X, int Y) : A(X) { protected override bool PrintMembers(System.Text.StringBuilder b) { if (base.PrintMembers(b)) b.Append(", "); b.Append("why=" + Y); return true; } }
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // records-rec-printmembers-struct
+        public static void Run()
+        {
+Console.WriteLine(new S(4));
+        }
+
+    }
+record struct S(int V) { private bool PrintMembers(System.Text.StringBuilder b) { b.Append("v" + V); return true; } }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // records-rec-printmembers-call
+        public static void Run()
+        {
+Console.WriteLine(new P("a", 2));
+        }
+
+    }
+record P(string Name, int Age) { public override string ToString() { var b = new System.Text.StringBuilder("<"); PrintMembers(b); return b.Append(">").ToString(); } }
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // records-rec-printmembers-sealed
+        public static void Run()
+        {
+Console.WriteLine(new S(1)); Console.WriteLine(new D(2, 3));
+        }
+
+    }
+sealed record S(int A); record B0(int A); sealed record D(int A, int B) : B0(A);
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // records-rec-printmembers-empty-derived
+        public static void Run()
+        {
+Console.WriteLine(new E2()); Console.WriteLine(new E3(1)); Console.WriteLine(new E4());
+        }
+
+    }
+record E1; record E2 : E1; record E3(int X) : E1; record E4 : E3 { public E4() : base(7) { } }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // records-rec-printmembers-props
+        public static void Run()
+        {
+Console.WriteLine(new Q { Name = "q", Tags = null }); Console.WriteLine(new Q2(0.1 + 0.2, null, 'c'));
+        }
+
+    }
+record Q { public string Name { get; init; } = ""; public string[] Tags { get; init; } = new string[0]; public int Count => 3; private int hidden = 1; public static int S = 2; } record Q2(double D, object O, char C) { public int F = 5; }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // records-rec-tostring-sealed-base
+        public static void Run()
+        {
+Console.WriteLine(new B(1, 2));
+        }
+
+    }
+record A(int X) { public sealed override string ToString() => "A!"; } record B(int X, int Y) : A(X);
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // records-rec-printmembers-generic
+        public static void Run()
+        {
+Console.WriteLine(new G<int>(1)); Console.WriteLine(new H<string>("s", 2));
+        }
+
+    }
+record G<T>(T V); record H<T>(T V, int N) : G<T>(V) { protected override bool PrintMembers(System.Text.StringBuilder sb) { sb.Append("N:" + N + " "); return base.PrintMembers(sb); } }
+}
+
+namespace N11
+{
+    public static class Case
+    {
+        // records-rec-printmembers-abstract
+        public static void Run()
+        {
+Base b = new Leaf(1); Console.WriteLine(b);
+        }
+
+    }
+abstract record Base { public abstract int K { get; } protected virtual bool PrintMembers(System.Text.StringBuilder sb) { sb.Append("k" + K); return true; } } record Leaf(int V) : Base { public override int K => V * 10; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== records-rec-printmembers");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-derived");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-override");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-base");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-struct");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-call");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-sealed");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-empty-derived");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-props");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-tostring-sealed-base");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-generic");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== records-rec-printmembers-abstract");
+        try { N11.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

@@ -1,0 +1,33 @@
+== records-rec-printmembers
+U { x=3 }
+E { }
+F { only}
+== records-rec-printmembers-derived
+B { x:1, Y = 2 }
+C { x:1 }
+B { x:5, Y = 6 }
+== records-rec-printmembers-override
+B { y=2 }
+== records-rec-printmembers-base
+B { X = 1, why=2 }
+== records-rec-printmembers-struct
+S { v4 }
+== records-rec-printmembers-call
+<Name = a, Age = 2>
+== records-rec-printmembers-sealed
+S { A = 1 }
+D { A = 2, B = 3 }
+== records-rec-printmembers-empty-derived
+E2 { }
+E3 { X = 1 }
+E4 { X = 7 }
+== records-rec-printmembers-props
+Q { Name = q, Tags = , Count = 3 }
+Q2 { D = 0.30000000000000004, O = , C = c, F = 5 }
+== records-rec-tostring-sealed-base
+A!
+== records-rec-printmembers-generic
+G { V = 1 }
+H { N:2 V = s }
+== records-rec-printmembers-abstract
+Leaf { k10, V = 1 }
