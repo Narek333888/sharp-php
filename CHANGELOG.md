@@ -31,6 +31,10 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   (`protected override bool PrintMembers(StringBuilder builder)` was SP0115), declare it (it was not called), call it
   and call `base.PrintMembers(builder)`; a derived record keeps a base record's `sealed override ToString()` (PHP's
   `Cannot override final method`). Fixture `net_record_print_members`
+- A field or auto-property of an enum type without a value holds the enum's member of value 0, as in C#
+  (`public OrderStatus Status { get; set; }` was null: it wrote nothing, and `(int)order.Status` threw
+  `NullReferenceException`); also in a struct, a static field, and of a `[Flags]` enum and `HttpStatusCode` (`0`).
+  Fixture `net_enum_defaults`
 
 ## 0.26.2
 

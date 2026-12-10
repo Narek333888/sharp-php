@@ -584,7 +584,7 @@ Console.WriteLine("compiled by .NET");
 - Finalizers `~Name() { ... }`, which run when the object is freed (see [Memory](#memory))
 - Records: `record Point(int X, int Y);` with value equality (`==`, `Equals` and `GetHashCode` by every field, so records work as `Dictionary` keys and `HashSet` items), C#-style `ToString()` (every public field and property, through `PrintMembers(StringBuilder)`, which a record can override and call, also as `base.PrintMembers(builder)`) and `with` expressions (`p with { X = 5 }`); structs are equal by their fields too
 - Enums: `enum Color { Red, Green = 5 }`, `(int)color`, `(Color)1`, `color.ToString()`, and `System.Enum`: `Enum.GetNames(typeof(Color))`, `Enum.GetValues<Color>()`, `Enum.Parse<Color>("Green")` (also `ignoreCase: true`), `Enum.TryParse<Color>(text, out var c)`, `Enum.IsDefined(typeof(Color), 2)`, `Enum.GetName(...)`, `color.ToString("D")`; `[Flags]` enums combine (`Access.Read | Access.Write`, `HasFlag`, `"Read, Write"`)
-- Nullable value types: `int?`, `Color?`, `DateTime?` with `HasValue`, `Value` (`InvalidOperationException` when there is none) and `GetValueOrDefault()`; `default(T)`, new arrays and `FirstOrDefault()` give C#'s defaults (`0`, `false`, an enum's member of value 0, `DateTime.MinValue`, `null` for `int?`)
+- Nullable value types: `int?`, `Color?`, `DateTime?` with `HasValue`, `Value` (`InvalidOperationException` when there is none) and `GetValueOrDefault()`; `default(T)`, new arrays, `FirstOrDefault()` and fields and auto-properties without a value give C#'s defaults (`0`, `false`, an enum's member of value 0, `DateTime.MinValue`, `null` for `int?`)
 
 ### Generics
 

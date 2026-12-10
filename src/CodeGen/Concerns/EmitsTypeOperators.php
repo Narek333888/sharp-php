@@ -122,7 +122,7 @@ trait EmitsTypeOperators
         }
         $symbol = $type !== null && $type->isClass() ? $this->symbolForType($type) : null;
         if ($type !== null && $symbol !== null && $symbol->isEnum() && $this->isIntBackedEnum($symbol)) {
-            return Emitted::value($this->classRef($symbol->fqn) . '::tryFrom(0)', $type);
+            return Emitted::value($this->enumZero($symbol) ?? $this->classRef($symbol->fqn) . '::tryFrom(0)', $type);
         }
         if ($type !== null && $type->isTuple()) {
             return $this->newTuple('[' . implode(', ', array_map(fn(Type $t): string => $this->defaultValue($t)->code, $type->args)) . ']', $type);
@@ -161,6 +161,34 @@ trait EmitsTypeOperators
             'char' => Emitted::value('"\\0"', Type::char()),
             default => Emitted::value('null', $type?->withNullable() ?? Type::null()),
         };
+    }
+
+    /**
+     * The member of value 0 of an enum that is a PHP enum, which C# gives a field, an array item and default(T) of
+     * the enum: Color::Red (a constant expression); null when it has none, or is a class (a [Flags] enum).
+     */
+    private function enumZero(TypeSymbol $enum): ?string
+    {
+        if ($enum->isFlags || !$enum->isEnum()) {
+            return null;
+        }
+        if (!$enum->external) {
+            foreach ($this->declarator->declarationOf($enum)->enumMembers ?? [] as $member) {
+                if ($this->enumMemberValue($enum, $member->name) === 0) {
+                    return $this->classRef($enum->fqn) . '::' . $member->name;
+                }
+            }
+
+            return null;
+        }
+        $zero = null;
+        if ($this->isIntBackedEnum($enum) && enum_exists($enum->fqn)) {
+            foreach ((new \ReflectionEnum($enum->fqn))->getCases() as $case) {
+                $zero ??= $case instanceof \ReflectionEnumBackedCase && $case->getBackingValue() === 0 ? $case->getName() : null;
+            }
+        }
+
+        return $zero !== null ? $this->classRef($enum->fqn) . '::' . $zero : null;
     }
 
     /**

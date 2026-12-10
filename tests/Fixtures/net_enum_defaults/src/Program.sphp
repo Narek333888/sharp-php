@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // enumdefaults-enum-defaults
+        public static void Run()
+        {
+var h = new Holder(); Console.WriteLine(h.C + "|" + h.Prop + "|" + (int)h.C + "|" + (h.C == Color.Red) + "|" + h.F + "|" + Holder.S + "|" + h.D + "|" + h.Http + "|" + h.B); Console.WriteLine(new P().C + "|" + new P().F + "|" + default(P).C); var arr = new Color[2]; Console.WriteLine(arr[0] + "|" + default(Color) + "|" + (new Perm[1])[0]);
+        }
+
+    }
+enum Color { Red, Green, Blue } [Flags] enum Perm { None = 0, Read = 1, Write = 2 } [Flags] enum Bits { A = 1, B = 2 } class Holder { public Color C; public Color Prop { get; set; } public Perm F; public static Color S; public DayOfWeek D; public System.Net.HttpStatusCode Http; public Bits B; } struct P { public Color C; public Bits F; }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // enumdefaults-enum-defaults-alias
+        public static void Run()
+        {
+Console.WriteLine(new H().K + " " + (int)new H().K + " " + new H().Q);
+        }
+
+    }
+enum Kind { First = 1, Zero = 0, Nil = 0 } enum Q { A = -1, B, C } class H { public Kind K; public Q Q; }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // enumdefaults-enum-defaults-record
+        public static void Run()
+        {
+Console.WriteLine(new R(1)); Console.WriteLine(new C2().Get());
+        }
+
+    }
+enum Color { Red, Green } record R(int X) { public Color Shade { get; init; } } class C2 { private Color c; public Color Get() => c; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== enumdefaults-enum-defaults");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumdefaults-enum-defaults-alias");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== enumdefaults-enum-defaults-record");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

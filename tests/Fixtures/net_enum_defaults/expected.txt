@@ -1,0 +1,9 @@
+== enumdefaults-enum-defaults
+Red|Red|0|True|None|Red|Sunday|0|0
+Red|0|Red
+Red|Red|None
+== enumdefaults-enum-defaults-alias
+Zero 0 B
+== enumdefaults-enum-defaults-record
+R { X = 1, Shade = Red }
+Red
