@@ -48,6 +48,15 @@ checked against .NET 10 (fixtures `net_format_family` and `net_format_family_int
   `Dictionary<Enum, int>`, `o is Enum`, `(Color)e`, `e switch { Color c => ... }`, `e.HasFlag(...)`,
   `e.CompareTo(...)`, `$"{e:D}"`, and generic methods with `where T : Enum` or `where T : struct, Enum` (were SP0029,
   SP1503 and SP0315); `typeof(Enum).Name` is `Enum` (was `Enum_`)
+- `JsonSerializer.Deserialize` reads a number that no member of an enum has, as .NET: `{"Color":7}` is `(Color)7`
+  (was a JsonException), in properties, fields, lists, dictionaries and nested classes
+- `JsonSerializerOptions.IncludeFields`: public fields are written and read too, after the properties
+- Tuples in JSON as .NET writes them: `(1, "a")` is `{}`, and `{"Item1":1,"Item2":"a"}` with `IncludeFields` (was
+  `[1,"a"]`); `Deserialize<(int, string)>` reads them (was an error); `Tuple.Create(1, "a")` is
+  `{"Item1":1,"Item2":"a"}` (was Item1 to Item7, the others null). Breaking for code that relied on the old
+  behaviour: a tuple written with `JsonSerializer` is no longer a JSON array
+- `new StringBuilder { Foo = 1 }` of a member that a class of the runtime library does not have is SP0117, as C#'s
+  CS0117 (compiled, and PHP made a dynamic property; breaking for such code). Fixture `net_json_fields_enums`
 - A number and an enum are an `IFormattable`, as in .NET: `IFormattable f = 5; f.ToString("D3", null)`, and
   `(object)color is IFormattable` and `is IComparable` are true (were SP0029, and false). Fixture `net_system_enum`
 - `color == 0` and `0 != flags` compare with the enum's value 0, as in C# (compared with the int: `color == 0` was

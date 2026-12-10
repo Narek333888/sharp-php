@@ -270,7 +270,8 @@ trait EmitsObjectCreation
             $nested = [];
             foreach ($items as $item) {
                 $member = $this->symbols->findMember($symbol, (string) $item->name);
-                if ($member === null && !$symbol->external) {
+                // (A PHP class may answer any name through __set, a class of the runtime library does not.)
+                if ($member === null && (!$symbol->external || self::isRuntimeLibrary($symbol)) && !$this->answersAnyName($symbol, '__set')) {
                     throw $this->error('SP0117', "'{$symbol->displayName()}' does not contain a definition for '{$item->name}'", $item);
                 }
                 if ($member !== null) {

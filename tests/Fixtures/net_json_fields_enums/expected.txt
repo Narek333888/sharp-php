@@ -1,0 +1,28 @@
+== jsonfix-jf-default
+{"Q":4}
+0 8
+== jsonfix-jf-include
+{"Q":4,"F":3}
+7 8 True
+== jsonfix-jf-struct-tuple
+{} {"Item1":1,"Item2":"a"}
+== jsonfix-jf-tuple-read
+(5, x)
+(0, )
+[{"Item1":1,"Item2":2}]
+== jsonfix-jf-tuple-prop
+{"T":{},"N":2}
+== jsonfix-jf-tuple-long
+{"item1":1,"item2":2,"item3":3,"item4":4,"item5":5,"item6":6,"item7":7,"rest":{"item1":8,"item2":9}}
+(1, 2, 3, 4, 5, 6, 7, 8, 9)
+{"Item1":1,"Item2":"a"}
+== jsonfix-je-number
+7 7 Read, Write Monday {"C":7,"P":3,"D":1}
+== jsonfix-je-list
+Red,Green,5 [0,1,5] 9
+== jsonfix-je-nested
+4 6 8 3 {"Lines":[{"S":4}],"ByName":{"a":6},"W":{"Value":8},"R":{"Level":3}}
+== jsonfix-je-generic
+5 3
+== jsonfix-je-field-base
+5 2

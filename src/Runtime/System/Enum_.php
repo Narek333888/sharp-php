@@ -214,8 +214,7 @@ final class Enum_
      */
     private static function holdsNumbers(?string $class): bool
     {
-        return $class !== null && enum_exists($class) && is_subclass_of($class, \BackedEnum::class) && !str_starts_with($class, 'SharpPhp\\Runtime\\')
-            && (string) (new \ReflectionEnum($class))->getBackingType() === 'int';
+        return $class !== null && EnumNumber::holds($class);
     }
 
     /**

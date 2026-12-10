@@ -20,6 +20,9 @@ final class JsonSerializerOptions
     /** Deserialize: "name" is the property Name too. */
     public bool $PropertyNameCaseInsensitive = false;
 
+    /** Public fields are written and read too, after the properties (without it, only [JsonInclude] ones). */
+    public bool $IncludeFields = false;
+
     /** The options ASP.NET Core uses for web APIs: camelCase property names. */
     public static function web(): self
     {

@@ -46,6 +46,13 @@ final class EnumNumber extends EnumValue
         return $value instanceof self && is_a($value->enum, $type, true);
     }
 
+    /** Whether the values of an enum that no member has are EnumNumbers: an int-backed PHP enum of the program. */
+    public static function holds(string $enum): bool
+    {
+        return enum_exists($enum) && is_subclass_of($enum, \BackedEnum::class) && !str_starts_with($enum, 'SharpPhp\\Runtime\\')
+            && (string) (new \ReflectionEnum($enum))->getBackingType() === 'int';
+    }
+
     /** Not of an enum: EnumNumber::of(enum, value). */
     public static function from(int $value): static
     {

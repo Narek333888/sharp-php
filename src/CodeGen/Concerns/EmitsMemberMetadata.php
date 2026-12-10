@@ -70,7 +70,7 @@ trait EmitsMemberMetadata
     /** What JsonSerializer knows about the members: their types (PHP's reflection does not know List<Line>), names, which are left out. */
     private function emitMemberTypes(TypeSymbol $symbol, int &$sections): void
     {
-        $types = $names = $ignored = $required = $fields = [];
+        $types = $names = $ignored = $required = $fields = $publicFields = [];
         for ($current = $symbol; $current !== null && !$current->external; $current = $current->baseClass !== null ? $this->symbols->find($current->baseClass) : null) {
             $arguments = $this->symbols->supertypeArgs($symbol, array_map(Type::typeParam(...), $symbol->typeParams), $current->fqn) ?? [];
             $map = $current->substitutionFor(Type::class($current->fqn, $arguments));
@@ -83,7 +83,11 @@ trait EmitsMemberMetadata
                 // Left out as .NET does: public fields and internal members (public in PHP), unless [JsonInclude].
                 if ($is('JsonIgnore') || ($member->kind === 'field' && $member->visibility === 'public' && !$included) || ($member->isInternal && !$included)) {
                     $ignored[$member->name] ??= PhpLiteral::string($member->name);
-                    continue;
+                    // (A public field is in JSON with JsonSerializerOptions.IncludeFields.)
+                    if (!$this->declarator->usesIncludeFields || $is('JsonIgnore') || $member->isInternal || $member->kind !== 'field' || $member->visibility !== 'public') {
+                        continue;
+                    }
+                    $publicFields[$member->name] ??= PhpLiteral::string($member->name);
                 }
                 if ($member->visibility !== 'public') {
                     continue;
@@ -91,7 +95,7 @@ trait EmitsMemberMetadata
                 if ($member->kind === 'field') {
                     $fields[$member->name] ??= PhpLiteral::string($member->name);
                 }
-                if ($member->isRequired || $is('JsonRequired')) {
+                if (($member->isRequired || $is('JsonRequired')) && !isset($publicFields[$member->name])) {
                     $required[$member->name] ??= PhpLiteral::string($member->name);
                 }
                 foreach ($member->attributes as $attribute) {
@@ -119,7 +123,7 @@ trait EmitsMemberMetadata
             $this->w->line('/** @internal the types of the members, for JsonSerializer.Deserialize */');
             $this->w->line('public const array SHARP_TYPES = [' . implode(', ', $types) . '];');
         }
-        foreach (['NAMES' => [$names, 'the names in JSON'], 'IGNORED' => [$ignored, 'the members that JSON leaves out'], 'FIELDS' => [$fields, 'the fields in JSON, after the properties'], 'REQUIRED' => [$required, 'the members that JSON must have']] as $const => [$values, $what]) {
+        foreach (['NAMES' => [$names, 'the names in JSON'], 'IGNORED' => [$ignored, 'the members that JSON leaves out'], 'FIELDS' => [$fields, 'the fields in JSON, after the properties'], 'REQUIRED' => [$required, 'the members that JSON must have'], 'PUBLIC_FIELDS' => [$publicFields, 'the public fields, in JSON with IncludeFields']] as $const => [$values, $what]) {
             if ($values !== []) {
                 $this->w->line("/** @internal $what */");
                 $this->w->line("public const array SHARP_JSON_$const = [" . implode(', ', $values) . '];');

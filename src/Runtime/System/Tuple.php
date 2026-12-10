@@ -96,6 +96,20 @@ final class Tuple
         return new self(...array_slice([$item1, $item2, $item3, $item4, $item5, $item6, $item7], 0, func_num_args()));
     }
 
+    /**
+     * The elements, for JsonSerializer (Item1 to Item7 are always there).
+     *
+     * @sharp-hidden
+     *
+     * @internal
+     *
+     * @return list<mixed>
+     */
+    public function items(): array
+    {
+        return $this->items;
+    }
+
     /** "(1, a)" */
     public function toString(): string
     {

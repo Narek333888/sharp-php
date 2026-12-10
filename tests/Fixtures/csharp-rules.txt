@@ -822,3 +822,7 @@ comparison-result	SP0029: Cannot implicitly convert type 'string' to 'int'	Compa
 ok-comparison	compiles	Comparison<string> c = (a, b) => b.Length - a.Length; var l = new List<string> { "a" }; l.Sort(c); int r = c("x", "yy"); Array.Sort(new[] { 1 }, (x, y) => y.CompareTo(x));	
 ok-named-arguments-net-names	compiles	Console.WriteLine(format: "{0}", arg0: 1); var m = Math.Max(val1: 1, val2: 2); var r = Math.Round(d: 2.5m, decimals: 0); Console.WriteLine(value: 7);	
 named-argument-not-net-name	SP1739: The best overload for 'Max' does not have a parameter named 'a'	var m = Math.Max(a: 1, b: 2);	
+jsonfix-um-init	SP0117	var o = new System.Text.Json.JsonSerializerOptions { Foo = true };	
+jsonfix-um-assign	SP1061	var o = new System.Text.Json.JsonSerializerOptions(); o.Foo = true;	
+jsonfix-um-sb	SP0117	var o = new System.Text.StringBuilder { Bar = 1 };	
+jsonfix-um-own	SP0117	var o = new P { Foo = 1 };	class P { public int X { get; set; } }

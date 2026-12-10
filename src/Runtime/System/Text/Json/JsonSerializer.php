@@ -17,6 +17,8 @@ use SharpPhp\Runtime\System\DateTime;
 use SharpPhp\Runtime\System\DateTimeOffset;
 use SharpPhp\Runtime\System\NotSupportedException;
 use SharpPhp\Runtime\System\TimeOnly;
+use SharpPhp\Runtime\System\Tuple;
+use SharpPhp\Runtime\System\ValueTuple;
 
 /**
  * System.Text.Json.JsonSerializer
@@ -41,7 +43,13 @@ final class JsonSerializer
     {
         $options ??= new JsonSerializerOptions();
 
-        return self::write(self::toJson($value, $options->PropertyNamingPolicy, 0), $options->WriteIndented, 0);
+        $outer = self::$includeFields;
+        self::$includeFields = $options->IncludeFields;
+        try {
+            return self::write(self::toJson($value, $options->PropertyNamingPolicy, 0), $options->WriteIndented, 0);
+        } finally {
+            self::$includeFields = $outer;
+        }
     }
 
     /**
@@ -117,6 +125,9 @@ final class JsonSerializer
     }
 
     /** The value as plain PHP data that json_encode() writes the way System.Text.Json does. */
+    /** JsonSerializerOptions.IncludeFields of the value being written. */
+    private static bool $includeFields = false;
+
     private static function toJson(mixed $value, ?string $naming, int $depth): mixed
     {
         if ($depth > self::MAX_DEPTH) {
@@ -158,6 +169,16 @@ final class JsonSerializer
                 }
 
                 return $object;
+            case $value instanceof ValueTuple:
+                return self::tupleToJson($value->items, $naming, $depth);
+            case $value instanceof Tuple:
+                // Its properties Item1, Item2, ...: as many as it has elements.
+                $object = new \stdClass();
+                foreach ($value->items() as $i => $item) {
+                    $object->{JsonNamingPolicy::apply($naming, 'Item' . ($i + 1))} = self::toJson($item, $naming, $depth);
+                }
+
+                return $object;
             case $value instanceof DateTime || $value instanceof DateTimeOffset || $value instanceof DateOnly || $value instanceof TimeOnly:
                 return new JsonText($value->jsonSerialize()); // the + of an offset is not escaped
             case $value instanceof \JsonSerializable && !$value instanceof \Traversable && !Json::isDescribed($value):
@@ -190,12 +211,40 @@ final class JsonSerializer
         }
     }
 
+    /**
+     * A tuple, whose elements are fields: Item1 to Item7 and Rest (a tuple of the others) with
+     * JsonSerializerOptions.IncludeFields, {} without, as .NET writes it.
+     *
+     * @param list<mixed> $items
+     */
+    private static function tupleToJson(array $items, ?string $naming, int $depth): \stdClass
+    {
+        $object = new \stdClass();
+        if (!self::$includeFields) {
+            return $object;
+        }
+        foreach (array_slice($items, 0, 7) as $i => $item) {
+            $object->{JsonNamingPolicy::apply($naming, 'Item' . ($i + 1))} = self::toJson($item, $naming, $depth);
+        }
+        if (count($items) > 7) {
+            $object->{JsonNamingPolicy::apply($naming, 'Rest')} = self::tupleToJson(array_slice($items, 7), $naming, $depth);
+        }
+
+        return $object;
+    }
+
     /** Public instance properties, in declaration order (properties with get accessors too). */
     private static function objectToJson(object $value, ?string $naming, int $depth): \stdClass
     {
         $object = new \stdClass();
         $names = Json::names($value);
         $ignored = Json::ignored($value);
+        $public = $value::class . '::SHARP_JSON_PUBLIC_FIELDS';
+        if (self::$includeFields && defined($public)) {
+            /** @var list<string> $publicFields */
+            $publicFields = constant($public);
+            $ignored = array_diff($ignored, $publicFields);
+        }
         $members = get_object_vars(Json::properties($value, named: false));
         $const = $value::class . '::SHARP_JSON_FIELDS';
         /** @var list<string> $fields */

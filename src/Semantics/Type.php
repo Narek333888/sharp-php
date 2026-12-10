@@ -317,7 +317,7 @@ final class Type
         $base = match ($this->kind) {
             'array' => $this->element()->jsonSpec() . '[]',
             'iterable' => 'sequence<' . $this->element()->jsonSpec() . '>',
-            'class' => (string) $this->class . ($this->args !== [] && !$this->isTuple() ? '<' . implode(',', array_map(static fn(Type $t): string => $t->jsonSpec(), $this->args)) . '>' : ''),
+            'class' => (string) $this->class . ($this->args !== [] ? '<' . implode(',', array_map(static fn(Type $t): string => $t->jsonSpec(), $this->args)) . '>' : ''),
             'typeparam' => '!' . $this->param,
             default => $this->withNullable(false)->elementSpec() ?? 'mixed',
         };

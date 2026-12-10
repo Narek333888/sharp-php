@@ -293,6 +293,12 @@ trait EmitsInvocations
                 }
             }
         }
+        // JsonSerializer.Deserialize<Order>(json): a number in the JSON of an enum that no member of it has.
+        if ($runtime && $member->owner->fqn === Names::RUNTIME_NAMESPACE . '\\System\\Text\\Json\\JsonSerializer' && $member->name === 'Deserialize') {
+            foreach ($subst as $type) {
+                $this->holdNumbersIn($type);
+            }
+        }
 
         $special = $this->typedRuntimeCall($member, $code, $values);
         if ($special !== null) {

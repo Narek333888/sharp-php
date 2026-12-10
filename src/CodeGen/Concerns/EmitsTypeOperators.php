@@ -164,6 +164,49 @@ trait EmitsTypeOperators
     }
 
     /**
+     * Lets the enums that a value of $type holds hold numbers that no member has, as JsonSerializer.Deserialize<T>
+     * reads them: an enum's, those of its elements, and those of the properties and fields of a class of the program
+     * (and of theirs); every enum of the program when the type is not known (object, a type parameter).
+     *
+     * @param array<string, true> $seen the classes already looked into
+     */
+    private function holdNumbersIn(Type $type, array &$seen = []): void
+    {
+        $type = $type->withNullable(false);
+        if ($type->isUnknown() || $type->kind === 'typeparam') {
+            foreach ($this->symbols->projectTypes() as $symbol) {
+                if ($this->canHoldNumbers($symbol)) {
+                    $symbol->holdsNumbers = true;
+                }
+            }
+
+            return;
+        }
+        foreach ($type->args as $argument) {
+            $this->holdNumbersIn($argument, $seen);
+        }
+        $symbol = $type->isClass() ? $this->symbolForType($type) : null;
+        if ($symbol === null || isset($seen[$symbol->fqn])) {
+            return;
+        }
+        $seen[$symbol->fqn] = true;
+        if ($this->canHoldNumbers($symbol)) {
+            $symbol->holdsNumbers = true;
+        }
+        if ($symbol->external || $symbol->isEnum()) {
+            return;
+        }
+        $map = $symbol->substitutionFor($type);
+        for ($class = $symbol; $class !== null; $class = $class->baseClass !== null ? $this->symbols->find($class->baseClass) : null) {
+            foreach ($class->members as $member) {
+                if ($member->isValue() && !$member->isStatic) {
+                    $this->holdNumbersIn($member->type->substitute($map), $seen);
+                }
+            }
+        }
+    }
+
+    /**
      * An enum of the program that is a PHP enum: C# lets it hold numbers that no member has, which are EnumNumbers
      * (not a [Flags] enum, a class that holds any number, nor an enum of a library).
      */

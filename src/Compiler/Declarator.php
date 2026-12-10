@@ -57,6 +57,9 @@ final class Declarator
     /** The program may write JSON. */
     public bool $usesJson = false;
 
+    /** The program may write and read public fields in JSON (JsonSerializerOptions.IncludeFields). */
+    public bool $usesIncludeFields = false;
+
     /** @var list<\SharpPhp\Syntax\UsingDirective> global using X; of any file */
     private array $globalUsings = [];
 
@@ -101,6 +104,7 @@ final class Declarator
             $this->usesDeserialize = $this->usesDeserialize || str_contains($unit->file->text, 'Deserialize');
             $this->usesReflection = $this->usesReflection || preg_match('/GetPropert|GetField|GetMethod|GetMember|GetConstructor|GetParameters|ReturnType/', $unit->file->text) === 1;
             $this->usesJson = $this->usesJson || preg_match('/Json|Results|WebApp/', $unit->file->text) === 1;
+            $this->usesIncludeFields = $this->usesIncludeFields || str_contains($unit->file->text, 'IncludeFields');
         }
         foreach ($units as $unit) {
             foreach ($unit->usings as $using) {

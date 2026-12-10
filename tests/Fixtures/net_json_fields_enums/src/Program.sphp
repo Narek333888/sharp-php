@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace N0
+{
+    public static class Case
+    {
+        // jsonfix-jf-default
+        public static void Run()
+        {
+var o = new P { F = 3, Q = 4 }; Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(o)); var r = System.Text.Json.JsonSerializer.Deserialize<P>("{\"F\":7,\"Q\":8}")!; Console.WriteLine(r.F + " " + r.Q);
+        }
+
+    }
+class P { public int F; public int Q { get; set; } }
+}
+
+namespace N1
+{
+    public static class Case
+    {
+        // jsonfix-jf-include
+        public static void Run()
+        {
+var opt = new System.Text.Json.JsonSerializerOptions { IncludeFields = true }; var o = new P { F = 3, Q = 4 }; Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(o, opt)); var r = System.Text.Json.JsonSerializer.Deserialize<P>("{\"F\":7,\"Q\":8}", opt)!; Console.WriteLine(r.F + " " + r.Q + " " + opt.IncludeFields);
+        }
+
+    }
+class P { public int F; public int Q { get; set; } }
+}
+
+namespace N2
+{
+    public static class Case
+    {
+        // jsonfix-jf-struct-tuple
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Json.JsonSerializer.Serialize((1, "a")) + " " + System.Text.Json.JsonSerializer.Serialize((1, "a"), new System.Text.Json.JsonSerializerOptions { IncludeFields = true }));
+        }
+
+    }
+
+}
+
+namespace N3
+{
+    public static class Case
+    {
+        // jsonfix-jf-tuple-read
+        public static void Run()
+        {
+var opt = new System.Text.Json.JsonSerializerOptions { IncludeFields = true }; var t = System.Text.Json.JsonSerializer.Deserialize<(int, string)>("{\"Item1\":5,\"Item2\":\"x\"}", opt); Console.WriteLine(t); var u = System.Text.Json.JsonSerializer.Deserialize<(int A, string B)>("{\"Item1\":5}"); Console.WriteLine(u); var l = System.Text.Json.JsonSerializer.Serialize(new List<(int, int)> { (1, 2) }, opt); Console.WriteLine(l);
+        }
+
+    }
+
+}
+
+namespace N4
+{
+    public static class Case
+    {
+        // jsonfix-jf-tuple-prop
+        public static void Run()
+        {
+Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new P()));
+        }
+
+    }
+class P { public (int X, string Y) T { get; set; } = (1, "a"); public int N { get; set; } = 2; }
+}
+
+namespace N5
+{
+    public static class Case
+    {
+        // jsonfix-jf-tuple-long
+        public static void Run()
+        {
+var opt = new System.Text.Json.JsonSerializerOptions { IncludeFields = true, PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }; var t = (1, 2, 3, 4, 5, 6, 7, 8, 9); var s = System.Text.Json.JsonSerializer.Serialize(t, opt); Console.WriteLine(s); var back = System.Text.Json.JsonSerializer.Deserialize<(int, int, int, int, int, int, int, int, int)>(s, opt); Console.WriteLine(back); Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(Tuple.Create(1, "a")));
+        }
+
+    }
+
+}
+
+namespace N6
+{
+    public static class Case
+    {
+        // jsonfix-je-number
+        public static void Run()
+        {
+var o = System.Text.Json.JsonSerializer.Deserialize<Box>("{\"C\":7,\"P\":3,\"D\":1}")!; Console.WriteLine(o.C + " " + (int)o.C + " " + o.P + " " + o.D + " " + System.Text.Json.JsonSerializer.Serialize(o));
+        }
+
+    }
+enum Color { Red, Green } [Flags] enum Perm { Read = 1, Write = 2 } class Box { public Color C { get; set; } public Perm P { get; set; } public DayOfWeek D { get; set; } }
+}
+
+namespace N7
+{
+    public static class Case
+    {
+        // jsonfix-je-list
+        public static void Run()
+        {
+var l = System.Text.Json.JsonSerializer.Deserialize<List<Color>>("[0,1,5]")!; Console.WriteLine(string.Join(",", l) + " " + System.Text.Json.JsonSerializer.Serialize(l) + " " + System.Text.Json.JsonSerializer.Serialize((Color)9));
+        }
+
+    }
+enum Color { Red, Green }
+}
+
+namespace N8
+{
+    public static class Case
+    {
+        // jsonfix-je-nested
+        public static void Run()
+        {
+var o = System.Text.Json.JsonSerializer.Deserialize<Order>("{\"Lines\":[{\"S\":4}],\"ByName\":{\"a\":6},\"W\":{\"Value\":8},\"R\":{\"Level\":3}}")!; Console.WriteLine(o.Lines[0].S + " " + o.ByName["a"] + " " + o.W.Value + " " + o.R.Level + " " + System.Text.Json.JsonSerializer.Serialize(o));
+        }
+
+    }
+enum State { New, Done } enum Kind { A } enum Tone { Low } enum Level { L0 } class Line { public State S { get; set; } } class Wrap<T> { public T Value { get; set; } = default!; } record Rank(Level Level); class Order { public List<Line> Lines { get; set; } = new(); public Dictionary<string, Kind> ByName { get; set; } = new(); public Wrap<Tone> W { get; set; } = new(); public Rank R { get; set; } = new(Level.L0); }
+}
+
+namespace N9
+{
+    public static class Case
+    {
+        // jsonfix-je-generic
+        public static void Run()
+        {
+Console.WriteLine(Load<Box>("{\"C\":5}").C + " " + Load<Color>("3")); static T Load<T>(string s) => System.Text.Json.JsonSerializer.Deserialize<T>(s)!;
+        }
+
+    }
+enum Color { Red, Green } class Box { public Color C { get; set; } }
+}
+
+namespace N10
+{
+    public static class Case
+    {
+        // jsonfix-je-field-base
+        public static void Run()
+        {
+var o = System.Text.Json.JsonSerializer.Deserialize<Derived>("{\"C\":5,\"N\":2}", new System.Text.Json.JsonSerializerOptions { IncludeFields = true })!; Console.WriteLine(o.C + " " + o.N);
+        }
+
+    }
+enum Color { Red, Green } class Base { public Color C; } class Derived : Base { public int N { get; set; } }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("== jsonfix-jf-default");
+        try { N0.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-jf-include");
+        try { N1.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-jf-struct-tuple");
+        try { N2.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-jf-tuple-read");
+        try { N3.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-jf-tuple-prop");
+        try { N4.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-jf-tuple-long");
+        try { N5.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-je-number");
+        try { N6.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-je-list");
+        try { N7.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-je-nested");
+        try { N8.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-je-generic");
+        try { N9.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+        Console.WriteLine("== jsonfix-je-field-base");
+        try { N10.Case.Run(); } catch (Exception e) { Console.WriteLine("! " + e.GetType().Name); }
+    }
+}

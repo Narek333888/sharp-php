@@ -77,6 +77,7 @@ final class JsonReader
             Version::class => $this->parsed($value, Version::parse(...), $type, $path),
             Guid::class => $this->parsed($value, Guid::parse(...), $type, $path),
             TimeSpan::class => $this->parsed($value, TimeSpan::parse(...), $type, $path),
+            System\ValueTuple::class => $this->tuple($value, $arguments, $type, $path),
             default => $this->object($value, $name, $arguments, $type, $path),
         };
     }
@@ -181,8 +182,9 @@ final class JsonReader
     /** @param list<string> $typeArguments */
     private function object(mixed $value, string $class, array $typeArguments, string $type, string $path): mixed
     {
+        // (A number that no member has: of an enum of the program, which holds it.)
         if (is_subclass_of($class, \BackedEnum::class)) {
-            return (is_int($value) ? $class::tryFrom($value) : null) ?? throw $this->error($type, $path);
+            return (is_int($value) ? $class::tryFrom($value) ?? (EnumNumber::holds($class) ? EnumNumber::of($class, $value) : null) : null) ?? throw $this->error($type, $path);
         }
         if (is_subclass_of($class, EnumValue::class)) {
             return is_int($value) ? $class::from($value) : throw $this->error($type, $path);
@@ -210,6 +212,12 @@ final class JsonReader
         $typeParams = defined("$class::SHARP_TYPE_PARAMS") ? constant("$class::SHARP_TYPE_PARAMS") : [];
         $bound = array_combine($typeParams, array_pad(array_slice($typeArguments, 0, count($typeParams)), count($typeParams), 'mixed'));
         $fixed = [];
+        // (Public fields with JsonSerializerOptions.IncludeFields only.)
+        if (!$this->options->IncludeFields && defined("$class::SHARP_JSON_PUBLIC_FIELDS")) {
+            /** @var list<string> $publicFields */
+            $publicFields = constant("$class::SHARP_JSON_PUBLIC_FIELDS");
+            $types = array_diff_key($types, array_flip($publicFields));
+        }
         foreach ($types as $member => $spec) {
             $fixed[$member] = str_starts_with($spec, '-');
             $types[$member] = (string) preg_replace_callback('/!(\w+)/', static fn(array $m): string => $bound[$m[1]] ?? 'mixed', ltrim($spec, '-'));
@@ -261,6 +269,44 @@ final class JsonReader
         }
 
         return $object;
+    }
+
+    /**
+     * A tuple, whose elements are fields: Item1 to Item7 and Rest (a tuple of the others), read with
+     * JsonSerializerOptions.IncludeFields; without, the tuple of the elements' defaults, as .NET reads it.
+     *
+     * @param list<string> $elements the elements' types
+     */
+    private function tuple(mixed $value, array $elements, string $type, string $path): System\ValueTuple
+    {
+        if (!$value instanceof \stdClass) {
+            throw $this->error($type, $path);
+        }
+        $items = [];
+        foreach (array_chunk($elements, 7) as $chunk) {
+            $fields = $this->options->IncludeFields && $value instanceof \stdClass ? get_object_vars($value) : [];
+            $types = [];
+            foreach ($chunk as $i => $element) {
+                $types['Item' . ($i + 1)] = $element;
+            }
+            $read = [];
+            $rest = null;
+            foreach ($fields as $key => $item) {
+                $member = $this->member((string) $key, $types, []);
+                if ($member !== null) {
+                    $read[$member] = $this->read($item, $types[$member], "$path.$key");
+                } elseif ($this->member((string) $key, ['Rest' => ''], []) !== null) {
+                    $rest = $item;
+                }
+            }
+            foreach ($types as $member => $element) {
+                $items[] = array_key_exists($member, $read) ? $read[$member] : self::default($element);
+            }
+            $path .= '.Rest';
+            $value = $rest;
+        }
+
+        return new System\ValueTuple($items);
     }
 
     /** @return list<\ReflectionParameter> the constructor's, unless there are several constructors */
